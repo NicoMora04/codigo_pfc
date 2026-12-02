@@ -1,6 +1,33 @@
 import React from 'react';
 
-import MapaLeaflet from '../components/MapaLeaflet';
+import OpportunityMapCard
+  from '../components/map/OpportunityMapCard';
+
+import DetailHeader
+  from '../components/detail/DetailHeader';
+
+import OpportunityDetailHero
+  from '../components/detail/OpportunityDetailHero';
+
+import OpportunityDescription
+  from '../components/detail/OpportunityDescription'; 
+  
+import OpportunityDistanceCard
+  from '../components/detail/OpportunityDistanceCard';
+
+import {
+
+  calcularDistanciaGeograficaKm,
+
+  esUbicacionAproximada,
+  tieneCoordenadasValidas,
+
+} from '../components/map/mapLocationUtils';  
+
+import {
+  dimensions,
+  spacing,
+} from '../theme';
 
 import * as Location
   from 'expo-location';
@@ -9,7 +36,11 @@ import {
   obtenerRuta
 } from '../services/rutaService';
 
+import OpportunityLocation
+  from '../components/detail/OpportunityLocation';
 
+import OpportunitySchedule
+  from '../components/detail/OpportunitySchedule';
 
 import {
   View,
@@ -19,6 +50,7 @@ import {
   StyleSheet,
 } from 'react-native';
 
+const ARRAY_VACIO = Object.freeze([]);
 
 export default function DetalleOportunidadScreen({
   oportunidad,
@@ -143,6 +175,28 @@ const tipoUbicacionVisual =
   ubicacionRuta
     ? 'GPS'
     : modoUbicacion;
+
+  // ======================================================
+// DATOS ESTABLES PARA EL MAPA
+// ======================================================
+
+const oportunidadesMapa = React.useMemo(
+
+  () => tieneCoordenadasValidas(oportunidad)
+
+    ? [oportunidad]
+
+    : ARRAY_VACIO,
+
+  [oportunidad]
+
+);
+
+
+const rutaCoordenadasMapa =
+
+  ruta?.coordenadas || ARRAY_VACIO;
+
   // =====================================================
   // INVALIDAR RUTA SI CAMBIA LA UBICACIÓN
   // =====================================================
@@ -174,222 +228,101 @@ const tipoUbicacionVisual =
   ]);
 
 
-  // =====================================================
-  // CARGANDO
-  // =====================================================
+  // ======================================================
+// CARGANDO
+// ======================================================
 
-  if (
-    loading
-  ) {
+if (loading) {
 
-    return (
+  return (
 
-      <View style={styles.container}>
+    <View style={styles.container}>
 
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-        />
+      <DetailHeader
 
-      </View>
+        title="Detalle de oportunidad"
 
-    );
+        subtitle="Voluntariado"
 
-  }
+        onBack={onVolver}
 
+      />
 
-  // =====================================================
-  // SIN OPORTUNIDAD
-  // =====================================================
+      <ActivityIndicator
 
-  if (
-    !oportunidad
-  ) {
+        size="large"
 
-    return (
+        color="#1F6F5C"
 
-      <View style={styles.container}>
+      />
 
-        <Text style={styles.emptyTitle}>
-          No se pudo cargar la oportunidad
-        </Text>
+    </View>
 
-
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={
-            onVolver
-          }
-        >
-
-          <Text style={styles.backButtonText}>
-            Volver
-          </Text>
-
-        </TouchableOpacity>
-
-      </View>
-
-    );
-
-  }
-
-
-  // =====================================================
-  // UBICACIÓN OPORTUNIDAD
-  // =====================================================
-
-  const ubicacion = [
-
-    oportunidad.direccion,
-
-    oportunidad.localidad,
-
-    oportunidad.provincia,
-
-  ]
-    .filter(Boolean)
-    .join(', ');
-
-
-  // =====================================================
-  // DISTANCIA HAVERSINE
-  // =====================================================
-
-  const calcularDistanciaKm = (
-    latitud1,
-    longitud1,
-    latitud2,
-    longitud2
-  ) => {
-
-    const radioTierraKm =
-      6371;
-
-
-    const convertirARadianes =
-      (grados) =>
-        grados *
-        Math.PI /
-        180;
-
-
-    const diferenciaLatitud =
-      convertirARadianes(
-        latitud2 -
-        latitud1
-      );
-
-
-    const diferenciaLongitud =
-      convertirARadianes(
-        longitud2 -
-        longitud1
-      );
-
-
-    const latitud1Rad =
-      convertirARadianes(
-        latitud1
-      );
-
-
-    const latitud2Rad =
-      convertirARadianes(
-        latitud2
-      );
-
-
-    const a =
-
-      Math.sin(
-        diferenciaLatitud /
-        2
-      ) ** 2 +
-
-      Math.cos(
-        latitud1Rad
-      ) *
-
-      Math.cos(
-        latitud2Rad
-      ) *
-
-      Math.sin(
-        diferenciaLongitud /
-        2
-      ) ** 2;
-
-
-    const c =
-
-      2 *
-
-      Math.atan2(
-
-        Math.sqrt(
-          a
-        ),
-
-        Math.sqrt(
-          1 - a
-        )
-
-      );
-
-
-    return (
-      radioTierraKm *
-      c
-    );
-
-  };
-
-
-  // =====================================================
-  // DISTANCIA
-  // =====================================================
-
-  let distanciaKm =
-    null;
-
-
- if (
-  ubicacionVisual &&
-  oportunidad.latitud !=
-    null &&
-  oportunidad.longitud !=
-    null
-) {
-
-  distanciaKm =
-    calcularDistanciaKm(
-
-      Number(
-        ubicacionVisual
-          .latitud
-      ),
-
-      Number(
-        ubicacionVisual
-          .longitud
-      ),
-
-      Number(
-        oportunidad
-          .latitud
-      ),
-
-      Number(
-        oportunidad
-          .longitud
-      )
-
-    );
+  );
 
 }
 
 
+ // ======================================================
+// SIN OPORTUNIDAD
+// ======================================================
+
+if (!oportunidad) {
+
+  return (
+
+    <View style={styles.container}>
+
+      <DetailHeader
+
+        title="Detalle de oportunidad"
+
+        subtitle="Voluntariado"
+
+        onBack={onVolver}
+
+      />
+
+      <Text style={styles.emptyTitle}>
+
+        No se pudo cargar la oportunidad
+
+      </Text>
+
+    </View>
+
+  );
+
+}
+
+
+ 
+
+ // ======================================================
+// DISTANCIA GEOGRÁFICA
+// ======================================================
+
+const distanciaKm =
+
+  calcularDistanciaGeograficaKm(
+
+    ubicacionVisual,
+
+    oportunidad
+
+  );
+
+
+const esAproximada =
+
+  oportunidad.tipo_ubicacion === 'RADIO' ||
+
+  esUbicacionAproximada(oportunidad);
+
+const tieneUbicacionOportunidad =
+
+  tieneCoordenadasValidas(oportunidad);`
+  `
   // =====================================================
   // CAMBIAR PERFIL
   // =====================================================
@@ -747,69 +680,52 @@ const calcularRuta =
     <View style={styles.container}>
 
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={
-          onVolver
-        }
-      >
+     <DetailHeader
 
-        <Text style={styles.backButtonText}>
-          ← Volver
-        </Text>
+  title="Detalle de oportunidad"
 
-      </TouchableOpacity>
+  subtitle="Voluntariado"
+
+  onBack={onVolver}
+
+  backLabel="Volver a la pantalla anterior"
+
+/>
 
 
       <View style={styles.card}>
 
+        <OpportunityDetailHero
+          oportunidad={oportunidad}
+        />
 
-        <Text style={styles.title}>
-          {oportunidad.titulo}
-        </Text>
+        <OpportunitySchedule
 
+          fechaInicio={
+            oportunidad.fecha_inicio
+          }
 
-        <Text style={styles.organization}>
-          {oportunidad.organizacion}
-        </Text>
+          fechaFin={
+            oportunidad.fecha_fin
+          }
 
+          style={styles.scheduleSection}
 
-        <Text style={styles.type}>
-          {oportunidad.tipo_actividad}
-        </Text>
+        />
 
+        <OpportunityDescription
 
-        <Text style={styles.sectionTitle}>
-          Descripción
-        </Text>
+          descripcion={
+            oportunidad.descripcion
+          }
 
+          requisitos={
+            oportunidad.requisitos
+          }
 
-        <Text style={styles.text}>
-          {oportunidad.descripcion ||
-            'Sin descripción.'}
-        </Text>
+          style={styles.descriptionSection}
 
-
-        <Text style={styles.sectionTitle}>
-          Urgencia
-        </Text>
-
-
-        <Text style={styles.text}>
-          {oportunidad.urgencia}
-        </Text>
-
-
-        <Text style={styles.sectionTitle}>
-          Requisitos
-        </Text>
-
-
-        <Text style={styles.text}>
-          {oportunidad.requisitos ||
-            'No se especificaron requisitos.'}
-        </Text>
-
+        />
 
         <Text style={styles.sectionTitle}>
           Cupos
@@ -828,51 +744,57 @@ const calcularRuta =
             oportunidad.cupo_total}
         </Text>
 
+       <OpportunityLocation
 
-        <Text style={styles.sectionTitle}>
-          Inicio
-        </Text>
+          oportunidad={oportunidad}
 
+          style={styles.locationSection}
 
-        <Text style={styles.text}>
+        />
 
-          {new Date(
-            oportunidad.fecha_inicio
-          ).toLocaleString(
-            'es-AR'
-          )}
+        <OpportunityDistanceCard
 
-        </Text>
+        distanciaKm={distanciaKm}
 
+        tipoUbicacion={tipoUbicacionVisual}
 
-        <Text style={styles.sectionTitle}>
-          Fin previsto
-        </Text>
+        esAproximada={esAproximada}
 
+        style={styles.distanceSection}
 
-        <Text style={styles.text}>
+      />
 
-          {new Date(
-            oportunidad.fecha_fin
-          ).toLocaleString(
-            'es-AR'
-          )}
+      {/* ================================================= */}
+{/* MAPA DE LA OPORTUNIDAD */}
+{/* ================================================= */}
 
-        </Text>
+{tieneUbicacionOportunidad && (
 
+  <OpportunityMapCard
 
-        <Text style={styles.sectionTitle}>
-          {oportunidad.tipo_ubicacion === 'RADIO'
-            ? 'Ubicación aproximada'
-            : 'Ubicación'}
-        </Text>
+    oportunidades={oportunidadesMapa}
 
+    variante="detail"
 
-        <Text style={styles.text}>
-          {ubicacion ||
-            'Ubicación no especificada.'}
-        </Text>
+    ubicacionUsuario={ubicacionVisual}
 
+    tipoUbicacionUsuario={
+      tipoUbicacionVisual
+    }
+
+    rutaCoordenadas={
+      rutaCoordenadasMapa
+    }
+
+    zoom={15}
+
+    mostrarEncabezado={true}
+
+    style={styles.mapSection}
+
+  />
+
+)}
 
         {estadoInscripcion ? (
 
@@ -934,62 +856,11 @@ const calcularRuta =
 
           )}
 
-
-        {/* ================================================= */}
-        {/* DISTANCIA */}
-        {/* ================================================= */}
-
-        {distanciaKm !=
-          null && (
-
-          <View style={styles.distanceCard}>
-
-            <Text style={styles.distanceLabel}>
-              Distancia desde tu referencia
-            </Text>
-
-
-            <Text style={styles.distanceValue}>
-
-              {distanciaKm <
-                1
-
-                ? `${Math.round(
-                    distanciaKm *
-                    1000
-                  )} m`
-
-                : `${distanciaKm.toFixed(
-                    1
-                  )} km`}
-
-            </Text>
-
-
-            {Number(
-              oportunidad
-                .radio_km
-            ) > 0 && (
-
-              <Text style={styles.distanceNote}>
-                Distancia calculada hasta el centro de la zona aproximada.
-              </Text>
-
-            )}
-
-          </View>
-
-        )}
-
-
         {/* ================================================= */}
         {/* RUTA */}
         {/* ================================================= */}
 
-        {oportunidad.latitud !=
-          null &&
-          oportunidad.longitud !=
-          null && (
+        {tieneUbicacionOportunidad && (
 
           <View style={styles.routeCard}>
 
@@ -1249,126 +1120,7 @@ const calcularRuta =
         )}
 
 
-        {/* ================================================= */}
-        {/* MAPA */}
-        {/* ================================================= */}
-
-        {oportunidad.latitud !=
-          null &&
-          oportunidad.longitud !=
-          null && (
-
-          <View style={styles.mapSection}>
-
-            <Text style={styles.mapTitle}>
-              Ubicación de la oportunidad
-            </Text>
-
-
-            <Text style={styles.mapSubtitle}>
-
-              {ubicacionVisual
-                ? 'Compará tu ubicación con la ubicación de la oportunidad.'
-                : 'Consultá en el mapa dónde se realizará la actividad.'}
-
-            </Text>
-
-            <MapaLeaflet
-              oportunidades={[
-                oportunidad
-              ]}
-              mostrarBotonDetalle={
-                false
-              }
-              zoom={
-                15
-              }
-              ubicacionUsuario={
-                ubicacionVisual
-              }
-              tipoUbicacionUsuario={
-                tipoUbicacionVisual
-              }
-              rutaCoordenadas={
-                ruta?.coordenadas ||
-                []
-              }
-            />
-
-            {/* ================================================= */}
-            {/* LEYENDA DEL MAPA */}
-            {/* ================================================= */}
-
-            <View style={styles.mapLegend}>
-
-
-              {ubicacionVisual && (
-
-                <View style={styles.legendItem}>
-
-                  <View style={styles.userMarker} />
-
-                  <Text style={styles.legendText}>
-
-                    {tipoUbicacionVisual ===
-                      'MANUAL'
-                      ? 'Ubicación seleccionada'
-                      : 'Tu ubicación actual'}
-
-                  </Text>
-
-                </View>
-
-              )}
-
-
-              <View style={styles.legendItem}>
-
-                <View style={styles.opportunityMarker} />
-
-                <Text style={styles.legendText}>
-                  Oportunidad
-                </Text>
-
-              </View>
-
-
-              {Number(
-                oportunidad.radio_km
-              ) > 0 && (
-
-                <View style={styles.legendItem}>
-
-                  <View style={styles.approximateMarker} />
-
-                  <Text style={styles.legendText}>
-                    Zona aproximada
-                  </Text>
-
-                </View>
-
-              )}
-
-
-              {ruta && (
-
-                <View style={styles.legendItem}>
-
-                  <View style={styles.routeLine} />
-
-                  <Text style={styles.legendText}>
-                    Ruta calculada
-                  </Text>
-
-                </View>
-
-              )}
-
-            </View>
-
-          </View>
-
-        )}
+      
 
       </View>
 
@@ -1388,81 +1140,22 @@ const styles =
 
     container: {
 
-      width: '100%',
-      maxWidth: 500,
+  width: '100%',
 
-    },
+  maxWidth: dimensions.contentMaxWidth,
 
+  alignSelf: 'center',
 
-    backButton: {
-
-      alignSelf: 'flex-start',
-
-      backgroundColor: '#1F6F5C',
-
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-
-      borderRadius: 10,
-
-      marginBottom: 14,
-
-    },
-
-
-    backButtonText: {
-
-      fontSize: 14,
-      fontWeight: '700',
-      color: '#FFFFFF',
-
-    },
+},
 
 
     card: {
 
-      backgroundColor: '#FFFFFF',
+  width: '100%',
 
-      borderRadius: 16,
+  paddingBottom: spacing.lg,
 
-      padding: 20,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-    },
-
-
-    title: {
-
-      fontSize: 23,
-      fontWeight: 'bold',
-      color: '#164C40',
-
-    },
-
-
-    organization: {
-
-      fontSize: 15,
-      fontWeight: '600',
-      color: '#1F6F5C',
-
-      marginTop: 6,
-
-    },
-
-
-    type: {
-
-      fontSize: 13,
-      color: '#5F6B76',
-
-      marginTop: 4,
-      marginBottom: 18,
-
-    },
-
+},
 
     sectionTitle: {
 
@@ -1529,58 +1222,11 @@ const styles =
       lineHeight: 18,
       marginTop: 6,
     },
+    distanceSection: {
 
+  marginTop: spacing.sm,
 
-    // =====================================================
-    // DISTANCIA
-    // =====================================================
-
-    distanceCard: {
-
-      backgroundColor: '#F2F8F6',
-
-      borderRadius: 12,
-
-      padding: 14,
-
-      marginTop: 14,
-
-      borderWidth: 1,
-      borderColor: '#D7E8E3',
-
-    },
-
-
-    distanceLabel: {
-
-      fontSize: 12,
-      color: '#5F6B76',
-
-    },
-
-
-    distanceValue: {
-
-      fontSize: 20,
-      fontWeight: '700',
-      color: '#1F6F5C',
-
-      marginTop: 3,
-
-    },
-
-
-    distanceNote: {
-
-      fontSize: 11,
-      color: '#D97706',
-
-      marginTop: 5,
-
-      lineHeight: 16,
-
-    },
-
+},
 
     // =====================================================
     // RUTA
@@ -1794,129 +1440,11 @@ const styles =
 
     mapSection: {
 
-      backgroundColor: '#FFFFFF',
+  marginTop: spacing.sm,
 
-      borderRadius: 16,
+  marginBottom: spacing.xs,
 
-      padding: 16,
-
-      marginTop: 18,
-      marginBottom: 18,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-    },
-
-
-    mapTitle: {
-
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#164C40',
-
-      marginBottom: 4,
-
-    },
-
-
-    mapSubtitle: {
-
-      fontSize: 12,
-      color: '#5F6B76',
-
-      marginBottom: 12,
-
-      lineHeight: 17,
-
-    },
-
-
-    // =====================================================
-    // LEYENDA
-    // =====================================================
-
-    mapLegend: {
-
-      marginTop: 12,
-
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-
-      gap: 16,
-
-    },
-
-
-    legendItem: {
-
-      flexDirection: 'row',
-
-      alignItems: 'center',
-
-      gap: 6,
-
-    },
-
-
-    userMarker: {
-
-      width: 12,
-      height: 12,
-
-      borderRadius: 6,
-
-      backgroundColor: '#2563EB',
-
-      borderWidth: 2,
-      borderColor: '#FFFFFF',
-
-    },
-
-
-    opportunityMarker: {
-
-      width: 12,
-      height: 12,
-
-      borderRadius: 6,
-
-      backgroundColor: '#1F6F5C',
-
-    },
-
-
-    approximateMarker: {
-
-      width: 12,
-      height: 12,
-
-      borderRadius: 6,
-
-      backgroundColor: '#F59E0B',
-
-    },
-
-
-    routeLine: {
-
-      width: 20,
-      height: 4,
-
-      borderRadius: 2,
-
-      backgroundColor: '#3388FF',
-
-    },
-
-
-    legendText: {
-
-      fontSize: 11,
-      color: '#5F6B76',
-
-    },
-
+},
 
     inscriptionButton: {
       backgroundColor: '#1F6F5C',
@@ -1951,5 +1479,26 @@ const styles =
     fontSize: 14,
     fontWeight: '700',
   },
+  scheduleSection: {
+
+  marginTop: spacing.lg,
+
+  marginBottom: spacing.xs,
+
+},
+descriptionSection: {
+
+  marginTop: spacing.lg,
+
+  marginBottom: spacing.xs,
+
+},
+locationSection: {
+
+  marginTop: spacing.lg,
+
+  marginBottom: spacing.xs,
+
+},
 
   });

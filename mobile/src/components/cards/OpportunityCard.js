@@ -1,0 +1,888 @@
+import React from 'react';
+
+import {
+  View,
+  StyleSheet,
+} from 'react-native';
+
+import {
+  AppText,
+  AppIcon,
+  AppBadge,
+  AppButton,
+} from '../ui';
+
+import {
+  getUrgencyVisual,
+} from '../../theme/urgencyVisuals';
+
+import AnimatedPressable
+  from '../motion/AnimatedPressable';
+
+import AffinityBadge
+  from './AffinityBadge';
+  import EnrollmentStatusBadge
+  from './EnrollmentStatusBadge';
+
+import {
+  formatearFechaCorta,
+} from '../../utils/dateUtils';
+
+import {
+  colors,
+  spacing,
+  radius,
+  shadows,
+  animationScale,
+  getCategoryVisual,
+} from '../../theme';
+
+
+
+
+// ======================================================
+// COMPONENTE PRINCIPAL
+// ======================================================
+
+export default function OpportunityCard({
+
+   oportunidad,
+
+  recomendada = false,
+
+  variante = 'compact',
+
+  inscripcion = null,
+
+  onInscribirse,
+
+  onVerDetalle,
+
+  onVerMotivos,
+
+  style,
+  loadingInscripcion = false,
+
+}) {
+
+  if (!oportunidad) {
+    return null;
+  }
+
+  const esBusqueda = variante === 'search';
+  const categoria =
+    oportunidad.tipo_actividad ||
+    'Voluntariado';
+
+  const visual =
+    getCategoryVisual(categoria);
+
+const urgencia = getUrgencyVisual(
+  oportunidad.urgencia
+);
+
+ const fecha =
+  formatearFechaCorta(
+    oportunidad.fecha_inicio
+  );
+
+  const cupos =
+    oportunidad.cupos_disponibles;
+
+  const tieneCuposInformados =
+
+    cupos != null &&
+
+    cupos !== '' &&
+
+    Number.isFinite(Number(cupos)) &&
+
+    Number(cupos) >= 0;
+
+  // ======================================================
+// DISPONIBILIDAD PARA INSCRIPCIÓN
+// ======================================================
+
+const sinCupos =
+
+  tieneCuposInformados &&
+
+  Number(cupos) === 0;
+
+
+// ======================================================
+// DISTANCIA
+// ======================================================
+
+const distancia = Number(
+  oportunidad.distancia_km
+);
+
+const tieneDistancia =
+
+  oportunidad.distancia_km != null &&
+
+  oportunidad.distancia_km !== '' &&
+
+  Number.isFinite(distancia) &&
+
+  distancia >= 0;
+
+
+const distanciaFormateada = tieneDistancia
+
+  ? distancia.toLocaleString(
+      'es-AR',
+      {
+        maximumFractionDigits: 1,
+      }
+    )
+
+  : null;  
+
+  const tieneMotivos =
+
+  recomendada &&
+
+  Array.isArray(oportunidad.razones) &&
+
+  oportunidad.razones.length > 0 &&
+
+  typeof onVerMotivos === 'function';
+
+
+  return (
+
+    <View
+      style={[
+        styles.card,
+        style,
+      ]}
+    >
+
+      {/* ============================================= */}
+      {/* ACCIÓN PRINCIPAL: CONSULTAR OPORTUNIDAD */}
+      {/* ============================================= */}
+
+      <AnimatedPressable
+
+        style={styles.mainAction}
+
+        scaleTo={animationScale.cardPressed}
+
+        accessibilityRole="button"
+
+        accessibilityLabel={
+          `Ver detalle de ${oportunidad.titulo}`
+        }
+
+        disabled={
+          typeof onVerDetalle !== 'function'
+        }
+
+        onPress={() =>
+          onVerDetalle?.(
+            oportunidad.id_oportunidad
+          )
+        }
+
+      >
+
+        {/* =========================================== */}
+        {/* CABECERA VISUAL */}
+        {/* =========================================== */}
+
+        <View
+
+          style={[
+            styles.visualHeader,
+            {
+              backgroundColor:
+                visual.backgroundColor,
+            },
+          ]}
+
+        >
+
+          <View style={styles.visualTopRow}>
+
+            <View style={styles.categoryIcon}>
+
+              <AppIcon
+
+                name={visual.icon}
+
+                size={28}
+
+                color={visual.iconColor}
+
+              />
+
+            </View>
+
+            {recomendada && (
+
+              <AffinityBadge
+
+                puntaje={
+                  oportunidad.puntaje
+                }
+
+              />
+
+            )}
+
+          </View>
+
+          <AppText
+
+            variant="label"
+
+            color={visual.iconColor}
+
+            numberOfLines={2}
+
+            style={styles.categoryLabel}
+
+          >
+
+            {categoria}
+
+          </AppText>
+
+        </View>
+
+
+        {/* =========================================== */}
+        {/* INFORMACIÓN PRINCIPAL */}
+        {/* =========================================== */}
+
+        <View style={styles.body}>
+
+          <View style={styles.urgencyContainer}>
+
+            {urgencia && (
+
+              <AppBadge
+
+                label={urgencia.label}
+
+                variant={urgencia.variant}
+
+                style={styles.urgencyBadge}
+
+                textStyle={
+                  styles.urgencyText
+                }
+
+              />
+
+            )}
+
+          </View>
+
+          <AppText
+
+            variant="cardTitle"
+
+            color={colors.textStrong}
+
+            numberOfLines={2}
+
+            style={styles.title}
+
+          >
+
+            {oportunidad.titulo ||
+              'Oportunidad de voluntariado'}
+
+          </AppText>
+
+          {!!oportunidad.organizacion && (
+
+            <AppText
+
+              variant="caption"
+
+              color={colors.textSecondary}
+
+              numberOfLines={2}
+
+              style={styles.organization}
+
+            >
+
+              {oportunidad.organizacion}
+
+            </AppText>
+
+          )}
+
+
+          {/* ========================================= */}
+          {/* FECHA Y DISPONIBILIDAD */}
+          {/* ========================================= */}
+
+          <View style={styles.metadata}>
+
+            {!!fecha && (
+
+              <View style={styles.infoRow}>
+
+                <AppIcon
+
+                  name="calendar-outline"
+
+                  size={16}
+
+                  color={colors.textSecondary}
+
+                />
+
+                <AppText
+
+                  variant="caption"
+
+                  color={colors.textSecondary}
+
+                  style={styles.infoText}
+
+                >
+
+                  {fecha}
+
+                </AppText>
+
+              </View>
+
+            )}
+
+            {tieneCuposInformados && (
+
+              <View style={styles.infoRow}>
+
+                <AppIcon
+
+                  name="people-outline"
+
+                  size={16}
+
+                  color={
+                    Number(cupos) > 0
+                      ? colors.primary
+                      : colors.textSecondary
+                  }
+
+                />
+
+                <AppText
+
+                  variant="caption"
+
+                  color={
+                    Number(cupos) > 0
+                      ? colors.primary
+                      : colors.textSecondary
+                  }
+
+                  style={styles.infoText}
+
+                >
+
+                  {Number(cupos) === 0
+
+                    ? 'Sin cupos'
+
+                    : Number(cupos) === 1
+
+                      ? '1 cupo libre'
+
+                      : `${cupos} cupos libres`}
+
+                </AppText>
+
+              </View>
+
+            )}
+
+            {!!oportunidad.localidad && (
+
+              <View style={styles.infoRow}>
+
+                <AppIcon
+
+                  name="location-outline"
+
+                  size={16}
+
+                  color={colors.textSecondary}
+
+                />
+
+                <AppText
+
+                  variant="caption"
+
+                  color={colors.textSecondary}
+
+                  numberOfLines={1}
+
+                  style={styles.infoText}
+
+                >
+
+                  {oportunidad.localidad}
+
+                </AppText>
+
+              </View>
+
+            )}
+
+            {esBusqueda && tieneDistancia && (
+
+  <View style={styles.infoRow}>
+
+    <AppIcon
+
+      name="navigate-outline"
+
+      size={16}
+
+      color={colors.primary}
+
+    />
+
+    <AppText
+
+      variant="bodyMedium"
+
+      color={colors.primary}
+
+      style={styles.infoText}
+
+    >
+
+      A {distanciaFormateada} km
+
+    </AppText>
+
+  </View>
+
+)}
+
+          </View>
+
+
+          {/* ========================================= */}
+          {/* INDICADOR DE NAVEGACIÓN */}
+          {/* ========================================= */}
+
+          <View style={styles.detailAction}>
+
+            <AppText
+
+              variant="buttonSmall"
+
+              color={colors.primary}
+
+            >
+
+              Ver detalle
+
+            </AppText>
+
+            <AppIcon
+
+              name="arrow-forward-outline"
+
+              size={17}
+
+              color={colors.primary}
+
+            />
+
+          </View>
+
+        </View>
+
+      </AnimatedPressable>
+
+      {/* ================================================= */}
+{/* ACCIONES DE INSCRIPCIÓN - VARIANTE BÚSQUEDA */}
+{/* ================================================= */}
+
+{esBusqueda && (
+
+  <View style={styles.enrollmentSection}>
+
+    {inscripcion ? (
+
+      <EnrollmentStatusBadge
+
+        estado={inscripcion.estado}
+
+      />
+
+    ) : sinCupos ? (
+
+      <View style={styles.noCapacity}>
+
+        <AppIcon
+
+          name="people-outline"
+
+          size={17}
+
+          color={colors.textSecondary}
+
+        />
+
+        <AppText
+
+          variant="label"
+
+          color={colors.textSecondary}
+
+          align="center"
+
+          style={styles.enrollmentText}
+
+        >
+
+          Sin cupos
+
+        </AppText>
+
+      </View>
+
+    ) : (
+
+      <AppButton
+
+        title="Inscribirme"
+
+        size="small"
+
+        fullWidth
+
+         disabled={
+
+    loadingInscripcion ||
+
+    typeof onInscribirse !== 'function'
+
+  }
+
+       onPress={() => {
+
+    if (!loadingInscripcion) {
+
+      onInscribirse?.(
+        oportunidad.id_oportunidad
+      );
+
+    }
+
+  }}
+
+      />
+
+    )}
+
+  </View>
+
+)}
+
+
+      {/* ============================================= */}
+      {/* ACCIÓN SECUNDARIA: EXPLICAR RECOMENDACIÓN */}
+      {/* ============================================= */}
+
+      {tieneMotivos && (
+
+        <AnimatedPressable
+
+          accessibilityRole="button"
+
+          accessibilityLabel={
+            `Por qué se recomienda ${oportunidad.titulo}`
+          }
+
+          onPress={() =>
+            onVerMotivos(oportunidad)
+          }
+
+          style={styles.reasonAction}
+
+        >
+
+          <AppIcon
+
+            name="information-circle-outline"
+
+            size={16}
+
+            color={colors.primary}
+
+          />
+
+          <AppText
+
+            variant="caption"
+
+            color={colors.primary}
+
+            style={styles.reasonText}
+
+          >
+
+            ¿Por qué para mí?
+
+          </AppText>
+
+        </AnimatedPressable>
+
+      )}
+
+    </View>
+
+  );
+
+}
+
+
+const styles = StyleSheet.create({
+
+  card: {
+
+    flex: 1,
+
+    minWidth: 0,
+
+    backgroundColor: colors.surface,
+
+    borderRadius: radius.lg,
+
+    borderWidth: 1,
+
+    borderColor: colors.border,
+
+    ...shadows.card,
+
+  },
+
+  mainAction: {
+
+    flex: 1,
+
+  },
+
+  visualHeader: {
+
+    minHeight: 88,
+
+    padding: spacing.sm,
+
+    borderTopLeftRadius: radius.lg - 1,
+
+    borderTopRightRadius: radius.lg - 1,
+
+    justifyContent: 'space-between',
+
+  },
+
+  visualTopRow: {
+
+    flexDirection: 'row',
+
+    justifyContent: 'space-between',
+
+    alignItems: 'flex-start',
+
+    flexWrap: 'wrap',
+
+    gap: spacing.xxs,
+
+  },
+
+  categoryIcon: {
+
+    width: 36,
+
+    height: 36,
+
+    backgroundColor:
+      'rgba(255,255,255,0.65)',
+
+    borderRadius: radius.md,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+  },
+
+  categoryLabel: {
+
+    marginTop: spacing.xs,
+
+    minHeight: 34,
+
+    fontSize: 12,
+
+  },
+
+  body: {
+  flex: 1,
+  paddingHorizontal: spacing.sm,
+  paddingTop: spacing.sm,
+  paddingBottom: spacing.xxs,
+  },
+
+  urgencyContainer: {
+
+    minHeight: 24,
+
+    justifyContent: 'center',
+
+  },
+
+  urgencyBadge: {
+
+    paddingHorizontal: 7,
+
+  },
+
+  urgencyText: {
+
+    fontSize: 10,
+
+  },
+
+  title: {
+
+    marginTop: spacing.xs,
+
+  },
+
+  organization: {
+
+    marginTop: spacing.xxs,
+
+  },
+
+  metadata: {
+
+    gap: spacing.xxs,
+
+    marginTop: spacing.sm,
+
+    marginBottom: spacing.sm,
+
+  },
+
+  infoRow: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    gap: spacing.xxs,
+
+  },
+
+  infoText: {
+
+    flex: 1,
+
+  },
+
+  detailAction: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'space-between',
+
+    minHeight: 48,
+
+    gap: spacing.xxs,
+
+    borderTopWidth: 1,
+
+    borderTopColor: colors.divider,
+
+    marginTop: 'auto',
+
+  },
+
+  reasonAction: {
+
+    minHeight: 48,
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    gap: spacing.xxs,
+
+    paddingHorizontal: spacing.xs,
+
+    borderTopWidth: 1,
+
+    borderTopColor: colors.divider,
+
+    backgroundColor: colors.primarySoft,
+
+    borderBottomLeftRadius: radius.lg - 1,
+
+    borderBottomRightRadius: radius.lg - 1,
+
+  },
+
+  reasonText: {
+
+    flexShrink: 1,
+
+  },
+  enrollmentSection: {
+
+  borderTopWidth: 1,
+
+  borderTopColor: colors.divider,
+
+  padding: spacing.xs,
+
+},
+
+noCapacity: {
+
+  minHeight: 48,
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+  gap: spacing.xxs,
+
+  padding: spacing.xs,
+
+  backgroundColor: colors.surfaceSecondary,
+
+  borderRadius: radius.sm,
+
+},
+
+enrollmentText: {
+
+  flexShrink: 1,
+
+},
+
+});

@@ -1,0 +1,347 @@
+import React, {
+  useState,
+} from 'react';
+
+import {
+  View,
+  StyleSheet,
+  useWindowDimensions,
+} from 'react-native';
+
+import OpportunityCard
+  from './OpportunityCard';
+
+import {
+  spacing,
+  dimensions,
+} from '../../theme';
+
+
+// ======================================================
+// CONFIGURACIÓN DE LA GRILLA
+// ======================================================
+
+const MIN_CARD_WIDTH = 150;
+
+const MAX_FONT_SCALE = 1.2;
+
+
+// ======================================================
+// COMPONENTE PRINCIPAL
+// ======================================================
+
+export default function OpportunityGrid({
+
+  oportunidades = [],
+
+  recomendadas = false,
+
+  variante = 'compact',
+
+  inscripciones = [],
+
+  onInscribirse,
+
+  onVerDetalle,
+
+  onVerMotivos,
+
+  maxColumnas = 2,
+
+  style,
+  loadingInscripcion = false,
+}) {
+
+  const {
+    width,
+    fontScale,
+  } = useWindowDimensions();
+
+
+  const [
+    anchoContenedor,
+    setAnchoContenedor,
+  ] = useState(null);
+
+
+  // ====================================================
+  // ESPACIO DISPONIBLE
+  // ====================================================
+
+  const anchoDisponible =
+
+    anchoContenedor ??
+
+    Math.max(
+      0,
+      Math.min(
+        width - dimensions.screenPadding * 2,
+        dimensions.contentMaxWidth
+      )
+    );
+
+
+  const anchoMinimoDosColumnas =
+
+    MIN_CARD_WIDTH * 2 +
+    spacing.sm;
+
+
+  // ====================================================
+  // CANTIDAD DE COLUMNAS
+  // ====================================================
+
+  const cantidadColumnas =
+
+    maxColumnas >= 2 &&
+
+    anchoDisponible >= anchoMinimoDosColumnas &&
+
+    fontScale <= MAX_FONT_SCALE
+
+      ? 2
+
+      : 1;
+
+
+  // ====================================================
+  // VALIDACIÓN DE OPORTUNIDADES
+  // ====================================================
+
+  const oportunidadesValidas =
+
+    Array.isArray(oportunidades)
+
+      ? oportunidades.filter(
+
+          oportunidad =>
+            oportunidad?.id_oportunidad != null
+
+        )
+
+      : [];
+
+// ======================================================
+// ÍNDICE DE INSCRIPCIONES POR OPORTUNIDAD
+// ======================================================
+
+const inscripcionesPorOportunidad = new Map();
+
+if (Array.isArray(inscripciones)) {
+
+  inscripciones.forEach(inscripcion => {
+
+    if (inscripcion?.id_oportunidad != null) {
+
+      const clave = String(
+        inscripcion.id_oportunidad
+      );
+
+      if (!inscripcionesPorOportunidad.has(clave)) {
+
+        inscripcionesPorOportunidad.set(
+
+          clave,
+
+          inscripcion
+
+        );
+
+      }
+
+    }
+
+  });
+
+}
+
+
+  // ====================================================
+  // CONSTRUIR FILAS
+  // ====================================================
+
+  const filas = [];
+
+  for (
+
+    let i = 0;
+
+    i < oportunidadesValidas.length;
+
+    i += cantidadColumnas
+
+  ) {
+
+    filas.push(
+
+      oportunidadesValidas.slice(
+
+        i,
+
+        i + cantidadColumnas
+
+      )
+
+    );
+
+  }
+
+
+  // ====================================================
+  // MEDIR CONTENEDOR
+  // ====================================================
+
+  const manejarLayout = (event) => {
+
+    const nuevoAncho =
+
+      Math.floor(
+        event.nativeEvent.layout.width
+      );
+
+    if (nuevoAncho > 0) {
+
+      setAnchoContenedor(actual =>
+
+        actual === nuevoAncho
+
+          ? actual
+
+          : nuevoAncho
+
+      );
+
+    }
+
+  };
+
+
+  // ====================================================
+  // RENDER
+  // ====================================================
+
+  return (
+
+    <View
+
+      onLayout={manejarLayout}
+
+      style={[
+
+        styles.container,
+
+        style,
+
+      ]}
+
+    >
+
+      {filas.map((fila) => (
+
+        <View
+
+          key={String(
+            fila[0].id_oportunidad
+          )}
+
+          style={styles.row}
+
+        >
+
+          {fila.map((oportunidad) => (
+
+            <View
+
+              key={String(
+                oportunidad.id_oportunidad
+              )}
+
+              style={styles.cell}
+
+            >
+
+  <OpportunityCard
+
+  oportunidad={oportunidad}
+
+  recomendada={recomendadas}
+
+  variante={variante}
+
+  inscripcion={
+
+    inscripcionesPorOportunidad.get(
+
+      String(oportunidad.id_oportunidad)
+
+    ) || null
+
+  }
+
+  onInscribirse={onInscribirse}
+
+  onVerDetalle={onVerDetalle}
+
+  onVerMotivos={onVerMotivos}
+  loadingInscripcion={loadingInscripcion}
+
+/>
+
+            </View>
+
+          ))}
+
+
+          {cantidadColumnas === 2 &&
+            fila.length === 1 && (
+
+              <View
+
+                style={styles.cell}
+
+                accessible={false}
+
+              />
+
+            )}
+
+        </View>
+
+      ))}
+
+    </View>
+
+  );
+
+}
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    width: '100%',
+
+    gap: spacing.sm,
+
+  },
+
+  row: {
+
+    flexDirection: 'row',
+
+    alignItems: 'stretch',
+
+    gap: spacing.sm,
+
+  },
+
+  cell: {
+
+    flex: 1,
+
+    minWidth: 0,
+
+  },
+
+});

@@ -1,0 +1,85 @@
+# ======================================================
+# DEPENDENCIAS
+# ======================================================
+
+node_modules/
+
+# ======================================================
+# VARIABLES DE ENTORNO
+# ======================================================
+
+.env
+.env.*
+!.env.example
+
+# ======================================================
+# EXPO
+# ======================================================
+
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# ======================================================
+# ARCHIVOS NATIVOS Y CREDENCIALES
+# ======================================================
+
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+*firebase-adminsdk*.json
+
+# ======================================================
+# FIREBASE ANDROID
+# ======================================================
+
+!mobile/google-services.json
+
+# ======================================================
+# DIRECTORIOS NATIVOS GENERADOS
+# ======================================================
+
+/mobile/android/
+/mobile/ios/
+
+# ======================================================
+# MODULOS AJENOS A LA COMPILACION MOVIL
+# ======================================================
+
+/backend/
+/web/
+/Backups/
+/postman/
+/.postman/
+
+# ======================================================
+# ARCHIVOS LOCALES DEL PROYECTO
+# ======================================================
+
+/Usuarios.txt
+/Pendientes.txt
+/git
+
+trabajo a futuro y cosas a tener en cuenta.txt
+
+.claude/
+CLAUDE.md
+AGENTS.md
+
+# ======================================================
+# ARCHIVOS TEMPORALES Y LOGS
+# ======================================================
+
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.metro-health-check*
+*.tsbuildinfo
+.DS_Store

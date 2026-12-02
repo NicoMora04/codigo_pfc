@@ -3,14 +3,34 @@ import React, {
   useEffect
 } from 'react';
 
+// ======================================================
+// SISTEMA DE DISEÑO - TIPOGRAFÍA
+// ======================================================
+
+import {
+  useFonts,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+} from '@expo-google-fonts/inter';
+
+import Ionicons from '@expo/vector-icons/Ionicons';
+import SuccessAnimation
+  from './src/components/feedback/SuccessAnimation';
+
 import * as Notifications from 'expo-notifications';
 
+import ScreenTransition
+  from './src/components/motion/ScreenTransition';
+  
 import {
   registrarDispositivoPush,
   desactivarDispositivoPush
 } from './src/services/notificacionesPush';
 
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider,SafeAreaView, } from 'react-native-safe-area-context';
+import { StatusBar } from 'expo-status-bar';
 
 import {
   StyleSheet,
@@ -20,8 +40,10 @@ import {
   Modal,
   Text,
   TouchableOpacity,
+  ActivityIndicator
 } from 'react-native';
 
+import { colors } from './src/theme/colors';
 
 import LoginScreen
   from './src/screens/LoginScreen';
@@ -290,6 +312,24 @@ const intentarRegistrarPush = async (jwt) => {
 
 export default function App() {
 
+    // ======================================================
+  // CARGA DE FUENTES DEL SISTEMA DE DISEÑO
+  // ======================================================
+
+  const [fontsLoaded, fontError] = useFonts({
+
+    Inter_400Regular,
+
+    Inter_500Medium,
+
+    Inter_600SemiBold,
+
+    Inter_700Bold,
+
+    ...Ionicons.font,
+
+  });
+
   const [
     currentScreen,
     setCurrentScreen
@@ -313,6 +353,24 @@ export default function App() {
     setOportunidadesVoluntario
   ] = useState([]);
 
+  // ======================================================
+// ESTADOS DE BÚSQUEDA DE OPORTUNIDADES
+// MEJORAS UI/UX - ACTIVIDAD 1.6
+// ======================================================
+
+const [
+  loadingBusquedaVoluntario,
+  setLoadingBusquedaVoluntario
+] = useState(true);
+
+const [
+  errorBusquedaVoluntario,
+  setErrorBusquedaVoluntario
+] = useState(null);
+
+const solicitudBusquedaVoluntario =
+  React.useRef(0);
+
   const [
   oportunidadesInicioVoluntario,
   setOportunidadesInicioVoluntario
@@ -321,7 +379,12 @@ export default function App() {
   const [
   loadingInicioVoluntario,
   setLoadingInicioVoluntario
-  ] = useState(false);
+] = useState(true);
+
+const [
+  errorInicioVoluntario,
+  setErrorInicioVoluntario
+] = useState(null);
 
   // ======================================================
   // BÚSQUEDA PÚBLICA DE ORGANIZACIONES
@@ -334,6 +397,32 @@ export default function App() {
     'OPORTUNIDADES'
   );
 
+  // ======================================================
+// CONTEXTO DE VISUALIZACIÓN DE OPORTUNIDADES
+// MEJORAS UI/UX - ACTIVIDAD 1.8
+// ======================================================
+
+const [
+  modoVisualizacionVoluntario,
+  setModoVisualizacionVoluntario,
+] = useState('MAPA');
+
+
+const [
+  versionVistaMapaVoluntario,
+  setVersionVistaMapaVoluntario,
+] = useState(0);
+
+
+const memoriaVistaMapaVoluntario = React.useMemo(
+
+  () => ({
+    current: null,
+  }),
+
+  [versionVistaMapaVoluntario]
+
+);
 
   const [
     organizacionesPublicas,
@@ -383,6 +472,19 @@ export default function App() {
     recomendacionesCargadas,
     setRecomendacionesCargadas
   ] = useState(false);
+
+  const [
+  errorRecomendaciones,
+  setErrorRecomendaciones
+] = useState(null);
+
+const [
+  obteniendoUbicacionRecomendaciones,
+  setObteniendoUbicacionRecomendaciones
+] = useState(false);
+
+const solicitudUbicacionEnCurso =
+  React.useRef(false);
 
   const [
     ubicacionRecomendaciones,
@@ -933,6 +1035,7 @@ const [
             await cargarTiposActividad();
             
             await cargarInteresesVoluntario();
+            await cargarDatosVoluntario();
 
             await cargarOportunidadesInicioVoluntario();
 
@@ -1150,6 +1253,7 @@ const [
           await cargarTiposActividad();
 
           await cargarInteresesVoluntario();
+          await cargarDatosVoluntario();
 
           await cargarOportunidadesInicioVoluntario();
 
@@ -4229,6 +4333,13 @@ const handleRechazarOrganizacion =
       setOportunidadesVoluntario(
         []
       );
+      // Invalidar las búsquedas pendientes.
+
+    solicitudBusquedaVoluntario.current += 1;
+
+    setLoadingBusquedaVoluntario(true);
+
+    setErrorBusquedaVoluntario(null);
 
       setOportunidadesInicioVoluntario(
         []
@@ -4625,289 +4736,201 @@ setFiltroEstadoOrganizacion('TODAS');
   // OPORTUNIDADES INICIO VOLUNTARIO
   // ======================================================
 
-  const cargarOportunidadesInicioVoluntario =
-    async () => {
+const cargarOportunidadesInicioVoluntario =
+  async () => {
 
-      setLoadingInicioVoluntario(
-        true
-      );
+    setLoadingInicioVoluntario(true);
 
+    setErrorInicioVoluntario(null);
 
-      try {
+    try {
 
-        const token =
-          await obtenerToken();
+      const token = await obtenerToken();
 
+      if (!token) {
 
-        if (!token) {
+        await eliminarToken();
 
-          await eliminarToken();
+        setOportunidadesInicioVoluntario([]);
 
-
-          setOportunidadesInicioVoluntario(
-            []
-          );
-
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return false;
-
-        }
-
-
-        /*
-          Inicio siempre consulta sin filtros.
-
-          De esta manera el mapa principal muestra
-          todas las oportunidades disponibles,
-          independientemente de los filtros que el
-          voluntario haya utilizado en Buscar.
-        */
-
-        const data =
-          await obtenerOportunidadesVoluntario(
-            token,
-            {}
-          );
-
-
-        setOportunidadesInicioVoluntario(
-
-          Array.isArray(
-            data?.oportunidades
-          )
-
-            ? data.oportunidades
-
-            : []
-
-        );
-
-
-        return true;
-
-      }
-      catch (error) {
-
-        if (
-          error.response
-            ?.status === 401
-        ) {
-
-          await eliminarToken();
-
-
-          setOportunidadesInicioVoluntario(
-            []
-          );
-
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión venció. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return false;
-
-        }
-
+        setCurrentScreen('A01');
 
         showAlert(
-
           'error',
-
-          'Error',
-
-          error.response
-            ?.data
-            ?.error ||
-
-          'No se pudieron cargar las oportunidades del inicio.'
-
+          'Sesión finalizada',
+          'Tu sesión no es válida. Iniciá sesión nuevamente.'
         );
-
 
         return false;
 
       }
-      finally {
 
-        setLoadingInicioVoluntario(
-          false
+      // El inicio siempre consulta sin filtros.
+
+      const data =
+        await obtenerOportunidadesVoluntario(
+          token,
+          {}
+        );
+
+      // Una respuesta inválida no equivale
+      // a una lista vacía.
+
+      if (!Array.isArray(data?.oportunidades)) {
+
+        throw new Error(
+          'La respuesta de oportunidades no es válida.'
         );
 
       }
 
-    };
+      setOportunidadesInicioVoluntario(
+        data.oportunidades
+      );
+
+      return true;
+
+    }
+
+    catch (error) {
+
+      if (error.response?.status === 401) {
+
+        await eliminarToken();
+
+        setOportunidadesInicioVoluntario([]);
+
+        setCurrentScreen('A01');
+
+        showAlert(
+          'error',
+          'Sesión finalizada',
+          'Tu sesión venció. Iniciá sesión nuevamente.'
+        );
+
+        return false;
+
+      }
+
+      console.warn(
+        'ERROR AL CARGAR OPORTUNIDADES DEL INICIO:',
+        error.response?.status || error.message
+      );
+
+      setErrorInicioVoluntario(
+        'No pudimos cargar las oportunidades. Verificá tu conexión e intentá nuevamente.'
+      );
+
+      return false;
+
+    }
+
+    finally {
+
+      setLoadingInicioVoluntario(false);
+
+    }
+
+  };
 
   // ======================================================
   // CARGAR RECOMENDACIONES DEL VOLUNTARIO
   // ACTIVIDAD 3.1.2
   // ======================================================
 
-  const cargarRecomendacionesVoluntario =
-    async (
-      ubicacion = null
-    ) => {
+ const cargarRecomendacionesVoluntario =
+  async (ubicacion = null) => {
 
-      setLoadingRecomendaciones(
-        true
-      );
+    setLoadingRecomendaciones(true);
 
+    setErrorRecomendaciones(null);
 
-      try {
+    try {
 
-        const token =
-          await obtenerToken();
+      const token = await obtenerToken();
 
+      if (!token) {
 
-        if (!token) {
+        await eliminarToken();
 
-          await eliminarToken();
+        setRecomendacionesVoluntario([]);
 
-
-          setRecomendacionesVoluntario(
-            []
-          );
-
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-            'error',
-            'Sesión finalizada',
-            'Tu sesión no es válida. Iniciá sesión nuevamente.'
-          );
-
-
-          return false;
-
-        }
-
-
-        const data =
-          await obtenerRecomendacionesVoluntario(
-            token,
-            ubicacion
-          );
-
-
-        setRecomendacionesVoluntario(
-
-          Array.isArray(
-            data?.recomendaciones
-          )
-
-            ? data.recomendaciones
-
-            : []
-
-        );
-
-        setRecomendacionesCargadas(
-          true
-        );
-
-        return true;
-
-      }
-      catch (error) {
-
-        console.error(
-          'ERROR AL CARGAR RECOMENDACIONES:',
-          error
-        );
-
-
-        if (
-          error.response?.status === 401
-        ) {
-
-          await eliminarToken();
-
-
-          setRecomendacionesVoluntario(
-            []
-          );
-          
-          setRecomendacionesCargadas(
-            true
-          );
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-            'error',
-            'Sesión finalizada',
-            'Tu sesión venció. Iniciá sesión nuevamente.'
-          );
-
-
-          return false;
-
-        }
-
-
-        setRecomendacionesVoluntario(
-          []
-        );
-
+        setCurrentScreen('A01');
 
         showAlert(
           'error',
-          'Recomendaciones no disponibles',
-          error.response
-            ?.data
-            ?.error ||
-          'No se pudieron obtener las recomendaciones.'
+          'Sesión finalizada',
+          'Tu sesión no es válida. Iniciá sesión nuevamente.'
         );
-
 
         return false;
 
       }
-      finally {
 
-        setLoadingRecomendaciones(
-          false
+      const data =
+        await obtenerRecomendacionesVoluntario(
+          token,
+          ubicacion
+        );
+
+      if (!Array.isArray(data?.recomendaciones)) {
+
+        throw new Error(
+          'La respuesta de recomendaciones no es válida.'
         );
 
       }
 
-    };
+      setRecomendacionesVoluntario(
+        data.recomendaciones
+      );
 
+      return true;
+
+    }
+
+    catch (error) {
+
+      if (error.response?.status === 401) {
+
+        await eliminarToken();
+
+        setRecomendacionesVoluntario([]);
+
+        setCurrentScreen('A01');
+
+        showAlert(
+          'error',
+          'Sesión finalizada',
+          'Tu sesión venció. Iniciá sesión nuevamente.'
+        );
+
+        return false;
+
+      }
+
+      console.warn(
+        'ERROR AL CARGAR RECOMENDACIONES:',
+        error.response?.status || error.message
+      );
+
+      setErrorRecomendaciones(
+        'No pudimos obtener tus recomendaciones. Intentá nuevamente.'
+      );
+
+      return false;
+
+    }
+
+    finally {
+
+      setRecomendacionesCargadas(true);
+
+      setLoadingRecomendaciones(false);
+
+    }
+
+  };
     // ======================================================
     // CARGAR INTERESES DEL VOLUNTARIO
     // ACTIVIDAD 3.1.2
@@ -5090,71 +5113,63 @@ setFiltroEstadoOrganizacion('TODAS');
   // ======================================================
 
   const usarUbicacionRecomendaciones =
-    async () => {
+  async () => {
 
-      try {
+    if (solicitudUbicacionEnCurso.current) {
+      return;
+    }
 
-        const permiso =
-          await Location
-            .requestForegroundPermissionsAsync();
+    solicitudUbicacionEnCurso.current = true;
 
+    setObteniendoUbicacionRecomendaciones(true);
 
-        if (
-          permiso.status !==
-          'granted'
-        ) {
+    try {
 
-          showAlert(
-          'error',
-          'Permiso de ubicación',
-          'No fue posible acceder a tu ubicación actual. Verificá el permiso de ubicación de la aplicación en la configuración del dispositivo. Podés seguir recibiendo recomendaciones según tus intereses e historial.'
-        );
+      // 1. SOLICITAR PERMISO
 
-
-
-          return;
-
-        }
-
-
-        // ==================================================
-      // 2. VERIFICAR QUE EL GPS ESTÉ ACTIVADO
-      // ==================================================
-
-      const serviciosActivos =
+      const permiso =
         await Location
-          .hasServicesEnabledAsync();
+          .requestForegroundPermissionsAsync();
 
-
-      if (!serviciosActivos) {
+      if (permiso.status !== 'granted') {
 
         showAlert(
           'error',
-          'Ubicación desactivada',
-          'La ubicación de tu dispositivo está desactivada. Activala desde la configuración del celular e intentá nuevamente.'
+          'Permiso de ubicación',
+          'No fue posible acceder a tu ubicación actual. Verificá los permisos de la aplicación. Podés seguir recibiendo recomendaciones según tus intereses e historial.'
         );
 
         return;
 
       }
 
+      // 2. VERIFICAR SERVICIOS DE UBICACIÓN
 
-      // ==================================================
-      // 3. OBTENER UBICACIÓN ACTUAL
-      // ==================================================
+      const serviciosActivos =
+        await Location
+          .hasServicesEnabledAsync();
 
-      setLoadingRecomendaciones(
-        true
-      );
+      if (!serviciosActivos) {
 
+        showAlert(
+          'error',
+          'Ubicación desactivada',
+          'Activá la ubicación desde la configuración del celular e intentá nuevamente.'
+        );
+
+        return;
+
+      }
+
+      // 3. OBTENER COORDENADAS
 
       const posicion =
-        await Location
-          .getCurrentPositionAsync({
-            accuracy:
-              Location.Accuracy.Balanced
-          });
+        await Location.getCurrentPositionAsync({
 
+          accuracy:
+            Location.Accuracy.Balanced
+
+        });
 
       const ubicacion = {
 
@@ -5164,172 +5179,325 @@ setFiltroEstadoOrganizacion('TODAS');
         longitud:
           posicion.coords.longitude,
 
-        radioKm: 25
+        radioKm: 25,
 
       };
 
-
-      // ==================================================
-      // 4. ACTUALIZAR RECOMENDACIONES
-      // ==================================================
+      // 4. ACTUALIZAR UBICACIÓN
 
       setUbicacionRecomendaciones(
         ubicacion
       );
 
+      // 5. CONSULTAR NUEVAS RECOMENDACIONES
 
       await cargarRecomendacionesVoluntario(
         ubicacion
       );
 
     }
+
     catch (error) {
 
-      console.error(
+      console.warn(
         'ERROR AL OBTENER UBICACIÓN:',
-        error
+        error.message
       );
-
 
       showAlert(
         'error',
         'Ubicación no disponible',
-        'No se pudo obtener tu ubicación actual. Verificá que la ubicación esté activada en tu celular e intentá nuevamente.'
+        'No se pudo obtener tu ubicación actual. Verificá que esté activada en tu celular e intentá nuevamente.'
       );
 
     }
+
     finally {
 
-      setLoadingRecomendaciones(
-        false
-      );
+      solicitudUbicacionEnCurso.current = false;
+
+      setObteniendoUbicacionRecomendaciones(false);
 
     }
 
   };
   // ======================================================
-  // OPORTUNIDADES VOLUNTARIO
-  // ======================================================
+// OPORTUNIDADES VOLUNTARIO
+// ======================================================
 
-  const cargarOportunidadesVoluntario =
-    async (
-      filtros = {}
-    ) => {
+const cargarOportunidadesVoluntario =
+  async (filtros = {}) => {
 
-      setLoading(
-        true
-      );
+    const idSolicitud =
+      ++solicitudBusquedaVoluntario.current;
 
+    setLoadingBusquedaVoluntario(true);
 
-      try {
+    setErrorBusquedaVoluntario(null);
 
-        const token =
-          await obtenerToken();
+    try {
 
+      const token = await obtenerToken();
 
-        if (!token) {
-
-          await eliminarToken();
-
-
-          setOportunidadesVoluntario(
-            []
-          );
-
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return;
-
-        }
-
-
-        const data =
-          await obtenerOportunidadesVoluntario(
-            token,
-            filtros
-          );
-
-
-        setOportunidadesVoluntario(
-          data.oportunidades
-        );
-
+      if (
+        idSolicitud !==
+        solicitudBusquedaVoluntario.current
+      ) {
+        return false;
       }
-      catch (error) {
 
-        if (
-          error.response
-            ?.status === 401
-        ) {
+      // ==================================================
+      // VALIDAR SESIÓN
+      // ==================================================
 
-          await eliminarToken();
+      if (!token) {
 
+        await eliminarToken();
 
-          setOportunidadesVoluntario(
-            []
-          );
+        setOportunidadesVoluntario([]);
 
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión venció. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return;
-
-        }
-
+        setCurrentScreen('A01');
 
         showAlert(
-
           'error',
-
-          'Error',
-
-          error.response
-            ?.data
-            ?.error ||
-
-          'No se pudieron cargar las oportunidades.'
-
+          'Sesión finalizada',
+          'Tu sesión no es válida. Iniciá sesión nuevamente.'
         );
 
-      }
-      finally {
-
-        setLoading(
-          false
-        );
+        return false;
 
       }
 
-    };
+      // ==================================================
+      // CONSULTAR OPORTUNIDADES
+      // ==================================================
+
+      const data =
+        await obtenerOportunidadesVoluntario(
+          token,
+          filtros
+        );
+
+      // Ignorar respuestas de consultas anteriores.
+
+      if (
+        idSolicitud !==
+        solicitudBusquedaVoluntario.current
+      ) {
+        return false;
+      }
+
+      // ==================================================
+      // VALIDAR RESPUESTA
+      // ==================================================
+
+      if (!Array.isArray(data?.oportunidades)) {
+
+        throw new Error(
+          'La respuesta de oportunidades no es válida.'
+        );
+
+      }
+
+      // ==================================================
+      // GUARDAR RESULTADOS
+      // ==================================================
+
+      setOportunidadesVoluntario(
+        data.oportunidades
+      );
+
+      return true;
+
+    }
+
+    catch (error) {
+
+      if (
+        idSolicitud !==
+        solicitudBusquedaVoluntario.current
+      ) {
+        return false;
+      }
+
+      // ==================================================
+      // SESIÓN VENCIDA
+      // ==================================================
+
+      if (error.response?.status === 401) {
+
+        await eliminarToken();
+
+        setOportunidadesVoluntario([]);
+
+        setCurrentScreen('A01');
+
+        showAlert(
+          'error',
+          'Sesión finalizada',
+          'Tu sesión venció. Iniciá sesión nuevamente.'
+        );
+
+        return false;
+
+      }
+
+      // ==================================================
+      // ERROR DE BÚSQUEDA
+      // ==================================================
+
+      console.warn(
+        'ERROR AL BUSCAR OPORTUNIDADES:',
+        error.response?.status || error.message
+      );
+
+      setErrorBusquedaVoluntario(
+        'No pudimos cargar las oportunidades. Verificá tu conexión e intentá nuevamente.'
+      );
+
+      return false;
+
+    }
+
+    finally {
+
+      if (
+        idSolicitud ===
+        solicitudBusquedaVoluntario.current
+      ) {
+
+        setLoadingBusquedaVoluntario(false);
+
+      }
+
+    }
+
+  };
+
+    // ======================================================
+// BÚSQUEDA RÁPIDA POR CATEGORÍA
+// MEJORAS UI/UX - ACTIVIDAD 1.1
+// ======================================================
+
+const buscarOportunidadesPorCategoria = async (
+  idTipoActividad
+) => {
+
+  // Validar que la categoría exista en el catálogo.
+
+  const categoria = tiposActividad.find(
+
+    (tipo) =>
+
+      String(tipo.id_tipo_actividad) ===
+      String(idTipoActividad)
+
+  );
+
+  if (!categoria) {
+
+    showAlert(
+      'error',
+      'Categoría no disponible',
+      'No se pudo identificar el tipo de actividad seleccionado.'
+    );
+
+    return;
+
+  }
+
+  // Construir una nueva búsqueda temática.
+
+  const nuevosFiltros = {
+
+    tipoActividad: categoria.id_tipo_actividad,
+
+  };
+
+  // Guardar el filtro seleccionado.
+
+  setFiltrosVoluntario(nuevosFiltros);
+  setVersionVistaMapaVoluntario(
+  version => version + 1
+);
+
+  // Restablecer los filtros geográficos anteriores.
+
+  setEstadoUbicacionVoluntario({
+
+    modoUbicacion: null,
+
+    ubicacionActual: null,
+
+    ubicacionManualSeleccionada: null,
+
+    direccionActual: '',
+
+    textoUbicacion: '',
+
+    radioBusquedaKm: '',
+
+  });
+
+  // Abrir la modalidad de oportunidades.
+
+  setModoBusquedaVoluntario(
+    'OPORTUNIDADES'
+  );
+
+  // Preparar el desplazamiento de la nueva búsqueda.
+
+  setScrollYVoluntario(0);
+
+  // Evitar mostrar temporalmente resultados anteriores.
+
+  setOportunidadesVoluntario([]);
+
+
+
+  // Navegar hacia la búsqueda.
+
+  setCurrentScreen(
+    'VOLUNTARIO_HOME'
+  );
+
+  requestAnimationFrame(() => {
+
+    scrollRef.current?.scrollTo({
+
+      y: 0,
+
+      animated: false,
+
+    });
+
+  });
+
+  // Recuperar las oportunidades correspondientes.
+
+  await cargarOportunidadesVoluntario(
+    nuevosFiltros
+  );
+
+};
+// ======================================================
+// LIMPIAR CONTEXTO DE VISUALIZACIÓN AL FINALIZAR SESIÓN
+// ======================================================
+
+useEffect(() => {
+
+  if (currentScreen === 'A01') {
+
+    setModoVisualizacionVoluntario('MAPA');
+
+    setVersionVistaMapaVoluntario(
+      version => version + 1
+    );
+
+  }
+
+}, [currentScreen]);
+
 
     // ======================================================
     // ORGANIZACIONES PÚBLICAS
@@ -8927,16 +9095,99 @@ useEffect(() => {
   // ======================================================
   // RENDER PRINCIPAL
   // ======================================================
+  // ======================================================
+// CONTROL DE CARGA DEL SISTEMA TIPOGRÁFICO
+// ======================================================
 
+useEffect(() => {
+
+  if (fontError) {
+
+    console.warn(
+      'No se pudieron cargar las fuentes:',
+      fontError
+    );
+
+  }
+
+}, [fontError]);
+
+if (!fontsLoaded && !fontError) {
+
+  return (
+
+    <View
+
+      style={{
+
+        flex: 1,
+
+        backgroundColor: colors.background,
+
+        alignItems: 'center',
+
+        justifyContent: 'center',
+
+      }}
+
+    >
+
+      <ActivityIndicator
+
+        size="large"
+
+        color={colors.primary}
+
+      />
+
+      <Text
+
+        style={{
+
+          marginTop: 16,
+
+          fontSize: 15,
+
+          color: colors.textSecondary,
+
+        }}
+
+      >
+
+        Cargando aplicación...
+
+      </Text>
+
+    </View>
+
+  );
+
+}
   return (
 
     <SafeAreaProvider>
 
-    <View
-      style={
-        styles.mainContainer
-      }
+    <StatusBar style="dark" />
+
+    <SafeAreaView
+
+      edges={['top', 'left', 'right']}
+
+      style={{
+
+        flex: 1,
+
+        backgroundColor: colors.background,
+
+      }}
+
     >
+
+      <View
+        style={
+          styles.mainContainer
+        }
+      >
 
       <ImageBackground
 
@@ -9532,6 +9783,16 @@ guardandoDatosPersonales={
                 loading={
                   loadingInicioVoluntario
                 }
+                tiposActividad={
+                  tiposActividad
+                }
+
+                voluntario={
+                  datosVoluntario}
+
+                onBuscarCategoria={
+                  buscarOportunidadesPorCategoria
+                }
 
                 recomendaciones={
                   recomendacionesVoluntario
@@ -9552,6 +9813,28 @@ guardandoDatosPersonales={
                 onUsarUbicacion={
                   usarUbicacionRecomendaciones
                 }
+
+                errorOportunidades={
+                    errorInicioVoluntario
+                  }
+
+                  onReintentarOportunidades={() =>
+                    cargarOportunidadesInicioVoluntario()
+                  }
+
+                  errorRecomendaciones={
+                    errorRecomendaciones
+                  }
+
+                  onReintentarRecomendaciones={() =>
+                    cargarRecomendacionesVoluntario(
+                      ubicacionRecomendaciones
+                    )
+                  }
+
+                  obteniendoUbicacionRecomendaciones={
+                    obteniendoUbicacionRecomendaciones
+                  }
 
                 cantidadNoLeidas={
                 cantidadNoLeidas
@@ -9688,6 +9971,18 @@ guardandoDatosPersonales={
                 modoBusquedaVoluntario
               }
 
+              modoVisualizacion={
+                modoVisualizacionVoluntario
+              }
+
+              onCambiarModoVisualizacion={
+                setModoVisualizacionVoluntario
+              }
+
+              memoriaVistaMapa={
+                memoriaVistaMapaVoluntario
+              }
+
               onCambiarModo={async (modo) => {
 
                 setModoBusquedaVoluntario(modo);
@@ -9726,8 +10021,16 @@ guardandoDatosPersonales={
                 tiposActividad
               }
 
-              loading={
-                loading
+              loading={loadingBusquedaVoluntario}
+
+              loadingInscripcion={loading}
+
+              errorBusqueda={errorBusquedaVoluntario}
+
+              onReintentarBusqueda={() =>
+                cargarOportunidadesVoluntario(
+                  filtrosVoluntario
+                )
               }
 
               inscripciones={
@@ -9742,10 +10045,19 @@ guardandoDatosPersonales={
                 filtros
               ) => {
 
-                setFiltrosVoluntario(
-                  filtros
+                // Invalidar el contexto geográfico anterior.
+
+                setVersionVistaMapaVoluntario(
+                  version => version + 1
                 );
 
+
+                // Guardar los nuevos filtros.
+
+                setFiltrosVoluntario(filtros);
+
+
+                // Ejecutar la búsqueda existente.
 
                 await cargarOportunidadesVoluntario(
                   filtros
@@ -10003,6 +10315,12 @@ guardandoDatosPersonales={
           {currentScreen ===
             'OPORTUNIDAD_DETALLE' && (
 
+            <ScreenTransition
+  transitionKey={currentScreen}
+  direction="left"
+  duration={280}
+  offset={20}
+>
             <DetalleOportunidadScreen
 
               oportunidad={
@@ -10188,6 +10506,7 @@ guardandoDatosPersonales={
               }}
 
             />
+      </ScreenTransition>
 
           )}
 
@@ -13041,35 +13360,38 @@ guardandoDatosPersonales={
             }
           >
 
-            <View
-              style={[
+           {modalType === 'success' ? (
 
-                styles.modalHeader,
+  <View style={styles.animatedSuccessHeader}>
 
-                modalType ===
-                  'success'
+    <SuccessAnimation
 
-                  ? styles.headerSuccess
+      active={modalVisible}
 
-                  : styles.headerError
+      size={88}
 
-              ]}
-            >
+    />
 
-              <Text
-                style={
-                  styles.modalHeaderIcon
-                }
-              >
+  </View>
 
-                {modalType ===
-                  'success'
-                  ? '✓'
-                  : '✕'}
+) : (
 
-              </Text>
+  <View
+    style={[
+      styles.modalHeader,
+      styles.headerError,
+    ]}
+  >
 
-            </View>
+    <Text style={styles.modalHeaderIcon}>
+
+      ✕
+
+    </Text>
+
+  </View>
+
+)}
 
 
             <View
@@ -13262,6 +13584,7 @@ guardandoDatosPersonales={
       </Modal>
 
     </View>
+    </SafeAreaView>
     </SafeAreaProvider>
 
   );
@@ -13282,7 +13605,7 @@ const styles =
       flex: 1,
 
       backgroundColor:
-        '#F6F8F7'
+        '#FFFFFF'
 
     },
 
@@ -13694,6 +14017,19 @@ const styles =
         'bold'
 
     },
+    animatedSuccessHeader: {
+
+  backgroundColor: colors.surface,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+  paddingTop: 28,
+
+  paddingBottom: 8,
+
+},
 
     
 

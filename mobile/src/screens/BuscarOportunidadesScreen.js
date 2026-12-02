@@ -1,16 +1,53 @@
 import React from 'react';
-import DateTimePicker from '@react-native-community/datetimepicker';
+
 import * as Location from 'expo-location';
 
-import MapaLeaflet from '../components/MapaLeaflet';
+import OpportunityMapCard
+  from '../components/map/OpportunityMapCard';
+import OpportunitySearchBar
+  from '../components/search/OpportunitySearchBar';
+import SearchCategoryChips
+  from '../components/search/SearchCategoryChips';
+import SearchResultsHeader
+  from '../components/search/SearchResultsHeader'; 
+  
+import OpportunityGrid
+  from '../components/cards/OpportunityGrid';
+
+import SkeletonLoader
+  from '../components/feedback/SkeletonLoader';
+
+import EmptyState
+  from '../components/feedback/EmptyState';
+
+import ErrorState
+  from '../components/feedback/ErrorState';  
+
+  import ResultsViewSelector
+  from '../components/search/ResultsViewSelector';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';
+
+  import AnimatedEntrance
+  from '../components/motion/AnimatedEntrance';
+  import OpportunityFiltersSheet
+  from '../components/search/OpportunityFiltersSheet';
+  import BasicOpportunityFilters
+  from '../components/search/BasicOpportunityFilters';
+  import LocationFilter
+  from '../components/search/LocationFilter';
+
+  import ActiveFilterChips
+  from '../components/search/ActiveFilterChips';
+
+import {
+  obtenerFiltrosActivos,
+} from '../components/search/activeFiltersUtils';
 
 import {
   View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
   StyleSheet,
-  TextInput,
 } from 'react-native';
 
 
@@ -27,8 +64,34 @@ export default function BuscarOportunidadesScreen({
   onGuardarEstadoUbicacion,
   showAlert,
   inscripciones=[],
+  loadingInscripcion = false,
+  error = null,
+  onRetry,
+  modoVisualizacion = 'MAPA',
+
+onCambiarModoVisualizacion,
+
+memoriaVistaMapa = null,
 }) {
 
+ 
+
+const cambiarModoVisualizacion = modo => {
+
+  if (
+    modo !== 'LISTADO' &&
+    modo !== 'MAPA'
+  ) {
+    return;
+  }
+
+  if (modo === modoVisualizacion) {
+    return;
+  }
+
+  onCambiarModoVisualizacion?.(modo);
+
+};
   // =====================================================
   // ESTADOS DE FILTROS
   // =====================================================
@@ -54,10 +117,7 @@ const [
   filtrosGuardados.organizacion ?? ''
 );
 
-  const [
-    tipoSeleccionado,
-    setTipoSeleccionado
-  ] = React.useState(null);
+
 
 
   const [
@@ -329,129 +389,116 @@ const [
 
     };
 
+  // ======================================================
+// CONSTRUIR FILTROS DE BÚSQUEDA
+// ======================================================
 
-  // =====================================================
-  // CONSTRUIR FILTROS
-  // =====================================================
+const construirFiltros = ({
+  nombre = filtrosGuardados.nombre ?? '',
+  organizacion = organizacionBusqueda,
+  tipo = filtrosGuardados.tipoActividad ?? null,
+  urgencia = urgenciaSeleccionada,
+  fecha = fechaSeleccionada,
+  ubicacion = null,
+  radio = radioBusquedaKm,
+} = {}) => {
 
-  const construirFiltros = ({
-    nombre =
-    tituloBusqueda,
+  const filtros = {};
 
-    organizacion =
-    organizacionBusqueda,
+  // TÍTULO
 
-    tipo =
-      tipoSeleccionado,
+  if (nombre.trim() !== '') {
+    filtros.nombre = nombre.trim();
+  }
 
-    urgencia =
-      urgenciaSeleccionada,
+  // ORGANIZACIÓN
 
-    fecha =
-      fechaSeleccionada,
+  if (organizacion.trim() !== '') {
+    filtros.organizacion = organizacion.trim();
+  }
 
-    ubicacion =
-      ubicacionManualSeleccionada ||
-      ubicacionActual,
+  // CATEGORÍA
 
-    radio =
-      radioBusquedaKm,
+  if (tipo != null) {
+    filtros.tipoActividad = tipo;
+  }
 
-  } = {}) => {
+  // URGENCIA
 
-    const filtros = {};
+  if (['BAJA', 'MEDIA', 'ALTA'].includes(urgencia)) {
+    filtros.urgencia = urgencia;
+  }
 
-    if (
-      nombre.trim() !== ''
-    ) {
-      filtros.nombre =
-        nombre.trim();
-    }
+  // FECHA
 
+  if (
+    fecha instanceof Date &&
+    !Number.isNaN(fecha.getTime())
+  ) {
 
-    if (
-      organizacion.trim() !== ''
-    ) {
-      filtros.organizacion =
-        organizacion.trim();
-    }
+    const anio = fecha.getFullYear();
 
-    if (
-      tipo !== null
-    ) {
+    const mes = String(
+      fecha.getMonth() + 1
+    ).padStart(2, '0');
 
-      filtros.tipoActividad =
-        tipo;
+    const dia = String(
+      fecha.getDate()
+    ).padStart(2, '0');
 
-    }
+    filtros.fecha = `${anio}-${mes}-${dia}`;
 
+  }
 
-    if (
-      urgencia !== null
-    ) {
+  // UBICACIÓN Y RADIO
 
-      filtros.urgencia =
-        urgencia;
+  if (ubicacion) {
 
-    }
+    const latitud = Number(ubicacion.latitud);
 
+    const longitud = Number(ubicacion.longitud);
 
-    if (
-      fecha !== null
-    ) {
+    const radioNumerico = Number(
+      String(radio).replace(',', '.')
+    );
 
-      filtros.fecha =
-        `${fecha.getFullYear()}-` +
-        `${String(
-          fecha.getMonth() + 1
-        ).padStart(
-          2,
-          '0'
-        )}-` +
-        `${String(
-          fecha.getDate()
-        ).padStart(
-          2,
-          '0'
-        )}`;
+    const ubicacionValida =
 
-    }
+      ubicacion.latitud != null &&
+      ubicacion.longitud != null &&
 
+      String(ubicacion.latitud).trim() !== '' &&
+      String(ubicacion.longitud).trim() !== '' &&
 
-    if (
-      ubicacion !== null
-    ) {
+      Number.isFinite(latitud) &&
+      Number.isFinite(longitud) &&
 
-      const radioNumerico =
-        Number(
-          radio
-        );
+      latitud >= -90 &&
+      latitud <= 90 &&
 
+      longitud >= -180 &&
+      longitud <= 180;
 
-      if (
-        Number.isFinite(
-          radioNumerico
-        ) &&
-        radioNumerico > 0
-      ) {
+    const radioValido =
 
-        filtros.latitud =
-          ubicacion.latitud;
+      Number.isFinite(radioNumerico) &&
+      radioNumerico > 0;
 
-        filtros.longitud =
-          ubicacion.longitud;
+    if (ubicacionValida && radioValido) {
 
-        filtros.radioBusquedaKm =
-          radioNumerico;
+      filtros.latitud = latitud;
 
-      }
+      filtros.longitud = longitud;
+
+      filtros.radioBusquedaKm = radioNumerico;
 
     }
 
+  }
 
-    return filtros;
+  return filtros;
 
-  };
+};
 
 
   // =====================================================
@@ -460,446 +507,794 @@ const [
 
   React.useEffect(() => {
 
-    if (
-      textoUbicacion
-        .trim()
-        .length < 3
-    ) {
+  let vigente = true;
 
-      if (
-        resultadosUbicacion
-          .length > 0
-      ) {
+  setBuscandoUbicacion(false);
 
-        setResultadosUbicacion(
-          []
-        );
+  setResultadosUbicacion([]);
 
-      }
 
-      return;
+  if (
 
-    }
+    !filtrosVisibles ||
 
+    modoUbicacion !== 'MANUAL' ||
 
-    if (
-      ubicacionManualSeleccionada
-    ) {
+    ubicacionManualSeleccionada ||
 
-      return;
+    textoUbicacion.trim().length < 3 ||
 
-    }
+    typeof onBuscarUbicacion !== 'function'
 
+  ) {
 
-    const timeout =
-      setTimeout(
-        async () => {
-
-          try {
-
-            setBuscandoUbicacion(
-              true
-            );
-
-
-            const resultados =
-              await onBuscarUbicacion(
-                textoUbicacion.trim()
-              );
-
-
-            setResultadosUbicacion(
-              resultados
-            );
-
-          }
-          finally {
-
-            setBuscandoUbicacion(
-              false
-            );
-
-          }
-
-        },
-        600
-      );
-
-
-    return () =>
-      clearTimeout(
-        timeout
-      );
-
-  }, [
-    textoUbicacion,
-    ubicacionManualSeleccionada,
-    resultadosUbicacion.length
-  ]);
-
-
-  // =====================================================
-  // RESTAURAR FILTROS
-  // =====================================================
-
-  React.useEffect(() => {
-    
-    setTituloBusqueda(
-      filtrosGuardados.nombre ?? ''
-    );
-
-    setOrganizacionBusqueda(
-      filtrosGuardados.organizacion ?? ''
-    );
-
-    setTipoSeleccionado(
-      filtrosGuardados
-        .tipoActividad ??
-      null
-    );
-
-
-    setUrgenciaSeleccionada(
-      filtrosGuardados
-        .urgencia ??
-      null
-    );
-
-
-    if (
-      filtrosGuardados.fecha
-    ) {
-
-      const [
-        anio,
-        mes,
-        dia
-      ] =
-        filtrosGuardados.fecha
-          .split('-')
-          .map(Number);
-
-
-      setFechaSeleccionada(
-        new Date(
-          anio,
-          mes - 1,
-          dia
-        )
-      );
-
-    }
-    else {
-
-      setFechaSeleccionada(
-        null
-      );
-
-    }
-
-  }, [
-    filtrosGuardados
-  ]);
-
-
-  // =====================================================
-  // INVALIDAR UBICACIÓN APLICADA SI CAMBIA
-  // =====================================================
-
-  React.useEffect(() => {
-
-    if (
-      !estadoUbicacionGuardado
-        ?.modoUbicacion
-    ) {
-
-      return;
-
-    }
-
-
-    const ubicacionLocal =
-      modoUbicacion === 'GPS'
-
-        ? ubicacionActual
-
-        : modoUbicacion === 'MANUAL'
-
-          ? ubicacionManualSeleccionada
-
-          : null;
-
-
-    const ubicacionGuardada =
-      estadoUbicacionGuardado
-        .modoUbicacion === 'GPS'
-
-        ? estadoUbicacionGuardado
-            .ubicacionActual
-
-        : estadoUbicacionGuardado
-            .modoUbicacion === 'MANUAL'
-
-          ? estadoUbicacionGuardado
-              .ubicacionManualSeleccionada
-
-          : null;
-
-
-    const mismaUbicacion =
-
-      modoUbicacion ===
-        estadoUbicacionGuardado
-          .modoUbicacion &&
-
-      Number(
-        ubicacionLocal?.latitud
-      ) ===
-        Number(
-          ubicacionGuardada?.latitud
-        ) &&
-
-      Number(
-        ubicacionLocal?.longitud
-      ) ===
-        Number(
-          ubicacionGuardada?.longitud
-        );
-
-
-    if (
-      !mismaUbicacion
-    ) {
-
-      onGuardarEstadoUbicacion?.({
-
-        modoUbicacion:
-          null,
-
-        ubicacionActual:
-          null,
-
-        ubicacionManualSeleccionada:
-          null,
-
-        direccionActual:
-          '',
-
-        textoUbicacion:
-          '',
-
-        radioBusquedaKm:
-          radioBusquedaKm,
-
-      });
-
-    }
-
-  }, [
-    modoUbicacion,
-    ubicacionActual?.latitud,
-    ubicacionActual?.longitud,
-    ubicacionManualSeleccionada
-      ?.latitud,
-    ubicacionManualSeleccionada
-      ?.longitud,
-  ]);
-
-  const aplicarFiltros = async () => {
-
-      const ubicacion =
-        ubicacionManualSeleccionada ||
-        ubicacionActual;
-
-      if (ubicacion) {
-
-        const radio =
-          Number(radioBusquedaKm);
-
-        if (
-          !Number.isFinite(radio) ||
-          radio <= 0
-        ) {
-
-          showAlert(
-            'error',
-            'Radio inválido',
-            'Ingresá un radio de búsqueda mayor a 0.'
-          );
-
-          return;
-        }
-
-      }
-
-      onGuardarEstadoUbicacion?.({
-
-        modoUbicacion,
-
-        ubicacionActual,
-
-        ubicacionManualSeleccionada,
-
-        direccionActual,
-
-        textoUbicacion,
-
-        radioBusquedaKm,
-
-      });
-
-      await onFiltrar(
-        construirFiltros()
-      );
-
-    };
-
-
-  // =====================================================
-  // LIMPIAR FILTROS
-  // =====================================================
-
-  const limpiarFiltros =
-    async () => {
-      setTituloBusqueda(
-          ''
-        );
-
-        setOrganizacionBusqueda(
-          ''
-        );
-
-      setTipoSeleccionado(
-        null
-      );
-
-      setUrgenciaSeleccionada(
-        null
-      );
-
-
-      setFechaSeleccionada(
-        null
-      );
-
-      setMostrarFecha(
-        false
-      );
-
-
-      setUbicacionActual(
-        null
-      );
-
-      setDireccionActual(
-        ''
-      );
-
-
-      setUbicacionManualSeleccionada(
-        null
-      );
-
-      setTextoUbicacion(
-        ''
-      );
-
-      setResultadosUbicacion(
-        []
-      );
-
-
-      setModoUbicacion(
-        null
-      );
-
-
-      setRadioBusquedaKm(
-        ''
-      );
-
-
-      onGuardarEstadoUbicacion?.({
-
-        modoUbicacion:
-          null,
-
-        ubicacionActual:
-          null,
-
-        ubicacionManualSeleccionada:
-          null,
-
-        direccionActual:
-          '',
-
-        textoUbicacion:
-          '',
-
-        radioBusquedaKm:
-          '',
-
-      });
-
-
-      await onFiltrar(
-        {}
-      );
-
-    };
-
-
- const obtenerInscripcion = (idOportunidad) => {
-
-  return inscripciones.find(
-    (inscripcion) =>
-      inscripcion.id_oportunidad === idOportunidad
-  );
-
-}; 
-
-
-const obtenerTextoEstadoInscripcion = (estado) => {
-
-  switch (estado) {
-
-    case 'PENDIENTE':
-      return 'Solicitud pendiente';
-
-    case 'ACEPTADA':
-      return '✓ Inscripción aceptada';
-
-    case 'RECHAZADA':
-      return 'Inscripción rechazada';
-
-    case 'CANCELADA':
-      return 'Inscripción cancelada';
-
-    case 'COMPLETADA':
-      return 'Actividad completada';
-
-    case 'AUSENTE':
-      return 'Ausente';
-
-    default:
-      return 'Inscripto';
+    return;
 
   }
 
+
+  const consulta = textoUbicacion.trim();
+
+
+  const timeout = setTimeout(async () => {
+
+    if (!vigente) {
+      return;
+    }
+
+    setBuscandoUbicacion(true);
+
+    try {
+
+      const resultados =
+        await onBuscarUbicacion(consulta);
+
+      if (!vigente) {
+        return;
+      }
+
+      setResultadosUbicacion(
+
+        Array.isArray(resultados)
+          ? resultados
+          : []
+
+      );
+
+    } catch (error) {
+
+      if (vigente) {
+
+        setResultadosUbicacion([]);
+
+        console.warn(
+          'Error al buscar ubicación:',
+          error.message
+        );
+
+      }
+
+    } finally {
+
+      if (vigente) {
+
+        setBuscandoUbicacion(false);
+
+      }
+
+    }
+
+  }, 600);
+
+
+  return () => {
+
+    vigente = false;
+
+    clearTimeout(timeout);
+
+  };
+
+}, [
+
+  filtrosVisibles,
+
+  modoUbicacion,
+
+  textoUbicacion,
+
+  ubicacionManualSeleccionada,
+
+]);
+
+
+
+  // ======================================================
+// SINCRONIZAR TÍTULO APLICADO
+// ======================================================
+
+React.useEffect(() => {
+
+  setTituloBusqueda(
+    filtrosGuardados.nombre ?? ''
+  );
+
+}, [
+  filtrosGuardados.nombre,
+]);
+
+
+
+  // ======================================================
+// APLICAR FILTROS AVANZADOS
+// ======================================================
+
+const aplicarFiltros = async () => {
+
+  if (loading || obteniendoUbicacion || buscandoUbicacion) {
+    return;
+  }
+
+  const ubicacion =
+
+    modoUbicacion === 'GPS'
+
+      ? ubicacionActual
+
+      : modoUbicacion === 'MANUAL'
+
+        ? ubicacionManualSeleccionada
+
+        : null;
+
+
+  // ====================================================
+  // VALIDAR UBICACIÓN SELECCIONADA
+  // ====================================================
+
+  if (modoUbicacion && !ubicacion) {
+
+    showAlert(
+      'error',
+      'Ubicación incompleta',
+      'Seleccioná una ubicación válida antes de aplicar los filtros.'
+    );
+
+    return;
+
+  }
+
+
+  // ====================================================
+  // VALIDAR RADIO
+  // ====================================================
+
+  if (ubicacion) {
+
+    const radio = Number(
+  String(radioBusquedaKm).replace(',', '.')
+);
+
+    if (!Number.isFinite(radio) || radio <= 0) {
+
+      showAlert(
+        'error',
+        'Radio inválido',
+        'Ingresá un radio de búsqueda mayor a 0.'
+      );
+
+      return;
+
+    }
+
+  }
+
+
+  // ====================================================
+  // CONSTRUIR NUEVA BÚSQUEDA
+  // ====================================================
+
+  const nuevosFiltros = construirFiltros({
+
+    nombre: filtrosGuardados.nombre ?? '',
+
+    tipo: filtrosGuardados.tipoActividad ?? null,
+
+    ubicacion,
+
+  });
+
+  // Verificar que la ubicación seleccionada haya
+// generado un filtro geográfico válido.
+
+if (
+  ubicacion &&
+  (
+    nuevosFiltros.latitud == null ||
+    nuevosFiltros.longitud == null ||
+    nuevosFiltros.radioBusquedaKm == null
+  )
+) {
+
+  showAlert(
+    'error',
+    'Ubicación inválida',
+    'No se pudo validar la ubicación seleccionada. Volvé a seleccionarla e intentá nuevamente.'
+  );
+
+  return;
+
+}
+
+
+  // ====================================================
+  // GUARDAR ESTADO GEOGRÁFICO
+  // ====================================================
+
+  onGuardarEstadoUbicacion?.({
+
+    modoUbicacion: ubicacion
+      ? modoUbicacion
+      : null,
+
+    ubicacionActual:
+      modoUbicacion === 'GPS'
+        ? ubicacionActual
+        : null,
+
+    ubicacionManualSeleccionada:
+      modoUbicacion === 'MANUAL'
+        ? ubicacionManualSeleccionada
+        : null,
+
+    direccionActual:
+      modoUbicacion === 'GPS'
+        ? direccionActual
+        : '',
+
+    textoUbicacion:
+      modoUbicacion === 'MANUAL'
+        ? textoUbicacion
+        : '',
+
+    radioBusquedaKm: ubicacion
+      ? radioBusquedaKm
+      : '',
+
+  });
+
+
+  // ====================================================
+  // CERRAR PANEL Y EJECUTAR BÚSQUEDA
+  // ====================================================
+
+  setMostrarFecha(false);
+
+  setFiltrosVisibles(false);
+
+  await onFiltrar(nuevosFiltros);
+
 };
+
+
+  // ======================================================
+// LIMPIAR TODOS LOS FILTROS APLICADOS
+// ======================================================
+
+const limpiarFiltros = async () => {
+
+  if (loading || obteniendoUbicacion) {
+    return;
+  }
+
+  // Limpiar título.
+
+  setTituloBusqueda('');
+
+  // Limpiar formulario avanzado.
+
+  restablecerFiltrosAvanzados();
+
+  // Cerrar panel si estuviera abierto.
+
+  setFiltrosVisibles(false);
+
+  // Limpiar ubicación aplicada.
+
+  onGuardarEstadoUbicacion?.({
+
+    modoUbicacion: null,
+
+    ubicacionActual: null,
+
+    ubicacionManualSeleccionada: null,
+
+    direccionActual: '',
+
+    textoUbicacion: '',
+
+    radioBusquedaKm: '',
+
+  });
+
+  // Ejecutar búsqueda sin filtros.
+
+  await onFiltrar({});
+
+};
+
 
 const hayFiltrosAplicados =
   Object.keys(
     filtrosGuardados || {}
   ).length > 0;
 
-const hayZonasAproximadas =
-  oportunidades.some(
-    (oportunidad) =>
-      Number(
-        oportunidad.radio_km
-      ) > 0
+
+
+
+  // ======================================================
+// BÚSQUEDA RÁPIDA POR TÍTULO
+// ======================================================
+
+const buscarPorTitulo = async (
+  nombre = tituloBusqueda
+) => {
+
+  if (loading) {
+    return;
+  }
+
+  // Conservar únicamente los filtros
+  // que ya fueron aplicados.
+
+  const nuevosFiltros = {
+    ...filtrosGuardados,
+  };
+
+  const nombreNormalizado = nombre.trim();
+
+  if (nombreNormalizado !== '') {
+
+    nuevosFiltros.nombre =
+      nombreNormalizado;
+
+  } else {
+
+    delete nuevosFiltros.nombre;
+
+  }
+
+  await onFiltrar(nuevosFiltros);
+
+};
+
+// ======================================================
+// LIMPIAR BÚSQUEDA POR TÍTULO
+// ======================================================
+
+const limpiarBusquedaTitulo = async () => {
+
+  setTituloBusqueda('');
+
+  if (filtrosGuardados?.nombre) {
+
+    await buscarPorTitulo('');
+
+  }
+
+};
+
+// ======================================================
+// FILTROS AVANZADOS APLICADOS
+// ======================================================
+
+const filtrosActivos = obtenerFiltrosActivos(
+
+  filtrosGuardados,
+
+  estadoUbicacionGuardado
+
+);
+
+
+const cantidadFiltrosActivos =
+  filtrosActivos.length;
+// ======================================================
+// BÚSQUEDA RÁPIDA POR CATEGORÍA
+// ======================================================
+
+const buscarPorCategoria = async (
+  idCategoria
+) => {
+
+  if (loading) {
+
+    return;
+
+  }
+
+  // Conservar los filtros ya aplicados.
+
+  const nuevosFiltros = {
+
+    ...filtrosGuardados,
+
+  };
+
+
+  // Seleccionar todas las categorías.
+
+  if (idCategoria == null) {
+
+    delete nuevosFiltros.tipoActividad;
+
+  } else {
+
+    const categoriaValida =
+
+      tiposActividad.find(
+
+        tipo =>
+
+          String(tipo.id_tipo_actividad) ===
+          String(idCategoria)
+
+      );
+
+
+    if (!categoriaValida) {
+
+      return;
+
+    }
+
+
+    nuevosFiltros.tipoActividad =
+      categoriaValida.id_tipo_actividad;
+
+  }
+
+
+  
+
+  // Ejecutar la consulta existente.
+
+  await onFiltrar(nuevosFiltros);
+
+};
+
+// ======================================================
+// RESTAURAR FILTROS AVANZADOS APLICADOS
+// ======================================================
+
+const restaurarFiltrosAvanzados = () => {
+
+  setOrganizacionBusqueda(
+    filtrosGuardados.organizacion ?? ''
   );
+
+  setUrgenciaSeleccionada(
+    filtrosGuardados.urgencia ?? null
+  );
+
+  if (filtrosGuardados.fecha) {
+
+    const [anio, mes, dia] =
+      filtrosGuardados.fecha
+        .split('-')
+        .map(Number);
+
+    setFechaSeleccionada(
+      new Date(anio, mes - 1, dia)
+    );
+
+  } else {
+
+    setFechaSeleccionada(null);
+
+  }
+
+  setMostrarFecha(false);
+
+  setModoUbicacion(
+    estadoUbicacionGuardado?.modoUbicacion ?? null
+  );
+
+  setUbicacionActual(
+    estadoUbicacionGuardado?.ubicacionActual ?? null
+  );
+
+  setUbicacionManualSeleccionada(
+    estadoUbicacionGuardado
+      ?.ubicacionManualSeleccionada ?? null
+  );
+
+  setDireccionActual(
+    estadoUbicacionGuardado?.direccionActual ?? ''
+  );
+
+  setTextoUbicacion(
+    estadoUbicacionGuardado?.textoUbicacion ?? ''
+  );
+
+  setRadioBusquedaKm(
+    String(
+      estadoUbicacionGuardado?.radioBusquedaKm ?? ''
+    )
+  );
+
+  setResultadosUbicacion([]);
+
+};
+
+
+// ======================================================
+// ABRIR FILTROS
+// ======================================================
+
+const abrirFiltros = () => {
+
+  if (loading || obteniendoUbicacion) {
+    return;
+  }
+
+  restaurarFiltrosAvanzados();
+
+  setFiltrosVisibles(true);
+
+};
+
+
+// ======================================================
+// CERRAR FILTROS SIN APLICAR
+// ======================================================
+
+const cerrarFiltros = () => {
+  if (obteniendoUbicacion) {
+  return;
+}
+
+  setMostrarFecha(false);
+
+  setFiltrosVisibles(false);
+
+};
+
+// ======================================================
+// RESTABLECER FILTROS AVANZADOS EN EDICIÓN
+// ======================================================
+
+const restablecerFiltrosAvanzados = () => {
+
+  setOrganizacionBusqueda('');
+
+  setUrgenciaSeleccionada(null);
+
+  setFechaSeleccionada(null);
+
+  setMostrarFecha(false);
+
+  quitarUbicacionTemporal();
+
+};
+// ======================================================
+// QUITAR UBICACIÓN EN EDICIÓN
+// ======================================================
+
+const quitarUbicacionTemporal = () => {
+
+  setModoUbicacion(null);
+
+  setUbicacionActual(null);
+
+  setUbicacionManualSeleccionada(null);
+
+  setDireccionActual('');
+
+  setTextoUbicacion('');
+
+  setResultadosUbicacion([]);
+
+  setRadioBusquedaKm('');
+
+};
+
+
+// ======================================================
+// ELEGIR UBICACIÓN MANUAL
+// ======================================================
+
+const elegirUbicacionManual = () => {
+
+  if (obteniendoUbicacion) {
+    return;
+  }
+
+  if (modoUbicacion === 'MANUAL') {
+    return;
+  }
+
+  setModoUbicacion('MANUAL');
+
+  setUbicacionActual(null);
+
+  setDireccionActual('');
+
+  setUbicacionManualSeleccionada(null);
+
+  setTextoUbicacion('');
+
+  setResultadosUbicacion([]);
+
+};
+
+
+// ======================================================
+// MODIFICAR TEXTO DE UBICACIÓN
+// ======================================================
+
+const cambiarTextoUbicacion = texto => {
+
+  setTextoUbicacion(texto);
+
+  setUbicacionManualSeleccionada(null);
+
+  setResultadosUbicacion([]);
+
+};
+
+
+// ======================================================
+// SELECCIONAR RESULTADO GEOGRÁFICO
+// ======================================================
+
+const seleccionarUbicacionManual = resultado => {
+
+  const ubicacionSeleccionada = {
+
+    latitud: resultado.latitud,
+
+    longitud: resultado.longitud,
+
+    direccion:
+      resultado.detalle ||
+      resultado.nombre,
+
+  };
+
+  setUbicacionManualSeleccionada(
+    ubicacionSeleccionada
+  );
+
+  setModoUbicacion('MANUAL');
+
+  setTextoUbicacion(
+    ubicacionSeleccionada.direccion
+  );
+
+  setResultadosUbicacion([]);
+
+  setUbicacionActual(null);
+
+  setDireccionActual('');
+
+};
+
+// ======================================================
+// ELIMINAR FILTRO AVANZADO INDIVIDUAL
+// ======================================================
+
+const eliminarFiltroActivo = async (idFiltro) => {
+
+  if (loading || filtrosVisibles) {
+    return;
+  }
+
+  // Conservar todos los filtros aplicados.
+
+  const nuevosFiltros = {
+    ...filtrosGuardados,
+  };
+
+
+  switch (idFiltro) {
+
+    // ==================================================
+    // ORGANIZACIÓN
+    // ==================================================
+
+    case 'organizacion':
+
+      delete nuevosFiltros.organizacion;
+
+      setOrganizacionBusqueda('');
+
+      break;
+
+
+    // ==================================================
+    // URGENCIA
+    // ==================================================
+
+    case 'urgencia':
+
+      delete nuevosFiltros.urgencia;
+
+      setUrgenciaSeleccionada(null);
+
+      break;
+
+
+    // ==================================================
+    // FECHA
+    // ==================================================
+
+    case 'fecha':
+
+      delete nuevosFiltros.fecha;
+
+      setFechaSeleccionada(null);
+
+      setMostrarFecha(false);
+
+      break;
+
+
+    // ==================================================
+    // UBICACIÓN Y RADIO
+    // ==================================================
+
+    case 'ubicacion':
+
+      delete nuevosFiltros.latitud;
+
+      delete nuevosFiltros.longitud;
+
+      delete nuevosFiltros.radioBusquedaKm;
+
+
+      // Limpiar la ubicación temporal.
+
+      quitarUbicacionTemporal();
+
+
+      // Limpiar la ubicación aplicada.
+
+      onGuardarEstadoUbicacion?.({
+
+        modoUbicacion: null,
+
+        ubicacionActual: null,
+
+        ubicacionManualSeleccionada: null,
+
+        direccionActual: '',
+
+        textoUbicacion: '',
+
+        radioBusquedaKm: '',
+
+      });
+
+      break;
+
+
+    // ==================================================
+    // FILTRO DESCONOCIDO
+    // ==================================================
+
+    default:
+
+      return;
+
+  }
+
+
+  // Ejecutar la búsqueda actualizada.
+
+  await onFiltrar(nuevosFiltros);
+
+};
   // =====================================================
   // RENDER
   // =====================================================
@@ -910,972 +1305,361 @@ const hayZonasAproximadas =
 
 
       {/* ================================================= */}
-      {/* ENCABEZADO */}
-      {/* ================================================= */}
-
-      <View style={styles.header}>
-
-        <View>
-
-          <Text style={styles.title}>
-            Buscar oportunidades
-          </Text>
-
-
-          <Text style={styles.subtitle}>
-            Encontrá actividades de voluntariado disponibles
-          </Text>
-
-        </View>
-
-
-      </View>
-
-
-      {/* ================================================= */}
       {/* FILTROS */}
       {/* ================================================= */}
 
-      <TouchableOpacity
-          style={styles.toggleFiltersButton}
-        onPress={() =>
-          setFiltrosVisibles(
-            (valorActual) => !valorActual
-          )
+      <OpportunitySearchBar
+
+  value={tituloBusqueda}
+
+  onChangeText={setTituloBusqueda}
+
+  onSearch={() => buscarPorTitulo()}
+
+  onClear={limpiarBusquedaTitulo}
+
+  onOpenFilters={abrirFiltros}
+
+  activeFiltersCount={
+    cantidadFiltrosActivos
+  }
+
+  filtersVisible={filtrosVisibles}
+
+  loading={loading}
+
+/>
+
+{/* ================================================= */}
+{/* CATEGORÍAS DE ACCESO RÁPIDO */}
+{/* ================================================= */}
+
+<SearchCategoryChips
+
+  categorias={tiposActividad}
+
+  categoriaActiva={
+    filtrosGuardados.tipoActividad ?? null
+  }
+
+  onSelectCategoria={buscarPorCategoria}
+
+  loading={loading}
+
+/>
+{/* ================================================= */}
+{/* FILTROS AVANZADOS APLICADOS */}
+{/* ================================================= */}
+
+<ActiveFilterChips
+
+  filtros={filtrosActivos}
+
+  onRemove={eliminarFiltroActivo}
+
+  loading={loading}
+
+/>
+
+ <OpportunityFiltersSheet
+
+  visible={filtrosVisibles}
+
+  onClose={cerrarFiltros}
+
+  onApply={aplicarFiltros}
+
+  onReset={restablecerFiltrosAvanzados}
+
+  loading={
+  loading || obteniendoUbicacion
+}
+
+>
+<BasicOpportunityFilters
+
+  organizacion={organizacionBusqueda}
+
+  onChangeOrganizacion={
+    setOrganizacionBusqueda
+  }
+
+  urgencia={urgenciaSeleccionada}
+
+  onChangeUrgencia={
+    setUrgenciaSeleccionada
+  }
+
+  fecha={fechaSeleccionada}
+
+  onChangeFecha={
+    setFechaSeleccionada
+  }
+
+  mostrarFecha={mostrarFecha}
+
+  onMostrarFecha={
+    setMostrarFecha
+  }
+
+/>
+       
+
+       <LocationFilter
+
+  modoUbicacion={modoUbicacion}
+
+  ubicacionActual={ubicacionActual}
+
+  ubicacionManualSeleccionada={
+    ubicacionManualSeleccionada
+  }
+
+  direccionActual={direccionActual}
+
+  textoUbicacion={textoUbicacion}
+
+  radioBusquedaKm={radioBusquedaKm}
+
+  resultadosUbicacion={
+    resultadosUbicacion
+  }
+
+  obteniendoUbicacion={
+    obteniendoUbicacion
+  }
+
+  buscandoUbicacion={
+    buscandoUbicacion
+  }
+
+  onUsarGPS={
+    obtenerUbicacionActual
+  }
+
+  onElegirManual={
+    elegirUbicacionManual
+  }
+
+  onChangeDireccion={
+    cambiarTextoUbicacion
+  }
+
+  onSeleccionarUbicacion={
+    seleccionarUbicacionManual
+  }
+
+  onQuitarUbicacion={
+    quitarUbicacionTemporal
+  }
+
+  onChangeRadio={
+    setRadioBusquedaKm
+  }
+
+/>
+      
+
+  </OpportunityFiltersSheet>
+
+
+{/* ================================================= */}
+{/* RESULTADOS DE BÚSQUEDA */}
+{/* ================================================= */}
+
+<SearchResultsHeader
+
+  cantidad={oportunidades.length}
+
+  loading={loading}
+
+  error={error}
+
+  hayFiltros={hayFiltrosAplicados}
+
+  onLimpiarFiltros={limpiarFiltros}
+
+/>
+{/* ================================================= */}
+{/* SELECTOR MAPA / LISTADO */}
+{/* ================================================= */}
+
+<ResultsViewSelector
+
+  value={modoVisualizacion}
+
+  onChange={cambiarModoVisualizacion}
+
+/>
+
+{loading ? (
+
+  /* ESTADO DE CARGA */
+
+  <SkeletonLoader
+
+  variant={
+    modoVisualizacion === 'MAPA'
+      ? 'map'
+      : 'grid'
+  }
+
+  count={
+    modoVisualizacion === 'MAPA'
+      ? 1
+      : 4
+  }
+
+  loadingLabel="Buscando oportunidades"
+
+/>
+
+) : error ? (
+
+  /* ESTADO DE ERROR */
+
+ <AnimatedEntrance
+
+  index={0}
+
+  duration={200}
+
+  offset={8}
+
+>
+
+  <ErrorState
+
+    title="No pudimos completar la búsqueda"
+
+    description={error}
+
+    onRetry={onRetry}
+
+  />
+
+</AnimatedEntrance>
+) : oportunidades.length === 0 ? (
+
+  /* ESTADO SIN RESULTADOS */
+
+ <AnimatedEntrance
+
+  index={0}
+
+  duration={220}
+
+  offset={8}
+
+>
+
+  <EmptyState
+
+    icon={
+      hayFiltrosAplicados
+        ? 'search-outline'
+        : 'heart-outline'
+    }
+
+    title={
+      hayFiltrosAplicados
+        ? 'No encontramos oportunidades'
+        : 'No hay oportunidades disponibles'
+    }
+
+    description={
+      hayFiltrosAplicados
+
+        ? 'Probá con otro título o modificá los filtros para encontrar más oportunidades.'
+
+        : 'Actualmente no hay actividades de voluntariado publicadas y vigentes. Volvé a consultar más adelante.'
+    }
+
+    actionLabel={
+      hayFiltrosAplicados
+        ? 'Limpiar filtros'
+        : 'Actualizar oportunidades'
+    }
+
+    onAction={
+      hayFiltrosAplicados
+        ? limpiarFiltros
+        : onRetry
+    }
+
+  />
+
+</AnimatedEntrance>
+
+) : (
+
+  /* RESULTADOS DISPONIBLES */
+
+  <ScreenTransition
+
+    transitionKey={modoVisualizacion}
+
+    duration={220}
+
+    offset={8}
+
+    direction="up"
+
+  >
+
+    {modoVisualizacion === 'MAPA' ? (
+
+      <OpportunityMapCard
+
+        oportunidades={oportunidades}
+
+        variante="search"
+        
+        mostrarEncabezado={false}
+
+          memoriaVistaMapa={memoriaVistaMapa}
+
+        onVerDetalle={onVerDetalle}
+
+        ubicacionUsuario={ubicacionAplicada}
+
+        tipoUbicacionUsuario={
+          modoUbicacionAplicado
         }
-      >
-        <Text style={styles.toggleFiltersButtonText}>
-          {filtrosVisibles
-            ? 'Ocultar filtros'
-            : 'Filtros'}
-        </Text>
-      </TouchableOpacity>
 
-  {filtrosVisibles && (
+        style={styles.mapCard}
 
-      <View style={styles.filterSection}>
+      />
 
-        <Text style={styles.filterTitle}>
-          Buscar por título
-        </Text>
+    ) : (
 
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Ej. Colecta de alimentos"
-          placeholderTextColor="#6B7280"
-          value={tituloBusqueda}
-          onChangeText={setTituloBusqueda}
-        />
+      <OpportunityGrid
 
+        oportunidades={oportunidades}
 
-        <Text style={styles.filterTitleSecondary}>
-          Organización
-        </Text>
+        variante="search"
 
-        <TextInput
-          style={styles.searchInput}
-          placeholder="Ej. Actitud Solidaria"
-          placeholderTextColor="#6B7280"
-          value={organizacionBusqueda}
-          onChangeText={setOrganizacionBusqueda}
-        />
+        inscripciones={inscripciones}
 
+        loadingInscripcion={loadingInscripcion}
 
-        <Text style={styles.filterTitleSecondary}>
-          Tipo de actividad
-        </Text>
+        onInscribirse={onInscribirse}
 
+        onVerDetalle={onVerDetalle}
 
-        <View style={styles.activityTypeContainer}>
+        maxColumnas={
+          oportunidades.length === 1
+            ? 1
+            : 2
+        }
 
-          <TouchableOpacity
-            style={[
-              styles.activityTypeButton,
+      />
 
-              tipoSeleccionado ===
-                null &&
-                styles.typeButtonActive
-            ]}
-            onPress={() => {
+    )}
 
-              setTipoSeleccionado(
-                null
-              );
+  </ScreenTransition>
 
-              
-
-            }}
-          >
-
-            <Text
-              style={[
-                styles.activityTypeButtonText,
-
-                tipoSeleccionado ===
-                  null &&
-                  styles.typeButtonTextActive
-              ]}
-            >
-              Todas
-            </Text>
-
-          </TouchableOpacity>
-
-
-          {tiposActividad.map(
-            (tipo) => (
-
-              <TouchableOpacity
-                key={
-                  tipo.id_tipo_actividad
-                }
-                style={[
-                  styles.activityTypeButton,
-
-                  tipoSeleccionado ===
-                    tipo.id_tipo_actividad &&
-                    styles.typeButtonActive
-                ]}
-                onPress={() => {
-
-                  setTipoSeleccionado(
-                    tipo.id_tipo_actividad
-                  );
-
-                  
-
-                }}
-              >
-
-                <Text
-                  style={[
-                    styles.activityTypeButtonText,
-
-                    tipoSeleccionado ===
-                      tipo.id_tipo_actividad &&
-                      styles.typeButtonTextActive
-                  ]}
-                >
-                  {tipo.nombre}
-                </Text>
-
-              </TouchableOpacity>
-
-            )
-          )}
-
-        </View>
-
-
-        <Text style={styles.filterTitleSecondary}>
-          Urgencia
-        </Text>
-
-
-        <View style={styles.typeContainer}>
-
-          <TouchableOpacity
-            style={[
-              styles.typeButton,
-
-              urgenciaSeleccionada ===
-                null &&
-                styles.typeButtonActive
-            ]}
-            onPress={() => {
-
-              setUrgenciaSeleccionada(
-                null
-              );
-
-              
-
-            }}
-          >
-
-            <Text
-              style={[
-                styles.typeButtonText,
-
-                urgenciaSeleccionada ===
-                  null &&
-                  styles.typeButtonTextActive
-              ]}
-            >
-              Todas
-            </Text>
-
-          </TouchableOpacity>
-
-
-          {[
-            'BAJA',
-            'MEDIA',
-            'ALTA'
-          ].map(
-            (urgencia) => (
-
-              <TouchableOpacity
-                key={
-                  urgencia
-                }
-                style={[
-                  styles.typeButton,
-
-                  urgenciaSeleccionada ===
-                    urgencia &&
-                    styles.typeButtonActive
-                ]}
-                onPress={() => {
-
-                  setUrgenciaSeleccionada(
-                    urgencia
-                  );
-
-                  
-
-                }}
-              >
-
-                <Text
-                  style={[
-                    styles.typeButtonText,
-
-                    urgenciaSeleccionada ===
-                      urgencia &&
-                      styles.typeButtonTextActive
-                  ]}
-                >
-                  {urgencia}
-                </Text>
-
-              </TouchableOpacity>
-
-            )
-          )}
-
-        </View>
-
-
-        <Text style={styles.filterTitleSecondary}>
-          Fecha
-        </Text>
-
-
-        <TouchableOpacity
-          style={styles.dateButton}
-          onPress={() =>
-            setMostrarFecha(
-              true
-            )
-          }
-        >
-
-          <Text style={styles.dateButtonText}>
-
-            {fechaSeleccionada
-
-              ? fechaSeleccionada
-                  .toLocaleDateString(
-                    'es-AR'
-                  )
-
-              : 'Buscar por fecha'}
-
-          </Text>
-
-        </TouchableOpacity>
-
-
-        {fechaSeleccionada && (
-
-          <TouchableOpacity
-            onPress={() => {
-
-              setFechaSeleccionada(
-                null
-              );
-
-              
-
-            }}
-          >
-
-            <Text style={styles.clearDateText}>
-              Quitar fecha
-            </Text>
-
-          </TouchableOpacity>
-
-        )}
-
-
-        {mostrarFecha && (
-
-          <DateTimePicker
-            value={
-              fechaSeleccionada ||
-              new Date()
-            }
-            mode="date"
-            display="default"
-            onChange={(
-              event,
-              fecha
-            ) => {
-
-              setMostrarFecha(
-                false
-              );
-
-
-              if (
-                !fecha
-              ) {
-
-                return;
-
-              }
-
-
-              setFechaSeleccionada(
-                fecha
-              );
-
-
-              
-
-            }}
-          />
-
-        )}
-
-
-        {/* ================================================= */}
-        {/* UBICACIÓN */}
-        {/* ================================================= */}
-
-        <Text style={styles.filterTitleSecondary}>
-          Ubicación
-        </Text>
-
-
-        <View style={styles.locationModeContainer}>
-
-
-          <TouchableOpacity
-            style={[
-              styles.locationModeButton,
-
-              modoUbicacion ===
-                'GPS' &&
-                styles.locationModeButtonActive
-            ]}
-            onPress={
-              obtenerUbicacionActual
-            }
-            disabled={
-              obteniendoUbicacion
-            }
-          >
-
-            <Text
-              style={[
-                styles.locationModeButtonText,
-
-                modoUbicacion ===
-                  'GPS' &&
-                  styles.locationModeButtonTextActive
-              ]}
-            >
-
-              {obteniendoUbicacion
-                ? 'Obteniendo...'
-                : 'Ubicación actual'}
-
-            </Text>
-
-          </TouchableOpacity>
-
-
-          <TouchableOpacity
-            style={[
-              styles.locationModeButton,
-
-              modoUbicacion ===
-                'MANUAL' &&
-                styles.locationModeButtonActive
-            ]}
-            onPress={() => {
-
-              setModoUbicacion(
-                'MANUAL'
-              );
-
-              setUbicacionActual(
-                null
-              );
-
-              setDireccionActual(
-                ''
-              );
-
-              setUbicacionManualSeleccionada(
-                null
-              );
-
-              setTextoUbicacion(
-                ''
-              );
-
-              setResultadosUbicacion(
-                []
-              );
-
-            }}
-          >
-
-            <Text
-              style={[
-                styles.locationModeButtonText,
-
-                modoUbicacion ===
-                  'MANUAL' &&
-                  styles.locationModeButtonTextActive
-              ]}
-            >
-              Elegir manualmente
-            </Text>
-
-          </TouchableOpacity>
-
-        </View>
-
-
-        {modoUbicacion ===
-          'MANUAL' && (
-
-          <View>
-
-            <Text style={styles.filterLabel}>
-              Buscar dirección
-            </Text>
-
-
-            <TextInput
-              style={styles.locationInput}
-              placeholder="Ej. Güemes 1281, Santa Fe"
-              placeholderTextColor="#6B7280"
-              value={
-                textoUbicacion
-              }
-              onChangeText={(
-                texto
-              ) => {
-
-                setTextoUbicacion(
-                  texto
-                );
-
-                setUbicacionManualSeleccionada(
-                  null
-                );
-
-              }}
-            />
-
-
-            {buscandoUbicacion && (
-
-              <ActivityIndicator
-                size="small"
-                style={styles.locationLoading}
-              />
-
-            )}
-
-
-            {resultadosUbicacion
-              .length > 0 &&
-              !ubicacionManualSeleccionada && (
-
-                <View style={styles.locationResults}>
-
-                  {resultadosUbicacion.map(
-                    (resultado) => (
-
-                      <TouchableOpacity
-                        key={
-                          resultado.placeId
-                        }
-                        style={styles.locationResultItem}
-                        onPress={() => {
-
-                          const ubicacionSeleccionada = {
-
-                            latitud:
-                              resultado.latitud,
-
-                            longitud:
-                              resultado.longitud,
-
-                            direccion:
-                              resultado.detalle ||
-                              resultado.nombre,
-
-                          };
-
-
-                          setUbicacionManualSeleccionada(
-                            ubicacionSeleccionada
-                          );
-
-
-                          setModoUbicacion(
-                            'MANUAL'
-                          );
-
-
-                          setTextoUbicacion(
-                            resultado.detalle ||
-                            resultado.nombre
-                          );
-
-
-                          setResultadosUbicacion(
-                            []
-                          );
-
-
-                          setUbicacionActual(
-                            null
-                          );
-
-
-                          setDireccionActual(
-                            ''
-                          );
-
-                        }}
-                      >
-
-                        <Text style={styles.locationResultName}>
-                          {resultado.nombre}
-                        </Text>
-
-
-                        {!!resultado.detalle && (
-
-                          <Text style={styles.locationResultDetail}>
-                            {resultado.detalle}
-                          </Text>
-
-                        )}
-
-                      </TouchableOpacity>
-
-                    )
-                  )}
-
-                </View>
-
-              )}
-
-          </View>
-
-        )}
-
-
-        {modoUbicacion ===
-          'GPS' &&
-          ubicacionActual &&
-          direccionActual !==
-            '' && (
-
-            <Text style={styles.currentAddress}>
-              {direccionActual}
-            </Text>
-
-          )}
-
-
-        {(ubicacionActual ||
-          ubicacionManualSeleccionada) && (
-
-          <View style={styles.radiusContainer}>
-
-            <Text style={styles.radiusLabel}>
-              Radio de búsqueda (km)
-            </Text>
-
-
-            <TextInput
-              style={styles.radiusInput}
-              value={
-                radioBusquedaKm
-              }
-              onChangeText={
-                setRadioBusquedaKm
-              }
-              keyboardType="decimal-pad"
-              placeholder="Ej: 10"
-              placeholderTextColor="#6B7280"
-            />
-
-          </View>
-
-        )}
-
-        <TouchableOpacity
-          style={styles.applyFiltersButton}
-          onPress={aplicarFiltros}
-        >
-          <Text style={styles.applyFiltersButtonText}>
-            Aplicar filtros
-          </Text>
-        </TouchableOpacity>
-
-
-        <TouchableOpacity
-          style={styles.clearFiltersButton}
-          onPress={
-            limpiarFiltros
-          }
-        >
-
-          <Text style={styles.clearFiltersButtonText}>
-            Limpiar filtros
-          </Text>
-
-        </TouchableOpacity>
-
-      </View>
-  )}
-
-
-      {/* ================================================= */}
-      {/* MAPA */}
-      {/* ================================================= */}
-
-      {!loading &&
-        oportunidades.length > 0 && (
-
-          <View style={styles.mapSection}>
-
-            <Text style={styles.mapTitle}>
-              Oportunidades en el mapa
-            </Text>
-
-
-            <Text style={styles.mapSubtitle}>
-              Explorá las oportunidades disponibles y consultá su ubicación.
-            </Text>
-
-
-            <MapaLeaflet
-              oportunidades={
-                oportunidades
-              }
-              onVerDetalle={
-                onVerDetalle
-              }
-              ubicacionUsuario={
-                ubicacionAplicada
-              }
-              tipoUbicacionUsuario={
-                modoUbicacionAplicado
-              }
-            />
-
-
-            {/* ================================================= */}
-            {/* LEYENDA DEL MAPA */}
-            {/* ================================================= */}
-
-            <View style={styles.mapLegend}>
-
-
-              {ubicacionAplicada && (
-
-                <View style={styles.legendItem}>
-
-                  <View style={styles.userMarker} />
-
-                  <Text style={styles.legendText}>
-
-                    {modoUbicacionAplicado ===
-                      'MANUAL'
-                      ? 'Ubicación seleccionada'
-                      : 'Tu ubicación actual'}
-
-                  </Text>
-
-                </View>
-
-              )}
-
-
-              <View style={styles.legendItem}>
-
-                <View style={styles.opportunityMarker} />
-
-                <Text style={styles.legendText}>
-                  Oportunidad
-                </Text>
-
-              </View>
-
-
-            {hayZonasAproximadas && (
-
-            <View style={styles.legendItem}>
-
-              <View style={styles.approximateMarker} />
-
-              <Text style={styles.legendText}>
-                Zona aproximada
-              </Text>
-
-            </View>
-
-            )}
-
-            </View>
-
-          </View>
-
-        )}
-
-
-      {/* ================================================= */}
-      {/* LISTADO */}
-      {/* ================================================= */}
-
-      <Text style={styles.resultsTitle}>
-        Oportunidades disponibles
-      </Text>
-
-
-      {loading ? (
-
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
-        />
-
-      ) : oportunidades.length ===
-          0 ? (
-
-        <View style={styles.emptyCard}>
-
-        <Text style={styles.emptyTitle}>
-
-          {hayFiltrosAplicados
-            ? 'No encontramos oportunidades'
-            : 'No hay oportunidades disponibles'}
-
-        </Text>
-
-
-        <Text style={styles.emptyText}>
-
-          {hayFiltrosAplicados
-            ? 'No hay oportunidades que coincidan con los filtros seleccionados.'
-            : 'Actualmente no hay oportunidades publicadas y vigentes.'}
-
-        </Text>
-
-
-        {hayFiltrosAplicados && (
-
-          <TouchableOpacity
-            style={styles.emptyClearButton}
-            onPress={
-              limpiarFiltros
-            }
-          >
-
-            <Text style={styles.emptyClearButtonText}>
-              Limpiar filtros
-            </Text>
-
-          </TouchableOpacity>
-
-        )}
-
-      </View>
-
-      ) : (
-
-        oportunidades.map(
-          (oportunidad) => (
-
-            <View
-              key={
-                oportunidad.id_oportunidad
-              }
-              style={styles.card}
-            >
-
-              <Text style={styles.cardTitle}>
-                {oportunidad.titulo}
-              </Text>
-
-
-              <Text style={styles.cardOrganization}>
-                {oportunidad.organizacion}
-              </Text>
-
-
-              <Text style={styles.cardType}>
-                {oportunidad.tipo_actividad}
-              </Text>
-
-
-              <Text style={styles.cardInfo}>
-                Urgencia: {oportunidad.urgencia}
-              </Text>
-
-
-              <Text style={styles.cardInfo}>
-                  Cupos ocupados:{' '}
-                  {oportunidad.cupos_ocupados ?? 0}
-                  {' / '}
-                  {oportunidad.cupo_total}
-                </Text>
-
-                <Text style={styles.cardInfo}>
-                  Cupos disponibles:{' '}
-                  {oportunidad.cupos_disponibles ??
-                    oportunidad.cupo_total}
-                </Text>
-
-              <Text style={styles.cardInfo}>
-
-                Inicio:{' '}
-
-                {new Date(
-                  oportunidad.fecha_inicio
-                ).toLocaleString(
-                  'es-AR'
-                )}
-
-              </Text>
-
-
-              <Text style={styles.cardInfo}>
-
-                Fin previsto:{' '}
-
-                {new Date(
-                  oportunidad.fecha_fin
-                ).toLocaleString(
-                  'es-AR'
-                )}
-
-              </Text>
-
-
-              {(oportunidad.direccion ||
-                oportunidad.localidad) && (
-
-                <Text style={styles.cardInfo}>
-
-                  Ubicación:{' '}
-
-                  {oportunidad.direccion
-                    ? `${oportunidad.direccion}, `
-                    : ''}
-
-                  {oportunidad.localidad}
-
-                  {oportunidad.provincia
-                    ? `, ${oportunidad.provincia}`
-                    : ''}
-
-                </Text>
-
-              )}
-
-
-              {oportunidad.distancia_km !=
-                null && (
-
-                <Text style={styles.distance}>
-                  A {oportunidad.distancia_km} km
-                </Text>
-
-              )}
-
-
-             <View style={styles.cardActions}>
-
-                <TouchableOpacity
-                  style={styles.detailButton}
-                  onPress={() =>
-                    onVerDetalle(
-                      oportunidad.id_oportunidad
-                    )
-                  }
-                >
-                  <Text style={styles.detailButtonText}>
-                    Ver detalle
-                  </Text>
-                </TouchableOpacity>
-
-
-                {obtenerInscripcion(
-                    oportunidad.id_oportunidad
-                  ) ? (
-
-                    <View style={styles.enrolledButton}>
-                      <Text style={styles.enrolledButtonText}>
-                        {obtenerTextoEstadoInscripcion(
-                          obtenerInscripcion(
-                            oportunidad.id_oportunidad
-                          ).estado
-                        )}
-                      </Text>
-                    </View>
-
-                    ) : (
-
-                      oportunidad.cupos_disponibles === 0 ? (
-
-                        <View style={styles.noCapacityButton}>
-                          <Text style={styles.noCapacityButtonText}>
-                            Sin cupos
-                          </Text>
-                        </View>
-
-                      ) : (
-
-                        <TouchableOpacity
-                          style={styles.inscriptionButton}
-                          onPress={() =>
-                            onInscribirse(
-                              oportunidad.id_oportunidad
-                            )
-                          }
-                        >
-                          <Text style={styles.inscriptionButtonText}>
-                            Inscribirme
-                          </Text>
-                        </TouchableOpacity>
-
-                      )
-
-                    )}
-
-              </View>
-
-            </View>
-
-          )
-        )
-
-      )}
+)}
 
     </View>
 
@@ -1893,821 +1677,11 @@ const styles =
 
     container: {
       width: '100%',
-      maxWidth: 500,
+      alignSelf: 'center',
     },
-
-
-    header: {
-
-  backgroundColor: '#FFFFFF',
-
-  borderRadius: 16,
-
-  padding: 18,
-
-  marginBottom: 20,
-
-  borderWidth: 1,
-  borderColor: '#DDE5E2',
-
-  elevation: 2,
-
-  shadowColor: '#164C40',
-
-  shadowOffset: {
-    width: 0,
-    height: 2,
-  },
-
-  shadowOpacity: 0.08,
-
-  shadowRadius: 5,
-
-},
-
-    title: {
-      fontSize: 24,
-      fontWeight: 'bold',
-      color: '#164C40',
+    
+    mapCard: {
+    marginBottom: 18,
     },
-
-
-    subtitle: {
-      fontSize: 13,
-      color: '#5F6B76',
-      marginTop: 4,
-    },
-
-
-
-    loader: {
-      marginTop: 30,
-    },
-
-
-    filterSection: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 16,
-
-      marginBottom: 18,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      shadowColor: '#000000',
-
-      shadowOffset: {
-        width: 0,
-        height: 2,
-      },
-
-      shadowOpacity: 0.08,
-
-      shadowRadius: 4,
-
-      elevation: 2,
-
-    },
-
-
-    filterTitle: {
-
-      fontSize: 14,
-      fontWeight: '700',
-      color: '#1F2937',
-      marginBottom: 8,
-
-    },
-
-
-    filterTitleSecondary: {
-
-      fontSize: 14,
-      fontWeight: '700',
-      color: '#1F2937',
-
-      marginTop: 18,
-      marginBottom: 8,
-
-    },
-
-
-    filterLabel: {
-
-      fontSize: 13,
-      fontWeight: '600',
-      color: '#5F6B76',
-
-      marginBottom: 4,
-
-    },
-
-
-    typeContainer: {
-
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-
-      gap: 8,
-
-      alignItems: 'center',
-
-    },
-
-
-    typeButton: {
-
-      paddingHorizontal: 14,
-      paddingVertical: 9,
-
-      borderRadius: 20,
-
-      backgroundColor: '#FFFFFF',
-
-      borderWidth: 1,
-      borderColor: '#D7DEDA',
-
-      justifyContent: 'center',
-      alignItems: 'center',
-
-    },
-
-
-    typeButtonActive: {
-
-      backgroundColor: '#1F6F5C',
-      borderColor: '#1F6F5C',
-
-    },
-
-
-    typeButtonText: {
-
-      fontSize: 12,
-      fontWeight: '600',
-      color: '#5F6B76',
-
-    },
-
-
-    typeButtonTextActive: {
-
-      color: '#FFFFFF',
-
-    },
-
-
-    dateButton: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderWidth: 1,
-      borderColor: '#D7DEDA',
-
-      borderRadius: 12,
-
-      paddingHorizontal: 14,
-      paddingVertical: 11,
-
-      alignSelf: 'flex-start',
-
-    },
-
-
-    dateButtonText: {
-
-      fontSize: 13,
-      fontWeight: '600',
-      color: '#5F6B76',
-
-    },
-
-
-    clearDateText: {
-
-      fontSize: 12,
-      fontWeight: '600',
-      color: '#C62828',
-
-      marginTop: 8,
-
-    },
-
-
-    locationModeContainer: {
-
-      flexDirection: 'row',
-
-      gap: 8,
-
-      marginBottom: 12,
-
-    },
-
-
-    locationModeButton: {
-
-      flex: 1,
-
-      backgroundColor: '#FFFFFF',
-
-      borderWidth: 1,
-      borderColor: '#D7DEDA',
-
-      borderRadius: 12,
-
-      paddingHorizontal: 10,
-      paddingVertical: 11,
-
-      alignItems: 'center',
-
-    },
-
-
-    locationModeButtonActive: {
-
-      backgroundColor: '#1F6F5C',
-      borderColor: '#1F6F5C',
-
-    },
-
-
-    locationModeButtonText: {
-
-      fontSize: 12,
-      fontWeight: '600',
-      color: '#5F6B76',
-
-      textAlign: 'center',
-
-    },
-
-
-    locationModeButtonTextActive: {
-
-      color: '#FFFFFF',
-
-    },
-
-
-    currentAddress: {
-
-      fontSize: 12,
-      color: '#5F6B76',
-
-      marginTop: 6,
-
-    },
-
-
-    locationInput: {
-
-      borderWidth: 1,
-      borderColor: '#CCCCCC',
-
-      borderRadius: 8,
-
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-
-      backgroundColor: '#FFFFFF',
-
-      marginTop: 6,
-
-    },
-
-
-    locationLoading: {
-
-      marginVertical: 10,
-
-    },
-
-
-    locationResults: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderWidth: 1,
-      borderColor: '#DDDDDD',
-
-      borderRadius: 8,
-
-      marginTop: 4,
-
-      overflow: 'hidden',
-
-    },
-
-
-    locationResultItem: {
-
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-
-      borderBottomWidth: 1,
-      borderBottomColor: '#EEEEEE',
-
-    },
-
-
-    locationResultName: {
-
-      fontSize: 14,
-      fontWeight: '600',
-
-    },
-
-
-    locationResultDetail: {
-
-      fontSize: 12,
-
-      marginTop: 2,
-
-    },
-
-
-    radiusContainer: {
-
-      marginTop: 12,
-
-    },
-
-
-    radiusLabel: {
-
-      fontSize: 13,
-      fontWeight: '600',
-      color: '#5F6B76',
-
-      marginBottom: 6,
-
-    },
-
-
-    radiusInput: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderWidth: 1,
-      borderColor: '#D7DEDA',
-
-      borderRadius: 10,
-
-      paddingHorizontal: 12,
-      paddingVertical: 9,
-
-      width: 120,
-
-    },
-
-
-    clearFiltersButton: {
-
-      marginTop: 18,
-
-      alignSelf: 'flex-start',
-
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-
-      borderRadius: 12,
-
-      borderWidth: 1,
-      borderColor: '#C62828',
-
-      backgroundColor: '#FFFFFF',
-
-    },
-
-
-    clearFiltersButtonText: {
-
-      fontSize: 13,
-      fontWeight: '700',
-      color: '#C62828',
-
-    },
-
-
-    // =====================================================
-    // MAPA
-    // =====================================================
-
-    mapSection: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 16,
-
-      marginBottom: 18,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-    },
-
-
-    mapTitle: {
-
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#164C40',
-
-      marginBottom: 4,
-
-    },
-
-
-    mapSubtitle: {
-
-      fontSize: 12,
-      color: '#5F6B76',
-
-      marginBottom: 12,
-
-      lineHeight: 17,
-
-    },
-
-
-    // =====================================================
-    // LEYENDA
-    // =====================================================
-
-    mapLegend: {
-
-      marginTop: 12,
-
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-
-      gap: 16,
-
-    },
-
-
-    legendItem: {
-
-      flexDirection: 'row',
-
-      alignItems: 'center',
-
-      gap: 6,
-
-    },
-
-
-    userMarker: {
-
-      width: 12,
-      height: 12,
-
-      borderRadius: 6,
-
-      backgroundColor: '#2563EB',
-
-      borderWidth: 2,
-      borderColor: '#FFFFFF',
-
-    },
-
-
-    opportunityMarker: {
-
-      width: 12,
-      height: 12,
-
-      borderRadius: 6,
-
-      backgroundColor: '#1F6F5C',
-
-    },
-
-
-    approximateMarker: {
-
-      width: 12,
-      height: 12,
-
-      borderRadius: 6,
-
-      backgroundColor: '#F59E0B',
-
-    },
-
-
-    legendText: {
-
-      fontSize: 11,
-      color: '#5F6B76',
-
-    },
-
-
-    resultsTitle: {
-
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#164C40',
-
-      marginBottom: 12,
-
-    },
-
-
-    emptyCard: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 14,
-
-      padding: 20,
-
-      alignItems: 'center',
-
-    },
-
-
-    emptyTitle: {
-
-      fontSize: 16,
-      fontWeight: 'bold',
-      color: '#164C40',
-
-    },
-
-
-    emptyText: {
-
-      fontSize: 13,
-      color: '#5F6B76',
-
-      marginTop: 5,
-
-      textAlign: 'center',
-
-    },
-
-
-    card: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 14,
-
-      padding: 16,
-
-      marginBottom: 12,
-
-      borderWidth: 1,
-      borderColor: '#E6F2EF',
-
-    },
-
-
-    cardTitle: {
-
-      fontSize: 17,
-      fontWeight: 'bold',
-      color: '#164C40',
-
-    },
-
-
-    cardOrganization: {
-
-      fontSize: 13,
-      fontWeight: '600',
-      color: '#1F6F5C',
-
-      marginTop: 4,
-
-    },
-
-
-    cardType: {
-
-      fontSize: 13,
-      color: '#5F6B76',
-
-      marginTop: 4,
-
-    },
-
-
-    cardInfo: {
-
-      fontSize: 12,
-      color: '#5F6B76',
-
-      marginTop: 5,
-
-    },
-
-
-    distance: {
-
-      fontSize: 13,
-      fontWeight: '700',
-      color: '#1F6F5C',
-
-      marginTop: 8,
-
-    },
-
-
-    cardActions: {
-  flexDirection: 'row',
-  gap: 10,
-  marginTop: 14,
-},
-
-  detailButton: {
-    flex: 1,
-
-    borderWidth: 1,
-    borderColor: '#1F6F5C',
-
-    backgroundColor: '#FFFFFF',
-
-    borderRadius: 10,
-
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-
-    alignItems: 'center',
-  },
-
-  detailButtonText: {
-    color: '#1F6F5C',
-
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
-  inscriptionButton: {
-    flex: 1,
-
-    backgroundColor: '#1F6F5C',
-
-    borderRadius: 10,
-
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-
-    alignItems: 'center',
-  },
-
-  inscriptionButtonText: {
-    color: '#FFFFFF',
-
-    fontSize: 13,
-    fontWeight: '700',
-  },
-
-  enrolledButton: {
-  flex: 1.15,
-
-  backgroundColor: '#E8F3F0',
-
-  borderWidth: 1,
-  borderColor: '#1F6F5C',
-
-  borderRadius: 10,
-
-  paddingVertical: 10,
-  paddingHorizontal: 8,
-
-  alignItems: 'stretch',
-  justifyContent: 'center',
-  minHeight: 48,
-},
-
-enrolledButtonText: {
-  color: '#1F6F5C',
-
-  fontSize: 13,
-  fontWeight: '700',
-  textAlign:'center',
-  width:'100%',
-  lineHeight:18,
-  flexShrink:1,
-},
-noCapacityButton: {
-  flex: 1,
-  backgroundColor: '#E5E7EB',
-  borderRadius: 10,
-  paddingVertical: 10,
-  paddingHorizontal: 14,
-  alignItems: 'center',
-},
-
-noCapacityButtonText: {
-  color: '#6B7280',
-  fontSize: 13,
-  fontWeight: '700',
-},
-toggleFiltersButton: {
-  backgroundColor: '#1F6F5C',
-  borderRadius: 12,
-  paddingVertical: 11,
-  paddingHorizontal: 16,
-  alignItems: 'center',
-  marginBottom: 12,
-},
-
-toggleFiltersButtonText: {
-  color: '#FFFFFF',
-  fontSize: 14,
-  fontWeight: '700',
-},
-searchInput: {
-  backgroundColor: '#FFFFFF',
-  borderWidth: 1,
-  borderColor: '#D7DEDA',
-  borderRadius: 10,
-  paddingHorizontal: 12,
-  paddingVertical: 10,
-  fontSize: 13,
-  color: '#1F2937',
-},
-
-applyFiltersButton: {
-  marginTop: 18,
-  backgroundColor: '#1F6F5C',
-  borderRadius: 12,
-  paddingHorizontal: 14,
-  paddingVertical: 11,
-  alignItems: 'center',
-},
-
-applyFiltersButtonText: {
-  color: '#FFFFFF',
-  fontSize: 13,
-  fontWeight: '700',
-},
-emptyClearButton: {
-
-  marginTop: 14,
-
-  backgroundColor: '#1F6F5C',
-
-  borderRadius: 10,
-
-  paddingVertical: 9,
-  paddingHorizontal: 14,
-
-},
-
-
-emptyClearButtonText: {
-
-  color: '#FFFFFF',
-
-  fontSize: 12,
-  fontWeight: '700',
-
-},
-
-
-activityTypeContainer: {
-  flexDirection: 'row',
-  flexWrap: 'wrap',
-  justifyContent: 'space-between',
-  rowGap: 10,
-  marginTop: 4,
-},
-
-activityTypeButton: {
-  width: '48%',
-  minHeight: 44,
-
-  backgroundColor: '#FFFFFF',
-
-  borderWidth: 1,
-  borderColor: '#D7DEDA',
-  borderRadius: 12,
-
-  paddingHorizontal: 10,
-  paddingVertical: 10,
-
-  justifyContent: 'center',
-  alignItems: 'center',
-},
-
-activityTypeButtonText: {
-  fontSize: 12,
-  fontWeight: '600',
-  color: '#5F6B76',
-  textAlign: 'center',
-},
 
   });

@@ -2,8 +2,6 @@ import React from 'react';
 
 import {
   View,
-  Text,
-  TouchableOpacity,
   StyleSheet,
 } from 'react-native';
 
@@ -13,150 +11,163 @@ import BuscarOportunidadesScreen
 import OrganizacionesPublicasScreen
   from './OrganizacionesPublicasScreen';
 
+import SearchHeader
+  from '../components/search/SearchHeader';
+
+import SearchModeSelector
+  from '../components/search/SearchModeSelector';
+
+import {
+  dimensions,
+} from '../theme';
+
+import AnimatedEntrance
+  from '../components/motion/AnimatedEntrance';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';
+
+
+// ======================================================
+// PANTALLA DE BÚSQUEDA DEL VOLUNTARIO
+// ======================================================
 
 export default function BuscarVoluntarioScreen({
+
   modoBusqueda,
+
   onCambiarModo,
 
-  // Oportunidades
+  // OPORTUNIDADES
+
   oportunidades,
+
   tiposActividad,
+
   loading,
+
   inscripciones,
+
   onInscribirse,
+
   onFiltrarOportunidades,
+
   onBuscarUbicacion,
+
   onVerDetalleOportunidad,
+
   filtrosOportunidades,
+
   estadoUbicacionGuardado,
+
   onGuardarEstadoUbicacion,
+
   showAlert,
 
-  // Organizaciones
+  loadingInscripcion,
+
+errorBusqueda,
+
+onReintentarBusqueda,
+
+modoVisualizacion,
+
+onCambiarModoVisualizacion,
+
+memoriaVistaMapa,
+
+  // ORGANIZACIONES
+
   organizaciones,
+
   loadingOrganizaciones,
+
   filtrosOrganizaciones,
+
   onFiltrarOrganizaciones,
+
   onSeleccionarOrganizacion,
+
 }) {
 
   return (
 
     <View style={styles.container}>
 
-      {/* ================================================= */}
-      {/* SELECTOR */}
-      {/* ================================================= */}
+      {/* ENCABEZADO GENERAL */}
 
-      <View style={styles.tabsContainer}>
+      <AnimatedEntrance
+  index={0}
+  duration={280}
+  offset={12}
+>
 
-        <TouchableOpacity
-          style={[
-            styles.tab,
+  <SearchHeader />
 
-            modoBusqueda ===
-              'OPORTUNIDADES' &&
-              styles.tabActive
-          ]}
-          onPress={() =>
-            onCambiarModo(
-              'OPORTUNIDADES'
-            )
-          }
-        >
-
-          <Text
-            style={[
-              styles.tabText,
-
-              modoBusqueda ===
-                'OPORTUNIDADES' &&
-                styles.tabTextActive
-            ]}
-          >
-            Oportunidades
-          </Text>
-
-        </TouchableOpacity>
+</AnimatedEntrance>
 
 
-        <TouchableOpacity
-          style={[
-            styles.tab,
+      {/* SELECTOR DE MODALIDAD */}
 
-            modoBusqueda ===
-              'ORGANIZACIONES' &&
-              styles.tabActive
-          ]}
-          onPress={() =>
-            onCambiarModo(
-              'ORGANIZACIONES'
-            )
-          }
-        >
+     <AnimatedEntrance
+  index={1}
+  duration={280}
+  offset={12}
+>
 
-          <Text
-            style={[
-              styles.tabText,
+  <SearchModeSelector
 
-              modoBusqueda ===
-                'ORGANIZACIONES' &&
-                styles.tabTextActive
-            ]}
-          >
-            Organizaciones
-          </Text>
+    modoBusqueda={modoBusqueda}
 
-        </TouchableOpacity>
+    onCambiarModo={onCambiarModo}
 
-      </View>
+  />
+
+</AnimatedEntrance>
 
 
-      {/* ================================================= */}
-      {/* OPORTUNIDADES */}
-      {/* ================================================= */}
+      {/* ============================================= */}
+      {/* BÚSQUEDA DE OPORTUNIDADES */}
+      {/* ============================================= */}
 
-      {modoBusqueda ===
-        'OPORTUNIDADES' && (
+      <ScreenTransition
+
+  transitionKey={modoBusqueda}
+
+  direction="up"
+
+  duration={220}
+
+  offset={8}
+
+>
+
+      {modoBusqueda === 'OPORTUNIDADES' && (
 
         <BuscarOportunidadesScreen
 
-          oportunidades={
-            oportunidades
-          }
+          oportunidades={oportunidades}
 
-          tiposActividad={
-            tiposActividad
-          }
+          tiposActividad={tiposActividad}
 
-          loading={
-            loading
-          }
+          loading={loading}
 
-          inscripciones={
-            inscripciones
-          }
+          inscripciones={inscripciones}
 
-          onInscribirse={
-            onInscribirse
-          }
+          onInscribirse={onInscribirse}
 
-          onFiltrar={
-            onFiltrarOportunidades
-          }
+          onFiltrar={onFiltrarOportunidades}
 
-          onBuscarUbicacion={
-            onBuscarUbicacion
-          }
+          onBuscarUbicacion={onBuscarUbicacion}
 
+          onVerDetalle={onVerDetalleOportunidad}
 
-          onVerDetalle={
-            onVerDetalleOportunidad
-          }
+          filtrosGuardados={filtrosOportunidades}
+          loadingInscripcion={loadingInscripcion}
 
-          filtrosGuardados={
-            filtrosOportunidades
-          }
+          error={errorBusqueda}
+
+          onRetry={onReintentarBusqueda}
 
           estadoUbicacionGuardado={
             estadoUbicacionGuardado
@@ -166,8 +177,16 @@ export default function BuscarVoluntarioScreen({
             onGuardarEstadoUbicacion
           }
 
-          showAlert={
-            showAlert
+          showAlert={showAlert}
+
+          modoVisualizacion={modoVisualizacion}
+
+          onCambiarModoVisualizacion={
+            onCambiarModoVisualizacion
+          }
+
+          memoriaVistaMapa={
+            memoriaVistaMapa
           }
 
         />
@@ -175,34 +194,26 @@ export default function BuscarVoluntarioScreen({
       )}
 
 
-      {/* ================================================= */}
-      {/* ORGANIZACIONES */}
-      {/* ================================================= */}
+      {/* ============================================= */}
+      {/* BÚSQUEDA DE ORGANIZACIONES */}
+      {/* ============================================= */}
+      
 
-      {modoBusqueda ===
-        'ORGANIZACIONES' && (
+      {modoBusqueda === 'ORGANIZACIONES' && (
 
         <OrganizacionesPublicasScreen
 
-          organizaciones={
-            organizaciones
-          }
+          organizaciones={organizaciones}
 
-          loading={
-            loadingOrganizaciones
-          }
+          loading={loadingOrganizaciones}
 
-          tiposActividad={
-            tiposActividad
-          }
+          tiposActividad={tiposActividad}
 
           filtrosGuardados={
             filtrosOrganizaciones
           }
 
-          onFiltrar={
-            onFiltrarOrganizaciones
-          }
+          onFiltrar={onFiltrarOrganizaciones}
 
           onSeleccionarOrganizacion={
             onSeleccionarOrganizacion
@@ -211,6 +222,7 @@ export default function BuscarVoluntarioScreen({
         />
 
       )}
+      </ScreenTransition>
 
     </View>
 
@@ -219,78 +231,16 @@ export default function BuscarVoluntarioScreen({
 }
 
 
-const styles =
-  StyleSheet.create({
+const styles = StyleSheet.create({
 
-    container: {
+  container: {
 
-      width: '100%',
+    width: '100%',
 
-    },
+    maxWidth: dimensions.contentMaxWidth,
 
+    alignSelf: 'center',
 
-    tabsContainer: {
+  },
 
-      width: '100%',
-
-      maxWidth: 700,
-
-      alignSelf: 'center',
-
-      flexDirection: 'row',
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 12,
-
-      padding: 4,
-
-      marginBottom: 18,
-
-      borderWidth: 1,
-
-      borderColor: '#DDE5E2',
-
-    },
-
-
-    tab: {
-
-      flex: 1,
-
-      minHeight: 44,
-
-      alignItems: 'center',
-
-      justifyContent: 'center',
-
-      borderRadius: 9,
-
-    },
-
-
-    tabActive: {
-
-      backgroundColor: '#1F6F5C',
-
-    },
-
-
-    tabText: {
-
-      fontSize: 13,
-
-      fontWeight: '600',
-
-      color: '#5F6B76',
-
-    },
-
-
-    tabTextActive: {
-
-      color: '#FFFFFF',
-
-    },
-
-  });
+});

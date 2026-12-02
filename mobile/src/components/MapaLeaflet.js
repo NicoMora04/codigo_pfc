@@ -1,94 +1,140 @@
-import React from 'react';
-
+import React, {
+  useMemo,
+  useCallback,
+  useState,
+  useEffect,
+  useRef,
+} from 'react';
 import {
   View,
-  StyleSheet
+  StyleSheet,
+  Linking,
 } from 'react-native';
+
+import SkeletonLoader
+  from './feedback/SkeletonLoader';
+
+import ErrorState
+  from './feedback/ErrorState';
+
+import {
+  obtenerRadioAproximado,
+  esUbicacionAproximada,
+  tieneCoordenadasValidas,
+  obtenerOportunidadesGeolocalizadas,
+  agruparPorCoordenadas,
+} from './map/mapLocationUtils';
+
+import {
+  mapMotionStyles,
+} from './map/mapMotionStyles';
+
+import useReducedMotion
+  from '../hooks/useReducedMotion';
+
+import { colors } from '../theme';
+
+import {
+  crearControlesMapa,
+} from './map/mapControls';
+
+import {
+  mapControlStyles,
+} from './map/mapControlStyles';
 
 import {
   WebView
 } from 'react-native-webview';
 
+import {
+  crearMarcadorIndividual,
+  individualMarkerSize,
+  crearMarcadorAgrupado,
+  obtenerDimensionesMarcadorAgrupado,
+} from './map/mapMarkers';
 
-export default function MapaLeaflet({
-  oportunidades = [],
+import {
+  crearPopupOportunidad,
+  crearPopupAgrupado,
+} from './map/mapPopups';
+
+import {
+  serializarParaScript,
+} from './map/mapPopupUtils';
+
+import {
+  mapPopupStyles,
+} from './map/mapPopupStyles';
+
+// ======================================================
+// VALORES PREDETERMINADOS ESTABLES
+// ======================================================
+
+const ARRAY_VACIO = Object.freeze([]);
+const ORIGENES_WEBVIEW = Object.freeze(['*']);
+
+function MapaLeaflet({
+   oportunidades = ARRAY_VACIO,
+
   zoom = 13,
+
   onVerDetalle,
+
   mostrarBotonDetalle = true,
+
   ubicacionUsuario = null,
+
   tipoUbicacionUsuario = null,
-  rutaCoordenadas = [],
+
+  rutaCoordenadas = ARRAY_VACIO,
+
+  height = 400,
+
+  borderRadius = 0,
+  mostrarZoom = true,
+
+mostrarControlCentrado = true,
+
+mostrarControlEncuadre = true,
+memoriaVistaMapa = null,
+
 }) {
 
+const reduceMotion = useReducedMotion();
+// ======================================================
+// ESTADO DE INICIALIZACIÓN DEL MAPA
+// ======================================================
 
+const [estadoMapa, setEstadoMapa] =
+  useState('CARGANDO');
+
+const [intentoMapa, setIntentoMapa] =
+  useState(0);
+
+const temporizadorMapa = useRef(null);
   // =====================================================
   // OPORTUNIDADES CON COORDENADAS VÁLIDAS
   // =====================================================
 
-  const oportunidadesValidas =
-    oportunidades.filter(
-      (oportunidad) => {
+ const oportunidadesValidas = useMemo(
 
-        const latitud =
-          Number(
-            oportunidad.latitud
-          );
+  () => obtenerOportunidadesGeolocalizadas(
+    oportunidades
+  ),
 
-        const longitud =
-          Number(
-            oportunidad.longitud
-          );
+  [oportunidades]
 
-
-        return (
-
-          oportunidad.latitud != null &&
-          oportunidad.longitud != null &&
-
-          Number.isFinite(
-            latitud
-          ) &&
-
-          Number.isFinite(
-            longitud
-          ) &&
-
-          latitud >= -90 &&
-          latitud <= 90 &&
-
-          longitud >= -180 &&
-          longitud <= 180
-
-        );
-
-      }
-    );
-
+);
 
   // =====================================================
   // UBICACIÓN DEL USUARIO VÁLIDA
   // =====================================================
 
-  const ubicacionUsuarioValida =
+const ubicacionUsuarioValida =
 
-    ubicacionUsuario &&
-
-    ubicacionUsuario.latitud != null &&
-
-    ubicacionUsuario.longitud != null &&
-
-    Number.isFinite(
-      Number(
-        ubicacionUsuario.latitud
-      )
-    ) &&
-
-    Number.isFinite(
-      Number(
-        ubicacionUsuario.longitud
-      )
-    );
-
+  tieneCoordenadasValidas(
+    ubicacionUsuario
+  );
 
   // =====================================================
   // CENTRO INICIAL
@@ -198,54 +244,58 @@ export default function MapaLeaflet({
 
     });
 
+// ======================================================
+// RECUPERAR CONTEXTO GEOGRÁFICO GUARDADO
+// ======================================================
 
-  // =====================================================
-  // BOTÓN VER DETALLE
-  // =====================================================
+const vistaInicialGuardada = useMemo(() => {
 
-  const crearBotonDetalle = (
-    idOportunidad
-  ) => {
+  const contexto = memoriaVistaMapa?.current;
 
-    if (
-      !mostrarBotonDetalle ||
-      !idOportunidad
-    ) {
+  if (!contexto) {
+    return null;
+  }
 
-      return '';
+  if (contexto.claveMapa !== claveMapa) {
+    return null;
+  }
 
-    }
+  const vista = contexto.vista;
 
+  if (
+    !vista ||
+    !tieneCoordenadasValidas(vista)
+  ) {
+    return null;
+  }
 
-    const idSeguro =
-      JSON.stringify(
-        String(
-          idOportunidad
-        )
-      );
+  if (
+    !Number.isFinite(vista.zoom) ||
+    vista.zoom < 0 ||
+    vista.zoom > 19
+  ) {
+    return null;
+  }
 
+  return {
 
-    return `
-      <button
-        type="button"
-        onclick='verDetalle(${idSeguro})'
-        style="
-          margin-top: 8px;
-          padding: 7px 11px;
-          border: none;
-          border-radius: 7px;
-          background-color: #1F6F5C;
-          color: white;
-          font-weight: bold;
-          font-size: 13px;
-        "
-      >
-        Ver detalle
-      </button>
-    `;
+    latitud: Number(vista.latitud),
+
+    longitud: Number(vista.longitud),
+
+    zoom: vista.zoom,
 
   };
 
+}, [
+
+  memoriaVistaMapa,
+
+  claveMapa,
+
+  reduceMotion,
+
+]);
 
   // =====================================================
   // ZONAS APROXIMADAS
@@ -261,27 +311,7 @@ export default function MapaLeaflet({
 
     oportunidadesValidas
 
-      .filter(
-        (oportunidad) => {
-
-          const radioKm =
-            Number(
-              oportunidad.radio_km
-            );
-
-
-          return (
-
-            Number.isFinite(
-              radioKm
-            ) &&
-
-            radioKm > 0
-
-          );
-
-        }
-      )
+      .filter(esUbicacionAproximada)
 
       .map(
         (
@@ -302,95 +332,95 @@ export default function MapaLeaflet({
 
 
           const radioKm =
-            Number(
-              oportunidad.radio_km
-            );
+          obtenerRadioAproximado(oportunidad);
 
 
           const radioMetros =
             radioKm *
             1000;
 
+          const contenidoPopup = crearPopupOportunidad(
 
-          const titulo =
-            oportunidad.titulo ||
-            'Oportunidad';
+              oportunidad,
 
-
-          const organizacion =
-            oportunidad.organizacion ||
-            'Organización no especificada';
-
-
-          const botonDetalle =
-            crearBotonDetalle(
-              oportunidad.id_oportunidad
-            );
-
-
-          const contenidoPopup = `
-            <div>
-
-              <strong>
-                ${titulo}
-              </strong>
-
-              <br/>
-
-              <span>
-                ${organizacion}
-              </span>
-
-              <br/>
-
-              <span
-                style="
-                  color: #D97706;
-                  font-size: 12px;
-                "
-              >
-                Ubicación aproximada
-                (${radioKm} km de radio)
-              </span>
-
-              <br/>
-
-              ${botonDetalle}
-
-            </div>
-          `;
-
-
-          return `
-            L.circle(
-              [
-                ${latitud},
-                ${longitud}
-              ],
               {
-                radius:
-                  ${radioMetros},
-
-                color:
-                  '#D97706',
-
-                fillColor:
-                  '#F59E0B',
-
-                fillOpacity:
-                  0.18,
-
-                weight:
-                  2
+                mostrarBotonDetalle,
               }
-            )
-            .addTo(map)
-            .bindPopup(
-              ${JSON.stringify(
-                contenidoPopup
-              )}
+
             );
-          `;
+          
+         return `
+
+          L.circle(
+
+            [
+              ${latitud},
+              ${longitud}
+            ],
+
+            {
+
+              radius:
+                ${radioMetros},
+
+              color:
+                '${colors.mapApproximate}',
+
+              fillColor:
+                '${colors.accent}',
+
+              fillOpacity:
+                0.12,
+
+              opacity:
+                0.85,
+
+              weight:
+                2,
+
+              dashArray:
+                '7 5',
+
+              lineCap:
+                'round',
+
+              lineJoin:
+                'round',
+
+              className:
+                'approximate-area'
+
+            }
+
+          )
+
+          .addTo(map)
+
+          .bindPopup(
+
+            ${serializarParaScript(
+              contenidoPopup
+            )},
+
+            {
+
+              className: 'opportunity-popup',
+
+              minWidth: 180,
+
+              maxWidth: 250,
+
+              maxHeight: 240,
+
+              autoPan: true,
+
+              autoPanPadding: [8, 8],
+
+            }
+
+          );
+
+        `;
 
         }
       )
@@ -402,50 +432,15 @@ export default function MapaLeaflet({
   // AGRUPAR OPORTUNIDADES
   // =====================================================
 
-  const oportunidadesAgrupadas =
-    oportunidadesValidas.reduce(
-      (
-        grupos,
-        oportunidad
-      ) => {
+ const oportunidadesAgrupadas = useMemo(
 
-        const latitud =
-          Number(
-            oportunidad.latitud
-          );
+  () => agruparPorCoordenadas(
+    oportunidadesValidas
+  ),
 
+  [oportunidadesValidas]
 
-        const longitud =
-          Number(
-            oportunidad.longitud
-          );
-
-
-        const clave =
-          `${latitud},${longitud}`;
-
-
-        if (
-          !grupos[clave]
-        ) {
-
-          grupos[clave] =
-            [];
-
-        }
-
-
-        grupos[clave].push(
-          oportunidad
-        );
-
-
-        return grupos;
-
-      },
-      {}
-    );
-
+);
 
   // =====================================================
   // MARCADORES
@@ -453,11 +448,9 @@ export default function MapaLeaflet({
 
   const marcadores =
 
-    Object.values(
-      oportunidadesAgrupadas
-    )
+  oportunidadesAgrupadas
 
-      .map(
+    .map(
         (grupo) => {
 
           const primera =
@@ -484,190 +477,110 @@ export default function MapaLeaflet({
             grupo.length > 1
           ) {
 
-            const listaOportunidades =
+          const contenidoPopup = crearPopupAgrupado(
 
-              grupo
+            grupo,
 
-                .map(
-                  (oportunidad) => {
+            {
+              mostrarBotonDetalle,
+            }
 
-                    const titulo =
-                      oportunidad.titulo ||
-                      'Oportunidad';
+          );
 
-
-                    const organizacion =
-                      oportunidad.organizacion ||
-                      'Organización no especificada';
-
-
-                    const radioKm =
-                      Number(
-                        oportunidad.radio_km
-                      );
+            const iconoAgrupado =
+  crearMarcadorAgrupado(
+    grupo.length
+  );
 
 
-                    const esAproximada =
+const dimensionesAgrupacion =
+  obtenerDimensionesMarcadorAgrupado(
+    grupo.length
+  );
 
-                      Number.isFinite(
-                        radioKm
-                      ) &&
+    return `
 
-                      radioKm > 0;
+  L.marker(
 
+    [
+      ${latitud},
+      ${longitud}
+    ],
 
-                    const botonDetalle =
-                      crearBotonDetalle(
-                        oportunidad.id_oportunidad
-                      );
+    {
 
+      title:
+        ${JSON.stringify(
+          `${grupo.length} oportunidades en esta ubicación`
+        )},
 
-                    return `
-                      <div
-                        style="
-                          margin-bottom: 14px;
-                        "
-                      >
+      icon: L.divIcon({
 
-                        <strong>
-                          ${titulo}
-                        </strong>
+        className:
+          'group-marker-wrapper',
 
-                        <br/>
+        html:
+          ${JSON.stringify(
+            iconoAgrupado
+          )},
 
-                        <span>
-                          ${organizacion}
-                        </span>
+        iconSize: [
 
-                        <br/>
+          ${dimensionesAgrupacion.size},
 
-                        ${
-                          esAproximada
+          ${dimensionesAgrupacion.size}
 
-                            ? `
-                              <span
-                                style="
-                                  color: #D97706;
-                                  font-size: 12px;
-                                "
-                              >
-                                Ubicación aproximada
-                                (${radioKm} km)
-                              </span>
-                            `
+        ],
 
-                            : `
-                              <span
-                                style="
-                                  font-size: 12px;
-                                "
-                              >
-                                Ubicación exacta
-                              </span>
-                            `
-                        }
+        iconAnchor: [
 
-                        <br/>
+          ${dimensionesAgrupacion.size / 2},
 
-                        ${botonDetalle}
+          ${dimensionesAgrupacion.size / 2}
 
-                      </div>
-                    `;
+        ],
 
-                  }
-                )
+        popupAnchor: [
 
-                .join('');
+          0,
 
+          -${dimensionesAgrupacion.size / 2}
 
-            const contenidoPopup = `
-              <div>
+        ],
 
-                <strong>
-                  ${grupo.length}
-                  oportunidades en esta ubicación
-                </strong>
+      }),
 
-                <hr/>
+    }
 
-                ${listaOportunidades}
+  )
 
-              </div>
-            `;
+  .addTo(map)
 
+  .bindPopup(
 
-            const iconoAgrupado = `
-              <div
-                style="
-                  width: 38px;
-                  height: 38px;
+  ${serializarParaScript(
+    contenidoPopup
+  )},
 
-                  border-radius: 50%;
+  {
 
-                  background-color: #1F6F5C;
+    className: 'opportunity-popup',
 
-                  color: white;
+    minWidth: 180,
 
-                  display: flex;
+    maxWidth: 250,
 
-                  align-items: center;
+    maxHeight: 240,
 
-                  justify-content: center;
+    autoPan: true,
 
-                  font-weight: bold;
+    autoPanPadding: [8, 8],
 
-                  font-size: 16px;
+  }
 
-                  border: 3px solid white;
+);
 
-                  box-shadow:
-                    0 2px 6px
-                    rgba(0,0,0,0.35);
-                "
-              >
-                ${grupo.length}
-              </div>
-            `;
-
-
-            return `
-              L.marker(
-                [
-                  ${latitud},
-                  ${longitud}
-                ],
-                {
-                  icon:
-                    L.divIcon({
-
-                      className:
-                        '',
-
-                      html:
-                        ${JSON.stringify(
-                          iconoAgrupado
-                        )},
-
-                      iconSize:
-                        [38, 38],
-
-                      iconAnchor:
-                        [19, 19]
-
-                    })
-                }
-              )
-              .addTo(map)
-              .bindPopup(
-                ${JSON.stringify(
-                  contenidoPopup
-                )},
-                {
-                  maxWidth:
-                    300
-                }
-              );
-            `;
+`;
 
           }
 
@@ -676,104 +589,124 @@ export default function MapaLeaflet({
           // UNA SOLA OPORTUNIDAD
           // ===============================================
 
-          const oportunidad =
-            primera;
+          const oportunidad = primera;
 
 
-          const titulo =
-            oportunidad.titulo ||
-            'Oportunidad';
+const iconoIndividual =
+
+  crearMarcadorIndividual(
+    oportunidad
+  );
 
 
-          const organizacion =
-            oportunidad.organizacion ||
-            'Organización no especificada';
+const titulo =
+
+  oportunidad.titulo ||
+
+  'Oportunidad';
 
 
-          const radioKm =
-            Number(
-              oportunidad.radio_km
-            );
+const tituloMarcador =
+
+  esUbicacionAproximada(oportunidad)
+
+    ? `${titulo} — Ubicación aproximada`
+
+    : `${titulo} — Ubicación exacta`;
 
 
-          const tieneRadio =
+const contenidoPopup = crearPopupOportunidad(
 
-            Number.isFinite(
-              radioKm
-            ) &&
+  oportunidad,
 
-            radioKm > 0;
+  {
+    mostrarBotonDetalle,
+  }
 
-
-          const botonDetalle =
-            crearBotonDetalle(
-              oportunidad.id_oportunidad
-            );
+);
 
 
-          const contenidoPopup = `
-            <div>
+return `
 
-              <strong>
-                ${titulo}
-              </strong>
+  L.marker(
 
-              <br/>
+    [
+      ${latitud},
+      ${longitud}
+    ],
 
-              <span>
-                ${organizacion}
-              </span>
+    {
 
-              <br/>
+      title:
+        ${serializarParaScript(tituloMarcador)},
 
-              ${
-                tieneRadio
+      icon: L.divIcon({
 
-                  ? `
-                    <span
-                      style="
-                        color: #D97706;
-                        font-size: 12px;
-                      "
-                    >
-                      Ubicación aproximada
-                      (${radioKm} km de radio)
-                    </span>
-                  `
+        className:
+          'opportunity-marker',
 
-                  : `
-                    <span
-                      style="
-                        font-size: 12px;
-                      "
-                    >
-                      Ubicación exacta
-                    </span>
-                  `
-              }
+        html:
+          ${serializarParaScript(
+            iconoIndividual
+          )},
 
-              <br/>
+        iconSize: [
 
-              ${botonDetalle}
+          ${individualMarkerSize.width},
 
-            </div>
-          `;
+          ${individualMarkerSize.height}
 
+        ],
 
-          return `
-            L.marker(
-              [
-                ${latitud},
-                ${longitud}
-              ]
-            )
-            .addTo(map)
-            .bindPopup(
-              ${JSON.stringify(
-                contenidoPopup
-              )}
-            );
-          `;
+        iconAnchor: [
+
+          ${individualMarkerSize.width / 2},
+
+          ${individualMarkerSize.height}
+
+        ],
+
+        popupAnchor: [
+
+          0,
+
+          -${individualMarkerSize.height - 6}
+
+        ],
+
+      })
+
+    }
+
+  )
+
+  .addTo(map)
+
+  .bindPopup(
+
+    ${serializarParaScript(
+      contenidoPopup
+    )},
+
+    {
+
+      className: 'opportunity-popup',
+
+      minWidth: 180,
+
+      maxWidth: 250,
+
+      maxHeight: 210,
+
+      autoPan: true,
+
+      autoPanPadding: [8, 8],
+
+    }
+
+  );
+
+`;
 
         }
       )
@@ -869,76 +802,51 @@ export default function MapaLeaflet({
   // RUTA OPENROUTESERVICE
   // =====================================================
 
-  const rutaValida =
+ const rutaLeaflet = useMemo(() => {
 
-    Array.isArray(
-      rutaCoordenadas
-    ) &&
+  if (
+    !Array.isArray(rutaCoordenadas) ||
+    rutaCoordenadas.length < 2
+  ) {
+    return ARRAY_VACIO;
+  }
 
-    rutaCoordenadas.length > 1;
+  return rutaCoordenadas
 
+    .filter(coordenada =>
 
-  const rutaLeaflet =
+      Array.isArray(coordenada) &&
 
-    rutaValida
+      coordenada.length >= 2 &&
 
-      ? rutaCoordenadas
+      coordenada[0] != null &&
 
-          .filter(
-            (coordenada) =>
+      coordenada[1] != null &&
 
-              Array.isArray(
-                coordenada
-              ) &&
+      String(coordenada[0]).trim() !== '' &&
 
-              coordenada.length >= 2
-          )
+      String(coordenada[1]).trim() !== ''
 
-          .map(
-            (coordenada) => {
+    )
 
-              const longitud =
-                Number(
-                  coordenada[0]
-                );
+    .map(coordenada => [
 
+      Number(coordenada[1]),
 
-              const latitud =
-                Number(
-                  coordenada[1]
-                );
+      Number(coordenada[0]),
 
+    ])
 
-              return [
+    .filter(([latitud, longitud]) =>
 
-                latitud,
+      tieneCoordenadasValidas({
+        latitud,
+        longitud,
+      })
 
-                longitud
+    );
 
-              ];
-
-            }
-          )
-
-          .filter(
-            (
-              [
-                latitud,
-                longitud
-              ]
-            ) =>
-
-              Number.isFinite(
-                latitud
-              ) &&
-
-              Number.isFinite(
-                longitud
-              )
-          )
-
-      : [];
-
+}, [rutaCoordenadas]);
 
   // =====================================================
   // POLYLINE
@@ -955,7 +863,7 @@ export default function MapaLeaflet({
           )},
           {
             color:
-              '#3388FF',
+  '${colors.mapRoute}',
 
             weight:
               5,
@@ -1040,6 +948,38 @@ export default function MapaLeaflet({
           longitud
         )
     );
+    // ======================================================
+// CONTROLES PERSONALIZADOS
+// ======================================================
+
+const controlesMapaHtml = crearControlesMapa({
+
+  mostrarZoom,
+
+  mostrarCentrado:
+
+    mostrarControlCentrado &&
+    Boolean(ubicacionUsuarioValida),
+
+  mostrarEncuadre:
+
+    mostrarControlEncuadre &&
+    puntosEncuadreValidos.length > 0,
+
+});
+
+
+const coordenadasCentrado = ubicacionUsuarioValida
+
+  ? [
+
+      Number(ubicacionUsuario.latitud),
+
+      Number(ubicacionUsuario.longitud),
+
+    ]
+
+  : null;
 
 
   // =====================================================
@@ -1047,9 +987,16 @@ export default function MapaLeaflet({
   // =====================================================
 
   const html = `
-    <!DOCTYPE html>
 
-    <html>
+  <!DOCTYPE html>
+
+  <html
+
+    lang="es"
+
+    class="${reduceMotion ? 'reduce-motion' : ''}"
+
+  >
 
       <head>
 
@@ -1093,12 +1040,7 @@ export default function MapaLeaflet({
           }
 
 
-          .leaflet-popup-content {
-
-            min-width:
-              170px;
-
-          }
+        
 
 
           button {
@@ -1107,6 +1049,183 @@ export default function MapaLeaflet({
               pointer;
 
           }
+          /* =================================================== */
+          /* MARCADORES INDIVIDUALES                             */
+          /* =================================================== */
+
+          .opportunity-marker {
+
+            background: transparent;
+
+            border: none;
+
+          }
+
+
+          .opportunity-pin {
+
+            position: relative;
+
+            width: 40px;
+
+            height: 48px;
+
+            display: block;
+
+          }
+
+
+          .opportunity-pin-shape {
+
+            position: absolute;
+
+            top: 0;
+
+            left: 0;
+
+            overflow: visible;
+
+            filter: drop-shadow(
+              0 3px 3px rgba(17, 24, 39, 0.28)
+            );
+
+          }
+
+
+          .opportunity-pin-icon {
+
+            position: absolute;
+
+            top: 10px;
+
+            left: 0;
+
+            width: 40px;
+
+            height: 21px;
+
+            display: flex;
+
+            align-items: center;
+
+            justify-content: center;
+
+            pointer-events: none;
+
+          }
+
+
+          .opportunity-pin-icon svg {
+
+            display: block;
+
+          }    
+          
+          /* =================================================== */
+            /* MARCADORES AGRUPADOS                                */
+            /* =================================================== */
+
+            .group-marker-wrapper {
+
+              background: transparent;
+
+              border: none;
+
+            }
+
+
+            .group-marker {
+
+              box-sizing: border-box;
+
+              position: relative;
+
+              display: flex;
+
+              align-items: center;
+
+              justify-content: center;
+
+              border-radius: 50%;
+
+              border: 3px solid #FFFFFF;
+
+              color: #FFFFFF;
+
+              font-family:
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
+                Arial,
+                sans-serif;
+
+              font-weight: 700;
+
+              box-shadow:
+                0 0 0 4px rgba(31, 111, 92, 0.22),
+                0 3px 8px rgba(17, 24, 39, 0.28);
+
+            }
+
+
+            .group-marker-count {
+
+              position: relative;
+
+              line-height: 1;
+
+              text-align: center;
+
+              pointer-events: none;
+
+            }
+
+            /* =================================================== */
+            /* DISTINTIVO DE UBICACIÓN APROXIMADA                  */
+            /* =================================================== */
+
+            .approximate-pin-badge {
+
+              position: absolute;
+
+              top: 0;
+
+              right: 0;
+
+              width: 18px;
+
+              height: 18px;
+
+              box-sizing: border-box;
+
+              border-radius: 50%;
+
+              background-color: ${colors.accent};
+
+              border: 2px solid #FFFFFF;
+
+              display: flex;
+
+              align-items: center;
+
+              justify-content: center;
+
+              box-shadow:
+                0 2px 4px rgba(17, 24, 39, 0.20);
+
+              pointer-events: none;
+
+            }
+
+
+            .approximate-pin-badge svg {
+
+              display: block;
+
+            }
+            ${mapPopupStyles}  
+            ${mapControlStyles}
+            ${mapMotionStyles}
 
         </style>
 
@@ -1117,34 +1236,101 @@ export default function MapaLeaflet({
 
         <div id="map"></div>
 
-
-        <script
-          src="
-            https://unpkg.com/leaflet@1.9.4/dist/leaflet.js
-          "
-        >
-        </script>
-
-        // ==============================================
-            // ICONOS PREDETERMINADOS DE LEAFLET
-            // ==============================================
-
-            delete L.Icon.Default.prototype._getIconUrl;
-
-
-            L.Icon.Default.mergeOptions({
-
-              iconRetinaUrl:
-                'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
-
-              iconUrl:
-                'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
-
-              shadowUrl:
-                'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png'
-
-            });
         <script>
+
+  window.notificarEstadoMapa = function(tipo) {
+
+    if (
+      window.ReactNativeWebView &&
+      window.ReactNativeWebView.postMessage
+    ) {
+
+      window.ReactNativeWebView.postMessage(
+
+        JSON.stringify({
+          tipo: tipo
+        })
+
+      );
+
+    }
+
+  };
+
+
+  window.addEventListener('error', function(event) {
+
+    if (event instanceof ErrorEvent) {
+
+      console.error(
+        'Error interno del mapa:',
+        event.message
+      );
+
+      if (!window.mapaInicializado) {
+
+        window.notificarEstadoMapa(
+          'MAPA_ERROR'
+        );
+
+      }
+
+    }
+
+  });
+
+
+  window.addEventListener(
+    'unhandledrejection',
+    function(event) {
+
+      console.error(
+        'Error asincrónico del mapa:',
+        event.reason
+      );
+
+      if (!window.mapaInicializado) {
+
+        window.notificarEstadoMapa(
+          'MAPA_ERROR'
+        );
+
+      }
+
+    }
+  );
+
+</script>
+
+
+<script
+
+  src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+
+  onerror="window.notificarEstadoMapa('MAPA_ERROR')"
+
+></script>
+
+<script>
+
+  // ==============================================
+  // ICONOS PREDETERMINADOS DE LEAFLET
+  // ==============================================
+
+  delete L.Icon.Default.prototype._getIconUrl;
+
+  L.Icon.Default.mergeOptions({
+
+    iconRetinaUrl:
+      'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png',
+
+    iconUrl:
+      'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png',
+
+    shadowUrl:
+      'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png'
+
+  });
 
           // ==============================================
           // VER DETALLE
@@ -1153,6 +1339,7 @@ export default function MapaLeaflet({
           function verDetalle(
             idOportunidad
           ) {
+            enviarVistaActual();
 
             if (
               window.ReactNativeWebView &&
@@ -1180,6 +1367,57 @@ export default function MapaLeaflet({
 
           }
 
+          // ==============================================
+// ACCIONES DE LAS TARJETAS EMERGENTES
+// ==============================================
+
+document.addEventListener(
+
+  'click',
+
+  function(event) {
+
+    const elemento = event.target;
+
+    const boton =
+
+      elemento &&
+      typeof elemento.closest === 'function'
+
+        ? elemento.closest(
+            '.map-popup-button'
+          )
+
+        : null;
+
+
+    if (!boton) {
+      return;
+    }
+
+
+    const idOportunidad =
+      boton.getAttribute(
+        'data-oportunidad-id'
+      );
+
+
+    if (!idOportunidad) {
+      return;
+    }
+
+
+    event.preventDefault();
+
+    event.stopPropagation();
+
+
+    verDetalle(idOportunidad);
+
+  }
+
+);
+
 
           // ==============================================
               // CREACIÓN DEL MAPA
@@ -1198,7 +1436,7 @@ export default function MapaLeaflet({
                 'map',
                 {
                   zoomControl:
-                    true,
+                    false,
 
                   dragging:
                     true,
@@ -1282,11 +1520,174 @@ export default function MapaLeaflet({
 
           ${rutaHtml}
 
+          // ==============================================
+// ESTADO VISUAL DEL MARCADOR SELECCIONADO
+// ==============================================
+
+let marcadorSeleccionado = null;
+
+
+function limpiarMarcadorSeleccionado() {
+
+  if (marcadorSeleccionado) {
+
+    marcadorSeleccionado.classList.remove(
+      'is-selected'
+    );
+
+    marcadorSeleccionado = null;
+
+  }
+
+}
+
+
+// ==============================================
+// APERTURA DE POPUP
+// ==============================================
+
+map.on('popupopen', function(event) {
+
+  limpiarMarcadorSeleccionado();
+
+
+  const popup = event.popup;
+
+
+  const origen = popup._source;
+
+
+  if (!(origen instanceof L.Marker)) {
+
+    return;
+
+  }
+
+
+  const elemento = origen.getElement();
+
+
+  if (!elemento) {
+
+    return;
+
+  }
+
+
+  const esMarcadorOportunidad =
+
+    elemento.classList.contains(
+      'opportunity-marker'
+    ) ||
+
+    elemento.classList.contains(
+      'group-marker-wrapper'
+    );
+
+
+  if (!esMarcadorOportunidad) {
+
+    return;
+
+  }
+
+
+  elemento.classList.add(
+    'is-selected'
+  );
+
+
+  marcadorSeleccionado = elemento;
+
+});
+
+
+// ==============================================
+// CIERRE DE POPUP
+// ==============================================
+
+map.on('popupclose', function() {
+
+  limpiarMarcadorSeleccionado();
+
+});
+
+const movimientoReducido = ${JSON.stringify(
+  Boolean(reduceMotion)
+)};
+
+// ==============================================
+// PERSISTENCIA DE LA VISTA GEOGRÁFICA
+// ==============================================
+
+const persistirVista = ${JSON.stringify(
+  Boolean(memoriaVistaMapa)
+)};
+
+
+const vistaGuardada = ${serializarParaScript(
+  vistaInicialGuardada
+)};
+
+
+let vistaMapaInicializada = false;
+
+
+function enviarVistaActual() {
+
+  if (
+    !persistirVista ||
+    !vistaMapaInicializada
+  ) {
+    return;
+  }
+
+  if (
+    !window.ReactNativeWebView ||
+    !window.ReactNativeWebView.postMessage
+  ) {
+    return;
+  }
+
+
+  const centro = map.wrapLatLng(
+    map.getCenter()
+  );
+
+
+  window.ReactNativeWebView.postMessage(
+
+    JSON.stringify({
+
+      tipo: 'VISTA_MAPA',
+
+      latitud: centro.lat,
+
+      longitud: centro.lng,
+
+      zoom: map.getZoom(),
+
+    })
+
+  );
+
+}
+  // ==============================================
+// GUARDAR POSICIÓN AL FINALIZAR UN MOVIMIENTO
+// ==============================================
+
+if (persistirVista) {
+
+  map.on('moveend', enviarVistaActual);
+
+}
+
         // ==============================================
           // ENCUADRE DEFINITIVO
           // ==============================================
 
-          function ajustarVistaFinal() {
+          function ajustarVistaFinal(animar = false) {
+            const animacionActiva = animar && !movimientoReducido;
 
             const contenedorMapa =
               document.getElementById(
@@ -1322,8 +1723,8 @@ export default function MapaLeaflet({
                   ],
                   ${zoom},
                   {
-                    animate:
-                      false
+                    animate: animacionActiva,
+  duration: 0.35
                   }
                 );
 
@@ -1337,8 +1738,8 @@ export default function MapaLeaflet({
                   puntosEncuadre[0],
                   ${zoom},
                   {
-                    animate:
-                      false
+                    animate: animacionActiva,
+                    duration: 0.35
                   }
                 );
 
@@ -1371,9 +1772,9 @@ export default function MapaLeaflet({
                       maxZoom:
                         16,
 
-                      animate:
-                        false
-                    }
+                      animate: animacionActiva,
+                      duration: 0.35,
+                  }
                   );
 
                 }
@@ -1411,13 +1812,350 @@ export default function MapaLeaflet({
 
           }
 
+        // ==============================================
+// CONTROLES PERSONALIZADOS DEL MAPA
+// ==============================================
 
+const coordenadasCentrado =
+
+  ${serializarParaScript(
+    coordenadasCentrado
+  )};
+
+
+const CustomMapControl = L.Control.extend({
+
+  options: {
+
+    position: 'topright',
+
+  },
+
+
+  onAdd: function(map) {
+
+    const contenedor = L.DomUtil.create(
+
+      'div',
+
+      'map-custom-controls'
+
+    );
+
+
+    contenedor.innerHTML =
+
+      ${serializarParaScript(
+        controlesMapaHtml
+      )};
+
+
+    // Evitar que las interacciones con los botones
+    // se propaguen hacia el mapa.
+
+    L.DomEvent.disableClickPropagation(
+      contenedor
+    );
+
+    L.DomEvent.disableScrollPropagation(
+      contenedor
+    );
+
+
+    const botonAcercar =
+
+      contenedor.querySelector(
+        '[data-map-action="zoom-in"]'
+      );
+
+
+    const botonAlejar =
+
+      contenedor.querySelector(
+        '[data-map-action="zoom-out"]'
+      );
+
+
+    const actualizarEstadoZoom = function() {
+
+      if (botonAcercar) {
+
+        botonAcercar.disabled =
+
+          map.getZoom() >= map.getMaxZoom();
+
+      }
+
+      if (botonAlejar) {
+
+        botonAlejar.disabled =
+
+          map.getZoom() <= map.getMinZoom();
+
+      }
+
+    };
+
+
+    contenedor.addEventListener(
+
+      'click',
+
+      function(event) {
+
+        const elemento = event.target;
+
+
+        const boton =
+
+          elemento &&
+          typeof elemento.closest === 'function'
+
+            ? elemento.closest(
+                '[data-map-action]'
+              )
+
+            : null;
+
+
+        if (!boton || boton.disabled) {
+
+          return;
+
+        }
+
+
+        const accion = boton.getAttribute(
+          'data-map-action'
+        );
+
+
+        event.preventDefault();
+
+        event.stopPropagation();
+
+
+        switch (accion) {
+
+          // ACERCAR
+
+          case 'zoom-in':
+
+            map.zoomIn(1, {
+              animate: false,
+            });
+
+            break;
+
+
+          // ALEJAR
+
+          case 'zoom-out':
+
+            map.zoomOut(1, {
+              animate: false,
+            });
+
+            break;
+
+
+          // CENTRAR UBICACIÓN
+
+          case 'center-location':
+
+  if (coordenadasCentrado) {
+
+    map.closePopup();
+
+    map.stop();
+
+
+    const zoomDestino = Math.min(
+
+      map.getMaxZoom(),
+
+      Math.max(
+
+        map.getZoom(),
+
+        14
+
+      )
+
+    );
+
+
+    map.setView(
+
+      coordenadasCentrado,
+
+      zoomDestino,
+
+      {
+
+        animate: !movimientoReducido,
+
+        duration: 0.35,
+
+      }
+
+    );
+
+  }
+
+  break;
+           
+
+          // ENCUADRAR RESULTADOS
+
+          case 'fit-opportunities':
+
+            map.closePopup();
+              map.stop();
+
+            ajustarVistaFinal(true);
+
+            break;
+
+        }
+
+
+        actualizarEstadoZoom();
+
+      }
+
+    );
+
+
+    this.actualizarEstadoZoom =
+      actualizarEstadoZoom;
+
+
+    map.on(
+
+      'zoomend zoomlevelschange',
+
+      actualizarEstadoZoom
+
+    );
+
+
+    actualizarEstadoZoom();
+
+
+    return contenedor;
+
+  },
+
+
+  onRemove: function(map) {
+
+    if (this.actualizarEstadoZoom) {
+
+      map.off(
+
+        'zoomend zoomlevelschange',
+
+        this.actualizarEstadoZoom
+
+      );
+
+    }
+
+  },
+
+});
+
+
+new CustomMapControl().addTo(map);
           // Esperamos a que el WebView tenga sus dimensiones reales.
 
-          setTimeout(
-            ajustarVistaFinal,
-            250
-          );
+      setTimeout(
+
+  function() {
+
+    if (vistaGuardada) {
+
+      try {
+
+        map.invalidateSize({
+
+          pan: false,
+
+          animate: false,
+
+        });
+
+
+        const zoomGuardado = Math.max(
+
+          map.getMinZoom(),
+
+          Math.min(
+
+            map.getMaxZoom(),
+
+            vistaGuardada.zoom
+
+          )
+
+        );
+
+
+        map.setView(
+
+          [
+
+            vistaGuardada.latitud,
+
+            vistaGuardada.longitud,
+
+          ],
+
+          zoomGuardado,
+
+          {
+            animate: false,
+          }
+
+        );
+
+
+        requestAnimationFrame(function() {
+
+          document.getElementById(
+            'map'
+          ).style.opacity = '1';
+
+        });
+
+      } catch (error) {
+
+        ajustarVistaFinal(false);
+
+      }
+
+    } else {
+
+      ajustarVistaFinal(false);
+
+    }
+
+
+    vistaMapaInicializada = true;
+
+    enviarVistaActual();
+    window.mapaInicializado = true;
+
+window.notificarEstadoMapa(
+  'MAPA_LISTO'
+);
+
+  },
+
+  250
+
+);
 
         
 
@@ -1428,59 +2166,295 @@ export default function MapaLeaflet({
     </html>
   `;
 
+  // ======================================================
+// FUENTE ESTABLE DEL WEBVIEW
+// ======================================================
+
+const fuenteMapa = useMemo(
+
+  () => ({
+    html,
+  }),
+
+  [html]
+
+);
+// ======================================================
+// REINTENTAR INICIALIZACIÓN DEL MAPA
+// ======================================================
+
+const reintentarMapa = useCallback(() => {
+
+  setEstadoMapa('CARGANDO');
+
+  setIntentoMapa(
+    intento => intento + 1
+  );
+
+}, []);
+
+// ======================================================
+// CONTROLAR TIEMPO DE INICIALIZACIÓN
+// ======================================================
+
+useEffect(() => {
+
+  if (estadoMapa !== 'CARGANDO') {
+    return;
+  }
+
+  temporizadorMapa.current = setTimeout(() => {
+
+    setEstadoMapa(actual =>
+
+      actual === 'CARGANDO'
+
+        ? 'ERROR'
+
+        : actual
+
+    );
+
+  }, 15000);
+
+
+  return () => {
+
+    if (temporizadorMapa.current) {
+
+      clearTimeout(
+        temporizadorMapa.current
+      );
+
+      temporizadorMapa.current = null;
+
+    }
+
+  };
+
+}, [
+  estadoMapa,
+  intentoMapa,
+  fuenteMapa,
+]);
 
   // =====================================================
   // MENSAJES WEBVIEW -> REACT NATIVE
   // =====================================================
 
-  const manejarMensajeMapa =
-    (
-      event
-    ) => {
+const manejarMensajeMapa = useCallback((event) => {
 
-      try {
+  try {
 
-        const mensaje =
-          JSON.parse(
-            event.nativeEvent.data
-          );
+    const mensaje = JSON.parse(
+      event.nativeEvent.data
+    );
+
+    // ======================================================
+// ESTADOS DE INICIALIZACIÓN DEL MAPA
+// ======================================================
+
+if (mensaje.tipo === 'MAPA_LISTO') {
+
+  setEstadoMapa(actual =>
+
+    actual === 'CARGANDO'
+
+      ? 'LISTO'
+
+      : actual
+
+  );
+
+  return;
+
+}
 
 
-        console.log(
-          'MENSAJE RECIBIDO DESDE MAPA:',
-          mensaje
-        );
+if (mensaje.tipo === 'MAPA_ERROR') {
+
+  setEstadoMapa(actual =>
+
+    actual === 'CARGANDO'
+
+      ? 'ERROR'
+
+      : actual
+
+  );
+
+  return;
+
+}
 
 
-        if (
+    // ==================================================
+    // GUARDAR CENTRO Y ZOOM
+    // ==================================================
 
-          mensaje.tipo ===
-            'VER_DETALLE' &&
+    if (mensaje.tipo === 'VISTA_MAPA') {
 
-          mensaje.idOportunidad
-
-        ) {
-
-          onVerDetalle?.(
-            mensaje.idOportunidad
-          );
-
-        }
-
+      if (!memoriaVistaMapa) {
+        return;
       }
-      catch (
-        error
+
+      const vista = {
+
+        latitud: mensaje.latitud,
+
+        longitud: mensaje.longitud,
+
+        zoom: mensaje.zoom,
+
+      };
+
+
+      if (
+
+        !tieneCoordenadasValidas(vista) ||
+
+        !Number.isFinite(vista.zoom) ||
+
+        vista.zoom < 0 ||
+
+        vista.zoom > 19
+
       ) {
-
-        console.log(
-          'ERROR MENSAJE MAPA:',
-          error
-        );
-
+        return;
       }
 
-    };
 
+      memoriaVistaMapa.current = {
+
+        claveMapa,
+
+        vista: {
+
+          latitud: Number(vista.latitud),
+
+          longitud: Number(vista.longitud),
+
+          zoom: vista.zoom,
+
+        },
+
+      };
+
+      return;
+
+    }
+
+
+    // ==================================================
+    // NAVEGAR AL DETALLE DE UNA OPORTUNIDAD
+    // ==================================================
+
+    if (
+
+      mensaje.tipo !== 'VER_DETALLE' ||
+
+      !mostrarBotonDetalle ||
+
+      mensaje.idOportunidad == null
+
+    ) {
+      return;
+    }
+
+
+    const oportunidadValida =
+
+      oportunidadesValidas.find(
+
+        oportunidad =>
+
+          oportunidad.id_oportunidad != null &&
+
+          String(oportunidad.id_oportunidad) ===
+          String(mensaje.idOportunidad)
+
+      );
+
+
+    if (!oportunidadValida) {
+      return;
+    }
+
+
+    onVerDetalle?.(
+      oportunidadValida.id_oportunidad
+    );
+
+  } catch (error) {
+
+    console.warn(
+
+      'Error procesando mensaje del mapa:',
+
+      error.message
+
+    );
+
+  }
+
+}, [
+
+  oportunidadesValidas,
+
+  mostrarBotonDetalle,
+
+  onVerDetalle,
+
+  memoriaVistaMapa,
+
+  claveMapa,
+
+]);
+
+const controlarNavegacionMapa = useCallback(
+  solicitud => {
+
+    const url = solicitud?.url;
+
+    if (!url) {
+      return false;
+    }
+
+    // Permitir el documento local del mapa.
+
+    if (url === 'about:blank') {
+      return true;
+    }
+
+    // Permitir únicamente los enlaces externos
+    // correspondientes a la atribución de OpenStreetMap.
+
+    const enlaceOpenStreetMap =
+
+      /^https:\/\/(?:www\.)?openstreetmap\.org(?:\/|$)/i
+        .test(url);
+
+
+    if (enlaceOpenStreetMap) {
+
+      Linking.openURL(url).catch(() => {
+
+        console.warn(
+          'No se pudo abrir el enlace de OpenStreetMap.'
+        );
+
+      });
+
+      return false;
+
+    }
+
+
+    return false;
+
+  },
+  []
+);
 
   // =====================================================
   // RENDER
@@ -1488,47 +2462,134 @@ export default function MapaLeaflet({
 
   return (
 
-    <View
-      style={
-        styles.container
-      }
-    >
+  <View
+
+    style={[
+
+      styles.container,
+
+      {
+        height,
+        borderRadius,
+      },
+
+    ]}
+
+  >
+
+    {estadoMapa !== 'ERROR' && (
 
       <WebView
 
-        key={
-          claveMapa
-        }
+        key={`${claveMapa}-${intentoMapa}`}
 
-        originWhitelist={[
-          '*'
-        ]}
+        originWhitelist={ORIGENES_WEBVIEW}
 
-        source={{
-          html
+        source={fuenteMapa}
+
+        javaScriptEnabled={true}
+
+        domStorageEnabled={true}
+
+        nestedScrollEnabled={true}
+
+        onMessage={manejarMensajeMapa}
+
+        onLoadStart={() => {
+
+          setEstadoMapa('CARGANDO');
+
         }}
 
-        javaScriptEnabled={
-          true
-        }
+        onError={() => {
 
-        domStorageEnabled={
-          true
-        }
+          setEstadoMapa('ERROR');
 
-        nestedScrollEnabled={
-          true
-        }
+        }}
 
-        onMessage={
-          manejarMensajeMapa
-        }
+        onHttpError={event => {
+
+          console.warn(
+
+            'Error HTTP del mapa:',
+
+            event.nativeEvent.statusCode
+
+          );
+
+        }}
+
+        onRenderProcessGone={() => {
+
+          setEstadoMapa('ERROR');
+
+        }}
+
+        style={styles.webview}
 
       />
 
-    </View>
+    )}
 
-  );
+
+    {/* ESTADO DE CARGA */}
+
+    {estadoMapa === 'CARGANDO' && (
+
+      <View
+
+        style={styles.loadingOverlay}
+
+        pointerEvents="auto"
+
+      >
+
+        <SkeletonLoader
+
+          variant="map"
+
+          count={1}
+
+          loadingLabel="Cargando mapa"
+
+          style={styles.mapSkeleton}
+
+        />
+
+      </View>
+
+    )}
+
+
+    {/* ESTADO DE ERROR */}
+
+    {estadoMapa === 'ERROR' && (
+
+      <View style={styles.errorContainer}>
+
+        <ErrorState
+
+          title="No pudimos cargar el mapa"
+
+          description="Verificá tu conexión e intentá nuevamente."
+
+          icon="map-outline"
+
+          actionLabel="Reintentar"
+
+          onRetry={reintentarMapa}
+
+          compact={true}
+
+        />
+
+      </View>
+
+    )}
+
+  </View>
+
+);
 
 }
 
@@ -1537,20 +2598,60 @@ export default function MapaLeaflet({
 // ESTILOS
 // =====================================================
 
-const styles =
-  StyleSheet.create({
+const styles = StyleSheet.create({
 
-    container: {
+  container: {
 
-      width:
-        '100%',
+    width: '100%',
 
-      height:
-        400,
+    overflow: 'hidden',
 
-      overflow:
-        'hidden',
+    position: 'relative',
 
-    },
+    backgroundColor: colors.surfaceSecondary,
 
-  });
+  },
+
+  webview: {
+
+    flex: 1,
+
+    backgroundColor: colors.surfaceSecondary,
+
+  },
+
+  loadingOverlay: {
+
+    ...StyleSheet.absoluteFillObject,
+
+    backgroundColor: colors.white,
+
+    overflow: 'hidden',
+
+    justifyContent: 'center',
+
+  },
+
+  mapSkeleton: {
+
+    flex: 1,
+
+    width: '100%',
+
+  },
+
+  errorContainer: {
+
+    flex: 1,
+
+    justifyContent: 'center',
+
+    padding: 8,
+
+    backgroundColor: colors.surfaceSecondary,
+
+  },
+
+});
+
+export default React.memo(MapaLeaflet);

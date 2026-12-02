@@ -1,0 +1,389 @@
+import React, { useEffect, useRef } from 'react';
+
+import {
+  View,
+  ScrollView,
+  StyleSheet,
+} from 'react-native';
+
+import {
+  AppText,
+  AppIcon,
+} from '../ui';
+
+import AnimatedPressable
+  from '../motion/AnimatedPressable';
+
+import useReducedMotion
+  from '../../hooks/useReducedMotion';
+
+import {
+  colors,
+  spacing,
+  radius,
+  animationScale,
+  getCategoryVisual,
+} from '../../theme';
+
+
+// ======================================================
+// COMPONENTE PRINCIPAL
+// ======================================================
+
+export default function SearchCategoryChips({
+
+  categorias = [],
+
+  categoriaActiva = null,
+
+  onSelectCategoria,
+
+  loading = false,
+
+}) {
+
+  const scrollRef = useRef(null);
+
+  const posiciones = useRef({});
+
+  const reduceMotion = useReducedMotion();
+
+
+  // ====================================================
+  // VALIDAR CATEGORÍAS
+  // ====================================================
+
+  const categoriasValidas =
+
+    Array.isArray(categorias)
+
+      ? categorias.filter(
+
+          categoria =>
+
+            categoria?.id_tipo_actividad != null &&
+
+            typeof categoria.nombre === 'string' &&
+
+            categoria.nombre.trim() !== ''
+
+        )
+
+      : [];
+
+
+  // ====================================================
+  // INCORPORAR OPCIÓN "TODAS"
+  // ====================================================
+
+  const opciones = [
+
+    {
+
+      id: null,
+
+      nombre: 'Todas',
+
+      icon: 'grid-outline',
+
+    },
+
+    ...categoriasValidas.map(categoria => ({
+
+      id: categoria.id_tipo_actividad,
+
+      nombre: categoria.nombre,
+
+      icon: getCategoryVisual(
+        categoria.nombre
+      ).icon,
+
+    })),
+
+  ];
+
+
+  const claveActiva =
+
+    categoriaActiva == null
+
+      ? 'TODAS'
+
+      : String(categoriaActiva);
+
+
+  // ====================================================
+  // MOSTRAR AUTOMÁTICAMENTE LA CATEGORÍA ACTIVA
+  // ====================================================
+
+  const mostrarCategoriaActiva = () => {
+
+    const posicion =
+      posiciones.current[claveActiva];
+
+    if (posicion == null) {
+
+      return;
+
+    }
+
+    scrollRef.current?.scrollTo({
+
+      x: Math.max(
+        0,
+        posicion - spacing.sm
+      ),
+
+      animated: !reduceMotion,
+
+    });
+
+  };
+
+
+  useEffect(() => {
+
+    mostrarCategoriaActiva();
+
+  }, [claveActiva, reduceMotion]);
+
+
+  // ====================================================
+  // RENDER
+  // ====================================================
+
+  return (
+
+    <View style={styles.container}>
+
+      <AppText
+
+        variant="bodyMedium"
+
+        color={colors.textStrong}
+
+        style={styles.title}
+
+      >
+
+        Categorías
+
+      </AppText>
+
+
+      <ScrollView
+
+        ref={scrollRef}
+
+        horizontal
+
+        nestedScrollEnabled
+
+        showsHorizontalScrollIndicator={false}
+
+        contentContainerStyle={
+          styles.scrollContent
+        }
+
+        onContentSizeChange={
+          mostrarCategoriaActiva
+        }
+
+      >
+
+        {opciones.map(opcion => {
+
+          const clave =
+
+            opcion.id == null
+
+              ? 'TODAS'
+
+              : String(opcion.id);
+
+
+          const activa =
+            claveActiva === clave;
+
+
+          return (
+
+            <View
+
+              key={clave}
+
+              onLayout={(event) => {
+
+                posiciones.current[clave] =
+                  event.nativeEvent.layout.x;
+
+                if (activa) {
+
+                  mostrarCategoriaActiva();
+
+                }
+
+              }}
+
+            >
+
+              <AnimatedPressable
+
+                accessibilityRole="button"
+
+                accessibilityLabel={opcion.nombre}
+
+                accessibilityState={{
+
+                  selected: activa,
+
+                  disabled: loading,
+
+                }}
+
+                disabled={loading}
+
+                onPress={() => {
+
+                  if (!activa) {
+
+                    onSelectCategoria?.(
+                      opcion.id
+                    );
+
+                  }
+
+                }}
+
+                scaleTo={animationScale.chipPressed}
+
+                style={[
+
+                  styles.chip,
+
+                  activa &&
+                    styles.chipActive,
+
+                ]}
+
+              >
+
+                <AppIcon
+
+                  name={opcion.icon}
+
+                  size={18}
+
+                  color={
+
+                    activa
+
+                      ? colors.white
+
+                      : colors.textSecondary
+
+                  }
+
+                />
+
+
+                <AppText
+
+                  variant="label"
+
+                  color={
+
+                    activa
+
+                      ? colors.white
+
+                      : colors.textSecondary
+
+                  }
+
+                >
+
+                  {opcion.nombre}
+
+                </AppText>
+
+              </AnimatedPressable>
+
+            </View>
+
+          );
+
+        })}
+
+      </ScrollView>
+
+    </View>
+
+  );
+
+}
+
+
+const styles = StyleSheet.create({
+
+  container: {
+
+    width: '100%',
+
+    marginBottom: spacing.lg,
+
+  },
+
+  title: {
+
+    marginBottom: spacing.xs,
+
+  },
+
+  scrollContent: {
+
+    gap: spacing.xs,
+
+    paddingVertical: spacing.xxs,
+
+    paddingRight: spacing.xs,
+
+    alignItems: 'center',
+
+  },
+
+  chip: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    gap: spacing.xs,
+
+    minHeight: 48,
+
+    paddingHorizontal: spacing.md,
+
+    paddingVertical: spacing.xs,
+
+    borderRadius: radius.full,
+
+    borderWidth: 1,
+
+    borderColor: colors.border,
+
+    backgroundColor: colors.surface,
+
+  },
+
+  chipActive: {
+
+    backgroundColor: colors.primary,
+
+    borderColor: colors.primary,
+
+  },
+
+});
