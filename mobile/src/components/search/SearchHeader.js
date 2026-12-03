@@ -66,7 +66,7 @@ export default function SearchHeader() {
 
       >
 
-        Encontrá tu próxima forma de ayudar
+        Explorá oportunidades
 
       </AppText>
 
@@ -83,8 +83,8 @@ export default function SearchHeader() {
 
       >
 
-        Descubrí actividades y conocé las
-        organizaciones de tu comunidad.
+        Encontrá actividades y organizaciones
+        de tu comunidad.
 
       </AppText>
 
@@ -101,7 +101,7 @@ const styles = StyleSheet.create({
 
     width: '100%',
 
-    marginBottom: spacing.lg,
+    marginBottom: spacing.md,
 
     paddingTop: spacing.xs,
 
@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
 
     gap: spacing.xs,
 
-    marginBottom: spacing.sm,
+    marginBottom: spacing.xs,
 
   },
 
@@ -145,7 +145,7 @@ const styles = StyleSheet.create({
 
   title: {
 
-    marginBottom: spacing.xs,
+    marginBottom: spacing.xxs,
 
   },
 

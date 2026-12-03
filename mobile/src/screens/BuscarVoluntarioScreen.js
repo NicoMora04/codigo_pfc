@@ -65,6 +65,7 @@ export default function BuscarVoluntarioScreen({
   showAlert,
 
   loadingInscripcion,
+  idOportunidadInscribiendo = null,
 
 errorBusqueda,
 
@@ -164,6 +165,9 @@ memoriaVistaMapa,
 
           filtrosGuardados={filtrosOportunidades}
           loadingInscripcion={loadingInscripcion}
+          idOportunidadInscribiendo={
+            idOportunidadInscribiendo
+          }
 
           error={errorBusqueda}
 

@@ -8,9 +8,19 @@ import {
 
 import {
   AppText,
-  AppIcon,
   AppButton,
 } from '../ui';
+
+import {
+  obtenerCantidadCupos,
+} from '../../utils/capacityUtils';
+
+import {
+
+  obtenerMensajeParticipacion,
+
+} from '../../utils/enrollmentUtils';
+
 
 import DetailSection
   from './DetailSection';
@@ -25,32 +35,128 @@ import {
 } from '../../theme';
 
 
+
 // ======================================================
-// MENSAJES DE LOS ESTADOS DE INSCRIPCIÓN
+// ETAPAS DEL PROCESO DE INSCRIPCIÓN
 // ======================================================
 
-const descripcionesEstados = {
+const ETAPAS_INSCRIPCION = Object.freeze([
 
-  PENDIENTE:
-    'Tu solicitud fue enviada. La organización deberá revisarla y confirmar tu participación.',
+  {
+    id: 'SOLICITUD',
+    titulo: 'Enviá tu solicitud',
+    descripcion:
+      'Inscribite en la oportunidad que te interesa.',
+  },
 
-  ACEPTADA:
-    'La organización confirmó tu participación. Ya podés prepararte para la actividad.',
+  {
+    id: 'REVISION',
+    titulo: 'Revisión de la organización',
+    descripcion:
+      'La organización evaluará tu solicitud de participación.',
+  },
 
-  RECHAZADA:
-    'La organización no aceptó tu solicitud de inscripción.',
+  {
+    id: 'RESULTADO',
+    titulo: 'Resultado de la solicitud',
+    descripcion:
+      'Consultá si tu inscripción fue aceptada desde Mis inscripciones.',
+  },
 
-  CANCELADA:
-    'Esta inscripción fue cancelada.',
+]);
 
-  COMPLETADA:
-    'Completaste esta actividad. Gracias por contribuir con tu tiempo y compromiso.',
 
-  AUSENTE:
-    'La organización registró tu ausencia en esta actividad.',
+// ======================================================
+// ETAPA INDIVIDUAL
+// ======================================================
 
-};
+function EnrollmentStep({
 
+  numero,
+  titulo,
+  descripcion,
+  ultima = false,
+
+}) {
+
+  return (
+
+    <View style={styles.stepRow}>
+
+      <View style={styles.stepTimeline}>
+
+        <View style={styles.stepNumber}>
+
+          <AppText
+
+            variant="label"
+
+            color={colors.primaryDark}
+
+            style={styles.stepNumberText}
+
+          >
+
+            {numero}
+
+          </AppText>
+
+        </View>
+
+        {!ultima && (
+
+          <View style={styles.stepConnector} />
+
+        )}
+
+      </View>
+
+
+      <View
+
+        style={[
+
+          styles.stepContent,
+
+          ultima && styles.lastStepContent,
+
+        ]}
+
+      >
+
+        <AppText
+
+          variant="bodyMedium"
+
+          color={colors.textStrong}
+
+          style={styles.stepTitle}
+
+        >
+
+          {titulo}
+
+        </AppText>
+
+        <AppText
+
+          variant="secondary"
+
+          color={colors.textSecondary}
+
+        >
+
+          {descripcion}
+
+        </AppText>
+
+      </View>
+
+    </View>
+
+  );
+
+}
 
 // ======================================================
 // COMPONENTE PRINCIPAL
@@ -58,45 +164,82 @@ const descripcionesEstados = {
 
 export default function OpportunityEnrollment({
 
-  estadoInscripcion,
+   estadoInscripcion,
+
+  tieneInscripcion,
 
   cuposDisponibles,
 
   onInscribirse,
 
+  mostrarAccion = true,
+
   style,
 
 }) {
+
+  const disponibles =
+  obtenerCantidadCupos(cuposDisponibles);
+
+  const estadoNormalizado =
+  typeof estadoInscripcion === 'string'
+    ? estadoInscripcion.trim().toUpperCase()
+    : '';
 
   // ====================================================
   // ESTADO DE INSCRIPCIÓN EXISTENTE
   // ====================================================
 
-  if (estadoInscripcion) {
+if (estadoNormalizado !== '') {
 
-    const estadoNormalizado =
-      String(estadoInscripcion)
-        .toUpperCase();
+  const descripcion =
+
+    obtenerMensajeParticipacion(
+
+      estadoNormalizado,
+
+      'detalle'
+
+    );
 
 
-    const descripcion =
+  const esEstadoActividad =
 
-      descripcionesEstados[
-        estadoNormalizado
-      ] ||
+    estadoNormalizado === 'ACTIVIDAD_CANCELADA' ||
 
-      'Consultá el estado actual de tu inscripción.';
+    estadoNormalizado === 'ACTIVIDAD_FINALIZADA';
+
+
+  const poseeInscripcion =
+
+    tieneInscripcion ?? !esEstadoActividad;
 
 
     return (
 
-      <DetailSection
+    <DetailSection
 
-        title="Mi inscripción"
+  title={
 
-        subtitle="Estado de tu participación"
+    poseeInscripcion
 
-        icon="clipboard-outline"
+      ? 'Mi inscripción'
+
+      : 'Estado de la actividad'
+
+  }
+
+  subtitle={
+
+    poseeInscripcion
+
+      ? 'Estado de tu participación'
+
+      : 'Disponibilidad de participación'
+
+  }
+
+  icon="clipboard-outline"
 
         style={style}
 
@@ -104,13 +247,13 @@ export default function OpportunityEnrollment({
 
       >
 
-        <EnrollmentStatusBadge
+      <EnrollmentStatusBadge
 
-          estado={estadoInscripcion}
+        estado={estadoNormalizado}
 
-          style={styles.statusBadge}
+        style={styles.statusBadge}
 
-        />
+      />
 
 
         <AppText
@@ -136,7 +279,7 @@ export default function OpportunityEnrollment({
   // OPORTUNIDAD SIN CUPOS
   // ====================================================
 
-  if (cuposDisponibles === 0) {
+  if (disponibles === 0) {
 
     return (
 
@@ -168,19 +311,23 @@ export default function OpportunityEnrollment({
         </AppText>
 
 
-        <AppButton
+        {mostrarAccion && (
 
-          title="Sin cupos disponibles"
+  <AppButton
 
-          iconLeft="people-outline"
+    title="Sin cupos disponibles"
 
-          disabled={true}
+    iconLeft="people-outline"
 
-          fullWidth={true}
+    disabled={true}
 
-          size="large"
+    fullWidth={true}
 
-        />
+    size="large"
+
+  />
+
+)}
 
       </DetailSection>
 
@@ -195,77 +342,52 @@ export default function OpportunityEnrollment({
 
   return (
 
-    <DetailSection
+  <DetailSection
 
-      title="Sumate a esta actividad"
+    title="¿Cómo funciona la inscripción?"
 
-      subtitle="Tu tiempo puede hacer la diferencia."
+    icon="clipboard-outline"
 
-      icon="heart-outline"
+    style={style}
 
-      style={style}
+    contentStyle={styles.content}
 
-      contentStyle={styles.content}
+  >
 
-    >
+    {/* ETAPAS DEL PROCESO */}
 
-      {/* ============================================= */}
-      {/* INFORMACIÓN SOBRE LA SOLICITUD */}
-      {/* ============================================= */}
+    <View style={styles.stepsContainer}>
 
-      <View style={styles.infoCard}>
+      {ETAPAS_INSCRIPCION.map((etapa, index) => (
 
-        <AppIcon
+        <EnrollmentStep
 
-          name="information-circle-outline"
+          key={etapa.id}
 
-          size={22}
+          numero={index + 1}
 
-          color={colors.primary}
+          titulo={etapa.titulo}
+
+          descripcion={etapa.descripcion}
+
+          ultima={
+            index === ETAPAS_INSCRIPCION.length - 1
+          }
 
         />
 
+      ))}
 
-        <View style={styles.infoContent}>
-
-          <AppText
-
-            variant="bodyMedium"
-
-            color={colors.primaryDark}
-
-          >
-
-            ¿Cómo funciona?
-
-          </AppText>
+    </View>
 
 
-          <AppText
+    {/* ACCIÓN PRINCIPAL OPCIONAL */}
 
-            variant="secondary"
-
-            color={colors.textSecondary}
-
-          >
-
-            La organización recibirá tu solicitud
-            y deberá confirmar tu participación.
-
-          </AppText>
-
-        </View>
-
-      </View>
-
-
-      {/* ============================================= */}
-      {/* ACCIÓN PRINCIPAL */}
-      {/* ============================================= */}
+    {mostrarAccion && (
 
       <AppButton
 
-        title="Quiero participar"
+        title="Inscribirme"
 
         iconLeft="heart-outline"
 
@@ -275,7 +397,7 @@ export default function OpportunityEnrollment({
           typeof onInscribirse !== 'function'
         }
 
-        fullWidth={true}
+        fullWidth
 
         size="large"
 
@@ -283,16 +405,13 @@ export default function OpportunityEnrollment({
 
       />
 
-    </DetailSection>
+    )}
 
-  );
+  </DetailSection>
+
+);
 
 }
-
-
-// ======================================================
-// ESTILOS
-// ======================================================
 
 const styles = StyleSheet.create({
 
@@ -302,6 +421,10 @@ const styles = StyleSheet.create({
 
   },
 
+
+  // ====================================================
+  // ESTADO DE INSCRIPCIÓN
+  // ====================================================
 
   statusBadge: {
 
@@ -316,30 +439,103 @@ const styles = StyleSheet.create({
   },
 
 
-  infoCard: {
+  // ====================================================
+  // SECUENCIA DEL PROCESO
+  // ====================================================
+
+  stepsContainer: {
+
+    width: '100%',
+
+  },
+
+
+  stepRow: {
 
     flexDirection: 'row',
 
-    alignItems: 'flex-start',
-
-    backgroundColor: colors.neutralSoft,
-
-    borderRadius: radius.md,
-
-    padding: spacing.sm,
+    alignItems: 'stretch',
 
     gap: spacing.sm,
 
   },
 
 
-  infoContent: {
+  stepTimeline: {
+
+    width: 32,
+
+    alignItems: 'center',
+
+  },
+
+
+  stepNumber: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: radius.full,
+
+    backgroundColor: colors.primarySoft,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+  },
+
+
+  stepNumberText: {
+
+    fontSize: 14,
+
+    fontWeight: '600',
+
+  },
+
+
+  stepConnector: {
+
+    flex: 1,
+
+    width: 2,
+
+    minHeight: spacing.sm,
+
+    backgroundColor: colors.border,
+
+    marginVertical: spacing.xxs,
+
+  },
+
+
+  stepContent: {
 
     flex: 1,
 
     minWidth: 0,
 
     gap: spacing.xxs,
+
+    paddingBottom: spacing.lg,
+
+    paddingTop: spacing.xxs,
+
+  },
+
+
+  lastStepContent: {
+
+    paddingBottom: 0,
+
+  },
+
+
+  stepTitle: {
+
+    fontWeight: '600',
 
   },
 

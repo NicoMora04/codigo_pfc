@@ -353,15 +353,13 @@ const hayRuta =
 
   borderRadius={radius.md}
 
-  mostrarZoom={true}
+ mostrarZoom={true}
 
-  mostrarControlCentrado={
-    !esVistaPrevia
-  }
+mostrarControlCentrado={
+  !esVistaPrevia
+}
 
-  mostrarControlEncuadre={
-    !esVistaPrevia
-  }
+mostrarControlEncuadre={true}
 
   memoriaVistaMapa={
 

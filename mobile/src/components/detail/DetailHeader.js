@@ -37,6 +37,7 @@ export default function DetailHeader({
   backLabel = 'Volver',
 
   style,
+    subtitleNumberOfLines,
 
 }) {
 
@@ -107,15 +108,19 @@ export default function DetailHeader({
 
           <AppText
 
-            variant="secondary"
+  variant="secondary"
 
-            color={colors.textSecondary}
+  color={colors.textSecondary}
 
-          >
+  numberOfLines={subtitleNumberOfLines}
 
-            {subtitle}
+  ellipsizeMode="tail"
 
-          </AppText>
+>
+
+  {subtitle}
+
+</AppText>
 
         )}
 

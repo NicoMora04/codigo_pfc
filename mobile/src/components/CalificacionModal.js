@@ -1,255 +1,680 @@
 import React, {
   useEffect,
-  useState
+  useState,
 } from 'react';
 
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
   ScrollView,
   StyleSheet,
-  Text,
   TextInput,
-  TouchableOpacity,
-  View
+  View,
+  Keyboard,
 } from 'react-native';
 
+import {
+  AppText,
+  AppIcon,
+  AppButton,
+} from './ui';
+
+import AnimatedPressable
+  from './motion/AnimatedPressable';
+
+import {
+  colors,
+  spacing,
+  radius,
+  shadows,
+} from '../theme';
+
+
 // ======================================================
-// COMPONENTE REUTILIZABLE DE CALIFICACIÓN
-// ACTIVIDAD 3.2 - REPUTACIÓN BIDIRECCIONAL
+// CONFIGURACIÓN DE VALORACIONES
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const MAX_CARACTERES = 1000;
+
+const VALORACIONES = Object.freeze({
+
+  0: 'Seleccioná una puntuación',
+
+  1: 'Muy mala',
+
+  2: 'Mala',
+
+  3: 'Regular',
+
+  4: 'Muy buena',
+
+  5: 'Excelente',
+
+});
+
+
+// ======================================================
+// ESTRELLA INTERACTIVA
+// ======================================================
+
+function RatingStar({
+
+  valor,
+
+  puntuacion,
+
+  onPress,
+
+  disabled,
+
+}) {
+
+  const seleccionada =
+    valor <= puntuacion;
+
+
+  return (
+
+    <AnimatedPressable
+
+      onPress={onPress}
+
+      disabled={disabled}
+
+      scaleTo={0.88}
+
+      accessibilityRole="button"
+
+      accessibilityLabel={
+        `${valor} de 5 estrellas`
+      }
+
+      accessibilityState={{
+
+        selected: valor === puntuacion,
+
+        disabled: Boolean(disabled),
+
+      }}
+
+      style={styles.starButton}
+
+    >
+
+      <AppIcon
+
+        name={
+
+          seleccionada
+
+            ? 'star'
+
+            : 'star-outline'
+
+        }
+
+        size={34}
+
+        color={
+
+          seleccionada
+
+            ? colors.accent
+
+            : colors.textSecondary
+
+        }
+
+      />
+
+    </AnimatedPressable>
+
+  );
+
+}
+
+
+// ======================================================
+// MODAL REUTILIZABLE DE CALIFICACIÓN
 // ======================================================
 
 export default function CalificacionModal({
+
   visible,
+
   nombre,
+
   onCancelar,
+
   onEnviar,
+
   loading = false,
-  pregunta='¿Cómo evaluarías su participación en la actividad?'
+
+  pregunta =
+    '¿Cómo evaluarías su participación en la actividad?',
+
+  titulo = 'Calificar participación',
+
+  mensajeAyuda =
+    'Tu valoración contribuye a fortalecer nuestra comunidad solidaria.',
+
 }) {
 
   const [
+
     puntuacion,
-    setPuntuacion
+
+    setPuntuacion,
+
   ] = useState(0);
 
+
   const [
+
     comentario,
-    setComentario
+
+    setComentario,
+
   ] = useState('');
 
-  // Reiniciar el formulario cada vez que se abre
+
+  const [
+
+    comentarioEnFoco,
+
+    setComentarioEnFoco,
+
+  ] = useState(false);
+
+
+  // ====================================================
+  // REINICIAR FORMULARIO
+  // ====================================================
+
   useEffect(() => {
 
     if (visible) {
+
       setPuntuacion(0);
+
       setComentario('');
+
+      setComentarioEnFoco(false);
+
     }
 
   }, [visible]);
 
 
-  // ======================================================
+  // ====================================================
+  // VALIDAR PUNTUACIÓN
+  // ====================================================
+
+  const puntuacionValida =
+
+    Number.isInteger(puntuacion) &&
+
+    puntuacion >= 1 &&
+
+    puntuacion <= 5;
+
+
+  // ====================================================
   // ENVIAR CALIFICACIÓN
-  // ======================================================
+  // ====================================================
 
   const handleEnviar = () => {
 
     if (
+
       loading ||
-      puntuacion < 1 ||
-      puntuacion > 5
+
+      !puntuacionValida ||
+
+      typeof onEnviar !== 'function'
+
     ) {
+
       return;
+
     }
 
+
+    Keyboard.dismiss();
+
+
     onEnviar(
+
       puntuacion,
+
       comentario.trim()
+
     );
 
   };
 
 
-  // ======================================================
+  // ====================================================
   // CERRAR MODAL
-  // ======================================================
+  // ====================================================
 
   const handleCancelar = () => {
 
-    if (!loading) {
-      onCancelar();
+    if (
+
+      loading ||
+
+      typeof onCancelar !== 'function'
+
+    ) {
+
+      return;
+
     }
+
+
+    Keyboard.dismiss();
+
+    onCancelar();
 
   };
 
 
+  // ====================================================
+  // PRESENTACIÓN
+  // ====================================================
+
   return (
 
     <Modal
+
       visible={visible}
+
       transparent
+
       animationType="fade"
+
       onRequestClose={handleCancelar}
+
     >
 
       <KeyboardAvoidingView
+
         style={styles.keyboardContainer}
+
         behavior={
+
           Platform.OS === 'ios'
+
             ? 'padding'
+
             : undefined
+
         }
+
       >
 
         <ScrollView
+
           contentContainerStyle={styles.overlay}
+
           keyboardShouldPersistTaps="handled"
+
+          showsVerticalScrollIndicator={false}
+
         >
 
-          <View style={styles.modalCard}>
+          <View
 
+            style={styles.modalCard}
+
+            accessibilityViewIsModal={true}
+
+          >
+            {/* BOTÓN DE CIERRE */}
+
+<AnimatedPressable
+  onPress={handleCancelar}
+  disabled={loading}
+  scaleTo={0.92}
+  accessibilityRole="button"
+  accessibilityLabel="Cerrar calificación"
+  accessibilityState={{
+    disabled: loading,
+  }}
+  style={[
+    styles.closeButton,
+    loading && styles.closeButtonDisabled,
+  ]}
+>
+  <AppIcon
+    name="close-outline"
+    size={24}
+    color={colors.textSecondary}
+  />
+</AnimatedPressable>
+
+            {/* ======================================= */}
             {/* ENCABEZADO */}
+            {/* ======================================= */}
 
-            <Text style={styles.title}>
-              Calificar participación
-            </Text>
+            <View style={styles.header}>
 
-            <Text style={styles.subtitle}>
-              {nombre}
-            </Text>
+              <View style={styles.iconContainer}>
 
-            <Text style={styles.description}>
-              {pregunta}
-            </Text>
+                <AppIcon
+
+                  name="star-outline"
+
+                  size={34}
+
+                  color={colors.warning}
+
+                />
+
+              </View>
 
 
-            {/* ESTRELLAS */}
+              <AppText
 
-            <View style={styles.starsContainer}>
+                variant="subtitle"
 
-              {[1, 2, 3, 4, 5].map(
-                (valor) => (
+                color={colors.textStrong}
 
-                  <TouchableOpacity
-                    key={valor}
-                    onPress={() =>
-                      setPuntuacion(valor)
-                    }
-                    disabled={loading}
-                    accessibilityRole="button"
-                    accessibilityLabel={
-                      `${valor} estrella${valor === 1 ? '' : 's'}`
-                    }
-                  >
+                align="center"
 
-                    <Text
-                      style={[
-                        styles.star,
+                accessibilityRole="header"
 
-                        valor <= puntuacion
-                          ? styles.starSelected
-                          : styles.starUnselected
-                      ]}
-                    >
+              >
 
-                      {valor <= puntuacion
-                        ? '★'
-                        : '☆'}
+                {titulo}
 
-                    </Text>
+              </AppText>
 
-                  </TouchableOpacity>
 
-                )
-              )}
+              <View style={styles.nameContainer}>
+
+                <AppText
+
+                  variant="bodyMedium"
+
+                  color={colors.primaryDark}
+
+                  align="center"
+
+                >
+
+                  {nombre}
+
+                </AppText>
+
+              </View>
+
+
+              <AppText
+
+                variant="secondary"
+
+                color={colors.textSecondary}
+
+                align="center"
+
+              >
+
+                {pregunta}
+
+              </AppText>
 
             </View>
 
 
-            {/* VALORACIÓN SELECCIONADA */}
+            {/* ======================================= */}
+            {/* SELECTOR DE ESTRELLAS */}
+            {/* ======================================= */}
 
-            <Text style={styles.ratingText}>
+            <View style={styles.ratingSection}>
 
-              {puntuacion === 0
-                ? 'Seleccioná una puntuación'
-                : `${puntuacion} de 5 estrellas`}
+              <View style={styles.starsContainer}>
 
-            </Text>
+                {[1, 2, 3, 4, 5].map(valor => (
 
+                  <RatingStar
 
-            {/* COMENTARIO */}
+                    key={valor}
 
-            <Text style={styles.label}>
-              Comentario (opcional)
-            </Text>
+                    valor={valor}
 
-            <TextInput
-              style={styles.commentInput}
-              placeholder="Escribí tu valoración..."
-              placeholderTextColor="#9CA3AF"
-              multiline
-              numberOfLines={4}
-              maxLength={1000}
-              value={comentario}
-              onChangeText={setComentario}
-              editable={!loading}
-              textAlignVertical="top"
-            />
+                    puntuacion={puntuacion}
 
-            <Text style={styles.characterCount}>
-              {comentario.length}/1000 caracteres
-            </Text>
+                    disabled={loading}
 
+                    onPress={() =>
 
-            {/* BOTONES */}
+                      setPuntuacion(valor)
 
-            <View style={styles.actions}>
+                    }
 
-              <TouchableOpacity
-                style={styles.cancelButton}
-                onPress={handleCancelar}
-                disabled={loading}
-              >
-
-                <Text style={styles.cancelButtonText}>
-                  Cancelar
-                </Text>
-
-              </TouchableOpacity>
-
-
-              <TouchableOpacity
-                style={[
-                  styles.submitButton,
-
-                  (puntuacion === 0 || loading) &&
-                    styles.disabledButton
-                ]}
-                onPress={handleEnviar}
-                disabled={
-                  puntuacion === 0 || loading
-                }
-              >
-
-                {loading ? (
-
-                  <ActivityIndicator
-                    size="small"
-                    color="#FFFFFF"
                   />
 
-                ) : (
+                ))}
 
-                  <Text style={styles.submitButtonText}>
-                    Enviar calificación
-                  </Text>
+              </View>
+
+
+              {/* DESCRIPCIÓN DE LA PUNTUACIÓN */}
+
+              <View
+
+                style={styles.ratingFeedback}
+
+                accessibilityLiveRegion="polite"
+
+              >
+
+                <AppText
+
+                  variant="bodyMedium"
+
+                  color={
+
+                    puntuacionValida
+
+                      ? colors.textStrong
+
+                      : colors.textSecondary
+
+                  }
+
+                  align="center"
+
+                >
+
+                  {VALORACIONES[puntuacion]}
+
+                </AppText>
+
+
+                {puntuacionValida && (
+
+                  <AppText
+
+                    variant="caption"
+
+                    color={colors.textSecondary}
+
+                    align="center"
+
+                  >
+
+                    {puntuacion} de 5 estrellas
+
+                  </AppText>
 
                 )}
 
-              </TouchableOpacity>
+              </View>
+
+            </View>
+
+
+            {/* ======================================= */}
+            {/* COMENTARIO OPCIONAL */}
+            {/* ======================================= */}
+
+            <View style={styles.commentSection}>
+
+              <AppText
+
+                variant="label"
+
+                color={colors.textStrong}
+
+              >
+
+                Comentario (opcional)
+
+              </AppText>
+
+
+              <TextInput
+
+                style={[
+
+                  styles.commentInput,
+
+                  comentarioEnFoco &&
+                    styles.commentInputFocused,
+
+                  loading &&
+                    styles.commentInputDisabled,
+
+                ]}
+
+                placeholder="Compartí tu experiencia..."
+
+                placeholderTextColor={colors.textMuted}
+
+                multiline
+
+                numberOfLines={4}
+
+                maxLength={MAX_CARACTERES}
+
+                value={comentario}
+
+                onChangeText={setComentario}
+
+                onFocus={() =>
+                  setComentarioEnFoco(true)
+                }
+
+                onBlur={() =>
+                  setComentarioEnFoco(false)
+                }
+
+                editable={!loading}
+
+                textAlignVertical="top"
+
+                accessibilityLabel="Comentario opcional"
+
+              />
+
+
+              <AppText
+
+                variant="caption"
+
+                color={colors.textSecondary}
+
+                align="right"
+
+              >
+
+                {comentario.length}/{MAX_CARACTERES}
+
+              </AppText>
+
+            </View>
+
+
+            {/* ======================================= */}
+            {/* MENSAJE DE AYUDA */}
+            {/* ======================================= */}
+
+            {!!mensajeAyuda && (
+
+              <View style={styles.helpCard}>
+
+                <AppIcon
+
+                  name="heart-outline"
+
+                  size={20}
+
+                  color={colors.primary}
+
+                />
+
+
+                <AppText
+
+                  variant="caption"
+
+                  color={colors.primaryDark}
+
+                  style={styles.helpText}
+
+                >
+
+                  {mensajeAyuda}
+
+                </AppText>
+
+              </View>
+
+            )}
+
+
+            {/* ======================================= */}
+            {/* ACCIONES */}
+            {/* ======================================= */}
+
+            <View style={styles.actions}>
+
+              <AppButton
+
+                title="Enviar calificación"
+
+                variant="primary"
+
+                size="medium"
+
+                iconLeft="checkmark-circle-outline"
+
+                fullWidth
+
+                loading={loading}
+
+                loadingTitle="Enviando calificación..."
+
+                disabled={
+
+                  !puntuacionValida ||
+
+                  loading ||
+
+                  typeof onEnviar !== 'function'
+
+                }
+
+                onPress={handleEnviar}
+
+              />
+
+
 
             </View>
 
@@ -273,142 +698,268 @@ export default function CalificacionModal({
 const styles = StyleSheet.create({
 
   keyboardContainer: {
-    flex: 1
+
+    flex: 1,
+
+    backgroundColor: colors.overlay,
+
   },
+
 
   overlay: {
+
     flexGrow: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+
     justifyContent: 'center',
+
     alignItems: 'center',
-    padding: 20
+
+    paddingHorizontal: spacing.md,
+
+    paddingVertical: spacing.xl,
+
   },
+
 
   modalCard: {
+
     width: '100%',
-    maxWidth: 380,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 22
+
+    maxWidth: 400,
+
+    backgroundColor: colors.surface,
+
+    borderRadius: radius['2xl'],
+
+    padding: spacing.md,
+
+    gap: spacing.md,
+
+    ...shadows.modal,
+
   },
 
-  title: {
-    fontSize: 21,
-    fontWeight: 'bold',
-    color: '#164C40',
-    textAlign: 'center'
+
+  // ====================================================
+  // ENCABEZADO
+  // ====================================================
+
+  header: {
+
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingTop: spacing.sm,
+
   },
 
-  subtitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: '#1F6F5C',
-    textAlign: 'center',
-    marginTop: 8
+
+  iconContainer: {
+
+    width: 64,
+
+    height: 64,
+
+    borderRadius: radius.full,
+
+    backgroundColor: colors.accentSoft,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
   },
 
-  description: {
-    fontSize: 14,
-    color: '#5F6B76',
-    textAlign: 'center',
-    marginTop: 16,
-    lineHeight: 21
+
+  nameContainer: {
+
+    alignSelf: 'stretch',
+
+    backgroundColor: colors.primarySoft,
+
+    borderRadius: radius.md,
+
+    paddingVertical: spacing.xs,
+
+    paddingHorizontal: spacing.sm,
+
   },
+
+
+  // ====================================================
+  // VALORACIÓN
+  // ====================================================
+
+  ratingSection: {
+
+    alignItems: 'center',
+
+    gap: spacing.xs,
+
+  },
+
 
   starsContainer: {
+
+    width: '100%',
+
     flexDirection: 'row',
+
     justifyContent: 'center',
+
     alignItems: 'center',
-    marginTop: 22,
-    gap: 8
+
+    flexWrap: 'wrap',
+
   },
 
-  star: {
-    fontSize: 42
+
+  starButton: {
+
+    width: 48,
+
+    minHeight: 48,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
   },
 
-  starSelected: {
-    color: '#F5B301'
+
+  ratingFeedback: {
+
+    minHeight: 48,
+
+    justifyContent: 'center',
+
+    alignItems: 'center',
+
+    gap: spacing.xxs,
+
   },
 
-  starUnselected: {
-    color: '#B8C2CC'
+
+  // ====================================================
+  // COMENTARIO
+  // ====================================================
+
+  commentSection: {
+
+    gap: spacing.xxs,
+
   },
 
-  ratingText: {
-    fontSize: 14,
-    color: '#5F6B76',
-    textAlign: 'center',
-    marginTop: 10,
-    marginBottom: 22
-  },
-
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#164C40',
-    marginBottom: 8
-  },
 
   commentInput: {
+
+    width: '100%',
+
+    minHeight: 104,
+
+    backgroundColor: colors.surfaceSecondary,
+
     borderWidth: 1,
-    borderColor: '#DDE5E2',
-    borderRadius: 10,
-    padding: 12,
-    minHeight: 100,
+
+    borderColor: colors.border,
+
+    borderRadius: radius.md,
+
+    padding: spacing.sm,
+
+    fontFamily: 'Inter_400Regular',
+
     fontSize: 14,
-    color: '#1F2937',
-    backgroundColor: '#FAFCFB'
+
+    lineHeight: 21,
+
+    color: colors.text,
+
   },
 
-  characterCount: {
-    fontSize: 12,
-    color: '#7B8794',
-    textAlign: 'right',
-    marginTop: 6
+
+  commentInputFocused: {
+
+    borderColor: colors.primary,
+
+    backgroundColor: colors.surface,
+
   },
+
+
+  commentInputDisabled: {
+
+    opacity: 0.65,
+
+  },
+
+
+  // ====================================================
+  // MENSAJE DE AYUDA
+  // ====================================================
+
+  helpCard: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    gap: spacing.xs,
+
+    backgroundColor: colors.primarySoft,
+
+    borderRadius: radius.md,
+
+    padding: spacing.sm,
+
+  },
+
+
+  helpText: {
+
+    flex: 1,
+
+    minWidth: 0,
+
+  },
+
+
+  // ====================================================
+  // ACCIONES
+  // ====================================================
 
   actions: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 22
-  },
 
-  cancelButton: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 10,
-    backgroundColor: '#E5E7EB',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8
-  },
+    gap: spacing.xs,
 
-  cancelButtonText: {
-    color: '#374151',
-    fontWeight: '600',
-    fontSize: 14
   },
+  closeButton: {
 
-  submitButton: {
-    flex: 1.5,
-    minHeight: 44,
-    borderRadius: 10,
-    backgroundColor: '#1F6F5C',
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8
-  },
+  position: 'absolute',
 
-  submitButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-    fontSize: 13,
-    textAlign: 'center'
-  },
+  top: spacing.xs,
 
-  disabledButton: {
-    opacity: 0.5
-  }
+  right: spacing.xs,
+
+  width: 48,
+
+  height: 48,
+
+  borderRadius: radius.full,
+
+  backgroundColor: colors.surfaceSecondary,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+  zIndex: 1,
+
+},
+
+closeButtonDisabled: {
+
+  opacity: 0.5,
+
+},
 
 });

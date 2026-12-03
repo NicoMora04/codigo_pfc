@@ -15,6 +15,10 @@ import {
 import DetailSection
   from './DetailSection';
 
+import {
+  formatearDistanciaKm,
+} from '../map/mapLocationUtils';  
+
 import AnimatedPressable
   from '../motion/AnimatedPressable';
 
@@ -53,28 +57,6 @@ const MODOS_TRANSPORTE = [
 ];
 
 
-// ======================================================
-// FORMATEAR DISTANCIA
-// ======================================================
-
-function formatearDistancia(valor) {
-
-  if (valor == null || valor === '') {
-    return 'No disponible';
-  }
-
-  const distancia = Number(valor);
-
-  if (
-    !Number.isFinite(distancia) ||
-    distancia < 0
-  ) {
-    return 'No disponible';
-  }
-
-  return `${distancia.toFixed(1)} km`;
-
-}
 
 
 // ======================================================
@@ -573,21 +555,21 @@ export default function OpportunityRoute({
 
           <View style={styles.metricsRow}>
 
-            <RouteMetric
+          <RouteMetric
 
-              icon="map-outline"
+            icon="map-outline"
 
-              label="Distancia"
+            label="Distancia por ruta"
 
-              value={
+            value={
 
-                formatearDistancia(
-                  ruta.distanciaKm
-                )
+              formatearDistanciaKm(
+                ruta.distanciaKm
+              ) ?? 'No disponible'
 
-              }
+            }
 
-            />
+          />
 
 
             <RouteMetric

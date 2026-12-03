@@ -65,6 +65,7 @@ export default function BuscarOportunidadesScreen({
   showAlert,
   inscripciones=[],
   loadingInscripcion = false,
+  idOportunidadInscribiendo = null,
   error = null,
   onRetry,
   modoVisualizacion = 'MAPA',
@@ -1642,6 +1643,9 @@ const eliminarFiltroActivo = async (idFiltro) => {
         inscripciones={inscripciones}
 
         loadingInscripcion={loadingInscripcion}
+        idOportunidadInscribiendo={
+          idOportunidadInscribiendo
+        }
 
         onInscribirse={onInscribirse}
 

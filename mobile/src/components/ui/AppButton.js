@@ -66,6 +66,25 @@ const variants = {
     textColor: colors.primary,
 
   },
+  destructiveOutline: {
+
+  backgroundColor: colors.transparent,
+
+  borderColor: colors.error,
+
+  textColor: colors.error,
+
+},
+
+neutralOutline: {
+
+  backgroundColor: colors.transparent,
+
+  borderColor: colors.border,
+
+  textColor: colors.textSecondary,
+
+},
 
   ghost: {
 

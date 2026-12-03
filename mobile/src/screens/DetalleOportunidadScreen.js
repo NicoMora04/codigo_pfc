@@ -3,12 +3,21 @@ import React from 'react';
 
 import {
   View,
-  Text,
-  ActivityIndicator,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
 
+import SkeletonLoader, {
+  SkeletonBlock,
+} from '../components/feedback/SkeletonLoader';
+
+import ErrorState
+  from '../components/feedback/ErrorState';
+
 import * as Location from 'expo-location';
+
+import OpportunityEnrollmentBar
+  from '../components/detail/OpportunityEnrollmentBar';
 
 import DetailHeader from '../components/detail/DetailHeader';
 import OpportunityDetailHero from '../components/detail/OpportunityDetailHero';
@@ -20,6 +29,13 @@ import OpportunityRoute from '../components/detail/OpportunityRoute';
 import OpportunityDistanceCard from '../components/detail/OpportunityDistanceCard';
 import OpportunityMapCard from '../components/map/OpportunityMapCard';
 import OpportunityEnrollment from '../components/detail/OpportunityEnrollment';
+
+import OpportunityQuickSummary
+  from '../components/detail/OpportunityQuickSummary';
+ 
+  import OpportunityDetailTabs, {
+  DETAIL_TABS,
+} from '../components/detail/OpportunityDetailTabs';
 
 import {
   calcularDistanciaGeograficaKm,
@@ -35,8 +51,22 @@ import {
   colors,
   dimensions,
   spacing,
+  radius,
+  animationDuration,
 } from '../theme';
 
+import {
+  obtenerInformacionCupos,
+} from '../utils/capacityUtils';
+
+import {
+
+  obtenerEstadoVisualInscripcion,
+
+} from '../utils/enrollmentUtils';
+
+import AnimatedEntrance
+  from '../components/motion/AnimatedEntrance';
 
 const ARRAY_VACIO = Object.freeze([]);
 
@@ -48,10 +78,24 @@ const ARRAY_VACIO = Object.freeze([]);
 export default function DetalleOportunidadScreen({
 
   oportunidad,
+
   loading,
+
+  loadingInscripcion = false,
+  enviandoInscripcion = loadingInscripcion,
+
+  errorDetalle = null,
+
+  onReintentar,
+
   onVolver,
+
   onInscribirse,
+
+  onMisInscripciones,
+
   estadoUbicacion,
+
   estadoInscripcion,
 
 }) {
@@ -80,6 +124,38 @@ export default function DetalleOportunidadScreen({
   const ultimaRutaCalculada =
     React.useRef(null);
 
+  const versionContextoRuta =
+  React.useRef(0);  
+
+  // ======================================================
+// NAVEGACIÓN INTERNA DEL DETALLE
+// ======================================================
+
+const [pestanaActiva, setPestanaActiva] =
+  React.useState(
+    DETAIL_TABS.INFORMACION
+  );
+
+  const scrollDetalleRef =
+  React.useRef(null);
+
+  React.useEffect(() => {
+
+  scrollDetalleRef.current?.scrollTo({
+
+    y: 0,
+
+    animated: false,
+
+  });
+
+}, [
+
+  pestanaActiva,
+
+  oportunidad?.id_oportunidad,
+
+]);
 
   // ====================================================
   // UBICACIÓN DE REFERENCIA
@@ -141,82 +217,229 @@ export default function DetalleOportunidadScreen({
   // INVALIDAR RUTA SI CAMBIA LA UBICACIÓN
   // ====================================================
 
-  React.useEffect(() => {
+React.useEffect(() => {
 
-    setRuta(null);
+  versionContextoRuta.current += 1;
 
-    setErrorRuta('');
+  setRuta(null);
 
-    ultimaRutaCalculada.current = null;
+  setErrorRuta('');
 
-  }, [
+  setUbicacionRuta(null);
 
-    modoUbicacion,
+  ultimaRutaCalculada.current = null;
 
-    ubicacionUsuario?.latitud,
+  return () => {
 
-    ubicacionUsuario?.longitud,
+    versionContextoRuta.current += 1;
 
-  ]);
+  };
 
+}, [
 
-  // ====================================================
-  // ESTADO DE CARGA
-  // ====================================================
+  oportunidad?.id_oportunidad,
 
-  if (loading) {
+  oportunidad?.latitud,
 
-    return (
+  oportunidad?.longitud,
 
-      <View style={styles.container}>
+  modoUbicacion,
+
+  ubicacionUsuario?.latitud,
+
+  ubicacionUsuario?.longitud,
+
+]);
+
+React.useEffect(() => {
+
+  setPestanaActiva(
+    DETAIL_TABS.INFORMACION
+  );
+
+}, [
+
+  oportunidad?.id_oportunidad,
+
+]);
+
+// ====================================================
+// ESTADO DE CARGA
+// ====================================================
+
+if (loading) {
+
+  return (
+
+    <View style={styles.container}>
+
+      {/* ENCABEZADO FIJO */}
+
+      <View style={styles.fixedHeader}>
 
         <DetailHeader
-          title="Detalle de oportunidad"
-          subtitle="Voluntariado"
-          onBack={onVolver}
-        />
 
-        <ActivityIndicator
-          size="large"
-          color={colors.primary}
+          title="Detalle de oportunidad"
+
+          subtitle="Cargando información..."
+
+          onBack={onVolver}
+
+          backLabel="Volver a la pantalla anterior"
+
+          style={styles.detailHeader}
+
         />
 
       </View>
 
-    );
 
-  }
+      {/* CONTENIDO TEMPORAL */}
 
+      <ScrollView
 
-  // ====================================================
-  // AUSENCIA DE INFORMACIÓN
-  // ====================================================
+        style={styles.scrollArea}
 
-  if (!oportunidad) {
+        contentContainerStyle={
+          styles.scrollContent
+        }
 
-    return (
+        showsVerticalScrollIndicator={false}
 
-      <View style={styles.container}>
+      >
 
-        <DetailHeader
-          title="Detalle de oportunidad"
-          subtitle="Voluntariado"
-          onBack={onVolver}
+        <SkeletonLoader
+
+          variant="detail"
+
+          loadingLabel="Cargando detalle de oportunidad"
+
+          style={styles.tabContent}
+
         />
 
-        <Text style={styles.emptyTitle}>
+      </ScrollView>
 
-          No se pudo cargar la oportunidad
 
-        </Text>
+      {/* BARRA INFERIOR TEMPORAL */}
+
+      <View
+
+        style={styles.skeletonFooter}
+
+        importantForAccessibility="no-hide-descendants"
+
+      >
+
+        <SkeletonBlock
+
+          height={dimensions.buttonHeightLarge}
+
+          borderRadius={radius.md}
+
+        />
 
       </View>
 
-    );
+    </View>
 
-  }
+  );
+
+}
 
 
+// ====================================================
+// ERROR O AUSENCIA DE INFORMACIÓN
+// ====================================================
+
+if (errorDetalle || !oportunidad) {
+
+  const puedeReintentar =
+
+    errorDetalle?.reintentable !== false &&
+
+    typeof onReintentar === 'function';
+
+
+  return (
+
+    <View style={styles.container}>
+
+      {/* ENCABEZADO FIJO */}
+
+      <View style={styles.fixedHeader}>
+
+        <DetailHeader
+
+          title="Detalle de oportunidad"
+
+          subtitle="Información no disponible"
+
+          onBack={onVolver}
+
+          backLabel="Volver a la pantalla anterior"
+
+          style={styles.detailHeader}
+
+        />
+
+      </View>
+
+
+      {/* INFORMACIÓN DEL ERROR */}
+
+      <ScrollView
+
+        style={styles.scrollArea}
+
+        contentContainerStyle={
+          styles.errorContainer
+        }
+
+        showsVerticalScrollIndicator={false}
+
+      >
+
+        <ErrorState
+
+          title={
+
+            errorDetalle?.titulo ||
+
+            'No pudimos cargar la oportunidad'
+
+          }
+
+          description={
+
+            errorDetalle?.mensaje ||
+
+            'No se pudo obtener la información solicitada.'
+
+          }
+
+          onRetry={
+
+            puedeReintentar
+
+              ? onReintentar
+
+              : undefined
+
+          }
+
+          style={styles.errorCard}
+
+        />
+
+      </ScrollView>
+
+    </View>
+
+  );
+
+}
+ 
   // ====================================================
   // DISTANCIA GEOGRÁFICA DE REFERENCIA
   // ====================================================
@@ -236,6 +459,63 @@ export default function DetalleOportunidadScreen({
   const tieneUbicacionOportunidad =
     tieneCoordenadasValidas(oportunidad);
 
+  
+    // ======================================================
+// INFORMACIÓN DE DISPONIBILIDAD
+// ======================================================
+
+const informacionCupos =
+  obtenerInformacionCupos({
+
+    cupoTotal:
+      oportunidad.cupo_total,
+
+    cuposOcupados:
+      oportunidad.cupos_ocupados,
+
+    cuposDisponibles:
+      oportunidad.cupos_disponibles,
+
+  });
+
+// ======================================================
+// ESTADO VISUAL EFECTIVO DE PARTICIPACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const estadoInscripcionNormalizado =
+
+  typeof estadoInscripcion === 'string'
+
+    ? estadoInscripcion.trim().toUpperCase()
+
+    : null;
+
+
+const estadoOportunidadNormalizado =
+
+  typeof oportunidad.estado === 'string'
+
+    ? oportunidad.estado.trim().toUpperCase()
+
+    : null;
+
+
+const tieneInscripcion =
+
+  Boolean(estadoInscripcionNormalizado);
+
+
+const estadoVisualParticipacion =
+
+  obtenerEstadoVisualInscripcion({
+
+    estado: estadoInscripcionNormalizado,
+
+    oportunidad_estado:
+      estadoOportunidadNormalizado,
+
+  });  
 
   // ====================================================
   // CAMBIAR MEDIO DE TRANSPORTE
@@ -272,34 +552,29 @@ export default function DetalleOportunidadScreen({
 
   const calcularRuta = async () => {
 
-    if (
+    if (!tieneCoordenadasValidas(oportunidad)) {
 
-      oportunidad?.latitud == null ||
+  setErrorRuta(
+    'La oportunidad no posee una ubicación válida para calcular la ruta.'
+  );
 
-      oportunidad?.longitud == null
+  return;
 
-    ) {
-
-      setErrorRuta(
-        'La oportunidad no posee una ubicación válida para calcular la ruta.'
-      );
-
-      return;
-
-    }
+}
 
 
     // Evitar solicitudes simultáneas.
 
     if (calculoRutaEnCurso.current) {
 
-      console.log(
-        'CALCULO IGNORADO: YA HAY UNO EN CURSO'
-      );
+    
 
       return;
 
     }
+
+    const versionSolicitud =
+  versionContextoRuta.current;
 
 
     try {
@@ -315,7 +590,13 @@ export default function DetalleOportunidadScreen({
       // OBTENER ORIGEN DE LA RUTA
       // ================================================
 
-      let origenRuta = ubicacionRuta;
+      let origenRuta =
+
+  tieneCoordenadasValidas(ubicacionRuta)
+
+    ? ubicacionRuta
+
+    : null;
 
 
       /*
@@ -327,16 +608,17 @@ export default function DetalleOportunidadScreen({
         la ruta desde la ubicación actual del usuario.
       */
 
-      if (
+        if (
 
-        !origenRuta &&
+      !origenRuta &&
 
-        modoUbicacion === 'GPS' &&
+      modoUbicacion === 'GPS' &&
 
+      tieneCoordenadasValidas(
         estadoUbicacion?.ubicacionActual
+      )
 
-      ) {
-
+    ) {
         origenRuta =
           estadoUbicacion.ubicacionActual;
 
@@ -352,8 +634,15 @@ export default function DetalleOportunidadScreen({
         const { status } =
           await Location.requestForegroundPermissionsAsync();
 
+        if (
+  versionSolicitud !== versionContextoRuta.current
+) {
 
-        if (status !== 'granted') {
+  return;
+
+}
+        
+          if (status !== 'granted') {
 
           setErrorRuta(
             'Para calcular la ruta es necesario permitir el acceso a tu ubicación.'
@@ -382,7 +671,32 @@ export default function DetalleOportunidadScreen({
 
       }
 
+// ======================================================
+// VALIDAR VIGENCIA DE LA SOLICITUD
+// ======================================================
 
+if (
+  versionSolicitud !== versionContextoRuta.current
+) {
+
+  return;
+
+}
+
+
+// ======================================================
+// VALIDAR ORIGEN DEL RECORRIDO
+// ======================================================
+
+if (!tieneCoordenadasValidas(origenRuta)) {
+
+  setErrorRuta(
+    'No pudimos obtener una ubicación válida para calcular el recorrido.'
+  );
+
+  return;
+
+}
       // ================================================
       // IDENTIFICAR LA RUTA
       // ================================================
@@ -414,9 +728,7 @@ export default function DetalleOportunidadScreen({
 
       ) {
 
-        console.log(
-          'CALCULO IGNORADO: LA RUTA YA FUE CALCULADA'
-        );
+       
 
         return;
 
@@ -425,7 +737,6 @@ export default function DetalleOportunidadScreen({
 
       setRuta(null);
 
-      console.log('INICIANDO CALCULO DE RUTA');
 
 
       // ================================================
@@ -448,6 +759,14 @@ export default function DetalleOportunidadScreen({
 
       );
 
+      if (
+          versionSolicitud !== versionContextoRuta.current
+        ) {
+
+          return;
+
+}
+
 
       // ================================================
       // ACTUALIZAR RESULTADO
@@ -463,10 +782,13 @@ export default function DetalleOportunidadScreen({
 
     catch (error) {
 
-      console.log(
-        'ERROR CALCULANDO RUTA:',
-        error
-      );
+        if (
+    versionSolicitud !== versionContextoRuta.current
+  ) {
+
+    return;
+
+  }
 
       setErrorRuta(
 
@@ -495,216 +817,336 @@ export default function DetalleOportunidadScreen({
 
   return (
 
-    <View style={styles.container}>
+  <View style={styles.container}>
 
+    {/* ================================================= */}
+    {/* ENCABEZADO Y NAVEGACIÓN FIJOS */}
+    {/* ================================================= */}
 
-      {/* ENCABEZADO */}
+    <View style={styles.fixedHeader}>
 
       <DetailHeader
 
         title="Detalle de oportunidad"
 
-        subtitle="Voluntariado"
+        subtitle={
+          oportunidad.titulo ||
+          'Voluntariado'
+        }
+
+        subtitleNumberOfLines={1}
 
         onBack={onVolver}
 
         backLabel="Volver a la pantalla anterior"
 
+        style={styles.detailHeader}
+
       />
 
 
-      <View style={styles.card}>
+      <OpportunityDetailTabs
 
+        value={pestanaActiva}
 
-        {/* PRESENTACIÓN DE LA OPORTUNIDAD */}
+        onChange={setPestanaActiva}
 
-        <OpportunityDetailHero
-
-          oportunidad={oportunidad}
-
-        />
-
-
-        {/* FECHAS Y HORARIOS */}
-
-        <OpportunitySchedule
-
-          fechaInicio={oportunidad.fecha_inicio}
-
-          fechaFin={oportunidad.fecha_fin}
-
-          style={styles.scheduleSection}
-
-        />
-
-
-        {/* DESCRIPCIÓN Y REQUISITOS */}
-
-        <OpportunityDescription
-
-          descripcion={oportunidad.descripcion}
-
-          requisitos={oportunidad.requisitos}
-
-          style={styles.descriptionSection}
-
-        />
-
-
-        {/* CUPOS Y BARRA DE OCUPACIÓN */}
-
-        <OpportunityCapacity
-
-          cupoTotal={oportunidad.cupo_total}
-
-          cuposOcupados={oportunidad.cupos_ocupados}
-
-          cuposDisponibles={
-            oportunidad.cupos_disponibles
-          }
-
-          style={styles.capacitySection}
-
-        />
-
-
-        {/* UBICACIÓN */}
-
-        <OpportunityLocation
-
-          oportunidad={oportunidad}
-
-          style={styles.locationSection}
-
-        />
-
-
-        {/* CÁLCULO DE RUTA */}
-
-        {tieneUbicacionOportunidad && (
-
-          <OpportunityRoute
-
-            perfilRuta={perfilRuta}
-
-            onCambiarPerfil={cambiarPerfilRuta}
-
-            onCalcularRuta={calcularRuta}
-
-            calculandoRuta={calculandoRuta}
-
-            errorRuta={errorRuta}
-
-            ruta={ruta}
-
-            esAproximada={
-              Number(oportunidad.radio_km) > 0
-            }
-
-            style={styles.routeSection}
-
-          />
-
-        )}
-
-
-        {/* DISTANCIA GEOGRÁFICA ALTERNATIVA */}
-
-        {!calculandoRuta &&
-
-          !ruta &&
-
-          !!errorRuta &&
-
-          Number.isFinite(distanciaKm) &&
-
-          distanciaKm >= 0 && (
-
-            <OpportunityDistanceCard
-
-              distanciaKm={distanciaKm}
-
-              tipoUbicacion={tipoUbicacionVisual}
-
-              esAproximada={esAproximada}
-
-              style={styles.distanceSection}
-
-            />
-
-        )}
-
-
-        {/* MAPA INTERACTIVO */}
-
-        {tieneUbicacionOportunidad && (
-
-          <OpportunityMapCard
-
-            oportunidades={oportunidadesMapa}
-
-            variante="detail"
-
-            ubicacionUsuario={ubicacionVisual}
-
-            tipoUbicacionUsuario={
-              tipoUbicacionVisual
-            }
-
-            rutaCoordenadas={
-              rutaCoordenadasMapa
-            }
-
-            zoom={15}
-
-            mostrarEncabezado={true}
-
-            style={styles.mapSection}
-
-          />
-
-        )}
-
-
-        {/* INSCRIPCIÓN DEL VOLUNTARIO */}
-
-        <OpportunityEnrollment
-
-          estadoInscripcion={estadoInscripcion}
-
-          cuposDisponibles={
-            oportunidad.cupos_disponibles
-          }
-
-          onInscribirse={() =>
-
-            onInscribirse(
-              oportunidad.id_oportunidad
-            )
-
-          }
-
-          style={styles.enrollmentSection}
-
-        />
-
-
-      </View>
+      />
 
     </View>
 
-  );
+
+    {/* ================================================= */}
+    {/* CONTENIDO DESPLAZABLE */}
+    {/* ================================================= */}
+
+    <ScrollView
+
+      ref={scrollDetalleRef}
+
+      style={styles.scrollArea}
+
+      contentContainerStyle={styles.scrollContent}
+
+      nestedScrollEnabled={true}
+
+      showsVerticalScrollIndicator={false}
+
+    >
+
+      {/* =============================================== */}
+      {/* PESTAÑA INFORMACIÓN */}
+      {/* =============================================== */}
+
+      {pestanaActiva === DETAIL_TABS.INFORMACION && (
+
+        <AnimatedEntrance
+
+            style={styles.tabContent}
+
+            duration={animationDuration.tab}
+
+            offset={0}
+
+          >
+
+          <OpportunityDetailHero
+
+            oportunidad={oportunidad}
+
+          />
+
+
+          <OpportunityQuickSummary
+
+            oportunidad={oportunidad}
+
+            informacionCupos={informacionCupos}
+
+          />
+
+
+          <OpportunityDescription
+
+            descripcion={oportunidad.descripcion}
+
+            requisitos={oportunidad.requisitos}
+
+          />
+
+
+          <OpportunitySchedule
+
+            fechaInicio={oportunidad.fecha_inicio}
+
+            fechaFin={oportunidad.fecha_fin}
+
+          />
+
+        </AnimatedEntrance>
+
+      )}
+
+
+      {/* =============================================== */}
+      {/* PESTAÑA UBICACIÓN */}
+      {/* =============================================== */}
+
+      {pestanaActiva === DETAIL_TABS.UBICACION && (
+
+        <AnimatedEntrance
+
+          style={styles.tabContent}
+
+          duration={animationDuration.tab}
+
+          offset={0}
+
+        >
+
+          <OpportunityLocation
+
+            oportunidad={oportunidad}
+
+          />
+
+
+          {!ruta &&
+
+            Number.isFinite(distanciaKm) &&
+
+            distanciaKm >= 0 && (
+
+              <OpportunityDistanceCard
+
+                distanciaKm={distanciaKm}
+
+                tipoUbicacion={tipoUbicacionVisual}
+
+                esAproximada={esAproximada}
+
+              />
+
+          )}
+
+
+          {tieneUbicacionOportunidad && (
+
+            <OpportunityMapCard
+
+              oportunidades={oportunidadesMapa}
+
+              variante="detail"
+
+              ubicacionUsuario={ubicacionVisual}
+
+              tipoUbicacionUsuario={
+                tipoUbicacionVisual
+              }
+
+              rutaCoordenadas={
+                rutaCoordenadasMapa
+              }
+
+              zoom={15}
+
+              mostrarEncabezado={true}
+
+            />
+
+          )}
+
+
+          {tieneUbicacionOportunidad && (
+
+            <OpportunityRoute
+
+              perfilRuta={perfilRuta}
+
+              onCambiarPerfil={cambiarPerfilRuta}
+
+              onCalcularRuta={calcularRuta}
+
+              calculandoRuta={calculandoRuta}
+
+              errorRuta={errorRuta}
+
+              ruta={ruta}
+
+              esAproximada={esAproximada}
+
+            />
+
+          )}
+
+        </AnimatedEntrance>
+
+      )}
+
+
+      {/* =============================================== */}
+      {/* PESTAÑA PARTICIPACIÓN */}
+      {/* =============================================== */}
+
+      {pestanaActiva === DETAIL_TABS.PARTICIPACION && (
+
+          <AnimatedEntrance
+
+              style={styles.tabContent}
+
+              duration={animationDuration.tab}
+
+              offset={0}
+
+            >
+
+          <OpportunityCapacity
+
+            cupoTotal={
+              oportunidad.cupo_total
+            }
+
+            cuposOcupados={
+              oportunidad.cupos_ocupados
+            }
+
+            cuposDisponibles={
+              oportunidad.cupos_disponibles
+            }
+
+          />
+
+
+          <OpportunityEnrollment
+
+          estadoInscripcion={
+            estadoVisualParticipacion
+          }
+
+          tieneInscripcion={tieneInscripcion}
+
+          cuposDisponibles={
+            informacionCupos.disponibilidadConfirmada
+          }
+
+          mostrarAccion={false}
+
+        />
+
+         </AnimatedEntrance>
+
+      )}
+
+    </ScrollView>
+
+
+    {/* ================================================= */}
+    {/* BARRA INFERIOR PERMANENTE */}
+    {/* ================================================= */}
+
+    <OpportunityEnrollmentBar
+
+      estadoInscripcion={
+        estadoVisualParticipacion
+      }
+
+      tieneInscripcion={tieneInscripcion}
+
+      cuposDisponibles={
+        informacionCupos.disponibilidadConfirmada
+      }
+
+      loading={enviandoInscripcion}
+
+bloqueada={loadingInscripcion}
+
+      onInscribirse={
+
+        typeof onInscribirse === 'function'
+
+          ? () => onInscribirse(
+              oportunidad.id_oportunidad
+            )
+
+          : undefined
+
+      }
+
+      onMisInscripciones={onMisInscripciones}
+
+    />
+
+  </View>
+
+);
 
 }
-
-
 // ======================================================
 // ESTILOS
 // ======================================================
 
 const styles = StyleSheet.create({
 
+  // ====================================================
+  // CONTENEDOR PRINCIPAL
+  // ====================================================
+
   container: {
+
+    flex: 1,
+
+    width: '100%',
+
+    backgroundColor: colors.background,
+
+  },
+
+
+  // ====================================================
+  // ENCABEZADO PERMANENTE
+  // ====================================================
+
+  fixedHeader: {
 
     width: '100%',
 
@@ -712,98 +1154,120 @@ const styles = StyleSheet.create({
 
     alignSelf: 'center',
 
+    flexShrink: 0,
+
+    backgroundColor: colors.surface,
+
+    paddingHorizontal: dimensions.screenPadding,
+
   },
 
 
-  card: {
+  detailHeader: {
+
+    marginBottom: 0,
+
+    paddingVertical: spacing.xs,
+
+    borderBottomWidth: 0,
+
+  },
+
+
+  // ====================================================
+  // CONTENIDO DESPLAZABLE
+  // ====================================================
+
+  scrollArea: {
+
+    flex: 1,
+
+    minHeight: 0,
 
     width: '100%',
+
+  },
+
+
+  scrollContent: {
+
+    flexGrow: 1,
+
+    paddingHorizontal: dimensions.screenPadding,
+
+    paddingTop: spacing.md,
 
     paddingBottom: spacing.lg,
 
   },
 
 
-  emptyTitle: {
+  tabContent: {
 
-    fontSize: 16,
+    width: '100%',
 
-    fontWeight: 'bold',
+    maxWidth: dimensions.contentMaxWidth,
 
-    color: colors.primaryDark,
+    alignSelf: 'center',
 
-    marginBottom: 14,
+    minWidth: 0,
 
-  },
-
-
-  scheduleSection: {
-
-    marginTop: spacing.lg,
-
-    marginBottom: spacing.xs,
+    gap: spacing.md,
 
   },
 
 
-  descriptionSection: {
+  // ====================================================
+// ESTADO DE CARGA
+// ====================================================
 
-    marginTop: spacing.lg,
+skeletonFooter: {
 
-    marginBottom: spacing.xs,
+  width: '100%',
 
-  },
+  maxWidth: dimensions.contentMaxWidth,
 
+  alignSelf: 'center',
 
-  capacitySection: {
+  flexShrink: 0,
 
-    marginTop: spacing.sm,
+  borderTopWidth: 1,
 
-    marginBottom: spacing.xs,
+  borderTopColor: colors.border,
 
-  },
+  backgroundColor: colors.surface,
 
+  paddingHorizontal: dimensions.screenPadding,
 
-  locationSection: {
+  paddingVertical: spacing.xs,
 
-    marginTop: spacing.lg,
-
-    marginBottom: spacing.xs,
-
-  },
-
-
-  routeSection: {
-
-    marginTop: spacing.md,
-
-    marginBottom: spacing.xs,
-
-  },
+},
 
 
-  distanceSection: {
+// ====================================================
+// ESTADO DE ERROR
+// ====================================================
 
-    marginTop: spacing.sm,
+errorContainer: {
 
-  },
+  flexGrow: 1,
 
+  justifyContent: 'center',
 
-  mapSection: {
+  paddingHorizontal: dimensions.screenPadding,
 
-    marginTop: spacing.sm,
+  paddingVertical: spacing.lg,
 
-    marginBottom: spacing.xs,
+},
 
-  },
+errorCard: {
 
+  width: '100%',
 
-  enrollmentSection: {
+  maxWidth: dimensions.contentMaxWidth,
 
-    marginTop: spacing.lg,
+  alignSelf: 'center',
 
-    marginBottom: spacing.md,
-
-  },
+},
 
 });

@@ -65,7 +65,55 @@ const estadosInscripcion = {
     backgroundColor: colors.errorSoft,
   },
 
+  ACTIVIDAD_CANCELADA: {
+
+  label: 'Actividad cancelada',
+
+  icon: 'alert-circle-outline',
+
+  color: colors.error,
+
+  backgroundColor: colors.errorSoft,
+
+},
+
+ACTIVIDAD_FINALIZADA: {
+
+  label: 'Actividad finalizada',
+
+  icon: 'calendar-outline',
+
+  color: colors.textSecondary,
+
+  backgroundColor: colors.surfaceSecondary,
+
+},
+
 };
+
+// ======================================================
+// ETIQUETAS PARA TARJETAS COMPACTAS
+// ======================================================
+
+const etiquetasCompactas = Object.freeze({
+
+  PENDIENTE: 'Pendiente',
+
+  ACEPTADA: 'Aceptada',
+
+  RECHAZADA: 'Rechazada',
+
+  CANCELADA: 'Cancelada',
+
+  COMPLETADA: 'Completada',
+
+  AUSENTE: 'Ausente',
+
+  ACTIVIDAD_CANCELADA: 'Actividad cancelada',
+
+  ACTIVIDAD_FINALIZADA: 'Actividad finalizada',
+
+});
 
 
 // ======================================================
@@ -76,6 +124,8 @@ export default function EnrollmentStatusBadge({
 
   estado,
 
+  compacto = false,
+
   style,
 
 }) {
@@ -84,22 +134,45 @@ export default function EnrollmentStatusBadge({
     return null;
   }
 
-  const visual =
+  const estadoNormalizado =
 
-    estadosInscripcion[
-      String(estado).toUpperCase()
-    ] || {
+  typeof estado === 'string'
 
-      label: 'Inscripto',
+    ? estado.trim().toUpperCase()
 
-      icon: 'information-circle-outline',
+    : '';
 
-      color: colors.textSecondary,
 
-      backgroundColor: colors.surfaceSecondary,
+if (!estadoNormalizado) {
 
-    };
+  return null;
 
+}
+
+
+const visual =
+
+  estadosInscripcion[estadoNormalizado] || {
+
+    label: 'Inscripto',
+
+    icon: 'information-circle-outline',
+
+    color: colors.textSecondary,
+
+    backgroundColor: colors.surfaceSecondary,
+
+  };
+
+
+const etiqueta =
+
+  compacto
+
+    ? etiquetasCompactas[estadoNormalizado] ||
+      visual.label
+
+    : visual.label;
 
   return (
 
@@ -112,6 +185,7 @@ export default function EnrollmentStatusBadge({
       style={[
 
         styles.container,
+        compacto && styles.containerCompacto,
 
         {
 
@@ -130,7 +204,7 @@ export default function EnrollmentStatusBadge({
 
         name={visual.icon}
 
-        size={18}
+        size={compacto ? 16 : 18}
 
         color={visual.color}
 
@@ -148,7 +222,7 @@ export default function EnrollmentStatusBadge({
 
       >
 
-        {visual.label}
+        {etiqueta}
 
       </AppText>
 
@@ -180,6 +254,15 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
 
   },
+  containerCompacto: {
+
+  minHeight: 34,
+
+  paddingHorizontal: spacing.xs,
+
+  paddingVertical: spacing.xxs,
+
+},
 
   label: {
 

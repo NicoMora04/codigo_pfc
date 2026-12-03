@@ -286,15 +286,23 @@ export default function ResultsViewSelector({
 
 const styles = StyleSheet.create({
 
-  container: {
-    position: 'relative',
-    flexDirection: 'row',
-    width: '100%',
-    padding: spacing.xxs,
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: radius.button,
-    marginBottom: spacing.md,
-  },
+ container: {
+
+  position: 'relative',
+
+  flexDirection: 'row',
+
+  width: '100%',
+
+  padding: spacing.xxs,
+
+  backgroundColor: colors.surfaceSecondary,
+
+  borderRadius: radius.button,
+
+  marginBottom: spacing.sm,
+
+},
 
   indicator: {
     position: 'absolute',

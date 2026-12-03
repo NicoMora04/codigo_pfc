@@ -336,21 +336,21 @@ const styles = StyleSheet.create({
 
   container: {
 
-    width: '100%',
+  width: '100%',
 
-    flexDirection: 'row',
+  flexDirection: 'row',
 
-    alignItems: 'stretch',
+  alignItems: 'stretch',
 
-    backgroundColor: colors.surfaceSecondary,
+  backgroundColor: colors.surfaceSecondary,
 
-    borderRadius: radius.lg,
+  borderRadius: radius.lg,
 
-    padding: spacing.xxs,
+  padding: spacing.xxs,
 
-    marginBottom: spacing.xl,
+  marginBottom: spacing.md,
 
-  },
+},
 
   activeIndicator: {
 

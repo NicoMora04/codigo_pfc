@@ -305,45 +305,86 @@ exports.finalizarOportunidad = async (
 };
 
 
+// ======================================================
+// OBTENER OPORTUNIDADES PUBLICADAS
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
 exports.obtenerOportunidadesPublicadas = async (req, res) => {
+
   try {
 
-    const filtros = {
-      nombre: req.query.nombre,
-      organizacion: req.query.organizacion,
-      tipoActividad: req.query.tipoActividad,
-      urgencia: req.query.urgencia,
-      fecha: req.query.fecha,
-      latitud: req.query.latitud,
-      longitud: req.query.longitud,
-      radioBusquedaKm: req.query.radioBusquedaKm
-    };
+    // Obtener el voluntario autenticado.
+
+    const idVoluntario = req.user.id;
+
+
+  const filtros = {
+
+  nombre: req.query.nombre,
+
+  organizacion: req.query.organizacion,
+
+  idOrganizacion: req.query.idOrganizacion,
+
+  tipoActividad: req.query.tipoActividad,
+
+  urgencia: req.query.urgencia,
+
+  fecha: req.query.fecha,
+
+  latitud: req.query.latitud,
+
+  longitud: req.query.longitud,
+
+  radioBusquedaKm: req.query.radioBusquedaKm
+
+};
+
 
     const oportunidades =
+
       await oportunidadService.obtenerOportunidadesPublicadas(
-        filtros
+
+        filtros,
+
+        idVoluntario
+
       );
 
+
     return res.status(200).json({
+
       oportunidades
+
     });
 
   } catch (error) {
 
     console.log(
+
       'Error obteniendo oportunidades publicadas:',
+
       error
+
     );
 
-    return res.status(error.status || 500).json({
-      error:
-        error.status
-          ? error.message
-          : 'Error al obtener las oportunidades'
-    });
-  }
-};
 
+    return res.status(error.status || 500).json({
+
+      error:
+
+        error.status
+
+          ? error.message
+
+          : 'Error al obtener las oportunidades'
+
+    });
+
+  }
+
+};
 
 
 

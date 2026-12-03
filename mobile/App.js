@@ -16,8 +16,8 @@ import {
 } from '@expo-google-fonts/inter';
 
 import Ionicons from '@expo/vector-icons/Ionicons';
-import SuccessAnimation
-  from './src/components/feedback/SuccessAnimation';
+import AlertModal
+  from './src/components/feedback/AlertModal';
 
 import * as Notifications from 'expo-notifications';
 
@@ -341,6 +341,26 @@ export default function App() {
     setLoading
   ] = useState(false);
 
+  // ======================================================
+// ESTADO DE ENVÍO DE INSCRIPCIONES
+// MEJORAS UI/UX - ACTIVIDAD 1.9
+// ======================================================
+
+const [
+  loadingInscripcion,
+  setLoadingInscripcion,
+] = useState(false);
+
+const inscripcionEnCurso =
+  React.useRef(false);
+
+  // Identificar la oportunidad cuya inscripción
+// se está procesando actualmente.
+
+const [
+  idOportunidadInscribiendo,
+  setIdOportunidadInscribiendo,
+] = useState(null);
 
   const [
     oportunidades,
@@ -369,6 +389,17 @@ const [
 ] = useState(null);
 
 const solicitudBusquedaVoluntario =
+  React.useRef(0);
+
+  // ======================================================
+// CONTROL DE CONSULTAS SIMULTÁNEAS
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
+const solicitudInicioVoluntario =
+  React.useRef(0);
+
+const solicitudRecomendacionesVoluntario =
   React.useRef(0);
 
   const [
@@ -454,6 +485,29 @@ const memoriaVistaMapaVoluntario = React.useMemo(
   ] = useState(false);
 
   // ======================================================
+// OPORTUNIDADES DEL PERFIL INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
+const [
+  oportunidadesOrganizacionPublica,
+  setOportunidadesOrganizacionPublica
+] = useState([]);
+
+const [
+  loadingOportunidadesOrganizacionPublica,
+  setLoadingOportunidadesOrganizacionPublica
+] = useState(false);
+
+const [
+  errorOportunidadesOrganizacionPublica,
+  setErrorOportunidadesOrganizacionPublica
+] = useState(null);
+
+const solicitudOportunidadesOrganizacionPublica =
+  React.useRef(0);
+
+  // ======================================================
   // RECOMENDACIONES - ACTIVIDAD 3.1.2
   // ======================================================
 
@@ -511,6 +565,125 @@ const solicitudUbicacionEnCurso =
   setInscripcionesVoluntario
   ] = useState([]);
 
+  // ======================================================
+// ESTADOS DE MIS INSCRIPCIONES
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+// Consulta del listado.
+
+const [
+  loadingMisInscripciones,
+  setLoadingMisInscripciones,
+] = useState(true);
+
+
+// Indica si ya se obtuvo una respuesta válida.
+
+const [
+  misInscripcionesCargadas,
+  setMisInscripcionesCargadas,
+] = useState(false);
+
+
+// Error de consulta.
+
+const [
+  errorMisInscripciones,
+  setErrorMisInscripciones,
+] = useState(null);
+
+
+// Control de consultas simultáneas.
+
+const solicitudMisInscripciones =
+  React.useRef(0);
+
+// ======================================================
+// PROCESAMIENTO INDIVIDUAL DE INSCRIPCIONES
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const [
+  accionInscripcion,
+  setAccionInscripcion,
+] = useState(null);
+
+
+// Bloqueo inmediato de solicitudes simultáneas.
+
+const accionInscripcionEnCurso =
+  React.useRef(null);  
+
+   // ======================================================
+// INSCRIPCIONES CONFIRMADAS PENDIENTES DE SINCRONIZACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.10
+// ======================================================
+
+const [
+  inscripcionesRecientes,
+  setInscripcionesRecientes,
+] = useState([]);
+
+
+  // ======================================================
+// INSCRIPCIONES PARA LA VISUALIZACIÓN DE OPORTUNIDADES
+// ======================================================
+
+const inscripcionesParaOportunidades = React.useMemo(() => {
+
+  const inscripcionesPorOportunidad = new Map();
+
+  // Incorporar las inscripciones recientes.
+
+  inscripcionesRecientes.forEach(inscripcion => {
+
+    if (inscripcion?.id_oportunidad != null) {
+
+      inscripcionesPorOportunidad.set(
+
+        String(inscripcion.id_oportunidad),
+
+        inscripcion
+
+      );
+
+    }
+
+  });
+
+
+  // Priorizar la información completa del servidor.
+
+  inscripcionesVoluntario.forEach(inscripcion => {
+
+    if (inscripcion?.id_oportunidad != null) {
+
+      inscripcionesPorOportunidad.set(
+
+        String(inscripcion.id_oportunidad),
+
+        inscripcion
+
+      );
+
+    }
+
+  });
+
+
+  return Array.from(
+    inscripcionesPorOportunidad.values()
+  );
+
+}, [
+
+  inscripcionesVoluntario,
+
+  inscripcionesRecientes,
+
+]);
+ 
   const [
   inscripcionesOrganizacion,
   setInscripcionesOrganizacion
@@ -579,6 +752,23 @@ const [
     setLoadingDetalle
   ] = useState(false);
 
+  // ======================================================
+// CONTROL DE CONSULTAS DEL DETALLE
+// MEJORAS UI/UX - ACTIVIDAD 1.9
+// ======================================================
+
+const [
+  errorDetalle,
+  setErrorDetalle,
+] = useState(null);
+
+const [
+  idDetalleSolicitado,
+  setIdDetalleSolicitado,
+] = useState(null);
+
+const solicitudDetalleVoluntario =
+  React.useRef(0);
 
   const [
     scrollYVoluntario,
@@ -617,6 +807,107 @@ const [
 
   const scrollRef =
     React.useRef(null);
+
+  // ======================================================
+// RESTAURACIÓN DE DESPLAZAMIENTO ENTRE PANTALLAS
+// MEJORAS UI/UX - ACTIVIDAD 1.14
+// ======================================================
+
+const restauracionScrollVoluntario =
+  React.useRef(null);
+
+React.useLayoutEffect(() => {
+
+  const restauracion =
+    restauracionScrollVoluntario.current;
+
+  if (!restauracion) {
+
+    return;
+
+  }
+
+  // Descartar restauraciones de otras pantallas.
+
+  if (restauracion.pantalla !== currentScreen) {
+
+    restauracionScrollVoluntario.current = null;
+
+    return;
+
+  }
+
+  const frame = requestAnimationFrame(() => {
+
+    if (
+      restauracionScrollVoluntario.current !==
+      restauracion
+    ) {
+
+      return;
+
+    }
+
+    scrollRef.current?.scrollTo({
+
+      y: restauracion.posicion,
+
+      animated: false,
+
+    });
+
+    restauracionScrollVoluntario.current = null;
+
+  });
+
+  return () => {
+
+    cancelAnimationFrame(frame);
+
+  };
+
+}, [currentScreen]);  
+
+// ======================================================
+// NAVEGACIÓN PRINCIPAL DEL VOLUNTARIO
+// MEJORAS UI/UX - ACTIVIDAD 1.14
+// ======================================================
+
+const navegarPantallaPrincipalVoluntario = (
+
+  pantalla,
+
+  posicion = 0
+
+) => {
+
+  // Evitar navegar nuevamente a la pantalla activa.
+
+  if (currentScreen === pantalla) {
+
+    return false;
+
+  }
+
+  // Preparar la restauración del desplazamiento.
+
+  restauracionScrollVoluntario.current = {
+
+    pantalla,
+
+    posicion: Number.isFinite(posicion)
+      ? Math.max(0, posicion)
+      : 0,
+
+  };
+
+  // Navegar inmediatamente.
+
+  setCurrentScreen(pantalla);
+
+  return true;
+
+};
 
 
   const [
@@ -2599,11 +2890,18 @@ const handleCalificarOrganizacion = async (
     );
 
 
-    // ==================================================
-    // 4. CONFIRMAR OPERACIÓN
-    // ==================================================
+    // ======================================================
+// 4. CONFIRMAR OPERACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
 
-    return true;
+showAlert(
+  'success',
+  '¡Gracias por tu opinión!',
+  'Tu calificación ayudará a otros voluntarios a conocer mejor esta organización.'
+);
+
+return true;
 
   }
   catch (error) {
@@ -2637,13 +2935,80 @@ const handleCalificarOrganizacion = async (
     // 6. MOSTRAR ERRORES DEL BACKEND
     // ==================================================
 
-    showAlert(
-      'error',
-      'No se pudo calificar la organización',
-      error.response?.data?.mensaje ||
-      error.response?.data?.error ||
-      'Ocurrió un error al registrar la calificación.'
-    );
+    const status = error.response?.status;
+
+const mensajeBackend =
+  error.response?.data?.mensaje ||
+  error.response?.data?.error;
+
+let titulo =
+  'No pudimos enviar tu calificación';
+
+let mensaje =
+  'Ocurrió un inconveniente. Intentá nuevamente.';
+
+
+// ERROR DE CONEXIÓN
+
+if (!error.response) {
+
+  mensaje =
+    'No pudimos confirmar el envío de tu calificación. Verificá tu conexión y consultá el estado de la inscripción antes de volver a intentarlo.';
+
+}
+
+
+// RESTRICCIONES DE CALIFICACIÓN
+
+else if (status === 400 || status === 409) {
+
+  mensaje =
+    typeof mensajeBackend === 'string' &&
+    mensajeBackend.trim() !== ''
+      ? mensajeBackend
+      : 'No es posible calificar esta actividad en este momento.';
+
+}
+
+
+// ACCESO NO PERMITIDO
+
+else if (status === 403) {
+
+  mensaje =
+    'No tenés permisos para realizar esta calificación.';
+
+}
+
+
+// INSCRIPCIÓN NO DISPONIBLE
+
+else if (status === 404) {
+
+  mensaje =
+    'No encontramos la inscripción que querés calificar.';
+
+}
+
+
+// ERROR DEL SERVIDOR
+
+else if (status >= 500) {
+
+  titulo =
+    'Servicio temporalmente no disponible';
+
+  mensaje =
+    'No pudimos confirmar el envío de tu calificación. Consultá tus inscripciones antes de volver a intentarlo.';
+
+}
+
+
+showAlert(
+  'error',
+  titulo,
+  mensaje
+);
 
     return false;
 
@@ -4297,7 +4662,20 @@ const handleRechazarOrganizacion =
       }
 
     }
+    // Invalidar las consultas pendientes de inscripciones.
 
+solicitudMisInscripciones.current += 1;
+// Invalidar consultas de oportunidades y recomendaciones.
+
+solicitudInicioVoluntario.current += 1;
+
+solicitudRecomendacionesVoluntario.current += 1;
+solicitudOportunidadesOrganizacionPublica.current += 1;
+// Invalidar operaciones de inscripciones pendientes.
+
+accionInscripcionEnCurso.current = null;
+
+setAccionInscripcion(null);
 
     // ==================================================
     // ELIMINAR JWT
@@ -4736,20 +5114,43 @@ setFiltroEstadoOrganizacion('TODAS');
   // OPORTUNIDADES INICIO VOLUNTARIO
   // ======================================================
 
+// ======================================================
+// OPORTUNIDADES INICIO VOLUNTARIO
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
 const cargarOportunidadesInicioVoluntario =
   async () => {
+
+    const idSolicitud =
+      ++solicitudInicioVoluntario.current;
+
+    const solicitudVigente = () =>
+      idSolicitud === solicitudInicioVoluntario.current;
 
     setLoadingInicioVoluntario(true);
 
     setErrorInicioVoluntario(null);
 
+    let token = null;
+
     try {
 
-      const token = await obtenerToken();
+      token = await obtenerToken();
+
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      // VALIDAR SESIÓN
 
       if (!token) {
 
         await eliminarToken();
+
+        if (!solicitudVigente()) {
+          return false;
+        }
 
         setOportunidadesInicioVoluntario([]);
 
@@ -4765,7 +5166,7 @@ const cargarOportunidadesInicioVoluntario =
 
       }
 
-      // El inicio siempre consulta sin filtros.
+      // CONSULTAR OPORTUNIDADES SIN FILTROS
 
       const data =
         await obtenerOportunidadesVoluntario(
@@ -4773,8 +5174,20 @@ const cargarOportunidadesInicioVoluntario =
           {}
         );
 
-      // Una respuesta inválida no equivale
-      // a una lista vacía.
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      const tokenActual = await obtenerToken();
+
+      if (
+        !solicitudVigente() ||
+        tokenActual !== token
+      ) {
+        return false;
+      }
+
+      // VALIDAR RESPUESTA
 
       if (!Array.isArray(data?.oportunidades)) {
 
@@ -4794,9 +5207,32 @@ const cargarOportunidadesInicioVoluntario =
 
     catch (error) {
 
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      if (token) {
+
+        const tokenActual = await obtenerToken();
+
+        if (
+          !solicitudVigente() ||
+          tokenActual !== token
+        ) {
+          return false;
+        }
+
+      }
+
+      // SESIÓN VENCIDA
+
       if (error.response?.status === 401) {
 
         await eliminarToken();
+
+        if (!solicitudVigente()) {
+          return false;
+        }
 
         setOportunidadesInicioVoluntario([]);
 
@@ -4827,31 +5263,58 @@ const cargarOportunidadesInicioVoluntario =
 
     finally {
 
-      setLoadingInicioVoluntario(false);
+      if (solicitudVigente()) {
+
+        setLoadingInicioVoluntario(false);
+
+      }
 
     }
 
   };
-
   // ======================================================
   // CARGAR RECOMENDACIONES DEL VOLUNTARIO
   // ACTIVIDAD 3.1.2
   // ======================================================
 
- const cargarRecomendacionesVoluntario =
+// ======================================================
+// CARGAR RECOMENDACIONES DEL VOLUNTARIO
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
+const cargarRecomendacionesVoluntario =
   async (ubicacion = null) => {
+
+    const idSolicitud =
+      ++solicitudRecomendacionesVoluntario.current;
+
+    const solicitudVigente = () =>
+      idSolicitud ===
+        solicitudRecomendacionesVoluntario.current;
 
     setLoadingRecomendaciones(true);
 
     setErrorRecomendaciones(null);
 
+    let token = null;
+
     try {
 
-      const token = await obtenerToken();
+      token = await obtenerToken();
+
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      // VALIDAR SESIÓN
 
       if (!token) {
 
         await eliminarToken();
+
+        if (!solicitudVigente()) {
+          return false;
+        }
 
         setRecomendacionesVoluntario([]);
 
@@ -4867,11 +5330,28 @@ const cargarOportunidadesInicioVoluntario =
 
       }
 
+      // CONSULTAR RECOMENDACIONES
+
       const data =
         await obtenerRecomendacionesVoluntario(
           token,
           ubicacion
         );
+
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      const tokenActual = await obtenerToken();
+
+      if (
+        !solicitudVigente() ||
+        tokenActual !== token
+      ) {
+        return false;
+      }
+
+      // VALIDAR RESPUESTA
 
       if (!Array.isArray(data?.recomendaciones)) {
 
@@ -4891,9 +5371,32 @@ const cargarOportunidadesInicioVoluntario =
 
     catch (error) {
 
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      if (token) {
+
+        const tokenActual = await obtenerToken();
+
+        if (
+          !solicitudVigente() ||
+          tokenActual !== token
+        ) {
+          return false;
+        }
+
+      }
+
+      // SESIÓN VENCIDA
+
       if (error.response?.status === 401) {
 
         await eliminarToken();
+
+        if (!solicitudVigente()) {
+          return false;
+        }
 
         setRecomendacionesVoluntario([]);
 
@@ -4924,9 +5427,13 @@ const cargarOportunidadesInicioVoluntario =
 
     finally {
 
-      setRecomendacionesCargadas(true);
+      if (solicitudVigente()) {
 
-      setLoadingRecomendaciones(false);
+        setRecomendacionesCargadas(true);
+
+        setLoadingRecomendaciones(false);
+
+      }
 
     }
 
@@ -5133,11 +5640,11 @@ const cargarOportunidadesInicioVoluntario =
 
       if (permiso.status !== 'granted') {
 
-        showAlert(
-          'error',
-          'Permiso de ubicación',
-          'No fue posible acceder a tu ubicación actual. Verificá los permisos de la aplicación. Podés seguir recibiendo recomendaciones según tus intereses e historial.'
-        );
+       showAlert(
+      'warning',
+      'Permiso de ubicación',
+      'No fue posible acceder a tu ubicación actual. Verificá los permisos de la aplicación. Podés seguir recibiendo recomendaciones según tus intereses e historial.'
+    );
 
         return;
 
@@ -5152,10 +5659,10 @@ const cargarOportunidadesInicioVoluntario =
       if (!serviciosActivos) {
 
         showAlert(
-          'error',
-          'Ubicación desactivada',
-          'Activá la ubicación desde la configuración del celular e intentá nuevamente.'
-        );
+        'warning',
+        'Ubicación desactivada',
+        'Activá la ubicación desde la configuración del celular e intentá nuevamente.'
+      );
 
         return;
 
@@ -5205,7 +5712,7 @@ const cargarOportunidadesInicioVoluntario =
       );
 
       showAlert(
-        'error',
+        'warning',
         'Ubicación no disponible',
         'No se pudo obtener tu ubicación actual. Verificá que esté activada en tu celular e intentá nuevamente.'
       );
@@ -5483,10 +5990,57 @@ const buscarOportunidadesPorCategoria = async (
 // ======================================================
 // LIMPIAR CONTEXTO DE VISUALIZACIÓN AL FINALIZAR SESIÓN
 // ======================================================
-
 useEffect(() => {
 
   if (currentScreen === 'A01') {
+    // ======================================================
+// INVALIDAR CONSULTAS DEL VOLUNTARIO AL FINALIZAR SESIÓN
+// ======================================================
+
+solicitudInicioVoluntario.current += 1;
+
+solicitudRecomendacionesVoluntario.current += 1;
+
+solicitudBusquedaVoluntario.current += 1;
+// ======================================================
+// LIMPIAR CONTEXTO DEL PERFIL INSTITUCIONAL
+// ======================================================
+
+solicitudOportunidadesOrganizacionPublica.current += 1;
+
+setOportunidadesOrganizacionPublica([]);
+
+setLoadingOportunidadesOrganizacionPublica(false);
+
+setErrorOportunidadesOrganizacionPublica(null);
+
+setOrganizacionPublicaSeleccionada(null);
+
+// Limpiar resultados de la sesión anterior.
+
+setOportunidadesInicioVoluntario([]);
+
+setOportunidadesVoluntario([]);
+
+setRecomendacionesVoluntario([]);
+
+// Restablecer estados de carga y error.
+
+setLoadingInicioVoluntario(true);
+
+setErrorInicioVoluntario(null);
+
+setLoadingBusquedaVoluntario(true);
+
+setErrorBusquedaVoluntario(null);
+
+setLoadingRecomendaciones(false);
+
+setRecomendacionesCargadas(false);
+
+setErrorRecomendaciones(null);
+
+setUbicacionRecomendaciones(null);
 
     setModoVisualizacionVoluntario('MAPA');
 
@@ -5494,10 +6048,33 @@ useEffect(() => {
       version => version + 1
     );
 
+    limpiarConsultaDetalleVoluntario();
+    accionInscripcionEnCurso.current = null;
+
+    setAccionInscripcion(null);
+
+
+    // ==================================================
+    // LIMPIAR CONTEXTO DE INSCRIPCIONES
+    // ==================================================
+
+    solicitudMisInscripciones.current += 1;
+
+    setInscripcionesVoluntario([]);
+
+    setInscripcionesRecientes([]);
+
+    setLoadingMisInscripciones(true);
+
+    setMisInscripcionesCargadas(false);
+
+    setErrorMisInscripciones(null);
+
+    setFiltroEstadoInscripciones('TODAS');
+
   }
 
 }, [currentScreen]);
-
 
     // ======================================================
     // ORGANIZACIONES PÚBLICAS
@@ -5564,10 +6141,163 @@ useEffect(() => {
 
       };
 
-      // ======================================================
-      // DETALLE DE ORGANIZACIÓN PÚBLICA
-      // ======================================================
+   // ======================================================
+// CARGAR OPORTUNIDADES DEL PERFIL INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
 
+const cargarOportunidadesOrganizacionPublica =
+  async (idOrganizacion) => {
+
+    if (!idOrganizacion) {
+      return false;
+    }
+
+    const idSolicitud =
+      ++solicitudOportunidadesOrganizacionPublica.current;
+
+    const solicitudVigente = () =>
+      idSolicitud ===
+        solicitudOportunidadesOrganizacionPublica.current;
+
+    setLoadingOportunidadesOrganizacionPublica(true);
+
+    setErrorOportunidadesOrganizacionPublica(null);
+
+    let token = null;
+
+    try {
+
+      // RECUPERAR SESIÓN
+
+      token = await obtenerToken();
+
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      if (!token) {
+
+        setCurrentScreen('A01');
+
+        showAlert(
+          'error',
+          'Sesión finalizada',
+          'Tu sesión no es válida. Iniciá sesión nuevamente.'
+        );
+
+        return false;
+
+      }
+
+      // CONSULTAR OPORTUNIDADES AUTENTICADAS
+
+      const data =
+        await obtenerOportunidadesVoluntario(
+          token,
+          {
+            idOrganizacion,
+          }
+        );
+
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      const tokenActual = await obtenerToken();
+
+      if (
+        !solicitudVigente() ||
+        tokenActual !== token
+      ) {
+        return false;
+      }
+
+      // VALIDAR RESPUESTA
+
+      if (!Array.isArray(data?.oportunidades)) {
+
+        throw new Error(
+          'La respuesta de oportunidades no es válida.'
+        );
+
+      }
+
+      // GUARDAR RESULTADOS
+
+      setOportunidadesOrganizacionPublica(
+        data.oportunidades
+      );
+
+      return true;
+
+    }
+
+    catch (error) {
+
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      if (token) {
+
+        const tokenActual = await obtenerToken();
+
+        if (
+          !solicitudVigente() ||
+          tokenActual !== token
+        ) {
+          return false;
+        }
+
+      }
+
+      if (error.response?.status === 401) {
+
+        await eliminarToken();
+
+        if (!solicitudVigente()) {
+          return false;
+        }
+
+        setOportunidadesOrganizacionPublica([]);
+
+        setCurrentScreen('A01');
+
+        showAlert(
+          'error',
+          'Sesión finalizada',
+          'Tu sesión venció. Iniciá sesión nuevamente.'
+        );
+
+        return false;
+
+      }
+
+      console.warn(
+        'ERROR AL CARGAR OPORTUNIDADES DE LA ORGANIZACIÓN:',
+        error.response?.status || error.message
+      );
+
+      setErrorOportunidadesOrganizacionPublica(
+        'No pudimos cargar las oportunidades de esta organización. Intentá nuevamente.'
+      );
+
+      return false;
+
+    }
+
+    finally {
+
+      if (solicitudVigente()) {
+
+        setLoadingOportunidadesOrganizacionPublica(false);
+
+      }
+
+    }
+
+  };
       // ======================================================
 // DETALLE INSTITUCIONAL DE ORGANIZACIÓN
 // ACTIVIDAD 3.5.1
@@ -5581,6 +6311,17 @@ const cargarDetalleOrganizacionPublica =
     setLoadingDetalleOrganizacionPublica(
       true
     );
+    // Invalidar consultas de organizaciones anteriores.
+
+solicitudOportunidadesOrganizacionPublica.current += 1;
+
+// Limpiar oportunidades de la organización anterior.
+
+setOportunidadesOrganizacionPublica([]);
+
+setErrorOportunidadesOrganizacionPublica(null);
+
+setLoadingOportunidadesOrganizacionPublica(true);
 
     try {
 
@@ -5630,8 +6371,15 @@ const cargarDetalleOrganizacionPublica =
 
       }, 0);
 
+      // Consultar oportunidades personalizadas del voluntario.
+
+await cargarOportunidadesOrganizacionPublica(
+  idOrganizacion
+);
+
     }
     catch (error) {
+      setLoadingOportunidadesOrganizacionPublica(false);
 
       console.log(
         'ERROR AL CARGAR FICHA INSTITUCIONAL:',
@@ -5659,139 +6407,288 @@ const cargarDetalleOrganizacionPublica =
 
 
   // ======================================================
-  // DETALLE VOLUNTARIO
-  // ======================================================
+// DETALLE VOLUNTARIO
+// ======================================================
 
-  const cargarDetalleOportunidadVoluntario =
-    async (
-      idOportunidad
-    ) => {
+const cargarDetalleOportunidadVoluntario =
+  async (idOportunidad) => {
 
-      setLoadingDetalle(
-        true
-      );
+    if (!idOportunidad) {
 
+      return false;
 
-      try {
-
-        const token =
-          await obtenerToken();
+    }
 
 
-        if (!token) {
+    // ==================================================
+    // IDENTIFICAR LA SOLICITUD
+    // ==================================================
 
-          await eliminarToken();
-
-
-          setOportunidadSeleccionada(
-            null
-          );
+    const idSolicitud =
+      ++solicitudDetalleVoluntario.current;
 
 
-          setCurrentScreen(
-            'A01'
-          );
+    // ==================================================
+    // PREPARAR EL DETALLE
+    // ==================================================
+
+    setIdDetalleSolicitado(idOportunidad);
+
+    setOportunidadSeleccionada(null);
+
+    setErrorDetalle(null);
+
+    setLoadingDetalle(true);
+
+    setCurrentScreen('OPORTUNIDAD_DETALLE');
 
 
-          showAlert(
+    try {
 
-            'error',
+      // ================================================
+      // RECUPERAR TOKEN
+      // ================================================
 
-            'Sesión finalizada',
+      const token =
+        await obtenerToken();
 
-            'Tu sesión no es válida. Iniciá sesión nuevamente.'
+      if (
+        idSolicitud !==
+        solicitudDetalleVoluntario.current
+      ) {
 
-          );
-
-
-          return false;
-
-        }
-
-
-        const data =
-          await obtenerDetalleOportunidadVoluntario(
-            token,
-            idOportunidad
-          );
-
-
-        setOportunidadSeleccionada(
-          data.oportunidad
-        );
-
-
-        setCurrentScreen(
-          'OPORTUNIDAD_DETALLE'
-        );
-
-
-        return true;
+        return false;
 
       }
-      catch (error) {
-
-        if (
-          error.response
-            ?.status === 401
-        ) {
-
-          await eliminarToken();
 
 
-          setOportunidadSeleccionada(
-            null
-          );
+      if (!token) {
 
+        await eliminarToken();
 
-          setCurrentScreen(
-            'A01'
-          );
+        setOportunidadSeleccionada(null);
 
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión venció. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return false;
-
-        }
-
+        setCurrentScreen('A01');
 
         showAlert(
 
           'error',
 
-          'Error',
+          'Sesión finalizada',
 
-          error.response
-            ?.data
-            ?.error ||
-
-          'No se pudo cargar la oportunidad.'
+          'Tu sesión no es válida. Iniciá sesión nuevamente.'
 
         );
-
 
         return false;
 
       }
-      finally {
 
-        setLoadingDetalle(
-          false
+
+      // ================================================
+      // CONSULTAR OPORTUNIDAD
+      // ================================================
+
+      const data =
+        await obtenerDetalleOportunidadVoluntario(
+
+          token,
+
+          idOportunidad
+
         );
+
+
+      // Ignorar respuestas de consultas invalidadas.
+
+      if (
+        idSolicitud !==
+        solicitudDetalleVoluntario.current
+      ) {
+
+        return false;
 
       }
 
-    };
+
+      // ================================================
+      // VALIDAR RESPUESTA
+      // ================================================
+
+      if (!data?.oportunidad?.id_oportunidad) {
+
+        setErrorDetalle({
+
+          titulo: 'Información no disponible',
+
+          mensaje:
+            'No pudimos obtener los datos de esta oportunidad.',
+
+          reintentable: true,
+
+        });
+
+        return false;
+
+      }
+
+
+      // ================================================
+      // GUARDAR INFORMACIÓN
+      // ================================================
+
+      setOportunidadSeleccionada(
+        data.oportunidad
+      );
+
+      return true;
+
+    }
+
+    catch (error) {
+
+      if (
+        idSolicitud !==
+        solicitudDetalleVoluntario.current
+      ) {
+
+        return false;
+
+      }
+
+
+      const status =
+        error.response?.status;
+
+
+      // ================================================
+      // SESIÓN VENCIDA
+      // ================================================
+
+      if (status === 401) {
+
+        await eliminarToken();
+
+        setOportunidadSeleccionada(null);
+
+        setCurrentScreen('A01');
+
+        showAlert(
+
+          'error',
+
+          'Sesión finalizada',
+
+          'Tu sesión venció. Iniciá sesión nuevamente.'
+
+        );
+
+        return false;
+
+      }
+
+
+      // ================================================
+      // OPORTUNIDAD NO DISPONIBLE
+      // ================================================
+
+      if (status === 404 || status === 410) {
+
+        setErrorDetalle({
+
+          titulo: 'Oportunidad no disponible',
+
+          mensaje:
+            'Esta oportunidad ya no se encuentra disponible.',
+
+          reintentable: false,
+
+        });
+
+        return false;
+
+      }
+
+
+      // ================================================
+      // ACCESO NO PERMITIDO
+      // ================================================
+
+      if (status === 403) {
+
+        setErrorDetalle({
+
+          titulo: 'Acceso no permitido',
+
+          mensaje:
+            'No podés consultar esta oportunidad.',
+
+          reintentable: false,
+
+        });
+
+        return false;
+
+      }
+
+
+      // ================================================
+      // OTROS ERRORES
+      // ================================================
+
+      setErrorDetalle({
+
+        titulo: 'No pudimos cargar la oportunidad',
+
+        mensaje:
+
+          error.response?.data?.error ||
+
+          error.response?.data?.mensaje ||
+
+          'Verificá tu conexión e intentá nuevamente.',
+
+        reintentable: true,
+
+      });
+
+      return false;
+
+    }
+
+    finally {
+
+      if (
+        idSolicitud ===
+        solicitudDetalleVoluntario.current
+      ) {
+
+        setLoadingDetalle(false);
+
+      }
+
+    }
+
+  };
+
+  // ======================================================
+// INVALIDAR CONSULTAS DEL DETALLE
+// ======================================================
+
+const limpiarConsultaDetalleVoluntario = () => {
+
+  solicitudDetalleVoluntario.current += 1;
+
+  setLoadingDetalle(false);
+
+  setErrorDetalle(null);
+
+  setIdDetalleSolicitado(null);
+
+  setOportunidadSeleccionada(null);
+
+};
+
 
     // ======================================================
 // ELIMINAR LÓGICAMENTE OPORTUNIDAD - ORGANIZACIÓN
@@ -6024,11 +6921,48 @@ const handleInscribirse =
     idOportunidad
   ) => {
 
-    try {
+     // ======================================================
+// EVITAR OPERACIONES SIMULTÁNEAS DE PARTICIPACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
 
-      setLoading(
-        true
-      );
+if (
+
+  idOportunidad == null ||
+
+  inscripcionEnCurso.current ||
+
+  accionInscripcionEnCurso.current !== null ||
+
+  loadingCalificacionOrganizacion
+
+) {
+
+  return false;
+
+}
+
+   inscripcionEnCurso.current = true;
+
+setIdOportunidadInscribiendo(idOportunidad);
+
+setLoadingInscripcion(true);
+
+
+// Guardar el contexto del detalle al iniciar la operación.
+
+const versionDetalleAlInscribirse =
+  solicitudDetalleVoluntario.current;
+
+const inscripcionDesdeDetalle =
+
+  currentScreen === 'OPORTUNIDAD_DETALLE' &&
+
+  String(oportunidadSeleccionada?.id_oportunidad) ===
+    String(idOportunidad);
+
+
+    try {
 
 
       const token =
@@ -6067,35 +7001,126 @@ const handleInscribirse =
             idOportunidad
           );
 
+          // ======================================================
+// REGISTRAR LOCALMENTE LA INSCRIPCIÓN CONFIRMADA
+// ======================================================
 
-        if (
-          currentScreen ===
-          'OPORTUNIDAD_DETALLE'
-        ) {
+const tokenVigente = await obtenerToken();
 
-          setEstadoInscripcionDetalle(
-            data?.inscripcion?.estado ||
-            'PENDIENTE'
-          );
+if (tokenVigente !== token) {
 
-        }
+  return false;
 
-
-        await cargarMisInscripciones();
+}
 
 
-      showAlert(
-
-        'success',
-
-        'Inscripción realizada',
-
-        'Te inscribiste correctamente a la oportunidad. Podés cancelar tu inscripción hasta 3 días antes del inicio de la actividad.'
-
-      );
+const nuevaInscripcion = data?.inscripcion;
 
 
-      return true;
+if (
+
+  nuevaInscripcion?.id_inscripcion != null &&
+
+  nuevaInscripcion?.id_oportunidad != null &&
+
+  String(nuevaInscripcion.id_oportunidad) ===
+    String(idOportunidad) &&
+
+  typeof nuevaInscripcion.estado === 'string' &&
+
+  nuevaInscripcion.estado.trim() !== ''
+
+) {
+
+  setInscripcionesRecientes(actuales => [
+
+    ...actuales.filter(inscripcion =>
+
+      String(inscripcion.id_oportunidad) !==
+        String(idOportunidad)
+
+    ),
+
+    nuevaInscripcion,
+
+  ]);
+
+}
+ 
+      if (
+
+        inscripcionDesdeDetalle &&
+
+        versionDetalleAlInscribirse ===
+          solicitudDetalleVoluntario.current
+
+      ) {
+
+        setEstadoInscripcionDetalle(
+
+          data?.inscripcion?.estado ||
+          'PENDIENTE'
+
+        );
+
+      }
+
+
+     // ======================================================
+// ACTUALIZAR EL LISTADO DE INSCRIPCIONES
+// ======================================================
+
+const inscripcionesActualizadas =
+  await cargarMisInscripciones({
+
+    silencioso: true,
+
+  });
+
+
+// Comprobar que la sesión original siga vigente.
+
+const tokenActual = await obtenerToken();
+
+if (tokenActual !== token) {
+
+  return false;
+
+}
+
+
+// ======================================================
+// CONFIRMAR EL RESULTADO DE LA INSCRIPCIÓN
+// ======================================================
+
+if (!inscripcionesActualizadas) {
+
+  showAlert(
+
+    'success',
+
+    'Inscripción realizada',
+
+    'Tu solicitud fue registrada correctamente. No pudimos actualizar el listado en este momento. Podés volver a consultarlo desde Mis inscripciones.'
+
+  );
+
+  return true;
+
+}
+
+
+showAlert(
+
+  'success',
+
+  'Inscripción realizada',
+
+  'Te inscribiste correctamente a la oportunidad. Podés cancelar tu inscripción hasta 3 días antes del inicio de la actividad.'
+
+);
+
+return true;
 
     }
     catch (error) {
@@ -6129,145 +7154,800 @@ const handleInscribirse =
       }
 
 
-      showAlert(
+      // ======================================================
+// TRATAMIENTO DE ERRORES DE INSCRIPCIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.10
+// ======================================================
 
-        'error',
+const status = error.response?.status;
 
-        'No se pudo realizar la inscripción',
+const mensajeBackend =
+  error.response?.data?.mensaje ||
+  error.response?.data?.error;
 
-        error.response
-          ?.data
-          ?.mensaje ||
+let titulo =
+  'No pudimos completar tu inscripción';
 
-        'Ocurrió un error al intentar inscribirte.'
+let mensaje =
+  'Ocurrió un inconveniente. Intentá nuevamente.';
 
-      );
 
+// ======================================================
+// OPORTUNIDAD NO DISPONIBLE
+// ======================================================
+
+if (status === 404 || status === 410) {
+
+  titulo = 'Oportunidad no disponible';
+
+  mensaje =
+    'Esta oportunidad ya no se encuentra disponible.';
+
+}
+
+
+// ======================================================
+// RESTRICCIONES DE INSCRIPCIÓN
+// ======================================================
+
+else if (status === 400 || status === 409) {
+
+  if (status === 409) {
+
+    const tokenAntes =
+      await obtenerToken();
+
+    if (!tokenAntes) {
 
       return false;
 
     }
+
+    await cargarMisInscripciones({
+
+      silencioso: true,
+
+    });
+
+    const tokenDespues =
+      await obtenerToken();
+
+    if (tokenAntes !== tokenDespues) {
+
+      return false;
+
+    }
+
+  }
+
+  titulo = 'Inscripción no disponible';
+
+  mensaje =
+    typeof mensajeBackend === 'string' &&
+    mensajeBackend.trim() !== ''
+      ? mensajeBackend
+      : 'Esta oportunidad no admite tu inscripción en este momento.';
+
+}
+
+
+// ======================================================
+// ACCESO NO PERMITIDO
+// ======================================================
+
+else if (status === 403) {
+
+  titulo = 'Acceso no permitido';
+
+  mensaje =
+    'Tu cuenta no tiene permisos para realizar esta inscripción.';
+
+}
+
+
+// ======================================================
+// ERROR DE CONEXIÓN
+// ======================================================
+
+else if (!error.response) {
+
+  titulo = 'No pudimos confirmar la inscripción';
+
+  mensaje =
+    'Verificá tu conexión y consultá Mis inscripciones antes de volver a intentarlo.';
+
+}
+
+
+// ======================================================
+// ERROR DEL SERVIDOR
+// ======================================================
+
+else if (status >= 500) {
+
+  titulo = 'Servicio temporalmente no disponible';
+
+  mensaje =
+    'No pudimos confirmar el resultado de tu solicitud. Consultá Mis inscripciones antes de volver a intentarlo.';
+
+}
+
+
+showAlert(
+  'error',
+  titulo,
+  mensaje
+);
+
+return false;
+
+    }
     finally {
 
-      setLoading(
-        false
-      );
+      inscripcionEnCurso.current = false;
+
+  setIdOportunidadInscribiendo(null);
+
+  setLoadingInscripcion(false);
 
     }
 
   };
 
 
-  // ======================================================
+ // ======================================================
 // MIS INSCRIPCIONES
+// MEJORAS UI/UX - ACTIVIDAD 1.12
 // ======================================================
 
-const cargarMisInscripciones =
-  async () => {
+const cargarMisInscripciones = async ({
+  silencioso = false,
+} = {}) => {
 
-    setLoading(
-      true
+  // ====================================================
+  // 1. IDENTIFICAR LA CONSULTA
+  // ====================================================
+
+  const idSolicitud =
+    ++solicitudMisInscripciones.current;
+
+  const solicitudVigente = () =>
+    idSolicitud === solicitudMisInscripciones.current;
+
+  setLoadingMisInscripciones(true);
+
+ 
+
+  let token = null;
+
+
+  try {
+
+    // ==================================================
+    // 2. RECUPERAR TOKEN
+    // ==================================================
+
+    token = await obtenerToken();
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    if (!token) {
+
+      await eliminarToken();
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+      setInscripcionesVoluntario([]);
+
+      setInscripcionesRecientes([]);
+
+      setMisInscripcionesCargadas(false);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 3. CONSULTAR INSCRIPCIONES
+    // ==================================================
+
+    const data =
+      await obtenerMisInscripciones(token);
+
+
+    // Ignorar respuestas de consultas anteriores.
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    // Comprobar que la sesión siga siendo la misma.
+
+    const tokenActual = await obtenerToken();
+
+    if (
+      !solicitudVigente() ||
+      tokenActual !== token
+    ) {
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 4. VALIDAR RESPUESTA
+    // ==================================================
+
+    if (!Array.isArray(data)) {
+
+      throw new Error(
+        'La respuesta de inscripciones no es válida.'
+      );
+
+    }
+
+
+    // ==================================================
+    // 5. GUARDAR INSCRIPCIONES
+    // ==================================================
+
+   setInscripcionesVoluntario(data);
+
+setMisInscripcionesCargadas(true);
+
+setErrorMisInscripciones(null);
+
+    // ==================================================
+    // 6. SINCRONIZAR INSCRIPCIONES RECIENTES
+    // ==================================================
+
+    const idsSincronizados = new Set(
+
+      data
+
+        .filter(inscripcion =>
+          inscripcion?.id_inscripcion != null
+        )
+
+        .map(inscripcion =>
+          String(inscripcion.id_inscripcion)
+        )
+
     );
 
 
-    try {
+    setInscripcionesRecientes(actuales =>
 
-      const token =
-        await obtenerToken();
+      actuales.filter(inscripcion =>
 
+        !idsSincronizados.has(
+          String(inscripcion.id_inscripcion)
+        )
 
-      if (!token) {
+      )
 
-        await eliminarToken();
-
-        setInscripcionesVoluntario(
-          []
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
+    );
 
 
-        showAlert(
+    return true;
 
-          'error',
+  }
 
-          'Sesión finalizada',
+  catch (error) {
 
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
+    // ==================================================
+    // 7. IGNORAR CONSULTAS INVALIDADAS
+    // ==================================================
 
-        );
+    if (!solicitudVigente()) {
 
-
-        return false;
-
-      }
-
-
-      const data =
-        await obtenerMisInscripciones(
-          token
-        );
-
-       
-
-
-      setInscripcionesVoluntario(
-        Array.isArray(data)
-          ? data
-          : []
-      );
-
-
-      return true;
+      return false;
 
     }
-    catch (error) {
+
+    if (token) {
+
+      const tokenActual = await obtenerToken();
 
       if (
-        error.response
-          ?.status === 401
+        !solicitudVigente() ||
+        tokenActual !== token
       ) {
-
-        await eliminarToken();
-
-        setInscripcionesVoluntario(
-          []
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
-
 
         return false;
 
       }
 
+    }
+
+
+    const status = error.response?.status;
+
+
+    // ==================================================
+    // 8. SESIÓN VENCIDA
+    // ==================================================
+
+    if (status === 401) {
+
+      await eliminarToken();
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+      setInscripcionesVoluntario([]);
+
+      setInscripcionesRecientes([]);
+
+      setMisInscripcionesCargadas(false);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 9. PERSONALIZAR EL ERROR DE CONSULTA
+    // ==================================================
+
+    let mensaje =
+      'No pudimos cargar tus inscripciones. Intentá nuevamente.';
+
+
+    if (!error.response) {
+
+      mensaje =
+        'No pudimos actualizar tus inscripciones. Verificá tu conexión e intentá nuevamente.';
+
+    }
+
+    else if (status === 403) {
+
+      mensaje =
+        'Tu cuenta no tiene permisos para consultar estas inscripciones.';
+
+    }
+
+    else if (status >= 500) {
+
+      mensaje =
+        'El servicio no está disponible en este momento. Intentá nuevamente más tarde.';
+
+    }
+
+
+    console.warn(
+      'ERROR AL CARGAR MIS INSCRIPCIONES:',
+      status || error.message
+    );
+
+
+    // Conservar los datos previamente obtenidos.
+
+    setErrorMisInscripciones(mensaje);
+
+
+    
+
+    return false;
+
+  }
+
+  finally {
+
+    // Solamente la última consulta puede finalizar
+    // el estado de carga.
+
+    if (solicitudVigente()) {
+
+      setLoadingMisInscripciones(false);
+
+    }
+
+  }
+
+};
+
+// ======================================================
+// SINCRONIZAR OPORTUNIDADES DESPUÉS DE UNA INSCRIPCIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
+const sincronizarOportunidadesTrasInscripcion = async (
+  accion,
+  token
+) => {
+
+  // Verificar que la operación siga vigente.
+
+  if (!(await accionInscripcionVigente(accion, token))) {
+
+    return false;
+
+  }
+
+  // Actualizar Inicio sin filtros.
+
+  const inicioActualizado =
+    await cargarOportunidadesInicioVoluntario();
+
+  if (!(await accionInscripcionVigente(accion, token))) {
+
+    return false;
+
+  }
+
+  // Actualizar Buscar conservando los filtros.
+
+  const busquedaActualizada =
+    await cargarOportunidadesVoluntario(
+      filtrosVoluntario
+    );
+
+  if (!(await accionInscripcionVigente(accion, token))) {
+
+    return false;
+
+  }
+
+  // Actualizar recomendaciones conservando su ubicación.
+
+  const recomendacionesActualizadas =
+    await cargarRecomendacionesVoluntario(
+      ubicacionRecomendaciones
+    );
+
+  if (!(await accionInscripcionVigente(accion, token))) {
+
+    return false;
+
+  }
+
+  // Informar si todas las consultas fueron exitosas.
+
+  return (
+
+    inicioActualizado &&
+
+    busquedaActualizada &&
+
+    recomendacionesActualizadas
+
+  );
+
+};
+
+// ======================================================
+// ACTUALIZAR INSCRIPCIÓN CANCELADA LOCALMENTE
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const actualizarInscripcionCanceladaLocalmente = (
+  idInscripcion
+) => {
+
+  const id = String(idInscripcion);
+
+
+  const actualizarListado = actuales =>
+
+    actuales.map(inscripcion =>
+
+      String(inscripcion.id_inscripcion) === id
+
+        ? {
+
+            ...inscripcion,
+
+            estado: 'CANCELADA',
+
+          }
+
+        : inscripcion
+
+    );
+
+
+  // Actualizar el listado principal.
+
+  setInscripcionesVoluntario(
+    actualizarListado
+  );
+
+
+  // Actualizar posibles inscripciones temporales.
+
+  setInscripcionesRecientes(
+    actualizarListado
+  );
+
+};
+
+// ======================================================
+// QUITAR INSCRIPCIÓN DEL LISTADO LOCAL
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const quitarInscripcionLocalmente = (
+  idInscripcion
+) => {
+
+  const id = String(idInscripcion);
+
+
+  const filtrarListado = actuales =>
+
+    actuales.filter(inscripcion =>
+
+      String(inscripcion.id_inscripcion) !== id
+
+    );
+
+
+  setInscripcionesVoluntario(
+    filtrarListado
+  );
+
+
+  setInscripcionesRecientes(
+    filtrarListado
+  );
+
+};
+
+// ======================================================
+// QUITAR OPORTUNIDAD DE LAS INTERFACES DEL VOLUNTARIO
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
+const quitarOportunidadLocalmente = (
+  idOportunidad
+) => {
+
+  if (idOportunidad == null) {
+
+    return;
+
+  }
+
+  const id = String(idOportunidad);
+
+  const filtrarOportunidades = actuales =>
+
+    actuales.filter(oportunidad =>
+
+      String(oportunidad.id_oportunidad) !== id
+
+    );
+
+  // Quitar de Buscar: listado y mapa.
+
+  setOportunidadesVoluntario(
+    filtrarOportunidades
+  );
+
+  // Quitar del mapa de Inicio.
+
+  setOportunidadesInicioVoluntario(
+    filtrarOportunidades
+  );
+
+  // Quitar de las recomendaciones.
+
+  setRecomendacionesVoluntario(
+    filtrarOportunidades
+  );
+  // Invalidar consultas anteriores del perfil institucional.
+
+solicitudOportunidadesOrganizacionPublica.current += 1;
+
+setLoadingOportunidadesOrganizacionPublica(false);
+
+// Quitar también del perfil institucional móvil.
+
+setOportunidadesOrganizacionPublica(
+  filtrarOportunidades
+);
+
+};
+
+// ======================================================
+// INICIAR PROCESAMIENTO DE UNA INSCRIPCIÓN
+// ======================================================
+
+const iniciarAccionInscripcion = (
+  idInscripcion,
+  tipo
+) => {
+
+  if (
+
+    idInscripcion == null ||
+
+    accionInscripcionEnCurso.current !== null ||
+
+    loadingCalificacionOrganizacion ||
+
+    inscripcionEnCurso.current
+
+  ) {
+
+    return null;
+
+  }
+
+
+  const accion = {
+
+    idInscripcion: String(idInscripcion),
+
+    tipo,
+
+  };
+
+
+  accionInscripcionEnCurso.current = accion;
+
+  setAccionInscripcion(accion);
+
+
+  return accion;
+
+};
+
+
+// ======================================================
+// FINALIZAR PROCESAMIENTO DE UNA INSCRIPCIÓN
+// ======================================================
+
+const finalizarAccionInscripcion = accion => {
+
+  if (
+    accionInscripcionEnCurso.current !== accion
+  ) {
+
+    return;
+
+  }
+
+
+  accionInscripcionEnCurso.current = null;
+
+  setAccionInscripcion(null);
+
+};
+
+// ======================================================
+// VERIFICAR VIGENCIA DE LA OPERACIÓN
+// ======================================================
+
+const accionInscripcionVigente = async (
+  accion,
+  tokenOriginal
+) => {
+
+  if (
+    accionInscripcionEnCurso.current !== accion
+  ) {
+
+    return false;
+
+  }
+
+
+  const tokenActual = await obtenerToken();
+
+
+  return (
+
+    accionInscripcionEnCurso.current === accion &&
+
+    Boolean(tokenOriginal) &&
+
+    tokenActual === tokenOriginal
+
+  );
+
+};
+
+
+// ======================================================
+// QUITAR INSCRIPCIÓN - VOLUNTARIO
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const handleOcultarInscripcion = async (
+  idInscripcion
+) => {
+
+  // ====================================================
+  // 1. INICIAR PROCESAMIENTO
+  // ====================================================
+
+  const accion = iniciarAccionInscripcion(
+    idInscripcion,
+    'QUITAR'
+  );
+
+
+  if (!accion) {
+
+    return false;
+
+  }
+
+
+  let token = null;
+
+
+  try {
+
+    // ==================================================
+    // 2. RECUPERAR TOKEN
+    // ==================================================
+
+    token = await obtenerToken();
+
+
+    if (
+      accionInscripcionEnCurso.current !== accion
+    ) {
+
+      return false;
+
+    }
+
+
+    if (!token) {
+
+      await eliminarToken();
+
+      setInscripcionesVoluntario([]);
+
+      setInscripcionesRecientes([]);
+
+      setCurrentScreen('A01');
 
       showAlert(
 
         'error',
 
-        'Error',
+        'Sesión finalizada',
 
-        error.response
-          ?.data
-          ?.mensaje ||
-
-        'No se pudieron cargar tus inscripciones.'
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
 
       );
 
@@ -6275,188 +7955,584 @@ const cargarMisInscripciones =
       return false;
 
     }
-    finally {
 
-      setLoading(
-        false
-      );
+
+    // ==================================================
+    // 3. EJECUTAR OCULTAMIENTO
+    // ==================================================
+
+    const data =
+  await ocultarInscripcion(
+    token,
+    idInscripcion
+  );
+
+
+    if (
+      !(await accionInscripcionVigente(accion, token))
+    ) {
+
+      return false;
+
+    }
+
+
+  // ==================================================
+// 4. INVALIDAR CONSULTAS ANTERIORES
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ==================================================
+
+solicitudMisInscripciones.current += 1;
+
+solicitudBusquedaVoluntario.current += 1;
+
+solicitudInicioVoluntario.current += 1;
+
+solicitudRecomendacionesVoluntario.current += 1;
+
+// Finalizar los estados de carga invalidados.
+
+setLoadingBusquedaVoluntario(false);
+
+setLoadingInicioVoluntario(false);
+
+setLoadingRecomendaciones(false);
+
+    // ==================================================
+// 5. QUITAR INSCRIPCIÓN Y OPORTUNIDAD LOCALMENTE
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ==================================================
+
+// Recuperar la inscripción local como respaldo.
+
+const inscripcionLocal =
+  inscripcionesParaOportunidades.find(
+
+    inscripcion =>
+
+      String(inscripcion.id_inscripcion) ===
+        String(idInscripcion)
+
+  );
+
+// Obtener el identificador de la oportunidad.
+
+const idOportunidad =
+
+  data?.inscripcion?.id_oportunidad ??
+
+  inscripcionLocal?.id_oportunidad ??
+
+  null;
+
+// Quitar la inscripción del listado personal.
+
+quitarInscripcionLocalmente(
+  idInscripcion
+);
+
+// Quitar la oportunidad de las interfaces.
+
+quitarOportunidadLocalmente(
+  idOportunidad
+);
+
+
+   // ==================================================
+// 6. SINCRONIZAR INSCRIPCIONES Y OPORTUNIDADES
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ==================================================
+
+const inscripcionesActualizadas =
+  await cargarMisInscripciones({
+
+    silencioso: true,
+
+  });
+
+if (!(await accionInscripcionVigente(accion, token))) {
+
+  return false;
+
+}
+
+const oportunidadesActualizadas =
+  await sincronizarOportunidadesTrasInscripcion(
+    accion,
+    token
+  );
+
+if (!(await accionInscripcionVigente(accion, token))) {
+
+  return false;
+
+}
+
+const actualizado =
+
+  inscripcionesActualizadas &&
+
+  oportunidadesActualizadas;
+
+    // ==================================================
+    // 7. CONFIRMAR RESULTADO
+    // ==================================================
+
+    showAlert(
+
+  'success',
+
+  'Inscripción quitada',
+
+  actualizado
+
+    ? 'La actividad dejó de aparecer en tus inscripciones y oportunidades.'
+
+    : 'La inscripción fue quitada correctamente. Algunos datos no pudieron actualizarse en este momento.'
+
+);
+
+
+    return true;
+
+  }
+
+
+  catch (error) {
+
+    // ==================================================
+    // 8. IGNORAR OPERACIONES INVALIDADAS
+    // ==================================================
+
+    if (
+      accionInscripcionEnCurso.current !== accion
+    ) {
+
+      return false;
 
     }
 
-  };
 
-  // ======================================================
-// OCULTAR INSCRIPCIÓN - VOLUNTARIO
-// ======================================================
+    if (
 
-const handleOcultarInscripcion =
-  async (idInscripcion) => {
+      token &&
 
-    setLoading(true);
+      !(await accionInscripcionVigente(accion, token))
 
-    try {
+    ) {
 
-      const token =
-        await obtenerToken();
-
-      if (!token) {
-
-        await eliminarToken();
-
-        setInscripcionesVoluntario([]);
-
-        setCurrentScreen(
-          'A01'
-        );
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-        return;
-      }
-
-      await ocultarInscripcion(
-        token,
-        idInscripcion
-      );
-
-      await cargarMisInscripciones();
-
-      showAlert(
-        'success',
-        'Inscripción quitada',
-        'La inscripción dejó de aparecer en tu listado.'
-      );
+      return false;
 
     }
-    catch (error) {
 
-      if (
-        error.response?.status === 401
-      ) {
 
-        await eliminarToken();
+    const status = error.response?.status;
 
-        setInscripcionesVoluntario([]);
 
-        setCurrentScreen(
-          'A01'
-        );
+    // ==================================================
+    // 9. SESIÓN VENCIDA
+    // ==================================================
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
+    if (status === 401) {
 
-        return;
-      }
+      await eliminarToken();
+
+      setInscripcionesVoluntario([]);
+
+      setInscripcionesRecientes([]);
+
+      setCurrentScreen('A01');
 
       showAlert(
+
         'error',
-        'No se pudo quitar',
-        error.response?.data?.error ||
-        'Ocurrió un error al quitar la inscripción.'
+
+        'Sesión finalizada',
+
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+
       );
 
-    }
-    finally {
 
-      setLoading(false);
+      return false;
 
     }
 
-  };
 
-  // ======================================================
+    // ==================================================
+    // 10. TRATAMIENTO DE ERRORES
+    // ==================================================
+
+    const mensajeBackend =
+
+      error.response?.data?.mensaje ||
+
+      error.response?.data?.error;
+
+
+    let mensaje =
+      'No fue posible quitar esta inscripción de tu listado.';
+
+
+    if (!error.response || status >= 500) {
+
+      mensaje =
+        'No pudimos confirmar la operación. Verificá tu conexión y consultá tus inscripciones antes de volver a intentarlo.';
+
+    }
+
+    else if (
+
+      typeof mensajeBackend === 'string' &&
+
+      mensajeBackend.trim() !== ''
+
+    ) {
+
+      mensaje = mensajeBackend;
+
+    }
+
+
+    showAlert(
+
+      'error',
+
+      'No pudimos quitar la inscripción',
+
+      mensaje
+
+    );
+
+
+    return false;
+
+  }
+
+
+  finally {
+
+    finalizarAccionInscripcion(accion);
+
+  }
+
+};
+
+ // ======================================================
 // CANCELAR INSCRIPCIÓN - VOLUNTARIO
+// MEJORAS UI/UX - ACTIVIDAD 1.12
 // ======================================================
 
-const handleCancelarInscripcion =
-  async (idInscripcion) => {
+const handleCancelarInscripcion = async (
+  idInscripcion
+) => {
+  
 
-    setLoading(true);
+  // ====================================================
+  // 1. INICIAR PROCESAMIENTO
+  // ====================================================
 
-    try {
+  const accion = iniciarAccionInscripcion(
+    idInscripcion,
+    'CANCELAR'
+  );
 
-      const token =
-        await obtenerToken();
 
-      if (!token) {
+  if (!accion) {
 
-        await eliminarToken();
+    return false;
 
-        setInscripcionesVoluntario([]);
+  }
 
-        setCurrentScreen(
-          'A01'
-        );
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+  let token = null;
 
-        return;
-      }
 
-      await cancelarInscripcion(
-        token,
-        idInscripcion
-      );
+  try {
 
-      await cargarMisInscripciones();
+    // ==================================================
+    // 2. RECUPERAR TOKEN
+    // ==================================================
 
-      showAlert(
-        'success',
-        'Inscripción cancelada',
-        'Tu inscripción fue cancelada correctamente.'
-      );
+    token = await obtenerToken();
+
+
+    if (
+      accionInscripcionEnCurso.current !== accion
+    ) {
+
+      return false;
 
     }
-    catch (error) {
 
-      if (
-        error.response?.status === 401
-      ) {
 
-        await eliminarToken();
+    if (!token) {
 
-        setInscripcionesVoluntario([]);
+      await eliminarToken();
 
-        setCurrentScreen(
-          'A01'
-        );
+      setInscripcionesVoluntario([]);
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
+      setInscripcionesRecientes([]);
 
-        return;
-      }
+      setCurrentScreen('A01');
 
       showAlert(
+
         'error',
-        'No se pudo cancelar',
-        error.response?.data?.error ||
-        'Ocurrió un error al cancelar la inscripción.'
+
+        'Sesión finalizada',
+
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+
       );
 
-    }
-    finally {
-
-      setLoading(false);
+      return false;
 
     }
 
-  };
 
+    // ==================================================
+    // 3. EJECUTAR CANCELACIÓN
+    // ==================================================
+
+    await cancelarInscripcion(
+      token,
+      idInscripcion
+    );
+
+
+    // Verificar que la sesión siga vigente.
+
+    if (
+      !(await accionInscripcionVigente(accion, token))
+    ) {
+
+      return false;
+
+    }
+
+
+    // ==================================================
+// 4. INVALIDAR CONSULTAS ANTERIORES
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ==================================================
+
+solicitudMisInscripciones.current += 1;
+
+solicitudBusquedaVoluntario.current += 1;
+
+solicitudInicioVoluntario.current += 1;
+
+solicitudRecomendacionesVoluntario.current += 1;
+
+// Finalizar estados de carga invalidados.
+
+setLoadingBusquedaVoluntario(false);
+
+setLoadingInicioVoluntario(false);
+
+setLoadingRecomendaciones(false);
+    // ==================================================
+    // 5. ACTUALIZAR INFORMACIÓN LOCAL
+    // ==================================================
+
+    actualizarInscripcionCanceladaLocalmente(
+      idInscripcion
+    );
+
+
+    // ==================================================
+// 6. SINCRONIZAR INSCRIPCIONES Y OPORTUNIDADES
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ==================================================
+
+const inscripcionesActualizadas =
+  await cargarMisInscripciones({
+
+    silencioso: true,
+
+  });
+
+if (!(await accionInscripcionVigente(accion, token))) {
+
+  return false;
+
+}
+
+// Actualizar oportunidades, cupos y recomendaciones.
+
+const oportunidadesActualizadas =
+  await sincronizarOportunidadesTrasInscripcion(
+    accion,
+    token
+  );
+
+if (!(await accionInscripcionVigente(accion, token))) {
+
+  return false;
+
+}
+
+// Determinar si la sincronización fue completa.
+
+const actualizado =
+
+  inscripcionesActualizadas &&
+
+  oportunidadesActualizadas;
+
+    if (
+      !(await accionInscripcionVigente(accion, token))
+    ) {
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 7. CONFIRMAR RESULTADO
+    // ==================================================
+
+  showAlert(
+
+  'success',
+
+  'Inscripción cancelada',
+
+  actualizado
+
+    ? 'Tu inscripción fue cancelada correctamente.'
+
+    : 'Tu inscripción fue cancelada correctamente. Algunos datos no pudieron actualizarse en este momento.'
+
+);
+
+
+    return true;
+
+  }
+
+
+  catch (error) {
+
+    // ==================================================
+    // 8. IGNORAR OPERACIONES INVALIDADAS
+    // ==================================================
+
+    if (
+      accionInscripcionEnCurso.current !== accion
+    ) {
+
+      return false;
+
+    }
+
+
+    if (
+
+      token &&
+
+      !(await accionInscripcionVigente(accion, token))
+
+    ) {
+
+      return false;
+
+    }
+
+
+    const status = error.response?.status;
+
+
+    // ==================================================
+    // 9. SESIÓN VENCIDA
+    // ==================================================
+
+    if (status === 401) {
+
+      await eliminarToken();
+
+      setInscripcionesVoluntario([]);
+
+      setInscripcionesRecientes([]);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+
+      );
+
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 10. TRATAMIENTO DE ERRORES
+    // ==================================================
+
+    const mensajeBackend =
+
+      error.response?.data?.mensaje ||
+
+      error.response?.data?.error;
+
+
+    let mensaje =
+      'No fue posible cancelar tu inscripción en este momento.';
+
+
+    if (!error.response || status >= 500) {
+
+      mensaje =
+        'No pudimos confirmar la cancelación. Verificá tu conexión y consultá tus inscripciones antes de volver a intentarlo.';
+
+    }
+
+    else if (
+
+      typeof mensajeBackend === 'string' &&
+
+      mensajeBackend.trim() !== ''
+
+    ) {
+
+      mensaje = mensajeBackend;
+
+    }
+
+
+    showAlert(
+
+      'error',
+
+      'No pudimos cancelar tu inscripción',
+
+      mensaje
+
+    );
+
+
+    return false;
+
+  }
+
+
+  finally {
+
+    finalizarAccionInscripcion(accion);
+
+  }
+
+};
 
   // ======================================================
 // CARGAR DATOS DEL PERFIL DEL VOLUNTARIO
@@ -9169,19 +11245,27 @@ if (!fontsLoaded && !fontError) {
 
     <StatusBar style="dark" />
 
-    <SafeAreaView
+   <SafeAreaView
 
-      edges={['top', 'left', 'right']}
+  edges={
 
-      style={{
+    currentScreen === 'OPORTUNIDAD_DETALLE'
 
-        flex: 1,
+      ? ['top', 'left', 'right', 'bottom']
 
-        backgroundColor: colors.background,
+      : ['top', 'left', 'right']
 
-      }}
+  }
 
-    >
+  style={{
+
+    flex: 1,
+
+    backgroundColor: colors.background,
+
+  }}
+
+>
 
       <View
         style={
@@ -9208,6 +11292,7 @@ if (!fontsLoaded && !fontError) {
         }}
 
       >
+        {currentScreen !== 'OPORTUNIDAD_DETALLE' && (
 
         <ScrollView
 
@@ -9219,30 +11304,37 @@ if (!fontsLoaded && !fontError) {
             true
           }
 
-          contentContainerStyle={[
+         contentContainerStyle={[
 
-              styles.scrollContainer,
+          styles.scrollContainer,
 
-              (
-                 currentScreen ===
-                 'VOLUNTARIO_HOME' ||
+          (
+            currentScreen ===
+              'VOLUNTARIO_HOME' ||
 
-                currentScreen ===
-                  'ORGANIZACION_HOME' ||
-                  currentScreen ===
-                  'ADMIN_HOME' ||
+            currentScreen ===
+              'ORGANIZACION_HOME' ||
 
-                currentScreen ===
-                  'ADMIN_ORGANIZACIONES' ||
+            currentScreen ===
+              'ADMIN_HOME' ||
 
-                  
-                  currentScreen ===
-                  'ADMIN_ORGANIZACION_DETALLE'
-              ) &&
-                styles.scrollContainerOrganizacion
+            currentScreen ===
+              'ADMIN_ORGANIZACIONES' ||
 
-            ]}
+            currentScreen ===
+              'ADMIN_ORGANIZACION_DETALLE'
 
+          ) &&
+            styles.scrollContainerOrganizacion,
+
+          // ==========================================
+          // MIS INSCRIPCIONES - ACTIVIDAD 1.12
+          // ==========================================
+
+          currentScreen === 'MIS_INSCRIPCIONES' &&
+            styles.scrollContainerInscripciones,
+
+        ]}
           onScroll={(
             event
           ) => {
@@ -9732,7 +11824,7 @@ guardandoDatosPersonales={
                 // Recuperar inscripción existente
 
                 const inscripcionExistente =
-                  inscripcionesVoluntario.find(
+                  inscripcionesParaOportunidades.find(
                     inscripcion =>
                       String(inscripcion.id_oportunidad) ===
                       String(notificacion.id_oportunidad)
@@ -9772,10 +11864,19 @@ guardandoDatosPersonales={
             ================================================== */}
 
             {currentScreen ===
-              'VOLUNTARIO_INICIO' && (
+            'VOLUNTARIO_INICIO' && (
+
+            <ScreenTransition
+
+              transitionKey="VOLUNTARIO_INICIO"
+
+              duration={200}
+
+              offset={0}
+
+            >
 
               <InicioVoluntarioScreen
-
                 oportunidades={
                   oportunidadesInicioVoluntario
                 }
@@ -9855,34 +11956,37 @@ guardandoDatosPersonales={
 
                 }}
 
-                onBuscar={async () => {
+               onBuscar={async () => {
 
-                  setCurrentScreen(
-                    'VOLUNTARIO_HOME'
-                  );
+                  // Abrir directamente la búsqueda de oportunidades.
 
+                  setModoBusquedaVoluntario('OPORTUNIDADES');
+
+                  // Restablecer la posición de desplazamiento.
+
+                  setScrollYVoluntario(0);
+
+                  // Navegar hacia la parte superior de Buscar.
+
+                  const navegacionRealizada =
+                    navegarPantallaPrincipalVoluntario(
+
+                      'VOLUNTARIO_HOME',
+
+                      0
+
+                    );
+
+                  if (!navegacionRealizada) {
+
+                    return;
+
+                  }
+
+                  // Actualizar las oportunidades.
 
                   await cargarOportunidadesVoluntario(
                     filtrosVoluntario
-                  );
-
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-
-                          y:
-                            scrollYVoluntario,
-
-                          animated:
-                            false
-
-                        });
-
-                    },
-                    0.1
                   );
 
                 }}
@@ -9924,7 +12028,7 @@ guardandoDatosPersonales={
                 ) => {
 
                   const inscripcionExistente =
-                    inscripcionesVoluntario.find(
+                    inscripcionesParaOportunidades.find(
                       (inscripcion) =>
 
                         String(
@@ -9959,13 +12063,24 @@ guardandoDatosPersonales={
                 }}
 
               />
-
+              
+             </ScreenTransition>
             )}
 
           {currentScreen ===
             'VOLUNTARIO_HOME' && (
 
-            <BuscarVoluntarioScreen
+            <ScreenTransition
+
+              transitionKey="VOLUNTARIO_HOME"
+
+              duration={200}
+
+              offset={0}
+
+            >
+
+              <BuscarVoluntarioScreen
 
               modoBusqueda={
                 modoBusquedaVoluntario
@@ -10023,7 +12138,12 @@ guardandoDatosPersonales={
 
               loading={loadingBusquedaVoluntario}
 
-              loadingInscripcion={loading}
+              loadingInscripcion={
+                loadingInscripcion
+              }
+              idOportunidadInscribiendo={
+                idOportunidadInscribiendo
+              }
 
               errorBusqueda={errorBusquedaVoluntario}
 
@@ -10033,9 +12153,7 @@ guardandoDatosPersonales={
                 )
               }
 
-              inscripciones={
-                inscripcionesVoluntario
-              }
+              inscripciones={inscripcionesParaOportunidades}
 
               onInscribirse={
                 handleInscribirse
@@ -10075,7 +12193,7 @@ guardandoDatosPersonales={
               ) => {
 
                 const inscripcionExistente =
-                  inscripcionesVoluntario.find(
+                  inscripcionesParaOportunidades.find(
                     inscripcion =>
                       String(
                         inscripcion.id_oportunidad
@@ -10163,6 +12281,7 @@ guardandoDatosPersonales={
               }}
 
             />
+              </ScreenTransition>
 
           )}
 
@@ -10181,6 +12300,23 @@ guardandoDatosPersonales={
 
               loading={
                 loadingDetalleOrganizacionPublica
+              }
+              oportunidades={
+                oportunidadesOrganizacionPublica
+              }
+
+              loadingOportunidades={
+                loadingOportunidadesOrganizacionPublica
+              }
+
+              errorOportunidades={
+                errorOportunidadesOrganizacionPublica
+              }
+
+              onReintentarOportunidades={() =>
+                cargarOportunidadesOrganizacionPublica(
+                  organizacionPublicaSeleccionada?.id_organizacion
+                )
               }
 
               onVolver={() => {
@@ -10212,7 +12348,7 @@ guardandoDatosPersonales={
               ) => {
 
                 const inscripcionExistente =
-                  inscripcionesVoluntario.find(
+                  inscripcionesParaOportunidades.find(
                     inscripcion =>
                       String(
                         inscripcion.id_oportunidad
@@ -10250,6 +12386,15 @@ guardandoDatosPersonales={
           ====================================================== */}
 
           {currentScreen === 'MIS_INSCRIPCIONES' && (
+            <ScreenTransition
+
+              transitionKey="MIS_INSCRIPCIONES"
+
+              duration={200}
+
+              offset={0}
+
+            >
 
             <MisInscripcionesScreen
 
@@ -10257,9 +12402,20 @@ guardandoDatosPersonales={
                 inscripcionesVoluntario
               }
 
-              loading={
-                loading
-              }
+             loading={loading || loadingMisInscripciones}
+
+            loadingConsulta={loadingMisInscripciones}
+
+            inscripcionesCargadas={misInscripcionesCargadas}
+
+            errorConsulta={errorMisInscripciones}
+            accionInscripcion={accionInscripcion}
+
+            onReintentar={() =>
+              cargarMisInscripciones({
+                silencioso: true,
+              })
+            }
 
               onOcultar={
                 handleOcultarInscripcion
@@ -10283,6 +12439,31 @@ guardandoDatosPersonales={
               loadingCalificacion={
                 loadingCalificacionOrganizacion
               }
+              onExplorarOportunidades={async () => {
+
+                setModoBusquedaVoluntario('OPORTUNIDADES');
+
+                setScrollYVoluntario(0);
+
+                setCurrentScreen('VOLUNTARIO_HOME');
+
+                requestAnimationFrame(() => {
+
+                  scrollRef.current?.scrollTo({
+
+                    y: 0,
+
+                    animated: false,
+
+                  });
+
+                });
+
+                await cargarOportunidadesVoluntario(
+                  filtrosVoluntario
+                );
+
+              }}
 
               onVerDetalle={async (
                 idOportunidad,
@@ -10304,6 +12485,7 @@ guardandoDatosPersonales={
               }}
 
             />
+            </ScreenTransition>
 
           )}
 
@@ -10311,204 +12493,6 @@ guardandoDatosPersonales={
           {/* ==================================================
               DETALLE VOLUNTARIO
           ================================================== */}
-
-          {currentScreen ===
-            'OPORTUNIDAD_DETALLE' && (
-
-            <ScreenTransition
-  transitionKey={currentScreen}
-  direction="left"
-  duration={280}
-  offset={20}
->
-            <DetalleOportunidadScreen
-
-              oportunidad={
-                oportunidadSeleccionada
-              }
-
-              loading={
-                loadingDetalle
-              }
-
-              estadoUbicacion={
-                estadoUbicacionVoluntario
-              }
-              onInscribirse={
-                handleInscribirse
-              }
-
-              estadoInscripcion={
-                estadoInscripcionDetalle
-              }
-
-              
-
-              onVolver={async () => {
-
-                setOportunidadSeleccionada(
-                  null
-                );
-
-                // ======================================================
-                // VOLVER AL CENTRO DE NOTIFICACIONES
-                // ======================================================
-
-                if (
-                  origenDetalleVoluntario ===
-                  'NOTIFICACIONES'
-                ) {
-
-                  setCurrentScreen(
-                    'VOLUNTARIO_NOTIFICACIONES'
-                  );
-
-                  await cargarNotificacionesVoluntario();
-
-                  scrollRef.current?.scrollTo({
-                    y: 0,
-                    animated: false
-                  });
-
-                  return;
-
-                }
-                
-                if (
-                  origenDetalleVoluntario ===
-                  'INICIO'
-                ) {
-
-                  setCurrentScreen(
-                    'VOLUNTARIO_INICIO'
-                  );
-
-
-                  await cargarOportunidadesInicioVoluntario();
-                  await cargarRecomendacionesVoluntario(
-                    ubicacionRecomendaciones
-                  );
-
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-
-                          y:
-                            scrollYInicioVoluntario,
-
-                          animated:
-                            true
-
-                        });
-
-                    },
-                    0.1
-                  );
-
-
-                  return;
-
-                }
-                if (
-                    origenDetalleVoluntario ===
-                    'MIS_INSCRIPCIONES'
-                  ) {
-
-                    setCurrentScreen(
-                      'MIS_INSCRIPCIONES'
-                    );
-
-                     setTimeout(
-                          () => {
-
-                            scrollRef.current
-                              ?.scrollTo({
-
-                                y:
-                                  scrollYInscripciones,
-
-                                animated:
-                                  true
-
-                              });
-
-                          },
-                          0.1
-                        );
-
-                    return;
-
-                  }
-
-
-                  if (
-                        origenDetalleVoluntario ===
-                        'ORGANIZACION_PUBLICA'
-                      ) {
-
-                        setCurrentScreen(
-                          'ORGANIZACION_PUBLICA_DETALLE'
-                        );
-
-
-                        setModoBusquedaVoluntario(
-                          'ORGANIZACIONES'
-                        );
-
-
-                        setTimeout(() => {
-
-                          scrollRef.current?.scrollTo({
-                            y: 0,
-                            animated: false
-                          });
-
-                        }, 0);
-
-
-                        return;
-
-                      }
-
-
-
-                setCurrentScreen(
-                  'VOLUNTARIO_HOME'
-                );
-
-
-                await cargarOportunidadesVoluntario(
-                  filtrosVoluntario
-                );
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-
-                        y:
-                          scrollYVoluntario,
-
-                        animated:
-                          true
-
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
-
-            />
-      </ScreenTransition>
-
-          )}
 
 
         {currentScreen ===
@@ -12758,8 +14742,304 @@ guardandoDatosPersonales={
   />
 
 )}
+    </ScrollView>
 
-        </ScrollView>
+)}
+                {currentScreen ===
+            'OPORTUNIDAD_DETALLE' && (
+
+              <ScreenTransition
+
+            transitionKey="OPORTUNIDAD_DETALLE"
+
+            direction="left"
+
+            duration={280}
+
+            offset={20}
+
+            style={{ flex: 1 }}
+
+          >
+            <DetalleOportunidadScreen
+
+              oportunidad={
+                oportunidadSeleccionada
+              }
+
+              loading={
+                loadingDetalle
+              }
+              errorDetalle={errorDetalle}
+
+              onReintentar={
+
+                idDetalleSolicitado
+
+                  ? () =>
+                      cargarDetalleOportunidadVoluntario(
+                        idDetalleSolicitado
+                      )
+
+                  : undefined
+
+              }
+             loadingInscripcion={
+              loadingInscripcion
+            }
+
+            enviandoInscripcion={
+              loadingInscripcion &&
+
+              idOportunidadInscribiendo != null &&
+
+              String(idOportunidadInscribiendo) ===
+                String(oportunidadSeleccionada?.id_oportunidad)
+            }
+
+              estadoUbicacion={
+                estadoUbicacionVoluntario
+              }
+              onInscribirse={
+                handleInscribirse
+              }
+
+              estadoInscripcion={
+
+              inscripcionesParaOportunidades.find(inscripcion =>
+
+                String(inscripcion.id_oportunidad) ===
+
+                  String(oportunidadSeleccionada?.id_oportunidad)
+
+              )?.estado ??
+
+              estadoInscripcionDetalle
+
+            }
+              onMisInscripciones={async () => {
+
+                    // Evitar navegación durante una inscripción.
+
+                    if (
+
+                      loading ||
+
+                      loadingInscripcion ||
+
+                      inscripcionEnCurso.current
+
+                    ) {
+
+                      return;
+
+                    }
+
+
+                    // Restablecer filtros y desplazamiento.
+
+                    setFiltroEstadoInscripciones('TODAS');
+
+                    setScrollYInscripciones(0);
+
+
+                    // Limpiar el contexto del detalle anterior.
+
+                    setOrigenDetalleVoluntario(null);
+
+                    setEstadoInscripcionDetalle(null);
+
+                    limpiarConsultaDetalleVoluntario();
+
+
+                    // Navegar inmediatamente.
+
+                    setCurrentScreen('MIS_INSCRIPCIONES');
+
+
+                    // Posicionar el listado al inicio.
+
+                    requestAnimationFrame(() => {
+
+                      scrollRef.current?.scrollTo({
+
+                        y: 0,
+
+                        animated: false,
+
+                      });
+
+                    });
+
+
+                    // Actualizar las inscripciones.
+
+                    await cargarMisInscripciones();
+
+                  }}
+
+              onVolver={async () => {
+
+                 limpiarConsultaDetalleVoluntario();
+
+                // ======================================================
+                // VOLVER AL CENTRO DE NOTIFICACIONES
+                // ======================================================
+
+                if (
+                  origenDetalleVoluntario ===
+                  'NOTIFICACIONES'
+                ) {
+
+                  setCurrentScreen(
+                    'VOLUNTARIO_NOTIFICACIONES'
+                  );
+
+                  await cargarNotificacionesVoluntario();
+
+                  scrollRef.current?.scrollTo({
+                    y: 0,
+                    animated: false
+                  });
+
+                  return;
+
+                }
+                
+                if (
+                  origenDetalleVoluntario ===
+                  'INICIO'
+                ) {
+
+                  setCurrentScreen(
+                    'VOLUNTARIO_INICIO'
+                  );
+
+
+                  await cargarOportunidadesInicioVoluntario();
+                  await cargarRecomendacionesVoluntario(
+                    ubicacionRecomendaciones
+                  );
+
+
+                  setTimeout(
+                    () => {
+
+                      scrollRef.current
+                        ?.scrollTo({
+
+                          y:
+                            scrollYInicioVoluntario,
+
+                          animated:
+                            true
+
+                        });
+
+                    },
+                    0.1
+                  );
+
+
+                  return;
+
+                }
+                if (
+                    origenDetalleVoluntario ===
+                    'MIS_INSCRIPCIONES'
+                  ) {
+
+                    setCurrentScreen(
+                      'MIS_INSCRIPCIONES'
+                    );
+
+                     setTimeout(
+                          () => {
+
+                            scrollRef.current
+                              ?.scrollTo({
+
+                                y:
+                                  scrollYInscripciones,
+
+                                animated:
+                                  true
+
+                              });
+
+                          },
+                          0.1
+                        );
+
+                    return;
+
+                  }
+
+
+                  if (
+                        origenDetalleVoluntario ===
+                        'ORGANIZACION_PUBLICA'
+                      ) {
+
+                        setCurrentScreen(
+                          'ORGANIZACION_PUBLICA_DETALLE'
+                        );
+
+
+                        setModoBusquedaVoluntario(
+                          'ORGANIZACIONES'
+                        );
+
+
+                        setTimeout(() => {
+
+                          scrollRef.current?.scrollTo({
+                            y: 0,
+                            animated: false
+                          });
+
+                        }, 0);
+
+
+                        return;
+
+                      }
+
+
+
+                setCurrentScreen(
+                  'VOLUNTARIO_HOME'
+                );
+
+
+                await cargarOportunidadesVoluntario(
+                  filtrosVoluntario
+                );
+
+
+                setTimeout(
+                  () => {
+
+                    scrollRef.current
+                      ?.scrollTo({
+
+                        y:
+                          scrollYVoluntario,
+
+                        animated:
+                          true
+
+                      });
+
+                  },
+                  0.1
+                );
+
+              }}
+
+            />
+     </ScreenTransition>
+          )}
 
       </ImageBackground>
 
@@ -12803,69 +15083,58 @@ guardandoDatosPersonales={
 
               onInicio={async () => {
 
-                setCurrentScreen(
-                  'VOLUNTARIO_INICIO'
-                );
+            const navegacionRealizada =
+              navegarPantallaPrincipalVoluntario(
 
-                  await cargarOportunidadesInicioVoluntario();
+                'VOLUNTARIO_INICIO',
 
-                  await cargarRecomendacionesVoluntario(
-                    ubicacionRecomendaciones
-                  );;
+                scrollYInicioVoluntario
 
+              );
 
-                setTimeout(
-                  () => {
+            if (!navegacionRealizada) {
 
-                    scrollRef.current
-                      ?.scrollTo({
+              return;
 
-                        y:
-                          scrollYInicioVoluntario,
+            }
 
-                        animated:
-                          false
+            // Actualizar ambas secciones independientemente.
 
-                      });
+            await Promise.all([
 
-                  },
-                  0.1
-                );
+              cargarOportunidadesInicioVoluntario(),
 
-              }}
+              cargarRecomendacionesVoluntario(
+                ubicacionRecomendaciones
+              ),
+
+            ]);
+
+          }}
 
 
-              onBuscar={async () => {
+            onBuscar={async () => {
 
-                setCurrentScreen(
-                  'VOLUNTARIO_HOME'
-                );
+            const navegacionRealizada =
+              navegarPantallaPrincipalVoluntario(
 
+                'VOLUNTARIO_HOME',
 
-                await cargarOportunidadesVoluntario(
-                  filtrosVoluntario
-                );
+                scrollYVoluntario
 
+              );
 
-                setTimeout(
-                  () => {
+            if (!navegacionRealizada) {
 
-                    scrollRef.current
-                      ?.scrollTo({
+              return;
 
-                        y:
-                          scrollYVoluntario,
+            }
 
-                        animated:
-                          false
+            await cargarOportunidadesVoluntario(
+              filtrosVoluntario
+            );
 
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
+          }}
 
 
               onDonar={async () => {
@@ -12896,33 +15165,24 @@ guardandoDatosPersonales={
               }}
 
 
-              onMisInscripciones={async () => {
+             onMisInscripciones={async () => {
 
-                setCurrentScreen(
-                  'MIS_INSCRIPCIONES'
-                );
+                const navegacionRealizada =
+                  navegarPantallaPrincipalVoluntario(
 
+                    'MIS_INSCRIPCIONES',
+
+                    scrollYInscripciones
+
+                  );
+
+                if (!navegacionRealizada) {
+
+                  return;
+
+                }
 
                 await cargarMisInscripciones();
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-
-                        y:
-                          scrollYInscripciones,
-
-                        animated:
-                          false
-
-                      });
-
-                  },
-                  0.1
-                );
 
               }}
 
@@ -13324,140 +15584,28 @@ guardandoDatosPersonales={
       
 
 
-      {/* ======================================================
-          MODAL GENERAL
-      ====================================================== */}
+    {/* ======================================================
+    MODAL GENERAL
+    MEJORAS UI/UX - ACTIVIDAD 1.14
+====================================================== */}
 
-      <Modal
+<AlertModal
 
-        animationType="fade"
+  visible={modalVisible}
 
-        transparent={
-          true
-        }
+  type={modalType}
 
-        visible={
-          modalVisible
-        }
+  title={modalTitle}
 
-        onRequestClose={() =>
-          setModalVisible(
-            false
-          )
-        }
+  message={modalMessage}
 
-      >
+  onClose={() => {
 
-        <View
-          style={
-            styles.modalOverlay
-          }
-        >
+    setModalVisible(false);
 
-          <View
-            style={
-              styles.modalCard
-            }
-          >
+  }}
 
-           {modalType === 'success' ? (
-
-  <View style={styles.animatedSuccessHeader}>
-
-    <SuccessAnimation
-
-      active={modalVisible}
-
-      size={88}
-
-    />
-
-  </View>
-
-) : (
-
-  <View
-    style={[
-      styles.modalHeader,
-      styles.headerError,
-    ]}
-  >
-
-    <Text style={styles.modalHeaderIcon}>
-
-      ✕
-
-    </Text>
-
-  </View>
-
-)}
-
-
-            <View
-              style={
-                styles.modalBody
-              }
-            >
-
-              <Text
-                style={
-                  styles.modalTitleText
-                }
-              >
-                {modalTitle}
-              </Text>
-
-
-              <Text
-                style={
-                  styles.modalMessageText
-                }
-              >
-                {modalMessage}
-              </Text>
-
-
-              <TouchableOpacity
-
-                style={[
-
-                  styles.modalButton,
-
-                  modalType ===
-                    'success'
-
-                    ? styles.btnSuccess
-
-                    : styles.btnError
-
-                ]}
-
-                onPress={() =>
-                  setModalVisible(
-                    false
-                  )
-                }
-
-              >
-
-                <Text
-                  style={
-                    styles.modalButtonText
-                  }
-                >
-                  Entendido
-                </Text>
-
-              </TouchableOpacity>
-
-            </View>
-
-          </View>
-
-        </View>
-
-      </Modal>
+/>
 
 
       {/* ======================================================
@@ -13646,188 +15794,20 @@ const styles =
         'flex-start'
 
     },
+    // ======================================================
+// CONTENEDOR DE MIS INSCRIPCIONES
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
 
+scrollContainerInscripciones: {
 
-    modalOverlay: {
+  justifyContent: 'flex-start',
 
-      flex: 1,
+  paddingTop: 40,
 
-      backgroundColor:
-        'rgba(0,0,0,0.5)',
+  paddingBottom: 24,
 
-      justifyContent:
-        'center',
-
-      alignItems:
-        'center',
-
-      paddingHorizontal:
-        30
-
-    },
-
-
-    modalCard: {
-
-      width:
-        '100%',
-
-      backgroundColor:
-        '#FFFFFF',
-
-      borderRadius:
-        18,
-
-      overflow:
-        'hidden',
-
-      elevation:
-        10
-
-    },
-
-
-    modalHeader: {
-
-      height:
-        60,
-
-      justifyContent:
-        'center',
-
-      alignItems:
-        'center'
-
-    },
-
-
-    headerSuccess: {
-
-      backgroundColor:
-        '#1F6F5C'
-
-    },
-
-
-    headerError: {
-
-      backgroundColor:
-        '#C62828'
-
-    },
-
-
-    modalHeaderIcon: {
-
-      color:
-        '#FFFFFF',
-
-      fontSize:
-        28,
-
-      fontWeight:
-        'bold'
-
-    },
-
-
-    modalBody: {
-
-      padding:
-        20,
-
-      alignItems:
-        'center'
-
-    },
-
-
-    modalTitleText: {
-
-      fontSize:
-        17,
-
-      fontWeight:
-        'bold',
-
-      color:
-        '#1F2937',
-
-      marginBottom:
-        6
-
-    },
-
-
-    modalMessageText: {
-
-      fontSize:
-        13,
-
-      color:
-        '#5F6B76',
-
-      textAlign:
-        'center',
-
-      marginBottom:
-        18,
-
-      lineHeight:
-        18
-
-    },
-
-
-    modalButton: {
-
-      width:
-        '100%',
-
-      height:
-        44,
-
-      borderRadius:
-        8,
-
-      justifyContent:
-        'center',
-
-      alignItems:
-        'center'
-
-    },
-
-
-    btnSuccess: {
-
-      backgroundColor:
-        '#1F6F5C'
-
-    },
-
-
-    btnError: {
-
-      backgroundColor:
-        '#C62828'
-
-    },
-
-
-    modalButtonText: {
-
-      color:
-        '#FFFFFF',
-
-      fontSize:
-        14,
-
-      fontWeight:
-        'bold'
-
-    },
-
+},
 
     logoutOverlay: {
 
@@ -14017,20 +15997,4 @@ const styles =
         'bold'
 
     },
-    animatedSuccessHeader: {
-
-  backgroundColor: colors.surface,
-
-  alignItems: 'center',
-
-  justifyContent: 'center',
-
-  paddingTop: 28,
-
-  paddingBottom: 8,
-
-},
-
-    
-
   });

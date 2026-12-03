@@ -424,18 +424,35 @@ exports.eliminarLogicamenteOportunidad = async (
 };
 
 
-exports.buscarOportunidadesPublicadas = async (filtros = {}) => {
+exports.buscarOportunidadesPublicadas = async (
 
-  const {
-    nombre,
-    organizacion,
-    tipoActividad,
-    urgencia,
-    fecha,
-    latitud,
-    longitud,
-    radioBusquedaKm
-  } = filtros;
+  filtros = {},
+
+  idVoluntario = null
+
+) => {
+
+ const {
+
+  nombre,
+
+  organizacion,
+
+  idOrganizacion,
+
+  tipoActividad,
+
+  urgencia,
+
+  fecha,
+
+  latitud,
+
+  longitud,
+
+  radioBusquedaKm
+
+} = filtros;
 
   const valores = [];
 
@@ -467,6 +484,40 @@ exports.buscarOportunidadesPublicadas = async (filtros = {}) => {
 
 ];
 
+// ======================================================
+// EXCLUIR OPORTUNIDADES OCULTADAS POR EL VOLUNTARIO
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
+if (idVoluntario != null) {
+
+  valores.push(idVoluntario);
+
+  const indiceVoluntario = valores.length;
+
+
+  condiciones.push(`
+
+    NOT EXISTS (
+
+      SELECT 1
+
+      FROM inscripcion i_oculta
+
+      WHERE i_oculta.id_oportunidad =
+        o.id_oportunidad
+
+        AND i_oculta.id_voluntario =
+          $${indiceVoluntario}
+
+        AND i_oculta.ocultada_en IS NOT NULL
+
+    )
+
+  `);
+
+}
+
   let selectDistancia = '';
   // FILTRO: NOMBRE DE OPORTUNIDAD
   if (nombre != null) {
@@ -488,6 +539,22 @@ if (organizacion != null) {
   condiciones.push(
     `org.razon_social ILIKE $${valores.length}`
   );
+}
+// ======================================================
+// FILTRO EXACTO POR ORGANIZACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
+if (idOrganizacion != null) {
+
+  valores.push(idOrganizacion);
+
+  condiciones.push(
+
+    `o.id_organizacion = $${valores.length}`
+
+  );
+
 }
 
   // FILTRO: TIPO DE ACTIVIDAD
@@ -760,29 +827,66 @@ exports.buscarDetalleOportunidadVoluntario = async (
       ON u.id_ubicacion = o.id_ubicacion
 
     WHERE o.id_oportunidad = $1
-      AND (
-        (
-          o.estado = 'PUBLICADA'
-          AND o.fecha_fin >= NOW()
-          AND o.eliminado_en IS NULL
-        )
-        OR
-        (
-          o.estado IN (
-            'PUBLICADA',
-            'CERRADA',
-            'FINALIZADA',
-            'CANCELADA'
-          )
-          AND EXISTS (
-            SELECT 1
-            FROM inscripcion i_hist
-            WHERE i_hist.id_oportunidad =
-              o.id_oportunidad
-              AND i_hist.id_voluntario = $2
-          )
-        )
+
+  AND NOT EXISTS (
+
+    SELECT 1
+
+    FROM inscripcion i_oculta
+
+    WHERE i_oculta.id_oportunidad =
+      o.id_oportunidad
+
+      AND i_oculta.id_voluntario = $2
+
+      AND i_oculta.ocultada_en IS NOT NULL
+
+  )
+
+  AND (
+
+    (
+
+      o.estado = 'PUBLICADA'
+
+      AND o.fecha_fin >= NOW()
+
+      AND o.eliminado_en IS NULL
+
+    )
+
+    OR
+
+    (
+
+      o.estado IN (
+
+        'PUBLICADA',
+
+        'CERRADA',
+
+        'FINALIZADA',
+
+        'CANCELADA'
+
       )
+
+      AND EXISTS (
+
+        SELECT 1
+
+        FROM inscripcion i_hist
+
+        WHERE i_hist.id_oportunidad =
+          o.id_oportunidad
+
+          AND i_hist.id_voluntario = $2
+
+      )
+
+    )
+
+  )
     `,
     [
       idOportunidad,

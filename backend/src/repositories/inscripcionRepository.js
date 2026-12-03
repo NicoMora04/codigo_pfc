@@ -656,37 +656,73 @@ const marcarResultadoParticipacion = async (
   return rows[0] || null;
 };
 
+// ======================================================
+// QUITAR INSCRIPCIÓN DEL LISTADO DEL VOLUNTARIO
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
 const ocultarParaVoluntario = async (
   idInscripcion
 ) => {
 
   const query = `
     UPDATE inscripcion i
+
     SET
       ocultada_en = NOW(),
       actualizada_en = NOW()
+
     WHERE i.id_inscripcion = $1
+
       AND i.ocultada_en IS NULL
+
       AND (
+
         i.estado IN (
           'RECHAZADA',
           'CANCELADA'
         )
+
         OR EXISTS (
+
           SELECT 1
+
           FROM oportunidad o
+
           WHERE o.id_oportunidad = i.id_oportunidad
-            AND o.estado = 'CANCELADA'
+
+            AND (
+
+              o.estado = 'CANCELADA'
+
+              OR (
+
+                o.estado = 'FINALIZADA'
+
+                AND i.estado IN (
+                  'PENDIENTE',
+                  'ACEPTADA'
+                )
+
+              )
+
+            )
+
         )
+
       )
+
     RETURNING i.*;
   `;
 
+
   const { rows } =
+
     await pool.query(
       query,
       [idInscripcion]
     );
+
 
   return rows[0] || null;
 

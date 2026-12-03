@@ -370,10 +370,10 @@ const vistaInicialGuardada = useMemo(() => {
                 '${colors.accent}',
 
               fillOpacity:
-                0.12,
+                0.35,
 
               opacity:
-                0.85,
+                0.90,
 
               weight:
                 2,

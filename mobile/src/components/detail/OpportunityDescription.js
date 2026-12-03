@@ -44,7 +44,7 @@ function obtenerTextoValido(valor) {
 
 
 // ======================================================
-// DESCRIPCIÓN Y REQUISITOS DE LA OPORTUNIDAD
+// DESCRIPCIÓN Y REQUISITOS
 // ======================================================
 
 export default function OpportunityDescription({
@@ -66,45 +66,37 @@ export default function OpportunityDescription({
 
   return (
 
-    <View
+    <DetailSection
 
-      style={[
-        styles.container,
-        style,
-      ]}
+      title="Sobre la oportunidad"
+
+      icon="document-text-outline"
+
+      style={style}
+
+      contentStyle={styles.content}
 
     >
 
-      {/* ============================================= */}
-      {/* ENCABEZADO GENERAL */}
-      {/* ============================================= */}
-
-      <AppText
-
-        variant="sectionTitle"
-
-        color={colors.textStrong}
-
-        accessibilityRole="header"
-
-      >
-
-        Sobre la oportunidad
-
-      </AppText>
-
-
-      {/* ============================================= */}
       {/* DESCRIPCIÓN */}
-      {/* ============================================= */}
 
-      <DetailSection
+      <View style={styles.block}>
 
-        title="Descripción"
+        <AppText
 
-        icon="document-text-outline"
+          variant="bodyMedium"
 
-      >
+          color={colors.textStrong}
+
+          style={styles.blockTitle}
+
+          accessibilityRole="header"
+
+        >
+
+          Descripción
+
+        </AppText>
 
         <AppText
 
@@ -112,9 +104,7 @@ export default function OpportunityDescription({
 
           color={
             descripcionValida
-
               ? colors.text
-
               : colors.textSecondary
           }
 
@@ -123,25 +113,55 @@ export default function OpportunityDescription({
         >
 
           {descripcionValida ||
-
             'La organización no proporcionó una descripción adicional de esta oportunidad.'}
 
         </AppText>
 
-      </DetailSection>
+      </View>
 
 
-      {/* ============================================= */}
+      {/* SEPARADOR */}
+
+      <View style={styles.divider} />
+
+
       {/* REQUISITOS */}
-      {/* ============================================= */}
 
-      <DetailSection
+      <View style={styles.block}>
 
-        title="Requisitos"
+        <View style={styles.sectionHeader}>
 
-        icon="clipboard-outline"
+          <AppIcon
 
-      >
+            name="clipboard-outline"
+
+            size={20}
+
+            color={colors.primary}
+
+          />
+
+          <AppText
+
+            variant="bodyMedium"
+
+            color={colors.textStrong}
+
+            accessibilityRole="header"
+
+            style={[
+              styles.blockTitle,
+              styles.flexText,
+            ]}
+
+          >
+
+            Requisitos
+
+          </AppText>
+
+        </View>
+
 
         {requisitosValidos ? (
 
@@ -167,7 +187,7 @@ export default function OpportunityDescription({
 
               name="information-circle-outline"
 
-              size={21}
+              size={19}
 
               color={colors.textSecondary}
 
@@ -179,7 +199,7 @@ export default function OpportunityDescription({
 
               color={colors.textSecondary}
 
-              style={styles.emptyText}
+              style={styles.flexText}
 
             >
 
@@ -192,9 +212,9 @@ export default function OpportunityDescription({
 
         )}
 
-      </DetailSection>
+      </View>
 
-    </View>
+    </DetailSection>
 
   );
 
@@ -207,18 +227,52 @@ export default function OpportunityDescription({
 
 const styles = StyleSheet.create({
 
-  container: {
-
-    width: '100%',
+  content: {
 
     gap: spacing.sm,
 
   },
 
 
+  block: {
+
+    gap: spacing.xs,
+
+  },
+
+
+  blockTitle: {
+
+    fontWeight: '600',
+
+  },
+
+
   descriptionText: {
 
-    lineHeight: 25,
+    lineHeight: 24,
+
+  },
+
+
+  divider: {
+
+    height: 1,
+
+    width: '100%',
+
+    backgroundColor: colors.divider,
+
+  },
+
+
+  sectionHeader: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    gap: spacing.xs,
 
   },
 
@@ -231,7 +285,7 @@ const styles = StyleSheet.create({
 
     gap: spacing.xs,
 
-    padding: spacing.sm,
+    padding: spacing.xs,
 
     borderRadius: radius.sm,
 
@@ -240,7 +294,7 @@ const styles = StyleSheet.create({
   },
 
 
-  emptyText: {
+  flexText: {
 
     flex: 1,
 

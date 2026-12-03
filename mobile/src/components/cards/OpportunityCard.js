@@ -13,6 +13,12 @@ import {
 } from '../ui';
 
 import {
+  obtenerInformacionCupos,
+} from '../../utils/capacityUtils';
+import {
+  obtenerEstadoVisualInscripcion,
+} from '../../utils/enrollmentUtils';
+import {
   getUrgencyVisual,
 } from '../../theme/urgencyVisuals';
 
@@ -62,6 +68,7 @@ export default function OpportunityCard({
 
   style,
   loadingInscripcion = false,
+  enviandoInscripcion = false,
 
 }) {
 
@@ -86,29 +93,49 @@ const urgencia = getUrgencyVisual(
     oportunidad.fecha_inicio
   );
 
-  const cupos =
-    oportunidad.cupos_disponibles;
-
-  const tieneCuposInformados =
-
-    cupos != null &&
-
-    cupos !== '' &&
-
-    Number.isFinite(Number(cupos)) &&
-
-    Number(cupos) >= 0;
-
   // ======================================================
 // DISPONIBILIDAD PARA INSCRIPCIÓN
 // ======================================================
 
+const informacionCupos =
+  obtenerInformacionCupos({
+
+    cupoTotal:
+      oportunidad.cupo_total,
+
+    cuposOcupados:
+      oportunidad.cupos_ocupados,
+
+    cuposDisponibles:
+      oportunidad.cupos_disponibles,
+
+  });
+
+
+const cupos =
+  informacionCupos.disponibilidadConfirmada;
+
+
+const tieneCuposInformados =
+  cupos !== null;
+
+
 const sinCupos =
+  cupos === 0;
+  // ======================================================
+// ESTADO VISUAL EFECTIVO DE PARTICIPACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
 
-  tieneCuposInformados &&
+const estadoVisualParticipacion =
 
-  Number(cupos) === 0;
+  obtenerEstadoVisualInscripcion({
 
+    estado: inscripcion?.estado ?? null,
+
+    oportunidad_estado: oportunidad.estado,
+
+  });
 
 // ======================================================
 // DISTANCIA
@@ -368,7 +395,7 @@ const distanciaFormateada = tieneDistancia
                   size={16}
 
                   color={
-                    Number(cupos) > 0
+                    cupos > 0
                       ? colors.primary
                       : colors.textSecondary
                   }
@@ -380,7 +407,7 @@ const distanciaFormateada = tieneDistancia
                   variant="caption"
 
                   color={
-                    Number(cupos) > 0
+                    cupos > 0
                       ? colors.primary
                       : colors.textSecondary
                   }
@@ -389,11 +416,11 @@ const distanciaFormateada = tieneDistancia
 
                 >
 
-                  {Number(cupos) === 0
+                  {cupos === 0
 
                     ? 'Sin cupos'
 
-                    : Number(cupos) === 1
+                    : cupos === 1
 
                       ? '1 cupo libre'
 
@@ -516,15 +543,15 @@ const distanciaFormateada = tieneDistancia
 
   <View style={styles.enrollmentSection}>
 
-    {inscripcion ? (
+    {inscripcion || estadoVisualParticipacion ? (
 
-      <EnrollmentStatusBadge
+  <EnrollmentStatusBadge
 
-        estado={inscripcion.estado}
+    estado={estadoVisualParticipacion}
 
-      />
+  />
 
-    ) : sinCupos ? (
+) : sinCupos ? (
 
       <View style={styles.noCapacity}>
 
@@ -560,13 +587,17 @@ const distanciaFormateada = tieneDistancia
 
       <AppButton
 
-        title="Inscribirme"
+  title="Inscribirme"
 
-        size="small"
+  loadingTitle="Enviando..."
 
-        fullWidth
+  size="small"
 
-         disabled={
+  fullWidth
+
+  loading={enviandoInscripcion}
+
+  disabled={
 
     loadingInscripcion ||
 
@@ -574,7 +605,7 @@ const distanciaFormateada = tieneDistancia
 
   }
 
-       onPress={() => {
+  onPress={() => {
 
     if (!loadingInscripcion) {
 
@@ -586,7 +617,9 @@ const distanciaFormateada = tieneDistancia
 
   }}
 
-      />
+  accessibilityLabel="Inscribirme en esta oportunidad"
+
+/>
 
     )}
 

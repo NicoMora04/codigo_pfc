@@ -17,10 +17,23 @@ import {
 
 
 export default function DetalleOrganizacionPublicaScreen({
+
   organizacion,
+
   loading,
+
+  oportunidades = [],
+
+  loadingOportunidades = false,
+
+  errorOportunidades = null,
+
+  onReintentarOportunidades,
+
   onVolver,
+
   onVerOportunidad,
+
 }) {
 
   // =====================================================
@@ -148,14 +161,7 @@ const tienePerfilWeb =
   organizacion.tiene_perfil_publico === true &&
   Boolean(organizacion.slug);
 
-  const oportunidades =
-    Array.isArray(
-      organizacion.oportunidades
-    )
-      ? organizacion.oportunidades
-      : [];
-
-
+  
   const imagenes =
     Array.isArray(
       organizacion.imagenes
@@ -585,13 +591,53 @@ const tienePerfilWeb =
       </Text>
 
 
-      {oportunidades.length === 0 ? (
+      {loadingOportunidades ? (
+
+  <View style={styles.emptyCard}>
+
+    <ActivityIndicator
+      size="small"
+      color="#1F6F5C"
+    />
+
+    <Text style={[
+      styles.emptyText,
+      { marginTop: 12 }
+    ]}>
+      Cargando oportunidades...
+    </Text>
+
+  </View>
+
+) : errorOportunidades ? (
+
+  <View style={styles.emptyCard}>
+
+    <Text style={styles.emptyText}>
+      {errorOportunidades}
+    </Text>
+
+    <TouchableOpacity
+      style={styles.detailButton}
+      onPress={onReintentarOportunidades}
+      disabled={!onReintentarOportunidades}
+    >
+
+      <Text style={styles.detailButtonText}>
+        Reintentar
+      </Text>
+
+    </TouchableOpacity>
+
+  </View>
+
+) : oportunidades.length === 0 ? (
 
         <View style={styles.emptyCard}>
 
           <Text style={styles.emptyText}>
-            Esta organización no tiene oportunidades
-            abiertas en este momento.
+            No hay oportunidades disponibles para vos
+            en esta organización en este momento.
           </Text>
 
         </View>

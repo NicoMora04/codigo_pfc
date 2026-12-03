@@ -1,78 +1,163 @@
 import React from 'react';
 import ConfirmModal from '../components/ConfirmModal';
 import CalificacionModal from '../components/CalificacionModal';
+import {
+  AppText,
+} from '../components/ui';
 
 import {
   View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 
+import ErrorState
+  from '../components/feedback/ErrorState';
+
+import RefreshWarning
+  from '../components/feedback/RefreshWarning';
+
+import EmptyState
+  from '../components/feedback/EmptyState';
+
+import SkeletonLoader, {
+
+  SkeletonBlock,
+
+} from '../components/feedback/SkeletonLoader';
+
+import {
+
+  filtrarInscripciones,
+
+  puedeCancelarInscripcion,
+
+  puedeOcultarInscripcion,
+
+  obtenerResumenInscripciones,
+
+} from '../utils/enrollmentUtils';
+
+import EnrollmentHeader
+  from '../components/enrollments/EnrollmentHeader';
+
+import EnrollmentSummary
+  from '../components/enrollments/EnrollmentSummary';
+
+import EnrollmentFilters
+  from '../components/enrollments/EnrollmentFilters'; 
+  
+import EnrollmentGrid
+  from '../components/enrollments/EnrollmentGrid'; 
+  
+import AnimatedEntrance
+  from '../components/motion/AnimatedEntrance';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';  
+
+import {
+  colors,
+  spacing,
+  dimensions,
+} from '../theme';
+
+
+// ======================================================
+// ESTADOS VACÍOS POR FILTRO
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const ESTADOS_VACIOS_INSCRIPCIONES = Object.freeze({
+
+  PENDIENTE: {
+    icon: 'time-outline',
+    title: 'No tenés inscripciones pendientes',
+  },
+
+  ACEPTADA: {
+    icon: 'checkmark-circle-outline',
+    title: 'No tenés inscripciones aceptadas',
+  },
+
+  RECHAZADA: {
+    icon: 'close-circle-outline',
+    title: 'No tenés inscripciones rechazadas',
+  },
+
+  CANCELADA: {
+    icon: 'ban-outline',
+    title: 'No tenés inscripciones canceladas',
+  },
+
+  ACTIVIDAD_CANCELADA: {
+    icon: 'alert-circle-outline',
+    title: 'No tenés actividades canceladas',
+  },
+
+  COMPLETADA: {
+    icon: 'ribbon-outline',
+    title: 'Todavía no completaste actividades',
+  },
+
+  AUSENTE: {
+    icon: 'person-remove-outline',
+    title: 'No tenés ausencias registradas',
+  },
+
+  ACTIVIDAD_FINALIZADA: {
+    icon: 'calendar-outline',
+    title: 'No tenés actividades finalizadas',
+  },
+
+});
 
 export default function MisInscripcionesScreen({
+
   inscripciones = [],
-  loading,
+
+  loading = false,
+
+  loadingConsulta = false,
+
+  inscripcionesCargadas = false,
+
+  errorConsulta = null,
+
+  onReintentar,
+
   onVerDetalle,
+
   onOcultar,
+
   onCancelar,
+
   filtroEstado,
+
   onCambiarFiltroEstado,
+
   onCalificarOrganizacion,
-  loadingCalificacion=false
+
+  loadingCalificacion = false,
+  onExplorarOportunidades,
+  accionInscripcion = null,
+
 }) {
 
- const obtenerEstadoMostrado = (inscripcion) => {
+ 
+// ======================================================
+// CONTROL DE ACCIONES DISPONIBLES
+// ======================================================
 
-  if (
-    inscripcion.oportunidad_estado ===
-    'CANCELADA'
-  ) {
-    return 'Actividad cancelada';
-  }
+const procesandoInscripcion =
+  accionInscripcion !== null;
 
-  if (
-    inscripcion.estado ===
-    'COMPLETADA'
-  ) {
-    return 'Actividad completada';
-  }
+const accionesBloqueadas =
 
-  if (
-    inscripcion.estado ===
-    'AUSENTE'
-  ) {
-    return 'Ausente';
-  }
+  loading ||
 
-  if (
-    inscripcion.oportunidad_estado ===
-    'FINALIZADA'
-  ) {
-    return 'Actividad finalizada';
-  }
+  procesandoInscripcion ||
 
-  switch (inscripcion.estado) {
-
-    case 'PENDIENTE':
-      return 'Solicitud pendiente';
-
-    case 'ACEPTADA':
-      return 'Inscripción aceptada';
-
-    case 'RECHAZADA':
-      return 'Inscripción rechazada';
-
-    case 'CANCELADA':
-      return 'Inscripción cancelada';
-
-    default:
-      return inscripcion.estado;
-
-  }
-
-};
+  loadingCalificacion;
 
 const [
   confirmacion,
@@ -90,10 +175,11 @@ const [
 
 const abrirCalificacion = (inscripcion) => {
 
-  if (loadingCalificacion) {
-    return;
-  }
+    if (accionesBloqueadas) {
 
+      return;
+
+    }
   setInscripcionACalificar(
     inscripcion
   );
@@ -167,361 +253,627 @@ const confirmarAccion = () => {
 
 };
 
-const inscripcionesFiltradas =
-  filtroEstado === 'TODAS'
-    ? inscripciones
+// ======================================================
+// SOLICITAR CONFIRMACIÓN DE CANCELACIÓN
+// ======================================================
 
-    : filtroEstado === 'ACTIVIDAD_CANCELADA'
-      ? inscripciones.filter(
-          (inscripcion) =>
-            inscripcion.oportunidad_estado === 'CANCELADA'
-        )
+const solicitarCancelacion = inscripcion => {
 
-      : filtroEstado === 'CANCELADA'
-        ? inscripciones.filter(
-            (inscripcion) =>
-              inscripcion.estado === 'CANCELADA' &&
-              inscripcion.oportunidad_estado !== 'CANCELADA'
-          )
+if (
+  accionesBloqueadas ||
+  !puedeCancelarInscripcion(inscripcion) ||
+  typeof onCancelar !== 'function'
+) {
 
-        : inscripciones.filter(
-            (inscripcion) =>
-              inscripcion.estado === filtroEstado
-          );
+  return;
 
-const puedeCancelarInscripcion = (
-  inscripcion
-) => {
+}
+  const estabaAceptada =
+    inscripcion.estado === 'ACEPTADA';
 
-  if (
-    ![
-      'PENDIENTE',
-      'ACEPTADA'
-    ].includes(inscripcion.estado)
-  ) {
-    return false;
-  }
+  const mensajeBase =
+    'Si cancelás tu inscripción, no podrás volver a inscribirte en esta actividad. Esta acción no se puede deshacer.';
 
-  if (
-    [
-      'CANCELADA',
-      'FINALIZADA'
-    ].includes(
-      inscripcion.oportunidad_estado
-    )
-  ) {
-    return false;
-  }
+  const mensaje = estabaAceptada
 
-  const fechaInicio =
-    new Date(
-      inscripcion.fecha_inicio
-    );
+    ? `${mensajeBase}\n\nTu cupo quedará disponible para otro voluntario.`
 
-  const fechaLimite =
-    new Date(
-      fechaInicio.getTime() -
-      3 * 24 * 60 * 60 * 1000
-    );
+    : mensajeBase;
 
-  return new Date() <= fechaLimite;
+  setConfirmacion({
+     icon: 'close-circle-outline',
+
+    title: '¿Cancelar inscripción?',
+
+    message: mensaje,
+
+    confirmText: 'Cancelar inscripción',
+
+    destructive: true,
+
+    onConfirm: () =>
+      onCancelar(inscripcion.id_inscripcion),
+
+  });
 
 };
 
+
+// ======================================================
+// SOLICITAR CONFIRMACIÓN DE OCULTAMIENTO
+// ======================================================
+
+const solicitarOcultamiento = inscripcion => {
+
+ if (
+  accionesBloqueadas ||
+  !puedeOcultarInscripcion(inscripcion) ||
+  typeof onOcultar !== 'function'
+) {
+
+  return;
+
+}
+  setConfirmacion({
+
+     icon: 'trash-outline',
+
+    title: '¿Quitar inscripción?',
+
+    message:
+      'Esta inscripción se quitará definitivamente de tu listado. No podrás volver a recuperarla.',
+
+    confirmText: 'Quitar',
+
+    destructive: true,
+
+    onConfirm: () =>
+      onOcultar(inscripcion.id_inscripcion),
+
+  });
+
+};
+
+const inscripcionesFiltradas =
+
+  filtrarInscripciones(
+
+    inscripciones,
+
+    filtroEstado
+
+  );
+
+  // ======================================================
+// RESUMEN DE PARTICIPACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const resumenInscripciones = React.useMemo(
+
+  () => obtenerResumenInscripciones(inscripciones),
+
+  [inscripciones]
+
+);
+
+// ======================================================
+// ESTADO DE CARGA INICIAL
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+// ======================================================
+// CONTROL DE APARICIÓN DEL SKELETON
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const cargaInicial =
+
+  loadingConsulta &&
+
+  !inscripcionesCargadas &&
+
+  !errorConsulta;
+
+const [
+  skeletonVisible,
+  setSkeletonVisible,
+] = React.useState(false);
+
+
+React.useEffect(() => {
+
+  if (!cargaInicial) {
+
+    setSkeletonVisible(false);
+
+    return;
+
+  }
+
+  const temporizador = setTimeout(() => {
+
+    setSkeletonVisible(true);
+
+  }, 200);
+
+
+  return () => {
+
+    clearTimeout(temporizador);
+
+  };
+
+}, [cargaInicial]);
+
+
+const mostrarSkeletonInicial =
+  cargaInicial && skeletonVisible;
+
+  // ======================================================
+// DETERMINAR ESTADO VACÍO
+// ======================================================
+
+const sinInscripciones =
+  inscripciones.length === 0;
+
+const estadoVacioFiltro =
+
+  ESTADOS_VACIOS_INSCRIPCIONES[filtroEstado] ||
+
+  {
+    icon: 'filter-outline',
+    title: 'No hay inscripciones en este estado',
+  };
+
+
+  // ======================================================
+// ESTADOS DE ERROR DE CONSULTA
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const errorCargaInicial =
+
+  Boolean(errorConsulta) &&
+
+  !inscripcionesCargadas;
+
+
+const errorActualizacion =
+
+  Boolean(errorConsulta) &&
+
+  inscripcionesCargadas;
+
+
+const mostrarFiltros =
+
+  cargaInicial ||
+
+  inscripcionesCargadas;
+
+// ======================================================
+// CONTROL DE ANIMACIÓN INICIAL DE INSCRIPCIONES
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const [
+  animarEntradaInicial,
+  setAnimarEntradaInicial,
+] = React.useState(true);
+
+
+React.useEffect(() => {
+
+  if (!inscripcionesCargadas) {
+
+    return;
+
+  }
+
+
+  if (!animarEntradaInicial) {
+
+    return;
+
+  }
+
+
+  const temporizador = setTimeout(() => {
+
+    setAnimarEntradaInicial(false);
+
+  }, 550);
+
+
+  return () => {
+
+    clearTimeout(temporizador);
+
+  };
+
+}, [
+
+  inscripcionesCargadas,
+
+  animarEntradaInicial,
+
+]); 
+
+// ======================================================
+// CAMBIAR FILTRO DE INSCRIPCIONES
+// ======================================================
+const cambiarFiltroInscripciones = nuevoFiltro => {
+
+  if (nuevoFiltro === filtroEstado) {
+
+    return;
+
+  }
+
+
+  setAnimarEntradaInicial(false);
+
+  setAnimarCambioFiltro(
+    inscripcionesCargadas
+  );
+
+
+  onCambiarFiltroEstado?.(nuevoFiltro);
+
+};
+// ======================================================
+// CONTROL DE TRANSICIONES ENTRE FILTROS
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
+const [
+  animarCambioFiltro,
+  setAnimarCambioFiltro,
+] = React.useState(false);
   
   return (
 
     <View style={styles.container}>
 
-      <View style={styles.header}>
+      {/* ======================================================
+            ENCABEZADO Y RESUMEN DE PARTICIPACIÓN
+        ====================================================== */}
 
-      <Text style={styles.title}>
-        Mis inscripciones
-      </Text>
+        <View style={styles.overview}>
 
-      <Text style={styles.subtitle}>
-        Consultá las actividades en las que te inscribiste y el estado de cada solicitud.
-      </Text>
+          <EnrollmentHeader />
 
-    </View>
+         {mostrarSkeletonInicial ? (
 
-      <View style={styles.filtersContainer}>
+  <SkeletonLoader
 
-        {[
-          { key: 'TODAS', label: 'Todas' },
-          { key: 'PENDIENTE', label: 'Pendientes' },
-          { key: 'ACEPTADA', label: 'Aceptadas' },
-          { key: 'RECHAZADA', label: 'Rechazadas' },
+    variant="enrollmentSummary"
 
-          {
-            key: 'CANCELADA',
-            label: 'Inscripciones canceladas'
-          },
+    loadingLabel="Cargando resumen de participación"
 
-          {
-            key: 'ACTIVIDAD_CANCELADA',
-            label: 'Actividades canceladas'
-          },
+  />
 
-          { key: 'COMPLETADA', label: 'Completadas' },
-          { key: 'AUSENTE', label: 'Ausentes' },
-        ].map((filtro) => (
+) : inscripcionesCargadas && (
 
-          <TouchableOpacity
-            key={filtro.key}
-            style={[
-              styles.filterButton,
-              filtroEstado === filtro.key &&
-                styles.filterButtonActive,
-            ]}
-            onPress={() =>
-              onCambiarFiltroEstado(filtro.key)
-            }
-          >
+  <AnimatedEntrance
 
-            <Text
-              style={[
-                styles.filterButtonText,
-                filtroEstado === filtro.key &&
-                  styles.filterButtonTextActive,
-              ]}
-            >
-              {filtro.label}
-            </Text>
+    duration={200}
 
-          </TouchableOpacity>
+    offset={6}
 
-        ))}
+  >
 
-      </View>
+    <EnrollmentSummary
 
+      resumen={resumenInscripciones}
 
-      {loading ? (
+    />
 
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
-        />
+  </AnimatedEntrance>
 
-      ) : inscripcionesFiltradas.length === 0 ? (
-
-        <View style={styles.emptyCard}>
-
-          <Text style={styles.emptyTitle}>
-              {filtroEstado === 'TODAS'
-                ? 'Todavía no tenés inscripciones'
-                : 'No hay inscripciones en este estado'}
-            </Text>
-
-            <Text style={styles.emptyText}>
-              {filtroEstado === 'TODAS'
-                ? 'Cuando te inscribas a una oportunidad, aparecerá en esta sección.'
-                : 'Probá seleccionando otro estado para consultar tus inscripciones.'}
-            </Text>
+)}
 
         </View>
 
-      ) : (
+        {/* ADVERTENCIA DE ACTUALIZACIÓN */}
 
-        inscripcionesFiltradas.map(
-          (inscripcion) => (
+{errorActualizacion && (
 
-            <View
-              key={inscripcion.id_inscripcion}
-              style={styles.card}
-            >
+  <AnimatedEntrance
 
-              <Text style={styles.cardTitle}>
-                {inscripcion.oportunidad_titulo}
-              </Text>
+    duration={200}
+
+    offset={0}
+
+  >
+
+    <RefreshWarning
+
+      title="No pudimos actualizar tus inscripciones"
+
+      description="Estás viendo la última información disponible."
+
+      onRetry={onReintentar}
+
+      loading={loadingConsulta}
+
+      style={styles.refreshWarning}
+
+    />
+
+  </AnimatedEntrance>
+
+)}
+
+{/* ======================================================
+    ENCABEZADO DEL LISTADO DE INSCRIPCIONES
+====================================================== */}
+
+<View style={styles.listHeader}>
+
+  <AppText
+
+    variant="sectionTitle"
+
+    color={colors.textStrong}
+
+    accessibilityRole="header"
+
+    style={styles.listTitle}
+
+  >
+
+    Tus actividades
+
+  </AppText>
 
 
-              <Text style={styles.cardInfo}>
-                Inicio:{' '}
-                {new Date(
-                  inscripcion.fecha_inicio
-                ).toLocaleString('es-AR')}
-              </Text>
+  {mostrarSkeletonInicial ? (
+
+  <SkeletonBlock
+
+    width={72}
+
+    height={16}
+
+  />
+
+) : inscripcionesCargadas && (
+
+  <AppText
+
+    variant="secondary"
+
+    color={colors.textSecondary}
+
+  >
+
+    {resumenInscripciones.total} en total
+
+  </AppText>
+
+)}
+
+</View>
+
+   {/* ======================================================
+    FILTROS HORIZONTALES DE INSCRIPCIONES
+====================================================== */}
+
+{mostrarFiltros && (
+
+ <EnrollmentFilters
+
+  filtroEstado={filtroEstado}
+
+  onCambiarFiltroEstado={cambiarFiltroInscripciones}
+
+  style={styles.filtersSection}
+
+/>
+
+)}
+
+<ScreenTransition
+
+  transitionKey={filtroEstado}
+
+  
+  enabled={animarCambioFiltro}
+
+  duration={180}
+
+  offset={0}
+
+>
 
 
-              <Text style={styles.cardInfo}>
-                Fin:{' '}
-                {new Date(
-                  inscripcion.fecha_fin
-                ).toLocaleString('es-AR')}
-              </Text>
+{/* ======================================================
+    CANTIDAD DE INSCRIPCIONES FILTRADAS
+    MEJORAS UI/UX - ACTIVIDAD 1.14
+====================================================== */}
+
+{filtroEstado != null &&
+ filtroEstado !== 'TODAS' && (
+
+  mostrarSkeletonInicial ? (
+
+    <View style={styles.resultsCount}>
+
+      <SkeletonBlock
+
+        width={110}
+
+        height={19}
+
+      />
+
+    </View>
+
+  ) : inscripcionesCargadas && (
+
+    <AppText
+
+      variant="secondary"
+
+      color={colors.textSecondary}
+
+      style={styles.resultsCount}
+
+      accessibilityLiveRegion="polite"
+
+    >
+
+      {inscripcionesFiltradas.length === 1
+
+        ? '1 inscripción'
+
+        : `${inscripcionesFiltradas.length} inscripciones`
+
+      }
+
+    </AppText>
+
+  )
+
+)}
 
 
-              <View style={styles.statusContainer}>
+    {mostrarSkeletonInicial ? (
 
-                <Text style={styles.statusLabel}>
-                  Estado
-                </Text>
+  <SkeletonLoader
 
-                <Text style={styles.statusText}>
-                  {obtenerEstadoMostrado(
-                    inscripcion
-                  )}
-                </Text>
+    variant="enrollmentGrid"
 
-              </View>
+    count={4}
 
-              {inscripcion.oportunidad_estado === 'CANCELADA' && (
-                <Text style={styles.cancelledActivityInfo}>
-                  La organización canceló esta actividad.
-                </Text>
-              )}
+    loadingLabel="Cargando tus inscripciones"
 
+  />
 
-              <TouchableOpacity
-                style={styles.detailButton}
-                onPress={() =>
-                    onVerDetalle(
-                    inscripcion.id_oportunidad,
-                    inscripcion.estado
-                    )
-                }
-                >
+) : !inscripcionesCargadas ? (
 
-                <Text style={styles.detailButtonText}>
-                  Ver detalle
-                </Text>
+  errorCargaInicial ? (
 
-              </TouchableOpacity>
+  <AnimatedEntrance
 
-              {/* ====================================================== */}
-                {/* CALIFICAR ORGANIZACIÓN - ACTIVIDAD 3.2.2 */}
-                {/* ====================================================== */}
+    duration={200}
 
-                {inscripcion.estado === 'COMPLETADA' && (
+    offset={0}
 
-                  inscripcion.calificada_por_voluntario ? (
+  >
 
-                    // ORGANIZACIÓN YA CALIFICADA
+    <ErrorState
 
-                    <View style={styles.calificadoBadge}>
+      icon="cloud-offline-outline"
 
-                      <Text style={styles.calificadoText}>
-                        ★ Calificado
-                      </Text>
+      title="No pudimos cargar tus inscripciones"
 
-                    </View>
+      description={errorConsulta}
 
-                  ) : (
+      onRetry={onReintentar}
 
-                    // ORGANIZACIÓN PENDIENTE DE CALIFICACIÓN
+      loading={loadingConsulta}
 
-                    <TouchableOpacity
-                      style={styles.ratingButton}
+    />
 
-                      onPress={() =>
-                        abrirCalificacion(inscripcion)
-                      }
+  </AnimatedEntrance>
 
-                      disabled={
-                        loading || loadingCalificacion
-                      }
-                    >
+) : null
 
-                      <Text style={styles.ratingButtonText}>
-                        ★ Calificar organización
-                      </Text>
+) : inscripcionesFiltradas.length === 0 ? (
 
-                    </TouchableOpacity>
+  sinInscripciones ? (
 
-                  )
+   <AnimatedEntrance
 
-                )}
+  enabled={!animarCambioFiltro}
 
-              {puedeCancelarInscripcion(
-                  inscripcion
-                ) && (
+  duration={180}
 
-                  <TouchableOpacity
-                    style={styles.cancelButton}
-                    onPress={() => {
+  offset={0}
 
-                      setConfirmacion({
-                        title:
-                          'Cancelar inscripción',
-                        message:
-                           '¿Deseás cancelar tu inscripción a esta actividad?\n\nEsta acción no se puede deshacer. Si continuás, no podrás volver a inscribirte en esta misma actividad.\n\nSi tu inscripción estaba aceptada, el cupo quedará disponible nuevamente.',
-                        confirmText:
-                          'Cancelar inscripción',
-                        destructive:
-                          true,
-                        onConfirm: () =>
-                          onCancelar(
-                            inscripcion.id_inscripcion
-                          ),
-                      });
+>
 
-                    }}
-                  >
+  <EmptyState
 
-                    <Text style={styles.cancelButtonText}>
-                      Cancelar inscripción
-                    </Text>
+    icon="heart-outline"
 
-                  </TouchableOpacity>
+    title="Tu próxima experiencia empieza acá"
 
-                )}
+    description="Todavía no tenés inscripciones. Explorá las oportunidades y encontrá tu forma de ayudar."
 
-              {(
-                  inscripcion.estado === 'RECHAZADA' ||
-                  inscripcion.estado === 'CANCELADA' ||
-                  inscripcion.oportunidad_estado === 'CANCELADA'
-                ) && (
+    actionLabel="Explorar oportunidades"
 
-                  <TouchableOpacity
-                    style={styles.hideButton}
-                    onPress={() => {
+    onAction={onExplorarOportunidades}
 
-                      setConfirmacion({
-                        title:
-                          'Quitar inscripción',
-                        message:
-                          'La inscripción dejará de aparecer en tu listado, pero se conservará en el historial. ¿Deseás continuar?',
-                        confirmText:
-                          'Quitar',
-                        destructive:
-                          true,
-                        onConfirm: () =>
-                          onOcultar(
-                            inscripcion.id_inscripcion
-                          ),
-                      });
+  />
 
-                    }}
-                  >
+</AnimatedEntrance>
 
-                    <Text style={styles.hideButtonText}>
-                      Quitar de Mis inscripciones
-                    </Text>
+  ) : (
 
-                  </TouchableOpacity>
+ <EmptyState
+  compact
+  icon={estadoVacioFiltro.icon}
+  title={estadoVacioFiltro.title}
+  description="Podés consultar tus actividades seleccionando otro estado."
+/>
 
-                )}
+  )
 
-            </View>
+) : (
 
-          )
-        )
+       <EnrollmentGrid
+
+  inscripciones={inscripcionesFiltradas}
+
+  onVerDetalle={onVerDetalle}
+
+  onCancelar={solicitarCancelacion}
+
+  onOcultar={solicitarOcultamiento}
+
+  onCalificar={abrirCalificacion}
+
+  loading={loading}
+
+  loadingCalificacion={loadingCalificacion}
+  accionInscripcion={accionInscripcion}
+  animarEntrada={
+  animarEntradaInicial &&
+  !procesandoInscripcion
+}
+
+/>
 
       )}
+      </ScreenTransition>
 
-  <ConfirmModal
+<ConfirmModal
+
   visible={confirmacion !== null}
+
+  icon={confirmacion?.icon}
+
   title={confirmacion?.title}
+
   message={confirmacion?.message}
+
   confirmText={confirmacion?.confirmText}
+
   cancelText="Volver"
+
   destructive={confirmacion?.destructive}
+
   onCancel={cerrarConfirmacion}
+
   onConfirm={confirmarAccion}
+
   loading={loading}
-  />
+
+/>
 
   {/* ====================================================== */}
 {/* MODAL PARA CALIFICAR ORGANIZACIÓN */}
@@ -534,13 +886,20 @@ const puedeCancelarInscripcion = (
     inscripcionACalificar !== null
   }
 
+  titulo="Calificar organización"
+
   nombre={
+
     inscripcionACalificar
       ?.organizacion_nombre ||
+
     'la organización'
+
   }
 
-  pregunta="¿Cómo evaluarías la organización de esta actividad?"
+  pregunta="¿Cómo fue tu experiencia con esta organización?"
+
+  mensajeAyuda="Tu opinión ayuda a otros voluntarios a conocer mejor esta organización."
 
   onCancelar={
     cerrarCalificacion
@@ -569,280 +928,64 @@ const styles =
   StyleSheet.create({
 
     container: {
-      width: '100%',
-      maxWidth: 500,
-    },
 
+  width: '100%',
 
-    title: {
-      fontSize: 24,
-      fontWeight: 'bold',
-      color: '#164C40',
-    },
+  maxWidth: dimensions.contentMaxWidth,
 
+  alignSelf: 'center',
 
-    subtitle: {
-      fontSize: 13,
-      color: '#5F6B76',
-      marginTop: 4,
-      lineHeight: 18,
-    },
+},
+overview: {
 
+  width: '100%',
 
-    loader: {
-      marginTop: 30,
-    },
+  gap: spacing.md,
 
+  marginBottom: spacing.xl,
 
-    emptyCard: {
-      backgroundColor: '#FFFFFF',
+},
 
-      borderRadius: 14,
+    
+listHeader: {
 
-      padding: 20,
+  width: '100%',
 
-      borderWidth: 1,
-      borderColor: '#E6F2EF',
-
-      alignItems: 'center',
-    },
-
-
-    emptyTitle: {
-      fontSize: 16,
-      fontWeight: 'bold',
-      color: '#164C40',
-    },
-
-
-    emptyText: {
-      fontSize: 13,
-      color: '#5F6B76',
-
-      marginTop: 6,
-
-      textAlign: 'center',
-      lineHeight: 18,
-    },
-
-
-    card: {
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 14,
-
-      padding: 16,
-
-      marginBottom: 12,
-
-      borderWidth: 1,
-      borderColor: '#E6F2EF',
-    },
-
-
-    cardTitle: {
-      fontSize: 17,
-      fontWeight: 'bold',
-      color: '#164C40',
-
-      marginBottom: 8,
-    },
-
-
-    cardInfo: {
-      fontSize: 12,
-      color: '#5F6B76',
-
-      marginTop: 4,
-    },
-
-
-    statusContainer: {
-      flexDirection: 'row',
-
-      alignItems: 'center',
-
-      marginTop: 12,
-
-      gap: 8,
-    },
-
-
-    statusLabel: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: '#5F6B76',
-    },
-
-
-    statusText: {
-      fontSize: 13,
-      fontWeight: '700',
-      color: '#1F6F5C',
-    },
-
-
-    detailButton: {
-      borderWidth: 1,
-      borderColor: '#1F6F5C',
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 10,
-
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-
-      alignItems: 'center',
-
-      marginTop: 14,
-    },
-
-
-    detailButtonText: {
-      color: '#1F6F5C',
-
-      fontSize: 13,
-      fontWeight: '700',
-    },
-    hideButton: {
-      borderRadius: 10,
-      paddingVertical: 10,
-      paddingHorizontal: 14,
-      alignItems: 'center',
-      marginTop: 8,
-      backgroundColor: '#FDECEC',
-      borderWidth: 1,
-      borderColor: '#C62828',
-    },
-
-    hideButtonText: {
-      color: '#C62828',
-      fontSize: 13,
-      fontWeight: '700',
-    },
-
- filtersContainer: {
   flexDirection: 'row',
+
   flexWrap: 'wrap',
+
+  alignItems: 'center',
+
   justifyContent: 'space-between',
-  rowGap: 8,
-  marginBottom: 16,
-},
 
-filterButton: {
-  width: '48%',
-  minHeight: 44,
+  gap: spacing.xs,
 
-  borderWidth: 1,
-  borderColor: '#1F6F5C',
-  borderRadius: 20,
-
-  paddingVertical: 7,
-  paddingHorizontal: 10,
-
-  backgroundColor: '#FFFFFF',
-
-  justifyContent: 'center',
-  alignItems: 'center',
-},
-
-filterButtonActive: {
-  backgroundColor: '#1F6F5C',
-},
-
-filterButtonText: {
-  fontSize: 12,
-  fontWeight: '600',
-  color: '#1F6F5C',
-  textAlign: 'center',
-},
-
-filterButtonTextActive: {
-  color: '#FFFFFF',
-},
-
-cancelButton: {
-  borderRadius: 10,
-  paddingVertical: 10,
-  paddingHorizontal: 14,
-  alignItems: 'center',
-  marginTop: 8,
-  backgroundColor: '#C62828',
-},
-
-cancelButtonText: {
-  color: '#FFFFFF',
-  fontSize: 13,
-  fontWeight: '700',
-},
-cancelledActivityInfo: {
-  fontSize: 12,
-  color: '#5F6B76',
-  marginTop: 6,
-  lineHeight: 17,
-},
-header: {
-
-  backgroundColor: '#FFFFFF',
-
-  borderRadius: 16,
-
-  padding: 18,
-
-  marginBottom: 20,
-
-  borderWidth: 1,
-  borderColor: '#DDE5E2',
-
-  elevation: 2,
-
-  shadowColor: '#164C40',
-
-  shadowOffset: {
-    width: 0,
-    height: 2,
-  },
-
-  shadowOpacity: 0.08,
-
-  shadowRadius: 5,
+  marginBottom: spacing.sm,
 
 },
-// ======================================================
-// CALIFICACIONES - ACTIVIDAD 3.2.2
-// ======================================================
 
-ratingButton: {
-  backgroundColor: '#1F6F5C',
-  borderRadius: 10,
-  paddingVertical: 12,
-  paddingHorizontal: 14,
-  alignItems: 'center',
-  marginTop: 10
+listTitle: {
+
+  flexShrink: 1,
+
+},
+filtersSection: {
+
+  marginBottom: spacing.sm,
+
 },
 
-ratingButtonText: {
-  color: '#FFFFFF',
-  fontSize: 13,
-  fontWeight: '700'
+resultsCount: {
+
+  marginBottom: spacing.sm,
+
 },
 
-calificadoBadge: {
-  backgroundColor: '#EAF5F2',
-  borderWidth: 1,
-  borderColor: '#CFE4DE',
-  borderRadius: 10,
-  paddingVertical: 11,
-  paddingHorizontal: 14,
-  alignItems: 'center',
-  marginTop: 10
-},
+refreshWarning: {
 
-calificadoText: {
-  color: '#1F6F5C',
-  fontSize: 13,
-  fontWeight: '700'
+  marginBottom: spacing.md,
+
 },
 
   });

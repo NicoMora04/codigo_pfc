@@ -295,15 +295,15 @@ export default function OpportunitySearchBar({
 
 const styles = StyleSheet.create({
 
-  container: {
+ container: {
 
-    width: '100%',
+  width: '100%',
 
-    gap: spacing.sm,
+  gap: spacing.sm,
 
-    marginBottom: spacing.lg,
+  marginBottom: spacing.md,
 
-  },
+},
 
   searchRow: {
 

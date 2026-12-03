@@ -22,11 +22,9 @@ import {
   getUrgencyVisual,
 } from '../../theme/urgencyVisuals';
 
-import OrganizationIdentityCard
-  from '../cards/OrganizationIdentityCard';
 
 // ======================================================
-// CABECERA VISUAL DE OPORTUNIDAD
+// CABECERA COMPACTA DE OPORTUNIDAD
 // ======================================================
 
 export default function OpportunityDetailHero({
@@ -38,7 +36,9 @@ export default function OpportunityDetailHero({
 }) {
 
   if (!oportunidad) {
+
     return null;
+
   }
 
 
@@ -64,12 +64,21 @@ export default function OpportunityDetailHero({
 
   const titulo =
 
-    oportunidad.titulo ||
-    'Oportunidad de voluntariado';
+    typeof oportunidad.titulo === 'string' &&
+    oportunidad.titulo.trim() !== ''
+
+      ? oportunidad.titulo.trim()
+
+      : 'Oportunidad de voluntariado';
 
 
   const organizacion =
-    oportunidad.organizacion;
+
+    typeof oportunidad.organizacion === 'string'
+
+      ? oportunidad.organizacion.trim()
+
+      : '';
 
 
   // ====================================================
@@ -88,7 +97,7 @@ export default function OpportunityDetailHero({
     >
 
       {/* ============================================= */}
-      {/* SUPERFICIE VISUAL DE CATEGORÍA */}
+      {/* IDENTIDAD DE CATEGORÍA */}
       {/* ============================================= */}
 
       <View
@@ -98,17 +107,15 @@ export default function OpportunityDetailHero({
           styles.categoryBanner,
 
           {
-
             backgroundColor:
               visual.backgroundColor,
-
           },
 
         ]}
 
       >
 
-        {/* ELEMENTOS DECORATIVOS */}
+        {/* ELEMENTO DECORATIVO */}
 
         <View
 
@@ -118,34 +125,11 @@ export default function OpportunityDetailHero({
 
           style={[
 
-            styles.decorativeCircleTop,
+            styles.decorativeCircle,
 
             {
-
               backgroundColor:
                 visual.iconColor,
-
-            },
-
-          ]}
-
-        />
-
-        <View
-
-          pointerEvents="none"
-
-          accessible={false}
-
-          style={[
-
-            styles.decorativeCircleBottom,
-
-            {
-
-              backgroundColor:
-                visual.iconColor,
-
             },
 
           ]}
@@ -153,7 +137,7 @@ export default function OpportunityDetailHero({
         />
 
 
-        {/* ICONO PRINCIPAL */}
+        {/* ICONO DE CATEGORÍA */}
 
         <View style={styles.iconContainer}>
 
@@ -161,7 +145,7 @@ export default function OpportunityDetailHero({
 
             name={visual.icon}
 
-            size={42}
+            size={27}
 
             color={visual.iconColor}
 
@@ -177,8 +161,6 @@ export default function OpportunityDetailHero({
           variant="bodyMedium"
 
           color={visual.iconColor}
-
-          align="center"
 
           style={styles.categoryLabel}
 
@@ -196,6 +178,8 @@ export default function OpportunityDetailHero({
       {/* ============================================= */}
 
       <View style={styles.information}>
+
+        {/* URGENCIA */}
 
         {urgencia && (
 
@@ -235,13 +219,62 @@ export default function OpportunityDetailHero({
 
         {/* ORGANIZACIÓN RESPONSABLE */}
 
-<OrganizationIdentityCard
+        <View style={styles.organizationRow}>
 
-  nombre={organizacion}
+          <View style={styles.organizationIcon}>
 
-  label="Organizado por"
+            <AppIcon
 
-/>
+              name="business-outline"
+
+              size={23}
+
+              color={colors.primary}
+
+            />
+
+          </View>
+
+
+          <View style={styles.organizationContent}>
+
+            <AppText
+
+              variant="caption"
+
+              color={colors.textSecondary}
+
+            >
+
+              Organizado por
+
+            </AppText>
+
+
+            <AppText
+
+              variant="bodyMedium"
+
+              color={
+
+                organizacion
+
+                  ? colors.primaryDark
+
+                  : colors.textSecondary
+
+              }
+
+            >
+
+              {organizacion ||
+                'Organización no informada'}
+
+            </AppText>
+
+          </View>
+
+        </View>
 
       </View>
 
@@ -262,12 +295,14 @@ const styles = StyleSheet.create({
 
     width: '100%',
 
-    gap: spacing.md,
+    gap: spacing.sm,
 
   },
 
 
-  // SUPERFICIE DE CATEGORÍA
+  // ====================================================
+  // IDENTIDAD DE CATEGORÍA
+  // ====================================================
 
   categoryBanner: {
 
@@ -275,55 +310,38 @@ const styles = StyleSheet.create({
 
     overflow: 'hidden',
 
-    minHeight: 164,
+    width: '100%',
 
-    borderRadius: radius.xl,
+    minHeight: 64,
 
-    paddingHorizontal: spacing.lg,
-
-    paddingVertical: spacing.lg,
+    flexDirection: 'row',
 
     alignItems: 'center',
 
-    justifyContent: 'center',
+    borderRadius: radius.lg,
+
+    paddingHorizontal: spacing.sm,
+
+    paddingVertical: spacing.xs,
 
     gap: spacing.sm,
 
   },
 
 
-  decorativeCircleTop: {
+  decorativeCircle: {
 
     position: 'absolute',
 
-    width: 150,
+    width: 130,
 
-    height: 150,
+    height: 130,
 
-    borderRadius: 75,
+    borderRadius: 65,
 
-    right: -55,
+    right: -35,
 
-    top: -70,
-
-    opacity: 0.07,
-
-  },
-
-
-  decorativeCircleBottom: {
-
-    position: 'absolute',
-
-    width: 120,
-
-    height: 120,
-
-    borderRadius: 60,
-
-    left: -45,
-
-    bottom: -55,
+    top: -55,
 
     opacity: 0.08,
 
@@ -332,11 +350,11 @@ const styles = StyleSheet.create({
 
   iconContainer: {
 
-    width: 76,
+    width: 44,
 
-    height: 76,
+    height: 44,
 
-    borderRadius: radius.xl,
+    borderRadius: radius.md,
 
     backgroundColor:
       'rgba(255,255,255,0.80)',
@@ -350,16 +368,22 @@ const styles = StyleSheet.create({
 
   categoryLabel: {
 
-    flexShrink: 1,
+    flex: 1,
+
+    minWidth: 0,
+
+    fontWeight: '600',
 
   },
 
 
+  // ====================================================
   // INFORMACIÓN PRINCIPAL
+  // ====================================================
 
   information: {
 
-    gap: spacing.sm,
+    gap: spacing.xs,
 
   },
 
@@ -374,6 +398,55 @@ const styles = StyleSheet.create({
   title: {
 
     flexShrink: 1,
+
+    fontSize: 24,
+
+    lineHeight: 31,
+
+  },
+
+
+  // ====================================================
+  // ORGANIZACIÓN RESPONSABLE
+  // ====================================================
+
+  organizationRow: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    gap: spacing.sm,
+
+    marginTop: spacing.xxs,
+
+  },
+
+
+  organizationIcon: {
+
+    width: 40,
+
+    height: 40,
+
+    borderRadius: radius.md,
+
+    backgroundColor: colors.primarySoft,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+  },
+
+
+  organizationContent: {
+
+    flex: 1,
+
+    minWidth: 0,
+
+    gap: spacing.xxs,
 
   },
 

@@ -51,11 +51,12 @@ const textoCantidad = loading
     <View style={styles.container}>
 
       <AppText
-        variant="sectionTitle"
-        color={colors.textStrong}
-      >
-        Resultados de búsqueda
-      </AppText>
+  variant="sectionTitle"
+  color={colors.textStrong}
+  accessibilityRole="header"
+>
+  Resultados de búsqueda
+</AppText>
 
       <View style={styles.secondaryRow}>
 
@@ -122,11 +123,15 @@ const textoCantidad = loading
 
 const styles = StyleSheet.create({
 
-  container: {
-    width: '100%',
-    marginTop: spacing.md,
-    marginBottom: spacing.md,
-  },
+ container: {
+
+  width: '100%',
+
+  marginBottom: spacing.sm,
+
+  gap: spacing.xs,
+
+},
 
   secondaryRow: {
     flexDirection: 'row',

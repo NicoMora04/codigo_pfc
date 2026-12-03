@@ -379,19 +379,50 @@ const ocultarInscripcionVoluntario = async (
     throw error;
   }
 
-  if (
-    inscripcion.estado !== 'RECHAZADA' &&
-    inscripcion.estado !== 'CANCELADA' &&
-    inscripcion.oportunidad_estado !== 'CANCELADA'
-  ) {
-    const error =
-      new Error(
-        'Solo se pueden ocultar inscripciones rechazadas o canceladas'
-      );
+// ======================================================
+// VALIDAR SI LA INSCRIPCIÓN PUEDE QUITARSE DEL LISTADO
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
 
-    error.status = 409;
-    throw error;
-  }
+const esInscripcionRechazadaOCancelada =
+
+  ['RECHAZADA', 'CANCELADA']
+    .includes(inscripcion.estado);
+
+
+const esActividadCancelada =
+
+  inscripcion.oportunidad_estado === 'CANCELADA';
+
+
+const esActividadFinalizadaSinResultado =
+
+  inscripcion.oportunidad_estado === 'FINALIZADA' &&
+
+  ['PENDIENTE', 'ACEPTADA']
+    .includes(inscripcion.estado);
+
+
+const puedeOcultarse =
+
+  esInscripcionRechazadaOCancelada ||
+
+  esActividadCancelada ||
+
+  esActividadFinalizadaSinResultado;
+
+
+if (!puedeOcultarse) {
+
+  const error = new Error(
+    'No es posible quitar esta inscripción de tu listado en su estado actual.'
+  );
+
+  error.status = 409;
+
+  throw error;
+
+}
 
   const inscripcionOcultada =
     await inscripcionRepository

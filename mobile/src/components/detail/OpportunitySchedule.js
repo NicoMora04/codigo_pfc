@@ -1,17 +1,17 @@
-import React, {
-  useState,
-} from 'react';
+import React from 'react';
 
 import {
   View,
   StyleSheet,
-  useWindowDimensions,
 } from 'react-native';
 
 import {
   AppText,
   AppIcon,
 } from '../ui';
+
+import DetailSection
+  from './DetailSection';
 
 import {
   colors,
@@ -27,10 +27,10 @@ import {
 
 
 // ======================================================
-// TARJETA INDIVIDUAL DE FECHA Y HORARIO
+// ELEMENTO DE LA SECUENCIA TEMPORAL
 // ======================================================
 
-function ScheduleCard({
+function ScheduleItem({
 
   label,
 
@@ -38,7 +38,7 @@ function ScheduleCard({
 
   destacada = false,
 
-  style,
+  mostrarConexion = false,
 
 }) {
 
@@ -52,137 +52,122 @@ function ScheduleCard({
     formatearHorario(fecha);
 
 
-  const colorPrincipal = destacada
+  const textoFecha = fechaFormateada
 
-    ? colors.primaryDark
+    ? anio
 
-    : colors.textStrong;
+      ? `${fechaFormateada} de ${anio}`
+
+      : fechaFormateada
+
+    : 'Fecha no informada';
 
 
   return (
 
-    <View
+    <View style={styles.scheduleItem}>
 
-      style={[
+      {/* INDICADOR TEMPORAL */}
 
-        styles.scheduleCard,
+      <View
 
-        destacada
-          ? styles.scheduleCardPrimary
-          : styles.scheduleCardSecondary,
+        style={styles.timelineColumn}
 
-        style,
-
-      ]}
-
-    >
-
-      {/* ICONO */}
-
-      <View style={styles.iconContainer}>
-
-        <AppIcon
-
-          name="calendar-outline"
-
-          size={23}
-
-          color={colorPrincipal}
-
-        />
-
-      </View>
-
-
-      {/* ETIQUETA */}
-
-      <AppText
-
-        variant="label"
-
-        color={colors.textSecondary}
+        accessible={false}
 
       >
 
-        {label}
+        <View
 
-      </AppText>
+          style={[
 
+            styles.timelineDot,
 
-      {/* FECHA */}
+            destacada &&
+              styles.timelineDotPrimary,
 
-      <View style={styles.dateContainer}>
+          ]}
 
-        <AppText
+        />
 
-          variant="bodyMedium"
+        {mostrarConexion && (
 
-          color={colorPrincipal}
-
-          style={styles.dateText}
-
-        >
-
-          {fechaFormateada ||
-            'Fecha no informada'}
-
-        </AppText>
-
-
-        {!!anio && (
-
-          <AppText
-
-            variant="secondary"
-
-            color={colors.textSecondary}
-
-          >
-
-            {anio}
-
-          </AppText>
+          <View style={styles.timelineConnector} />
 
         )}
 
       </View>
 
 
-      {/* HORARIO */}
+      {/* INFORMACIÓN */}
 
-      {!!fechaFormateada && (
+      <View style={styles.itemContent}>
 
-        <View style={styles.timeRow}>
+        <AppText
 
-          <AppIcon
+          variant="label"
 
-            name="time-outline"
+          color={colors.textSecondary}
 
-            size={17}
+        >
 
-            color={colorPrincipal}
+          {label}
 
-          />
+        </AppText>
 
-          <AppText
 
-            variant="secondary"
+        <AppText
 
-            color={colorPrincipal}
+          variant="bodyMedium"
 
-            style={styles.timeText}
+          color={
+            destacada
+              ? colors.primaryDark
+              : colors.textStrong
+          }
 
-          >
+        >
 
-            {horario
-              ? `${horario} h`
-              : 'Horario no informado'}
+          {textoFecha}
 
-          </AppText>
+        </AppText>
 
-        </View>
 
-      )}
+        {!!fechaFormateada && (
+
+          <View style={styles.timeRow}>
+
+            <AppIcon
+
+              name="time-outline"
+
+              size={16}
+
+              color={colors.textSecondary}
+
+            />
+
+            <AppText
+
+              variant="secondary"
+
+              color={colors.textSecondary}
+
+              style={styles.timeText}
+
+            >
+
+              {horario
+                ? `${horario} h`
+                : 'Horario no informado'}
+
+            </AppText>
+
+          </View>
+
+        )}
+
+      </View>
 
     </View>
 
@@ -192,7 +177,7 @@ function ScheduleCard({
 
 
 // ======================================================
-// COMPONENTE PRINCIPAL
+// FECHA Y HORARIO DE LA OPORTUNIDAD
 // ======================================================
 
 export default function OpportunitySchedule({
@@ -205,137 +190,41 @@ export default function OpportunitySchedule({
 
 }) {
 
-  const { fontScale } =
-    useWindowDimensions();
-
-
-  const [
-    anchoDisponible,
-    setAnchoDisponible,
-  ] = useState(0);
-
-
-  // Mantener dos columnas únicamente cuando
-  // exista espacio suficiente.
-
-  const usarDosColumnas =
-
-    anchoDisponible >= 280 &&
-
-    fontScale <= 1.2;
-
-
   return (
 
-    <View
+    <DetailSection
 
-      style={[
-        styles.container,
-        style,
-      ]}
+      title="Fecha y horario"
+
+      icon="calendar-outline"
+
+      style={style}
+
+      contentStyle={styles.content}
 
     >
 
-      {/* ENCABEZADO */}
+      <ScheduleItem
 
-      <View style={styles.sectionHeader}>
+        label="Inicio"
 
-        <AppIcon
+        fecha={fechaInicio}
 
-          name="calendar-outline"
+        destacada
 
-          size={22}
+        mostrarConexion
 
-          color={colors.primary}
+      />
 
-        />
+      <ScheduleItem
 
-        <AppText
+        label="Fin previsto"
 
-          variant="subtitle"
+        fecha={fechaFin}
 
-          color={colors.textStrong}
+      />
 
-          accessibilityRole="header"
-
-          style={styles.sectionTitle}
-
-        >
-
-          Fecha y horario
-
-        </AppText>
-
-      </View>
-
-
-      {/* TARJETAS */}
-
-      <View
-
-        onLayout={event => {
-
-          const ancho =
-            event.nativeEvent.layout.width;
-
-          setAnchoDisponible(actual =>
-
-            actual === ancho
-              ? actual
-              : ancho
-
-          );
-
-        }}
-
-        style={[
-
-          styles.cardsContainer,
-
-          usarDosColumnas
-
-            ? styles.twoColumns
-
-            : styles.singleColumn,
-
-        ]}
-
-      >
-
-        <ScheduleCard
-
-          label="Inicio"
-
-          fecha={fechaInicio}
-
-          destacada
-
-          style={
-            usarDosColumnas
-              ? styles.columnCard
-              : null
-          }
-
-        />
-
-
-        <ScheduleCard
-
-          label="Fin previsto"
-
-          fecha={fechaFin}
-
-          style={
-            usarDosColumnas
-              ? styles.columnCard
-              : null
-          }
-
-        />
-
-      </View>
-
-    </View>
+    </DetailSection>
 
   );
 
@@ -348,155 +237,84 @@ export default function OpportunitySchedule({
 
 const styles = StyleSheet.create({
 
-  container: {
+  content: {
 
-    width: '100%',
+    gap: 0,
+
+  },
+
+
+  scheduleItem: {
+
+    flexDirection: 'row',
+
+    alignItems: 'stretch',
 
     gap: spacing.sm,
 
   },
 
 
-  // ENCABEZADO
+  timelineColumn: {
 
-  sectionHeader: {
-
-    flexDirection: 'row',
+    width: 20,
 
     alignItems: 'center',
 
-    gap: spacing.xs,
+    paddingTop: spacing.xxs,
 
   },
 
-  sectionTitle: {
+
+  timelineDot: {
+
+    width: 13,
+
+    height: 13,
+
+    borderRadius: radius.full,
+
+    borderWidth: 2,
+
+    borderColor: colors.primary,
+
+    backgroundColor: colors.surface,
+
+  },
+
+
+  timelineDotPrimary: {
+
+    backgroundColor: colors.primary,
+
+  },
+
+
+  timelineConnector: {
+
+    flex: 1,
+
+    width: 2,
+
+    minHeight: 12,
+
+    backgroundColor: colors.border,
+
+  },
+
+
+  itemContent: {
 
     flex: 1,
 
     minWidth: 0,
 
-  },
-
-
-  // DISTRIBUCIÓN
-
- cardsContainer: {
-
-  width: '100%',
-
-  alignSelf: 'stretch',
-
-  minWidth: 0,
-
-  gap: spacing.sm,
-
-},
-
-  twoColumns: {
-
-    flexDirection: 'row',
-
-    alignItems: 'stretch',
-
-  },
-
-  singleColumn: {
-
-    flexDirection: 'column',
-
-  },
-
-  columnCard: {
-
-  flexGrow: 1,
-
-  flexShrink: 1,
-
-  flexBasis: 0,
-
-  minWidth: 0,
-
-},
-
-  // TARJETAS
-
-  scheduleCard: {
-
-  minWidth: 0,
-
-  padding: spacing.sm,
-
-  borderRadius: radius.lg,
-
-  borderWidth: 1,
-
-  gap: spacing.xs,
-
-},
-
-  scheduleCardPrimary: {
-
-    backgroundColor:
-      colors.primarySoft,
-
-    borderColor:
-      colors.border,
-
-  },
-
-  scheduleCardSecondary: {
-
-    backgroundColor:
-      colors.surfaceSecondary,
-
-    borderColor:
-      colors.border,
-
-  },
-
-
-  // ICONO
-
-  iconContainer: {
-
-    width: 40,
-
-    height: 40,
-
-    borderRadius: radius.md,
-
-    backgroundColor:
-      colors.white,
-
-    alignItems: 'center',
-
-    justifyContent: 'center',
-
-    marginBottom: spacing.xxs,
-
-  },
-
-
-  // FECHA
-
-  dateContainer: {
-
-    flexGrow: 1,
-
     gap: spacing.xxs,
 
-  },
-
-  dateText: {
-
-    fontSize: 16,
-
-    lineHeight: 23,
+    paddingBottom: spacing.sm,
 
   },
 
-
-  // HORARIO
 
   timeRow: {
 
@@ -506,15 +324,8 @@ const styles = StyleSheet.create({
 
     gap: spacing.xxs,
 
-    borderTopWidth: 1,
-
-    borderTopColor: colors.border,
-
-    paddingTop: spacing.xs,
-
-    marginTop: spacing.xxs,
-
   },
+
 
   timeText: {
 

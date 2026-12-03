@@ -50,6 +50,7 @@ export default function OpportunityGrid({
 
   style,
   loadingInscripcion = false,
+  idOportunidadInscribiendo = null,
 }) {
 
   const {
@@ -284,6 +285,16 @@ if (Array.isArray(inscripciones)) {
 
   onVerMotivos={onVerMotivos}
   loadingInscripcion={loadingInscripcion}
+  enviandoInscripcion={
+
+  loadingInscripcion &&
+
+  idOportunidadInscribiendo != null &&
+
+  String(idOportunidadInscribiendo) ===
+    String(oportunidad.id_oportunidad)
+
+}
 
 />
 

@@ -328,11 +328,17 @@ const styles = StyleSheet.create({
 
   container: {
 
-    width: '100%',
+  width: '100%',
 
-    marginBottom: spacing.lg,
+  marginBottom: spacing.sm,
 
-  },
+},
+
+title: {
+
+  marginBottom: spacing.xxs,
+
+},
 
   title: {
 

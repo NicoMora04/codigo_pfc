@@ -1157,7 +1157,13 @@ exports.finalizarOportunidad = async (
 
 
 
-exports.obtenerOportunidadesPublicadas = async (filtros = {}) => {
+exports.obtenerOportunidadesPublicadas = async (
+
+  filtros = {},
+
+  idVoluntario = null
+
+) => {
 
   const filtrosNormalizados = {};
     
@@ -1201,6 +1207,35 @@ exports.obtenerOportunidadesPublicadas = async (filtros = {}) => {
       organizacion;
 
   }
+
+}
+// ======================================================
+// FILTRO EXACTO POR IDENTIFICADOR DE ORGANIZACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.13
+// ======================================================
+
+if (filtros.idOrganizacion != null) {
+
+  const idOrganizacion =
+    String(filtros.idOrganizacion).trim();
+
+  const formatoUUID =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!formatoUUID.test(idOrganizacion)) {
+
+    const error = new Error(
+      'El identificador de la organización no es válido'
+    );
+
+    error.status = 400;
+
+    throw error;
+
+  }
+
+  filtrosNormalizados.idOrganizacion =
+    idOrganizacion;
 
 }
 
@@ -1361,11 +1396,16 @@ if (cantidadParametrosUbicacion === 3) {
 
 
   const oportunidades =
-    await oportunidadRepository.buscarOportunidadesPublicadas(
-      filtrosNormalizados
-    );
 
-  return oportunidades;
+  await oportunidadRepository.buscarOportunidadesPublicadas(
+
+    filtrosNormalizados,
+
+    idVoluntario
+
+  );
+
+return oportunidades;
 };
 
 

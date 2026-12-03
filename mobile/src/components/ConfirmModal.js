@@ -1,140 +1,431 @@
 import React from 'react';
+
 import {
   Modal,
   View,
-  Text,
-  TouchableOpacity,
+  ScrollView,
   StyleSheet,
 } from 'react-native';
 
+import {
+  AppText,
+  AppIcon,
+  AppButton,
+} from './ui';
+
+import {
+  colors,
+  spacing,
+  radius,
+  shadows,
+} from '../theme';
+
+
+// ======================================================
+// MODAL REUTILIZABLE DE CONFIRMACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 1.12
+// ======================================================
+
 export default function ConfirmModal({
+
   visible,
+
   title,
+
   message,
+
   confirmText = 'Confirmar',
+
   cancelText = 'Volver',
+
   onConfirm,
+
   onCancel,
+
   destructive = false,
-  loading=false,
+
+  loading = false,
+
+  icon,
+
 }) {
+
+  // ====================================================
+  // CONFIGURACIÓN VISUAL
+  // ====================================================
+
+  const icono =
+
+    icon ||
+
+    (
+
+      destructive
+
+        ? 'alert-circle-outline'
+
+        : 'checkmark-circle-outline'
+
+    );
+
+
+  const colorIcono =
+
+    destructive
+
+      ? colors.error
+
+      : colors.primary;
+
+
+  const fondoIcono =
+
+    destructive
+
+      ? colors.errorSoft
+
+      : colors.primarySoft;
+
+
+  // ====================================================
+  // CONTROL DE ACCIONES
+  // ====================================================
+
+  const cerrarModal = () => {
+
+    if (
+
+      loading ||
+
+      typeof onCancel !== 'function'
+
+    ) {
+
+      return;
+
+    }
+
+    onCancel();
+
+  };
+
+
+  const confirmar = () => {
+
+    if (
+
+      loading ||
+
+      typeof onConfirm !== 'function'
+
+    ) {
+
+      return;
+
+    }
+
+    onConfirm();
+
+  };
+
+
+  // ====================================================
+  // PRESENTACIÓN
+  // ====================================================
+
   return (
+
     <Modal
+
       visible={visible}
+
       transparent
+
       animationType="fade"
-      onRequestClose={onCancel}
+
+      onRequestClose={cerrarModal}
+
     >
+
       <View style={styles.overlay}>
-        <View style={styles.modalCard}>
 
-          <Text style={styles.title}>
-            {title}
-          </Text>
+        <ScrollView
 
-          <Text style={styles.message}>
-            {message}
-          </Text>
+          style={styles.scrollArea}
 
-          <View style={styles.actions}>
+          contentContainerStyle={styles.scrollContent}
 
-            <TouchableOpacity
-              style={styles.cancelButton}
-              onPress={onCancel}
-            >
-              <Text style={styles.cancelButtonText}>
-                {cancelText}
-              </Text>
-            </TouchableOpacity>
+          keyboardShouldPersistTaps="handled"
 
-            <TouchableOpacity
+          showsVerticalScrollIndicator={false}
+
+        >
+
+          <View
+
+            style={styles.modalCard}
+
+            accessibilityViewIsModal={true}
+
+          >
+
+            {/* ICONO CONTEXTUAL */}
+
+            <View
+
               style={[
-                styles.confirmButton,
-                destructive && styles.destructiveButton, loading && styles.disabledButton,
+
+                styles.iconContainer,
+
+                {
+
+                  backgroundColor: fondoIcono,
+
+                },
+
               ]}
-              onPress={onConfirm}
-              disabled={loading}
+
             >
-              <Text style={styles.confirmButtonText}>
-                {loading ? 'Procesando...' : confirmText}
-              </Text>
-            </TouchableOpacity>
+
+              <AppIcon
+
+                name={icono}
+
+                size={32}
+
+                color={colorIcono}
+
+              />
+
+            </View>
+
+
+            {/* TÍTULO */}
+
+            <AppText
+
+              variant="subtitle"
+
+              color={colors.textStrong}
+
+              align="center"
+
+              accessibilityRole="header"
+
+            >
+
+              {title}
+
+            </AppText>
+
+
+            {/* MENSAJE */}
+
+            <AppText
+
+              variant="secondary"
+
+              color={colors.textSecondary}
+
+              align="center"
+
+              style={styles.message}
+
+            >
+
+              {message}
+
+            </AppText>
+
+
+            {/* BOTONES */}
+
+            <View style={styles.actions}>
+
+              <AppButton
+
+                title={cancelText}
+
+                variant="neutralOutline"
+
+                size="medium"
+
+                fullWidth
+
+                disabled={
+
+                  loading ||
+
+                  typeof onCancel !== 'function'
+
+                }
+
+                onPress={cerrarModal}
+
+                style={styles.cancelButton}
+
+              />
+
+
+              <AppButton
+
+                title={confirmText}
+
+                variant={
+
+                  destructive
+
+                    ? 'destructive'
+
+                    : 'primary'
+
+                }
+
+                size="medium"
+
+                fullWidth
+
+                loading={loading}
+
+                loadingTitle="Procesando..."
+
+                disabled={
+
+                  loading ||
+
+                  typeof onConfirm !== 'function'
+
+                }
+
+                onPress={confirmar}
+
+                style={styles.confirmButton}
+
+              />
+
+            </View>
 
           </View>
 
-        </View>
+        </ScrollView>
+
       </View>
+
     </Modal>
+
   );
+
 }
+
+
+// ======================================================
+// ESTILOS
+// ======================================================
 
 const styles = StyleSheet.create({
 
   overlay: {
+
     flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.45)',
+
+    backgroundColor: colors.overlay,
+
+  },
+
+  scrollArea: {
+
+    flex: 1,
+
+  },
+
+  scrollContent: {
+
+    flexGrow: 1,
+
     justifyContent: 'center',
+
     alignItems: 'center',
-    padding: 24,
+
+    padding: spacing.xl,
+
   },
 
   modalCard: {
+
     width: '100%',
-    maxWidth: 360,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 18,
-    padding: 22,
+
+    maxWidth: 380,
+
+    backgroundColor: colors.surface,
+
+    borderRadius: radius['2xl'],
+
+    padding: spacing.lg,
+
+    alignItems: 'center',
+
+    gap: spacing.sm,
+
+    ...shadows.modal,
+
   },
 
-  title: {
-    fontSize: 19,
-    fontWeight: '700',
-    color: '#1F2937',
-    marginBottom: 10,
+  iconContainer: {
+
+    width: 68,
+
+    height: 68,
+
+    borderRadius: radius.full,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    marginBottom: spacing.xxs,
+
   },
 
   message: {
-    fontSize: 14,
-    color: '#4B5563',
+
+    width: '100%',
+
     lineHeight: 21,
-    marginBottom: 22,
+
   },
 
   actions: {
+
+    width: '100%',
+
     flexDirection: 'row',
-    justifyContent: 'flex-end',
-    gap: 10,
+
+    alignItems: 'stretch',
+
+    gap: spacing.xs,
+
+    marginTop: spacing.sm,
+
   },
 
   cancelButton: {
-    paddingVertical: 11,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-    backgroundColor: '#E5E7EB',
-  },
 
-  cancelButtonText: {
-    color: '#374151',
-    fontWeight: '600',
+    flex: 1,
+
+    minWidth: 0,
+
+    paddingHorizontal: spacing.xs,
+
   },
 
   confirmButton: {
-    paddingVertical: 11,
-    paddingHorizontal: 18,
-    borderRadius: 10,
-    backgroundColor: '#1F6F5C',
-  },
 
-  destructiveButton: {
-    backgroundColor: '#B91C1C',
-  },
+    flex: 1.6,
 
-  confirmButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  disabledButton: {
-  opacity: 0.6,
+    minWidth: 0,
+
+    paddingHorizontal: spacing.xs,
+
   },
 
 });

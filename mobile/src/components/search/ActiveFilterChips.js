@@ -223,11 +223,15 @@ export default function ActiveFilterChips({
 
 const styles = StyleSheet.create({
 
-  container: {
-    width: '100%',
-    marginBottom: spacing.lg,
-    gap: spacing.xs,
-  },
+ container: {
+
+  width: '100%',
+
+  marginBottom: spacing.sm,
+
+  gap: spacing.xs,
+
+},
 
   chipsContainer: {
     flexDirection: 'row',

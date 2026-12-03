@@ -19,6 +19,9 @@ import {
   radius,
 } from '../../theme';
 
+import {
+  obtenerInformacionCupos,
+} from '../../utils/capacityUtils';
 
 // ======================================================
 // CONFIGURACIÓN VISUAL
@@ -26,30 +29,6 @@ import {
 
 const UMBRAL_ULTIMOS_CUPOS = 90;
 
-
-// ======================================================
-// VALIDAR CANTIDADES
-// ======================================================
-
-function obtenerCantidad(valor) {
-
-  if (
-    valor == null ||
-    valor === ''
-  ) {
-    return null;
-  }
-
-  const cantidad = Number(valor);
-
-  return Number.isInteger(cantidad) &&
-    cantidad >= 0
-
-    ? cantidad
-
-    : null;
-
-}
 
 
 // ======================================================
@@ -68,64 +47,31 @@ export default function OpportunityCapacity({
 
 }) {
 
-  // ====================================================
-  // DATOS DE OCUPACIÓN
-  // ====================================================
+ // ====================================================
+// DATOS DE OCUPACIÓN
+// ====================================================
 
-  const total =
-    obtenerCantidad(cupoTotal);
+const {
 
-  const ocupadosInformados =
-    obtenerCantidad(cuposOcupados);
+  total,
 
-  const disponiblesInformados =
-    obtenerCantidad(cuposDisponibles);
+  ocupados,
 
+  disponibles,
 
-  const ocupados =
+  datosValidos,
 
-    ocupadosInformados ??
+  porcentajeOcupacion,
 
-    (
-      total !== null &&
-      disponiblesInformados !== null
+} = obtenerInformacionCupos({
 
-        ? total - disponiblesInformados
+  cupoTotal,
 
-        : null
-    );
+  cuposOcupados,
 
+  cuposDisponibles,
 
-  const disponibles =
-
-    disponiblesInformados ??
-
-    (
-      total !== null &&
-      ocupados !== null
-
-        ? total - ocupados
-
-        : null
-    );
-
-
-  const datosValidos =
-
-    total !== null &&
-
-    total > 0 &&
-
-    ocupados !== null &&
-
-    disponibles !== null &&
-
-    ocupados >= 0 &&
-
-    disponibles >= 0 &&
-
-    ocupados + disponibles === total;
-
+});
 
   // ====================================================
   // INFORMACIÓN NO DISPONIBLE
@@ -164,20 +110,6 @@ export default function OpportunityCapacity({
 
   }
 
-
-  // ====================================================
-  // PORCENTAJE DE OCUPACIÓN
-  // ====================================================
-
-  const porcentajeOcupacion =
-
-    Math.min(
-
-      (ocupados / total) * 100,
-
-      100
-
-    );
 
 
   const porcentajeVisible =
