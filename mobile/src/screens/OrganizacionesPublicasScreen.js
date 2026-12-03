@@ -1,537 +1,715 @@
 import React from 'react';
 
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  StyleSheet,
-  TextInput,
-} from 'react-native';
 
+  View,
+
+  StyleSheet,
+
+} from 'react-native';
+import SkeletonLoader
+  from '../components/feedback/SkeletonLoader';
+
+import EmptyState
+  from '../components/feedback/EmptyState';
+
+import ErrorState
+  from '../components/feedback/ErrorState';
+
+import RefreshWarning
+  from '../components/feedback/RefreshWarning';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';
+
+import {
+  dimensions,
+  spacing,
+} from '../theme';
+
+import OpportunitySearchBar
+  from '../components/search/OpportunitySearchBar';
+
+import SearchCategoryChips
+  from '../components/search/SearchCategoryChips';
+
+import ActiveFilterChips
+  from '../components/search/ActiveFilterChips';
+
+import SearchResultsHeader
+  from '../components/search/SearchResultsHeader';
+
+import OrganizationFiltersSheet
+  from '../components/search/OrganizationFiltersSheet';
+
+  import OrganizationGrid
+  from '../components/cards/OrganizationGrid';
 
 export default function OrganizacionesPublicasScreen({
+
   organizaciones = [],
-  loading,
+
+  loading = false,
+
+  error = null,
+
+  onRetry,
+
   tiposActividad = [],
+
   filtrosGuardados = {},
+
   onFiltrar,
+
   onSeleccionarOrganizacion,
+
+  onBuscarUbicacion,
+
 }) {
 
-  const [
-    nombreBusqueda,
-    setNombreBusqueda
-  ] = React.useState(
+  // ======================================================
+// ESTADOS DE BÚSQUEDA
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
+
+const [nombreBusqueda, setNombreBusqueda] =
+  React.useState(
     filtrosGuardados.nombre ?? ''
   );
 
-
-  const [
-    ubicacionBusqueda,
-    setUbicacionBusqueda
-  ] = React.useState(
-    filtrosGuardados.ubicacion ?? ''
-  );
+const [filtrosVisibles, setFiltrosVisibles] =
+  React.useState(false);
 
 
-  const [
-    tipoSeleccionado,
-    setTipoSeleccionado
-  ] = React.useState(
-    filtrosGuardados.idTipoActividad ?? null
-  );
+// ======================================================
+// FILTROS ACTUALMENTE APLICADOS
+// ======================================================
 
+const nombreAplicado =
+  filtrosGuardados.nombre ?? '';
+
+const ubicacionAplicada =
+  filtrosGuardados.ubicacion ?? '';
+
+const tipoSeleccionado =
+  filtrosGuardados.idTipoActividad ?? null;
+
+
+// ======================================================
+// RESTAURAR NOMBRE APLICADO
+// ======================================================
+
+React.useEffect(() => {
+
+  setNombreBusqueda(nombreAplicado);
+
+}, [nombreAplicado]);
+
+
+// ======================================================
+// EJECUTAR CONSULTA
+// ======================================================
+
+const ejecutarBusqueda = async (cambios = {}) => {
+
+  if (loading) {
+
+    return;
+
+  }
+
+  const combinados = {
+
+    ...filtrosGuardados,
+
+    ...cambios,
+
+  };
+
+
+  const filtros = {};
+
+
+  if (
+    typeof combinados.nombre === 'string' &&
+    combinados.nombre.trim() !== ''
+  ) {
+
+    filtros.nombre =
+      combinados.nombre.trim();
+
+  }
+
+
+  if (
+    typeof combinados.ubicacion === 'string' &&
+    combinados.ubicacion.trim() !== ''
+  ) {
+
+    filtros.ubicacion =
+      combinados.ubicacion.trim();
+
+  }
+
+
+  if (
+    combinados.idTipoActividad != null
+  ) {
+
+    filtros.idTipoActividad =
+      combinados.idTipoActividad;
+
+  }
+
+
+  await onFiltrar?.(filtros);
+
+};
+
+
+// ======================================================
+// BÚSQUEDA POR NOMBRE
+// ======================================================
+
+const handleBuscarNombre = async () => {
+
+  const nombre =
+    nombreBusqueda.trim();
+
+  setNombreBusqueda(nombre);
+
+  await ejecutarBusqueda({
+
+    nombre,
+
+  });
+
+};
+
+
+// ======================================================
+// LIMPIAR NOMBRE
+// ======================================================
+
+const handleLimpiarNombre = async () => {
+
+  setNombreBusqueda('');
+
+  await ejecutarBusqueda({
+
+    nombre: '',
+
+  });
+
+};
+
+
+// ======================================================
+// SELECCIONAR CATEGORÍA
+// ======================================================
+
+const handleSeleccionarCategoria = async (
+  idTipoActividad
+) => {
+
+  await ejecutarBusqueda({
+
+    idTipoActividad,
+
+  });
+
+};
+
+
+// ======================================================
+// APLICAR FILTRO DE UBICACIÓN
+// ======================================================
+
+const handleAplicarUbicacion = async (
+  ubicacion
+) => {
+
+  setFiltrosVisibles(false);
+
+  await ejecutarBusqueda({
+
+    ubicacion,
+
+  });
+
+};
+
+
+// ======================================================
+// FILTROS ACTIVOS
+// ======================================================
+
+const filtrosActivos = [];
+
+
+if (nombreAplicado) {
+
+  filtrosActivos.push({
+
+    id: 'nombre',
+
+    label: nombreAplicado,
+
+    icon: 'search-outline',
+
+  });
+
+}
+
+
+if (ubicacionAplicada) {
+
+  filtrosActivos.push({
+
+    id: 'ubicacion',
+
+    label: `Ubicación: ${ubicacionAplicada}`,
+
+    icon: 'location-outline',
+
+  });
+
+}
+
+
+// ======================================================
+// QUITAR FILTRO INDIVIDUAL
+// ======================================================
+
+const handleQuitarFiltro = async (
+  idFiltro
+) => {
+
+  if (idFiltro === 'nombre') {
+
+    await handleLimpiarNombre();
+
+  }
+
+  else if (idFiltro === 'ubicacion') {
+
+    await ejecutarBusqueda({
+
+      ubicacion: '',
+
+    });
+
+  }
+
+};
+
+
+// ======================================================
+// LIMPIAR TODOS LOS FILTROS
+// ======================================================
+
+const handleLimpiarFiltros = async () => {
+
+  if (loading) {
+
+    return;
+
+  }
+
+  setNombreBusqueda('');
+
+  setFiltrosVisibles(false);
+
+  await onFiltrar?.({});
+
+};
+
+
+// ======================================================
+// INDICADORES
+// ======================================================
+
+const cantidadFiltrosAvanzados =
+  ubicacionAplicada ? 1 : 0;
+
+const hayFiltros =
+
+  Boolean(nombreAplicado) ||
+
+  Boolean(ubicacionAplicada) ||
+
+  tipoSeleccionado != null;
 
   // ======================================================
-  // RESTAURAR FILTROS
-  // ======================================================
+// ESTADOS VISUALES DEL LISTADO
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
 
-  React.useEffect(() => {
-
-    setNombreBusqueda(
-      filtrosGuardados.nombre ?? ''
-    );
+const tieneResultados =
+  organizaciones.length > 0;
 
 
-    setUbicacionBusqueda(
-      filtrosGuardados.ubicacion ?? ''
-    );
+const cargaInicial =
+
+  loading &&
+  !tieneResultados;
 
 
-    setTipoSeleccionado(
-      filtrosGuardados.idTipoActividad ?? null
-    );
+const actualizandoResultados =
 
-  }, [
-    filtrosGuardados
-  ]);
+  loading &&
+  tieneResultados;
 
 
-  // ======================================================
-  // APLICAR FILTROS
-  // ======================================================
+const errorSinResultados =
 
-  const aplicarFiltros =
-    async () => {
-
-      const filtros = {};
+  !loading &&
+  !!error &&
+  !tieneResultados;
 
 
-      if (
-        nombreBusqueda.trim()
-      ) {
+const errorConResultados =
 
-        filtros.nombre =
-          nombreBusqueda.trim();
-
-      }
+  !loading &&
+  !!error &&
+  tieneResultados;
 
 
-      if (
-        ubicacionBusqueda.trim()
-      ) {
+const sinResultados =
 
-        filtros.ubicacion =
-          ubicacionBusqueda.trim();
-
-      }
+  !loading &&
+  !error &&
+  !tieneResultados;
 
 
-      if (
-        tipoSeleccionado != null
-      ) {
+// ======================================================
+// IDENTIFICAR ESTADO PARA LA TRANSICIÓN
+// ======================================================
 
-        filtros.idTipoActividad =
-          tipoSeleccionado;
+const estadoVisualResultados =
 
-      }
+  cargaInicial
 
+    ? 'CARGANDO'
 
-      await onFiltrar(
-        filtros
-      );
+    : errorSinResultados
 
-    };
+      ? 'ERROR'
 
+      : sinResultados
 
-  // ======================================================
-  // LIMPIAR FILTROS
-  // ======================================================
+        ? 'VACIO'
 
-  const limpiarFiltros =
-    async () => {
+        : 'RESULTADOS';
 
-      setNombreBusqueda(
-        ''
-      );
-
-
-      setUbicacionBusqueda(
-        ''
-      );
-
-
-      setTipoSeleccionado(
-        null
-      );
-
-
-      await onFiltrar(
-        {}
-      );
-
-    };
 
 
   return (
 
     <View style={styles.container}>
 
-      {/* ================================================= */}
-      {/* ENCABEZADO */}
-      {/* ================================================= */}
+     {/* ======================================================
+    BUSCADOR DE ORGANIZACIONES
+====================================================== */}
 
-      <View style={styles.header}>
+<OpportunitySearchBar
 
-        <Text style={styles.title}>
-          Organizaciones
-        </Text>
+  value={nombreBusqueda}
+
+  onChangeText={setNombreBusqueda}
+
+  onSearch={handleBuscarNombre}
+
+  onClear={handleLimpiarNombre}
+
+  onOpenFilters={() => {
+
+    setFiltrosVisibles(true);
+
+  }}
+
+  activeFiltersCount={
+    cantidadFiltrosAvanzados
+  }
+
+  filtersVisible={filtrosVisibles}
+
+  loading={loading}
+
+  placeholder="Buscar por nombre"
+
+  inputAccessibilityLabel={
+    'Buscar organizaciones por nombre'
+  }
+
+  searchAccessibilityLabel={
+    'Buscar organizaciones'
+  }
+
+/>
 
 
-        <Text style={styles.subtitle}>
-          Explorá organizaciones verificadas y conocé
-          las oportunidades de voluntariado que ofrecen.
-        </Text>
+{/* ======================================================
+    CATEGORÍAS
+====================================================== */}
 
-      </View>
+<SearchCategoryChips
 
+  categorias={tiposActividad}
 
-      {/* ================================================= */}
-      {/* FILTROS */}
-      {/* ================================================= */}
+  categoriaActiva={tipoSeleccionado}
 
-      <View style={styles.filterCard}>
+  onSelectCategoria={
+    handleSeleccionarCategoria
+  }
 
-        <Text style={styles.sectionTitle}>
-          Buscar organización
-        </Text>
+  loading={loading}
 
-
-        <Text style={styles.filterLabel}>
-          Nombre
-        </Text>
+/>
 
 
-        <TextInput
-          style={styles.input}
-          placeholder="Ej. Actitud Solidaria"
-          placeholderTextColor="#6B7280"
-          value={nombreBusqueda}
-          onChangeText={
-            setNombreBusqueda
-          }
+{/* ======================================================
+    FILTROS APLICADOS
+====================================================== */}
+
+<ActiveFilterChips
+
+  filtros={filtrosActivos}
+
+  onRemove={handleQuitarFiltro}
+
+  loading={loading}
+
+/>
+
+
+{/* ======================================================
+    ENCABEZADO DE RESULTADOS
+====================================================== */}
+
+<SearchResultsHeader
+
+  cantidad={organizaciones.length}
+
+  loading={cargaInicial}
+
+  error={
+    errorSinResultados
+      ? error
+      : null
+  }
+
+  hayFiltros={hayFiltros}
+
+  onLimpiarFiltros={
+    handleLimpiarFiltros
+  }
+
+  tipoResultado="organizaciones"
+
+/>
+
+
+    {/* ======================================================
+    RESULTADOS DE ORGANIZACIONES
+====================================================== */}
+
+{/* ======================================================
+    ESTADOS DEL LISTADO DE ORGANIZACIONES
+====================================================== */}
+
+<ScreenTransition
+
+  transitionKey={estadoVisualResultados}
+
+  duration={200}
+
+  offset={0}
+
+>
+
+  {/* CARGA SIN RESULTADOS PREVIOS */}
+
+  {cargaInicial && (
+
+    <SkeletonLoader
+
+      variant="organizationGrid"
+
+      count={4}
+
+      loadingLabel="Cargando organizaciones"
+
+    />
+
+  )}
+
+
+  {/* ERROR SIN RESULTADOS */}
+
+  {errorSinResultados && (
+
+    <ErrorState
+
+      title="No pudimos completar la búsqueda"
+
+      description={error}
+
+      onRetry={onRetry}
+
+      loading={loading}
+
+    />
+
+  )}
+
+
+  {/* LISTADO VACÍO */}
+
+  {sinResultados && (
+
+    <EmptyState
+
+      icon={
+
+        hayFiltros
+
+          ? 'search-outline'
+
+          : 'business-outline'
+
+      }
+
+      title={
+
+        hayFiltros
+
+          ? 'No encontramos organizaciones'
+
+          : 'No hay organizaciones disponibles'
+
+      }
+
+      description={
+
+        hayFiltros
+
+          ? 'Probá con otro nombre, categoría o ubicación para encontrar más organizaciones.'
+
+          : 'Todavía no hay organizaciones disponibles para explorar. Volvé a consultar más adelante.'
+
+      }
+
+      actionLabel={
+
+        hayFiltros
+
+          ? 'Limpiar filtros'
+
+          : 'Actualizar listado'
+
+      }
+
+      onAction={
+
+        hayFiltros
+
+          ? handleLimpiarFiltros
+
+          : onRetry
+
+      }
+
+    />
+
+  )}
+
+
+  {/* RESULTADOS DISPONIBLES */}
+
+  {tieneResultados && (
+
+    <View style={styles.resultsContainer}>
+
+      {/* Actualización en curso */}
+
+      {actualizandoResultados && (
+
+        <SkeletonLoader
+
+          count={1}
+
+          variant="text"
+
+          loadingLabel="Actualizando organizaciones"
+
         />
-
-
-        <Text style={styles.filterLabel}>
-          Ubicación
-        </Text>
-
-
-        <TextInput
-          style={styles.input}
-          placeholder="Ej. Santa Fe"
-          placeholderTextColor="#6B7280"
-          value={ubicacionBusqueda}
-          onChangeText={
-            setUbicacionBusqueda
-          }
-        />
-
-
-        {/* ================================================= */}
-        {/* TIPOS DE ACTIVIDAD */}
-        {/* ================================================= */}
-
-        <Text style={styles.filterLabel}>
-          Tipo de actividad
-        </Text>
-
-
-        <View style={styles.chipsContainer}>
-
-          <TouchableOpacity
-            style={[
-              styles.chip,
-
-              tipoSeleccionado == null &&
-                styles.chipActive
-            ]}
-            onPress={() =>
-              setTipoSeleccionado(
-                null
-              )
-            }
-          >
-
-            <Text
-              style={[
-                styles.chipText,
-
-                tipoSeleccionado == null &&
-                  styles.chipTextActive
-              ]}
-            >
-              Todas
-            </Text>
-
-          </TouchableOpacity>
-
-
-          {tiposActividad.map(
-            tipo => (
-
-              <TouchableOpacity
-                key={
-                  tipo.id_tipo_actividad
-                }
-                style={[
-                  styles.chip,
-
-                  String(
-                    tipoSeleccionado
-                  ) ===
-                    String(
-                      tipo.id_tipo_actividad
-                    ) &&
-                    styles.chipActive
-                ]}
-                onPress={() =>
-                  setTipoSeleccionado(
-                    tipo.id_tipo_actividad
-                  )
-                }
-              >
-
-                <Text
-                  style={[
-                    styles.chipText,
-
-                    String(
-                      tipoSeleccionado
-                    ) ===
-                      String(
-                        tipo.id_tipo_actividad
-                      ) &&
-                      styles.chipTextActive
-                  ]}
-                >
-                  {tipo.nombre}
-                </Text>
-
-              </TouchableOpacity>
-
-            )
-          )}
-
-        </View>
-
-
-        {/* ================================================= */}
-        {/* ACCIONES */}
-        {/* ================================================= */}
-
-        <View style={styles.actions}>
-
-          <TouchableOpacity
-            style={styles.clearButton}
-            onPress={
-              limpiarFiltros
-            }
-          >
-
-            <Text style={styles.clearButtonText}>
-              Limpiar
-            </Text>
-
-          </TouchableOpacity>
-
-
-          <TouchableOpacity
-            style={styles.searchButton}
-            onPress={
-              aplicarFiltros
-            }
-          >
-
-            <Text style={styles.searchButtonText}>
-              Buscar
-            </Text>
-
-          </TouchableOpacity>
-
-        </View>
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* RESULTADOS */}
-      {/* ================================================= */}
-
-      <Text style={styles.resultsTitle}>
-        Organizaciones disponibles
-      </Text>
-
-
-      {loading ? (
-
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
-        />
-
-      ) : organizaciones.length === 0 ? (
-
-        <View style={styles.emptyCard}>
-
-          <Text style={styles.emptyTitle}>
-            No encontramos organizaciones
-          </Text>
-
-
-          <Text style={styles.emptyText}>
-            Probá modificando los filtros
-            de búsqueda.
-          </Text>
-
-        </View>
-
-      ) : (
-
-        organizaciones.map(
-          organizacion => (
-
-            <View
-              key={
-                organizacion.id_organizacion
-              }
-              style={
-                styles.organizacionCard
-              }
-            >
-
-              {/* =============================================== */}
-              {/* ENCABEZADO DE ORGANIZACIÓN */}
-              {/* =============================================== */}
-
-              <View style={styles.cardHeader}>
-
-                {/* NOMBRE DE LA ORGANIZACIÓN */}
-
-                <Text style={styles.organizacionNombre}>
-                  {organizacion.nombre_visible}
-                </Text>
-
-
-                {/* INSIGNIAS */}
-
-                <View style={styles.badgesRow}>
-
-                  {/* VERIFICACIÓN */}
-
-                  <View style={styles.verifiedBadge}>
-
-                    <Text style={styles.verifiedText}>
-                      ✓ Verificada
-                    </Text>
-
-                  </View>
-
-
-                  {/* PERFIL WEB PUBLICADO */}
-
-                  {organizacion.tiene_perfil_publico && (
-
-                    <View style={styles.webBadge}>
-
-                      <Text style={styles.webBadgeText}>
-                        🌐 Perfil web disponible
-                      </Text>
-
-                    </View>
-
-                  )}
-
-                </View>
-
-              </View>
-
-      
-
-              {organizacion
-                .ubicacion_aproximada && (
-
-                <Text style={styles.infoText}>
-
-                  📍 {
-                    [
-                      organizacion
-                        .ubicacion_aproximada
-                        .localidad,
-
-                      organizacion
-                        .ubicacion_aproximada
-                        .provincia,
-                    ]
-                      .filter(Boolean)
-                      .join(', ')
-                  }
-
-                </Text>
-
-              )}
-
-
-              {organizacion
-                .tipos_actividad
-                ?.length > 0 && (
-
-                <View
-                  style={
-                    styles.activityContainer
-                  }
-                >
-
-                  {organizacion
-                    .tipos_actividad
-                    .map(
-                      tipo => (
-
-                        <View
-                          key={
-                            tipo
-                              .id_tipo_actividad ||
-                            tipo.nombre ||
-                            tipo
-                          }
-                          style={
-                            styles.activityChip
-                          }
-                        >
-
-                          <Text
-                            style={
-                              styles.activityChipText
-                            }
-                          >
-                            {
-                              tipo.nombre ||
-                              tipo
-                            }
-                          </Text>
-
-                        </View>
-
-                      )
-                    )}
-
-                </View>
-
-              )}
-
-
-              <TouchableOpacity
-                style={
-                  styles.detailButton
-                }
-                onPress={() =>
-                  onSeleccionarOrganizacion(
-                    organizacion
-                  )
-                }
-              >
-
-                <Text
-                  style={
-                    styles.detailButtonText
-                  }
-                >
-                  Ver organizacion
-                </Text>
-
-              </TouchableOpacity>
-
-            </View>
-
-          )
-        )
 
       )}
 
+
+      {/* Advertencia de actualización fallida */}
+
+      {errorConResultados && (
+
+        <RefreshWarning
+
+          title="No pudimos actualizar el listado"
+
+          description={
+            'Estás viendo las organizaciones de la última búsqueda disponible.'
+          }
+
+          actionLabel="Reintentar"
+
+          onRetry={onRetry}
+
+          loading={loading}
+
+        />
+
+      )}
+
+
+      {/* Grilla de organizaciones */}
+
+      <OrganizationGrid
+
+        organizaciones={organizaciones}
+
+        onSeleccionarOrganizacion={
+          onSeleccionarOrganizacion
+        }
+
+      />
+
     </View>
+
+  )}
+
+</ScreenTransition>
+    
+
+<OrganizationFiltersSheet
+
+  visible={filtrosVisibles}
+
+  ubicacionAplicada={ubicacionAplicada}
+
+  onBuscarUbicacion={onBuscarUbicacion}
+
+  onClose={() => {
+
+    setFiltrosVisibles(false);
+
+  }}
+
+  onApply={handleAplicarUbicacion}
+
+/>
+
+    </View>
+
 
   );
 
@@ -542,513 +720,26 @@ export default function OrganizacionesPublicasScreen({
 // ESTILOS
 // ======================================================
 
-const styles =
-  StyleSheet.create({
+const styles = StyleSheet.create({
 
-    container: {
+  container: {
 
-      width: '100%',
+    width: '100%',
 
-      maxWidth: 700,
+    maxWidth: dimensions.contentMaxWidth,
 
-      alignSelf: 'center',
+    alignSelf: 'center',
 
-      paddingBottom: 30,
+    paddingBottom: spacing.xl,
 
-    },
+  },
 
+  resultsContainer: {
 
-    header: {
+    width: '100%',
 
-      backgroundColor: '#FFFFFF',
+    gap: spacing.sm,
 
-      borderRadius: 16,
+  },
 
-      padding: 18,
-
-      marginBottom: 18,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      elevation: 2,
-
-    },
-
-
-    title: {
-
-      fontSize: 26,
-
-      fontWeight: 'bold',
-
-      color: '#164C40',
-
-    },
-
-
-    subtitle: {
-
-      fontSize: 14,
-
-      color: '#5F6B76',
-
-      lineHeight: 20,
-
-      marginTop: 5,
-
-    },
-
-
-    filterCard: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 16,
-
-      marginBottom: 24,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      elevation: 1,
-
-    },
-
-
-    sectionTitle: {
-
-      fontSize: 17,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-      marginBottom: 14,
-
-    },
-
-
-    filterLabel: {
-
-      fontSize: 13,
-
-      fontWeight: '600',
-
-      color: '#48545D',
-
-      marginBottom: 7,
-
-    },
-
-
-    input: {
-
-      height: 46,
-
-      borderWidth: 1,
-
-      borderColor: '#D7E0DD',
-
-      borderRadius: 10,
-
-      paddingHorizontal: 12,
-
-      fontSize: 14,
-
-      color: '#1F2937',
-
-      backgroundColor: '#FFFFFF',
-
-      marginBottom: 16,
-
-    },
-
-
-    chipsContainer: {
-
-      flexDirection: 'row',
-
-      flexWrap: 'wrap',
-
-      justifyContent: 'space-between',
-
-      rowGap: 10,
-
-      marginTop: 4,
-
-      marginBottom: 18,
-
-    },
-
-
-    chip: {
-
-      width: '48%',
-
-      minHeight: 44,
-
-      backgroundColor: '#FFFFFF',
-
-      borderWidth: 1,
-      borderColor: '#D7DEDA',
-
-      borderRadius: 12,
-
-      paddingHorizontal: 10,
-      paddingVertical: 10,
-
-      justifyContent: 'center',
-      alignItems: 'center',
-
-    },
-
-
-    chipActive: {
-
-      backgroundColor: '#1F6F5C',
-
-      borderColor: '#1F6F5C',
-
-    },
-
-
-    chipText: {
-
-      fontSize: 12,
-
-      fontWeight: '600',
-
-      color: '#5F6B76',
-
-      textAlign: 'center',
-
-    },
-
-
-    chipTextActive: {
-
-      color: '#FFFFFF',
-
-    },
-
-
-    actions: {
-
-      flexDirection: 'row',
-
-      gap: 10,
-
-    },
-
-
-    clearButton: {
-
-      flex: 1,
-
-      height: 44,
-
-      borderWidth: 1,
-
-      borderColor: '#1F6F5C',
-
-      borderRadius: 9,
-
-      alignItems: 'center',
-      justifyContent: 'center',
-
-    },
-
-
-    clearButtonText: {
-
-      color: '#1F6F5C',
-
-      fontWeight: '600',
-
-    },
-
-
-    searchButton: {
-
-      flex: 1,
-
-      height: 44,
-
-      backgroundColor: '#1F6F5C',
-
-      borderRadius: 9,
-
-      alignItems: 'center',
-      justifyContent: 'center',
-
-    },
-
-
-    searchButtonText: {
-
-      color: '#FFFFFF',
-
-      fontWeight: '600',
-
-    },
-
-
-    resultsTitle: {
-
-      fontSize: 18,
-
-      fontWeight: '700',
-
-      color: '#1F2937',
-
-      marginBottom: 12,
-
-    },
-
-
-    loader: {
-
-      marginTop: 30,
-
-    },
-
-
-    organizacionCard: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 14,
-
-      padding: 16,
-
-      marginBottom: 12,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      elevation: 1,
-
-    },
-
-
-   cardHeader: {
-
-  marginBottom: 12,
-
-},
-
-
-    organizacionNombre: {
-
-  fontSize: 17,
-
-  fontWeight: '700',
-
-  color: '#1F2937',
-
-  marginBottom: 10,
-
-},
-
-
-    verifiedBadge: {
-
-      backgroundColor: '#E8F5F0',
-
-      borderRadius: 12,
-
-      paddingHorizontal: 8,
-
-      paddingVertical: 4,
-
-    },
-
-
-    verifiedText: {
-
-      color: '#1F6F5C',
-
-      fontSize: 11,
-
-      fontWeight: '600',
-
-    },
-
-
-    description: {
-
-      fontSize: 13,
-
-      color: '#5F6B76',
-
-      lineHeight: 19,
-
-      marginBottom: 10,
-
-    },
-
-
-    infoText: {
-
-      fontSize: 13,
-
-      color: '#5F6B76',
-
-      marginBottom: 8,
-
-    },
-
-
-    activityContainer: {
-
-      flexDirection: 'row',
-
-      flexWrap: 'wrap',
-
-      gap: 6,
-
-      marginTop: 4,
-
-    },
-
-
-    activityChip: {
-
-      backgroundColor: '#EAF5F2',
-
-      borderRadius: 14,
-
-      paddingHorizontal: 9,
-
-      paddingVertical: 5,
-
-    },
-
-
-    activityChipText: {
-
-      fontSize: 11,
-
-      color: '#164C40',
-
-      fontWeight: '600',
-
-    },
-
-
-    detailButton: {
-
-      height: 42,
-
-      marginTop: 14,
-
-      backgroundColor: '#1F6F5C',
-
-      borderRadius: 9,
-
-      alignItems: 'center',
-      justifyContent: 'center',
-
-    },
-
-
-    detailButtonText: {
-
-      color: '#FFFFFF',
-
-      fontWeight: '600',
-
-    },
-
-
-    emptyCard: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 14,
-
-      padding: 22,
-
-      alignItems: 'center',
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-    },
-
-
-    emptyTitle: {
-
-      fontSize: 16,
-
-      fontWeight: '700',
-
-      color: '#1F2937',
-
-      marginBottom: 6,
-
-    },
-
-
-    emptyText: {
-
-      fontSize: 13,
-
-      color: '#5F6B76',
-
-      textAlign: 'center',
-
-    },
-
-    // ================================================
-// CONTENEDOR DE INSIGNIAS
-// ================================================
-
-badgesRow: {
-
-  flexDirection: 'row',
-
-  flexWrap: 'wrap',
-
-  alignItems: 'center',
-
-  gap: 8,
-
-},
-
-
-// ================================================
-// INSIGNIA DE PERFIL WEB
-// ================================================
-
-webBadge: {
-
-  backgroundColor: '#EFF6FF',
-
-  borderRadius: 12,
-
-  paddingHorizontal: 8,
-
-  paddingVertical: 4,
-
-},
-
-
-// ================================================
-// TEXTO DE PERFIL WEB
-// ================================================
-
-webBadgeText: {
-
-  color: '#1D4ED8',
-
-  fontSize: 11,
-
-  fontWeight: '600',
-
-},
-
-  });
+});

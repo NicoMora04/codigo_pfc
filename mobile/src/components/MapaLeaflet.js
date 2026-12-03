@@ -85,6 +85,8 @@ function MapaLeaflet({
   ubicacionUsuario = null,
 
   tipoUbicacionUsuario = null,
+  ubicacionInstitucional = null,
+  
 
   rutaCoordenadas = ARRAY_VACIO,
 
@@ -136,20 +138,32 @@ const ubicacionUsuarioValida =
     ubicacionUsuario
   );
 
-  // =====================================================
-  // CENTRO INICIAL
-  // =====================================================
+// ======================================================
+// UBICACIÓN INSTITUCIONAL VÁLIDA
+// MEJORAS UI/UX - ACTIVIDAD 2.2
+// ======================================================
 
-  /*
-    Siempre damos una vista inicial a Leaflet.
+const ubicacionInstitucionalValida =
 
-    Esto evita que el WebView quede gris mientras espera
-    que se ejecute fitBounds().
-  */
+  ubicacionInstitucional !== null &&
 
-  const centroLatitud =
+  tieneCoordenadasValidas(
+    ubicacionInstitucional
+  );  
 
-    ubicacionUsuarioValida
+  // ======================================================
+// CENTRO INICIAL DEL MAPA
+// ======================================================
+
+const centroLatitud =
+
+  ubicacionInstitucionalValida
+
+    ? Number(
+        ubicacionInstitucional.latitud
+      )
+
+    : ubicacionUsuarioValida
 
       ? Number(
           ubicacionUsuario.latitud
@@ -158,16 +172,21 @@ const ubicacionUsuarioValida =
       : oportunidadesValidas.length > 0
 
         ? Number(
-            oportunidadesValidas[0]
-              .latitud
+            oportunidadesValidas[0].latitud
           )
 
         : -31.6333;
 
 
-  const centroLongitud =
+const centroLongitud =
 
-    ubicacionUsuarioValida
+  ubicacionInstitucionalValida
+
+    ? Number(
+        ubicacionInstitucional.longitud
+      )
+
+    : ubicacionUsuarioValida
 
       ? Number(
           ubicacionUsuario.longitud
@@ -176,12 +195,10 @@ const ubicacionUsuarioValida =
       : oportunidadesValidas.length > 0
 
         ? Number(
-            oportunidadesValidas[0]
-              .longitud
+            oportunidadesValidas[0].longitud
           )
 
         : -60.7000;
-
 
   // =====================================================
   // CLAVE DINÁMICA
@@ -214,6 +231,29 @@ const ubicacionUsuarioValida =
 
           })
         ),
+        ubicacionInstitucional:
+
+  ubicacionInstitucionalValida
+
+    ? {
+
+        latitud: Number(
+          ubicacionInstitucional.latitud
+        ),
+
+        longitud: Number(
+          ubicacionInstitucional.longitud
+        ),
+
+        nombre:
+          ubicacionInstitucional.nombre || '',
+
+        direccion:
+          ubicacionInstitucional.direccion || '',
+
+      }
+
+    : null,
 
       ubicacionUsuario:
         ubicacionUsuarioValida
@@ -713,6 +753,230 @@ return `
 
       .join('\n');
 
+      // ======================================================
+// MARCADOR INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.2
+// ======================================================
+
+const marcadorInstitucional =
+
+  ubicacionInstitucionalValida
+
+    ? (() => {
+
+        const nombre =
+
+          typeof ubicacionInstitucional.nombre === 'string'
+
+            ? ubicacionInstitucional.nombre.trim() ||
+              'Organización social'
+
+            : 'Organización social';
+
+
+        const direccion =
+
+          typeof ubicacionInstitucional.direccion === 'string'
+
+            ? ubicacionInstitucional.direccion.trim()
+
+            : '';
+
+
+        const iconoInstitucional = `
+
+          <svg
+
+            xmlns="http://www.w3.org/2000/svg"
+
+            width="44"
+
+            height="52"
+
+            viewBox="0 0 44 52"
+
+          >
+
+            <path
+
+              d="M22 50
+                 C19 45 2 31 2 22
+                 A20 20 0 1 1 42 22
+                 C42 31 25 45 22 50Z"
+
+              fill="${colors.primary}"
+
+              stroke="#FFFFFF"
+
+              stroke-width="2.5"
+
+            />
+
+            <g
+
+              fill="none"
+
+              stroke="#FFFFFF"
+
+              stroke-width="1.8"
+
+              stroke-linecap="round"
+
+              stroke-linejoin="round"
+
+            >
+
+              <rect
+
+                x="12"
+
+                y="12"
+
+                width="20"
+
+                height="21"
+
+                rx="1.5"
+
+              />
+
+              <path d="M18 33 V26 H26 V33" />
+
+              <path d="M17 17 H19" />
+
+              <path d="M25 17 H27" />
+
+              <path d="M17 22 H19" />
+
+              <path d="M25 22 H27" />
+
+            </g>
+
+          </svg>
+
+        `;
+
+
+        return `
+
+          const iconoInstitucional = L.divIcon({
+
+            className: 'institutional-marker',
+
+            html: ${serializarParaScript(
+              iconoInstitucional
+            )},
+
+            iconSize: [44, 52],
+
+            iconAnchor: [22, 52],
+
+            popupAnchor: [0, -44],
+
+          });
+
+
+          // Crear el popup utilizando nodos DOM.
+          // Los datos institucionales se insertan como texto.
+
+          const popupInstitucional =
+            document.createElement('div');
+
+          popupInstitucional.className =
+            'institutional-popup-content';
+
+
+          const tituloInstitucional =
+            document.createElement('strong');
+
+          tituloInstitucional.className =
+            'institutional-popup-title';
+
+          tituloInstitucional.textContent =
+            ${serializarParaScript(nombre)};
+
+          popupInstitucional.appendChild(
+            tituloInstitucional
+          );
+
+
+          const direccionInstitucional =
+            ${serializarParaScript(direccion)};
+
+
+          if (direccionInstitucional) {
+
+            const textoDireccion =
+              document.createElement('div');
+
+            textoDireccion.className =
+              'institutional-popup-address';
+
+            textoDireccion.textContent =
+              direccionInstitucional;
+
+            popupInstitucional.appendChild(
+              textoDireccion
+            );
+
+          }
+
+
+          L.marker(
+
+            [
+
+              ${Number(
+                ubicacionInstitucional.latitud
+              )},
+
+              ${Number(
+                ubicacionInstitucional.longitud
+              )}
+
+            ],
+
+            {
+
+              icon: iconoInstitucional,
+
+              title: ${serializarParaScript(nombre)},
+
+              alt: ${serializarParaScript(
+                'Ubicación de ' + nombre
+              )},
+
+            }
+
+          )
+
+          .addTo(map)
+
+          .bindPopup(
+
+            popupInstitucional,
+
+            {
+
+              className: 'institutional-popup',
+
+              minWidth: 140,
+
+              maxWidth: 220,
+
+              autoPan: true,
+
+              autoPanPadding: [8, 8],
+
+            }
+
+          );
+
+        `;
+
+      })()
+
+    : '';
 
   // =====================================================
   // MARCADOR DEL USUARIO
@@ -893,6 +1157,21 @@ return `
   */
 
   const puntosEncuadre = [
+    ...(ubicacionInstitucionalValida
+
+  ? [[
+
+      Number(
+        ubicacionInstitucional.latitud
+      ),
+
+      Number(
+        ubicacionInstitucional.longitud
+      ),
+
+    ]]
+
+  : []),
 
     ...oportunidadesValidas.map(
       (oportunidad) => [
@@ -1058,6 +1337,84 @@ const coordenadasCentrado = ubicacionUsuarioValida
             background: transparent;
 
             border: none;
+
+          }
+
+          /* =================================================== */
+          /* MARCADOR INSTITUCIONAL                              */
+          /* =================================================== */
+
+          .institutional-marker {
+
+            background: transparent;
+
+            border: none;
+
+          }
+
+          .institutional-marker svg {
+
+            display: block;
+
+            overflow: visible;
+
+            filter: drop-shadow(
+              0 3px 4px rgba(17, 24, 39, 0.30)
+            );
+
+          }
+
+          .institutional-popup-content {
+
+            display: flex;
+
+            flex-direction: column;
+
+            gap: 6px;
+
+            padding: 3px;
+
+            overflow-wrap: anywhere;
+
+            font-family:
+
+              -apple-system,
+
+              BlinkMacSystemFont,
+
+              "Segoe UI",
+
+              Arial,
+
+              sans-serif;
+
+          }
+
+          .institutional-popup-title {
+
+            font-size: 15px;
+
+            line-height: 20px;
+
+            font-weight: 700;
+
+            color: ${colors.primaryDark};
+
+          }
+
+          .institutional-popup-address {
+
+            font-size: 12px;
+
+            line-height: 18px;
+
+            color: ${colors.textSecondary};
+
+          }
+
+          .institutional-popup .leaflet-popup-content-wrapper {
+
+            border-radius: 14px;
 
           }
 
@@ -1515,6 +1872,8 @@ document.addEventListener(
           ${zonasAproximadas}
 
           ${marcadores}
+
+          ${marcadorInstitucional}
 
           ${marcadorUsuario}
 

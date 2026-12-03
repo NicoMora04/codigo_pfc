@@ -215,6 +215,9 @@ exports.obtenerFichaInstitucionalPorId = async (
       ub.direccion,
       ub.localidad,
       ub.provincia,
+      ub.latitud,
+      ub.longitud,
+      ub.es_aproximada,
 
       COALESCE(
         (

@@ -66,7 +66,7 @@ export default function SearchHeader() {
 
       >
 
-        Explorá oportunidades
+        Descubrí tu comunidad
 
       </AppText>
 
@@ -80,11 +80,11 @@ export default function SearchHeader() {
         color={colors.textSecondary}
 
         style={styles.description}
+        accessibilityRole="header"
 
       >
 
-        Encontrá actividades y organizaciones
-        de tu comunidad.
+        Encontrá nuevas formas de ayudar.
 
       </AppText>
 

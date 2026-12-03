@@ -59,11 +59,18 @@ export const listarOrganizacionesPublicas =
       );
 
 
-    return (
-      response.data
-        ?.organizaciones ||
-      []
-    );
+    const organizaciones =
+  response.data?.organizaciones;
+
+if (!Array.isArray(organizaciones)) {
+
+  throw new Error(
+    'La respuesta del directorio de organizaciones no es válida.'
+  );
+
+}
+
+return organizaciones;
 
   };
 

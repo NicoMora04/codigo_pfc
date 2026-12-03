@@ -770,6 +770,719 @@ function EnrollmentGridSkeleton({
   );
 
 }
+
+// ======================================================
+// SKELETON DE TARJETA INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
+
+function OrganizationCardSkeleton({
+
+  compacta = true,
+
+}) {
+
+  const avatarSize =
+    compacta ? 64 : 76;
+
+  return (
+
+    <View style={styles.organizationCard}>
+
+      {/* PORTADA */}
+
+      <SkeletonBlock
+
+        height={compacta ? 88 : 132}
+
+        borderRadius={0}
+
+        style={styles.organizationCover}
+
+      />
+
+
+      {/* LOGO SUPERPUESTO */}
+
+      <View
+
+        style={[
+
+          styles.organizationAvatar,
+
+          {
+
+            width: avatarSize,
+
+            height: avatarSize,
+
+            marginTop: -(avatarSize / 2),
+
+            marginLeft:
+              compacta
+                ? spacing.sm
+                : spacing.md,
+
+          },
+
+        ]}
+
+      >
+
+        <SkeletonBlock
+
+          height="100%"
+
+          borderRadius={radius.md}
+
+        />
+
+      </View>
+
+
+      {/* INFORMACIÓN INSTITUCIONAL */}
+
+      <View style={styles.organizationBody}>
+
+        {/* Nombre */}
+
+        <SkeletonBlock
+          width="92%"
+          height={18}
+        />
+
+        <SkeletonBlock
+          width="65%"
+          height={16}
+        />
+
+
+        {/* Ubicación */}
+
+        <View style={styles.organizationInfoRow}>
+
+          <SkeletonBlock
+            width={16}
+            height={16}
+          />
+
+          <SkeletonBlock
+            width="62%"
+            height={13}
+          />
+
+        </View>
+
+
+        {/* Categoría */}
+
+        <SkeletonBlock
+
+          width="85%"
+
+          height={24}
+
+          borderRadius={radius.sm}
+
+        />
+
+
+        {/* Categorías adicionales */}
+
+        <SkeletonBlock
+          width="55%"
+          height={12}
+        />
+
+
+        {/* Perfil web */}
+
+        <View style={styles.organizationInfoRow}>
+
+          <SkeletonBlock
+            width={16}
+            height={16}
+          />
+
+          <SkeletonBlock
+            width="70%"
+            height={13}
+          />
+
+        </View>
+
+
+        {/* Acción inferior */}
+
+        <View style={styles.organizationFooter}>
+
+          <SkeletonBlock
+            width="70%"
+            height={14}
+          />
+
+          <SkeletonBlock
+            width={18}
+            height={18}
+          />
+
+        </View>
+
+      </View>
+
+    </View>
+
+  );
+
+}
+
+
+// ======================================================
+// GRILLA ADAPTABLE DE SKELETONS INSTITUCIONALES
+// ======================================================
+
+function OrganizationGridSkeleton({
+
+  count = 4,
+
+}) {
+
+  const {
+
+    width,
+
+    fontScale,
+
+  } = useWindowDimensions();
+
+
+  const [
+
+    anchoContenedor,
+
+    setAnchoContenedor,
+
+  ] = React.useState(null);
+
+
+  const anchoDisponible =
+
+    anchoContenedor ??
+
+    Math.max(
+
+      0,
+
+      Math.min(
+
+        width -
+          dimensions.screenPadding * 2,
+
+        dimensions.contentMaxWidth
+
+      )
+
+    );
+
+
+  const cantidadColumnas =
+
+    count > 1 &&
+
+    anchoDisponible >=
+      150 * 2 + spacing.sm &&
+
+    fontScale <= 1.2
+
+      ? 2
+
+      : 1;
+
+
+  const items = Array.from(
+
+    { length: count },
+
+    (_, index) => index
+
+  );
+
+
+  const filas = [];
+
+  for (
+
+    let i = 0;
+
+    i < items.length;
+
+    i += cantidadColumnas
+
+  ) {
+
+    filas.push(
+
+      items.slice(
+        i,
+        i + cantidadColumnas
+      )
+
+    );
+
+  }
+
+
+  return (
+
+    <View
+
+      onLayout={event => {
+
+        const nuevoAncho = Math.floor(
+
+          event.nativeEvent.layout.width
+
+        );
+
+        if (nuevoAncho > 0) {
+
+          setAnchoContenedor(actual =>
+
+            actual === nuevoAncho
+              ? actual
+              : nuevoAncho
+
+          );
+
+        }
+
+      }}
+
+      style={styles.organizationGrid}
+
+    >
+
+      {filas.map(fila => (
+
+        <View
+
+          key={fila[0]}
+
+          style={styles.organizationGridRow}
+
+        >
+
+          {fila.map(index => (
+
+            <View
+
+              key={index}
+
+              style={styles.organizationGridCell}
+
+            >
+
+              <OrganizationCardSkeleton
+
+                compacta={
+                  cantidadColumnas === 2
+                }
+
+              />
+
+            </View>
+
+          ))}
+
+
+          {cantidadColumnas === 2 &&
+
+            fila.length === 1 && (
+
+              <View
+
+                style={
+                  styles.organizationGridCell
+                }
+
+                accessible={false}
+
+              />
+
+            )}
+
+        </View>
+
+      ))}
+
+    </View>
+
+  );
+
+}
+
+// ======================================================
+// ENCABEZADO DE SECCIÓN INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.2
+// ======================================================
+
+function OrganizationSectionHeaderSkeleton({
+
+  titleWidth = '80%',
+
+  subtitleWidth = '92%',
+
+}) {
+
+  return (
+
+    <View style={styles.organizationSkeletonSectionHeader}>
+
+      <SkeletonBlock
+
+        width={48}
+
+        height={48}
+
+        borderRadius={radius.md}
+
+      />
+
+      <View style={styles.organizationSkeletonSectionHeading}>
+
+        <SkeletonBlock
+
+          width={titleWidth}
+
+          height={20}
+
+        />
+
+        <SkeletonBlock
+
+          width={subtitleWidth}
+
+          height={14}
+
+        />
+
+      </View>
+
+    </View>
+
+  );
+
+}
+
+// ======================================================
+// SKELETON DE FICHA INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.2
+// ======================================================
+
+function OrganizationDetailSkeleton() {
+
+  return (
+
+    <View style={styles.organizationDetailSkeleton}>
+
+      {/* ===============================================
+          IDENTIDAD INSTITUCIONAL
+      =============================================== */}
+
+      <View style={styles.organizationDetailIdentity}>
+
+        {/* PORTADA */}
+
+        <SkeletonBlock
+
+          height={180}
+
+          borderRadius={0}
+
+        />
+
+
+        {/* LOGO SUPERPUESTO */}
+
+        <View style={styles.organizationDetailAvatar}>
+
+          <SkeletonBlock
+
+            height="100%"
+
+            borderRadius={radius.lg}
+
+          />
+
+        </View>
+
+
+        {/* IDENTIFICACIÓN INSTITUCIONAL */}
+
+        <View style={styles.organizationDetailBody}>
+
+          {/* NOMBRE Y VERIFICACIÓN */}
+
+          <View style={styles.organizationSkeletonNameRow}>
+
+            <SkeletonBlock
+
+              width="72%"
+
+              height={31}
+
+            />
+
+            <SkeletonBlock
+
+              width={23}
+
+              height={23}
+
+              borderRadius={radius.full}
+
+            />
+
+          </View>
+
+
+          {/* UBICACIÓN RESUMIDA */}
+
+          <View style={styles.organizationSkeletonLocationRow}>
+
+            <SkeletonBlock
+
+              width={18}
+
+              height={18}
+
+              borderRadius={radius.xs}
+
+            />
+
+            <SkeletonBlock
+
+              width="42%"
+
+              height={17}
+
+            />
+
+          </View>
+
+        </View>
+
+      </View>
+
+
+      {/* ===============================================
+          PESTAÑAS INSTITUCIONALES
+      =============================================== */}
+
+      <View style={styles.organizationSkeletonTabs}>
+
+        {[0, 1, 2].map(index => (
+
+          <View
+
+            key={index}
+
+            style={styles.organizationSkeletonTab}
+
+          >
+
+            <SkeletonBlock
+
+              width={30}
+
+              height={30}
+
+              borderRadius={radius.sm}
+
+            />
+
+            <SkeletonBlock
+
+              width="78%"
+
+              height={13}
+
+            />
+
+          </View>
+
+        ))}
+
+      </View>
+
+
+      {/* ===============================================
+          DESCRIPCIÓN INSTITUCIONAL
+      =============================================== */}
+
+      <View style={styles.organizationSkeletonInformation}>
+
+        <OrganizationSectionHeaderSkeleton
+
+          titleWidth="82%"
+
+          subtitleWidth="94%"
+
+        />
+
+
+        <View style={styles.organizationSkeletonDescription}>
+
+          {[
+
+            '100%',
+
+            '94%',
+
+            '98%',
+
+            '86%',
+
+            '62%',
+
+          ].map((width, index) => (
+
+            <SkeletonBlock
+
+              key={index}
+
+              width={width}
+
+              height={15}
+
+            />
+
+          ))}
+
+        </View>
+
+      </View>
+
+
+      {/* ===============================================
+          REPUTACIÓN INSTITUCIONAL
+      =============================================== */}
+
+      <View style={styles.organizationSkeletonSection}>
+
+        <OrganizationSectionHeaderSkeleton
+
+          titleWidth="84%"
+
+          subtitleWidth="94%"
+
+        />
+
+
+        <View style={styles.organizationSkeletonReputation}>
+
+          <View style={styles.organizationSkeletonRatingRow}>
+
+            {/* PUNTUACIÓN */}
+
+            <View style={styles.organizationSkeletonScore}>
+
+              <SkeletonBlock
+
+                width={62}
+
+                height={48}
+
+              />
+
+              <SkeletonBlock
+
+                width={36}
+
+                height={18}
+
+              />
+
+            </View>
+
+
+            {/* ESTRELLAS Y VALORACIONES */}
+
+            <View style={styles.organizationSkeletonRatingContent}>
+
+              <View style={styles.organizationSkeletonStars}>
+
+                {[0, 1, 2, 3, 4].map(index => (
+
+                  <SkeletonBlock
+
+                    key={index}
+
+                    width={19}
+
+                    height={19}
+
+                    borderRadius={radius.xs}
+
+                  />
+
+                ))}
+
+              </View>
+
+              <SkeletonBlock
+
+                width="78%"
+
+                height={17}
+
+              />
+
+            </View>
+
+          </View>
+
+
+          {/* INFORMACIÓN COMPLEMENTARIA */}
+
+          <View style={styles.organizationSkeletonRatingNotice}>
+
+            <SkeletonBlock
+
+              width="95%"
+
+              height={13}
+
+            />
+
+            <SkeletonBlock
+
+              width="82%"
+
+              height={13}
+
+            />
+
+            <SkeletonBlock
+
+              width="55%"
+
+              height={13}
+
+            />
+
+          </View>
+
+        </View>
+
+      </View>
+
+    </View>
+
+  );
+
+}
+
 // =====================================================
 // COMPONENTE PRINCIPAL
 // =====================================================
@@ -881,6 +1594,21 @@ export default function SkeletonLoader({
   const renderContent = () => {
 
     switch (variant) {
+      case 'organizationDetail':
+
+  return <OrganizationDetailSkeleton />;
+
+      case 'organizationGrid':
+
+  return (
+
+    <OrganizationGridSkeleton
+
+      count={safeCount}
+
+    />
+
+  );
       case 'enrollmentSummary':
 
   return <EnrollmentSummarySkeleton />;
@@ -1391,5 +2119,386 @@ enrollmentCardActions: {
   gap: spacing.xs,
 
 },
+// ======================================================
+// SKELETON DE ORGANIZACIONES
+// ======================================================
 
+organizationGrid: {
+
+  width: '100%',
+
+  gap: spacing.sm,
+
+},
+
+organizationGridRow: {
+
+  flexDirection: 'row',
+
+  alignItems: 'stretch',
+
+  gap: spacing.sm,
+
+},
+
+organizationGridCell: {
+
+  flex: 1,
+
+  minWidth: 0,
+
+},
+
+organizationCard: {
+
+  flex: 1,
+
+  minWidth: 0,
+
+  backgroundColor: colors.surface,
+
+  borderWidth: 1,
+
+  borderColor: colors.border,
+
+  borderRadius: radius.lg,
+
+  overflow: 'hidden',
+
+},
+
+organizationCover: {
+
+  borderTopLeftRadius: radius.lg - 1,
+
+  borderTopRightRadius: radius.lg - 1,
+
+},
+
+organizationAvatar: {
+
+  padding: 3,
+
+  backgroundColor: colors.white,
+
+  borderRadius: radius.lg,
+
+},
+
+organizationBody: {
+
+  flex: 1,
+
+  paddingHorizontal: spacing.sm,
+
+  paddingTop: spacing.sm,
+
+  paddingBottom: spacing.xxs,
+
+  gap: spacing.sm,
+
+},
+
+organizationInfoRow: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.xxs,
+
+},
+
+organizationFooter: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  justifyContent: 'space-between',
+
+  borderTopWidth: 1,
+
+  borderTopColor: colors.divider,
+
+  minHeight: 48,
+
+  marginTop: 'auto',
+
+},
+// ======================================================
+// SKELETON DEL DETALLE INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.2
+// ======================================================
+
+organizationDetailSkeleton: {
+
+  width: '100%',
+
+  gap: spacing.md,
+
+},
+
+
+// ======================================================
+// IDENTIDAD INSTITUCIONAL
+// ======================================================
+
+organizationDetailIdentity: {
+
+  width: '100%',
+
+  backgroundColor: colors.surface,
+
+  borderWidth: 1,
+
+  borderColor: colors.border,
+
+  borderRadius: radius.lg,
+
+  overflow: 'hidden',
+
+},
+
+organizationDetailAvatar: {
+
+  width: 96,
+
+  height: 96,
+
+  marginTop: -48,
+
+  marginLeft: spacing.lg,
+
+  padding: 4,
+
+  borderRadius: radius.xl,
+
+  backgroundColor: colors.white,
+
+},
+
+organizationDetailBody: {
+
+  paddingHorizontal: spacing.lg,
+
+  paddingTop: spacing.sm,
+
+  paddingBottom: spacing.md,
+
+  gap: spacing.xs,
+
+},
+
+organizationSkeletonNameRow: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.xs,
+
+},
+
+organizationSkeletonLocationRow: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.xxs,
+
+},
+
+
+// ======================================================
+// PESTAÑAS
+// ======================================================
+
+organizationSkeletonTabs: {
+
+  width: '100%',
+
+  flexDirection: 'row',
+
+  alignItems: 'stretch',
+
+  borderBottomWidth: 1,
+
+  borderBottomColor: colors.divider,
+
+},
+
+organizationSkeletonTab: {
+
+  flex: 1,
+
+  minWidth: 0,
+
+  minHeight: 64,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+  paddingVertical: spacing.xs,
+
+  paddingHorizontal: spacing.xxs,
+
+  gap: spacing.xs,
+
+},
+
+
+// ======================================================
+// ENCABEZADOS DE SECCIÓN
+// ======================================================
+
+organizationSkeletonSectionHeader: {
+
+  width: '100%',
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.sm,
+
+},
+
+organizationSkeletonSectionHeading: {
+
+  flex: 1,
+
+  minWidth: 0,
+
+  gap: spacing.xs,
+
+},
+
+organizationSkeletonSection: {
+
+  width: '100%',
+
+  gap: spacing.md,
+
+},
+
+
+// ======================================================
+// DESCRIPCIÓN INSTITUCIONAL
+// ======================================================
+
+organizationSkeletonInformation: {
+
+  width: '100%',
+
+  marginTop: spacing.xs,
+
+  marginBottom: spacing.xs,
+
+  paddingBottom: spacing.lg,
+
+  borderBottomWidth: 1,
+
+  borderBottomColor: colors.divider,
+
+  gap: spacing.md,
+
+},
+
+organizationSkeletonDescription: {
+
+  width: '100%',
+
+  gap: 10,
+
+},
+
+
+// ======================================================
+// REPUTACIÓN INSTITUCIONAL
+// ======================================================
+
+organizationSkeletonReputation: {
+
+  width: '100%',
+
+  backgroundColor: colors.surface,
+
+  borderWidth: 1,
+
+  borderColor: colors.border,
+
+  borderRadius: radius.lg,
+
+  padding: spacing.md,
+
+  gap: spacing.md,
+
+},
+
+organizationSkeletonRatingRow: {
+
+  flexDirection: 'row',
+
+  flexWrap: 'wrap',
+
+  alignItems: 'center',
+
+  gap: spacing.lg,
+
+},
+
+organizationSkeletonScore: {
+
+  minWidth: 90,
+
+  alignItems: 'center',
+
+  gap: spacing.xs,
+
+  borderRightWidth: 1,
+
+  borderRightColor: colors.divider,
+
+  paddingRight: spacing.md,
+
+},
+
+organizationSkeletonRatingContent: {
+
+  flexGrow: 1,
+
+  flexBasis: 120,
+
+  minWidth: 0,
+
+  gap: spacing.sm,
+
+},
+
+organizationSkeletonStars: {
+
+  flexDirection: 'row',
+
+  flexWrap: 'wrap',
+
+  alignItems: 'center',
+
+  gap: spacing.xxs,
+
+},
+
+organizationSkeletonRatingNotice: {
+
+  borderTopWidth: 1,
+
+  borderTopColor: colors.divider,
+
+  paddingTop: spacing.md,
+
+  gap: spacing.xs,
+
+},
 });

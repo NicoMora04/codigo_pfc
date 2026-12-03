@@ -77,17 +77,19 @@ onCambiarModoVisualizacion,
 
 memoriaVistaMapa,
 
-  // ORGANIZACIONES
+organizaciones,
 
-  organizaciones,
+loadingOrganizaciones,
 
-  loadingOrganizaciones,
+errorOrganizaciones,
 
-  filtrosOrganizaciones,
+onReintentarOrganizaciones,
 
-  onFiltrarOrganizaciones,
+filtrosOrganizaciones,
 
-  onSeleccionarOrganizacion,
+onFiltrarOrganizaciones,
+
+onSeleccionarOrganizacion,
 
 }) {
 
@@ -109,12 +111,8 @@ memoriaVistaMapa,
 
 
       {/* SELECTOR DE MODALIDAD */}
+      <View style={styles.sectionShell}>
 
-     <AnimatedEntrance
-  index={1}
-  duration={280}
-  offset={12}
->
 
   <SearchModeSelector
 
@@ -124,7 +122,7 @@ memoriaVistaMapa,
 
   />
 
-</AnimatedEntrance>
+<View style={styles.sectionContent}>
 
 
       {/* ============================================= */}
@@ -211,6 +209,10 @@ memoriaVistaMapa,
 
           loading={loadingOrganizaciones}
 
+          error={errorOrganizaciones}
+
+          onRetry={onReintentarOrganizaciones}
+
           tiposActividad={tiposActividad}
 
           filtrosGuardados={
@@ -218,6 +220,8 @@ memoriaVistaMapa,
           }
 
           onFiltrar={onFiltrarOrganizaciones}
+
+          onBuscarUbicacion={onBuscarUbicacion}
 
           onSeleccionarOrganizacion={
             onSeleccionarOrganizacion
@@ -227,13 +231,15 @@ memoriaVistaMapa,
 
       )}
       </ScreenTransition>
+      </View>
+
+</View>
 
     </View>
 
   );
 
 }
-
 
 const styles = StyleSheet.create({
 
@@ -244,6 +250,18 @@ const styles = StyleSheet.create({
     maxWidth: dimensions.contentMaxWidth,
 
     alignSelf: 'center',
+
+  },
+
+  sectionShell: {
+
+    width: '100%',
+
+  },
+
+  sectionContent: {
+
+    width: '100%',
 
   },
 

@@ -32,40 +32,31 @@ import {
 
 
 // ======================================================
-// OPCIONES DE BÚSQUEDA
+// SECCIONES PRINCIPALES DE BÚSQUEDA
 // ======================================================
 
 const opciones = [
 
   {
-
     id: 'OPORTUNIDADES',
-
     label: 'Oportunidades',
-
     icon: 'compass-outline',
-
     activeIcon: 'compass',
-
   },
 
   {
-
     id: 'ORGANIZACIONES',
-
     label: 'Organizaciones',
-
     icon: 'people-outline',
-
     activeIcon: 'people',
-
   },
 
 ];
 
 
 // ======================================================
-// COMPONENTE PRINCIPAL
+// NAVEGACIÓN PRINCIPAL DE BÚSQUEDA
+// MEJORAS UI/UX - ACTIVIDAD 2.1
 // ======================================================
 
 export default function SearchModeSelector({
@@ -96,20 +87,17 @@ export default function SearchModeSelector({
   ).current;
 
 
-  const anchoInterior = Math.max(
+  const anchoOpcion =
+    anchoContenedor / opciones.length;
 
-    0,
+const margenIndicador = 0;
 
-    anchoContenedor - spacing.xxs * 2
+const anchoIndicador = anchoOpcion;
 
-  );
-
-
-  const anchoOpcion = anchoInterior / 2;
 
 
   // ====================================================
-  // ANIMACIÓN DEL SELECTOR
+  // ANIMACIÓN DEL INDICADOR
   // ====================================================
 
   useLayoutEffect(() => {
@@ -124,12 +112,12 @@ export default function SearchModeSelector({
 
     }
 
+
     const animation = Animated.timing(
 
       progress,
 
       {
-
         toValue: indiceActivo,
 
         duration: animationDuration.tab,
@@ -139,18 +127,14 @@ export default function SearchModeSelector({
         useNativeDriver: true,
 
         isInteraction: false,
-
       }
 
     );
 
+
     animation.start();
 
-    return () => {
-
-      animation.stop();
-
-    };
+    return () => animation.stop();
 
   }, [
 
@@ -182,7 +166,9 @@ export default function SearchModeSelector({
 
       accessibilityRole="tablist"
 
-      onLayout={(event) => {
+      style={styles.container}
+
+      onLayout={event => {
 
         const ancho =
           event.nativeEvent.layout.width;
@@ -197,49 +183,15 @@ export default function SearchModeSelector({
 
       }}
 
-      style={styles.container}
-
     >
 
-      {/* INDICADOR DESLIZANTE */}
+      {/* SECCIONES */}
 
-      {anchoOpcion > 0 && (
-
-        <Animated.View
-
-          pointerEvents="none"
-
-          style={[
-
-            styles.activeIndicator,
-
-            {
-
-              width: anchoOpcion,
-
-              transform: [
-
-                {
-                  translateX: desplazamiento,
-                },
-
-              ],
-
-            },
-
-          ]}
-
-        />
-
-      )}
-
-
-      {/* OPCIONES */}
-
-      {opciones.map((opcion) => {
+      {opciones.map(opcion => {
 
         const activa =
           modoBusqueda === opcion.id;
+
 
         return (
 
@@ -252,9 +204,7 @@ export default function SearchModeSelector({
             accessibilityLabel={opcion.label}
 
             accessibilityState={{
-
               selected: activa,
-
             }}
 
             disabled={
@@ -273,7 +223,12 @@ export default function SearchModeSelector({
 
             scaleTo={animationScale.buttonPressed}
 
-            style={styles.option}
+            style={[
+              styles.option,
+
+              activa && styles.optionActive,
+
+            ]}
 
           >
 
@@ -285,7 +240,7 @@ export default function SearchModeSelector({
                   : opcion.icon
               }
 
-              size={20}
+              size={22}
 
               color={
                 activa
@@ -294,6 +249,7 @@ export default function SearchModeSelector({
               }
 
             />
+
 
             <AppText
 
@@ -305,7 +261,7 @@ export default function SearchModeSelector({
 
               color={
                 activa
-                  ? colors.primary
+                  ? colors.primaryDark
                   : colors.textSecondary
               }
 
@@ -325,6 +281,37 @@ export default function SearchModeSelector({
 
       })}
 
+
+      {/* INDICADOR ANIMADO DE SECCIÓN ACTIVA */}
+
+      {anchoIndicador > 0 && (
+
+        <Animated.View
+
+          pointerEvents="none"
+
+          style={[
+
+            styles.activeIndicator,
+
+            {
+              left: margenIndicador,
+
+              width: anchoIndicador,
+
+              transform: [
+                {
+                  translateX: desplazamiento,
+                },
+              ],
+            },
+
+          ]}
+
+        />
+
+      )}
+
     </View>
 
   );
@@ -332,39 +319,29 @@ export default function SearchModeSelector({
 }
 
 
+// ======================================================
+// ESTILOS
+// ======================================================
+
 const styles = StyleSheet.create({
 
   container: {
 
-  width: '100%',
+    width: '100%',
 
-  flexDirection: 'row',
+    flexDirection: 'row',
 
-  alignItems: 'stretch',
-
-  backgroundColor: colors.surfaceSecondary,
-
-  borderRadius: radius.lg,
-
-  padding: spacing.xxs,
-
-  marginBottom: spacing.md,
-
-},
-
-  activeIndicator: {
-
-    position: 'absolute',
-
-    top: spacing.xxs,
-
-    bottom: spacing.xxs,
-
-    left: spacing.xxs,
+    alignItems: 'stretch',
 
     backgroundColor: colors.white,
 
-    borderRadius: radius.md,
+    borderBottomWidth: 1,
+
+    borderBottomColor: colors.border,
+
+    position: 'relative',
+
+    marginBottom: spacing.md,
 
   },
 
@@ -374,9 +351,7 @@ const styles = StyleSheet.create({
 
     minWidth: 0,
 
-    minHeight: 52,
-
-    flexDirection: 'row',
+    minHeight: 60,
 
     alignItems: 'center',
 
@@ -386,7 +361,15 @@ const styles = StyleSheet.create({
 
     paddingHorizontal: spacing.xs,
 
-    paddingVertical: spacing.xs,
+    paddingTop: spacing.xs,
+
+    paddingBottom: spacing.sm,
+
+  },
+
+  optionActive: {
+
+    backgroundColor: colors.white,
 
   },
 
@@ -394,9 +377,23 @@ const styles = StyleSheet.create({
 
     flexShrink: 1,
 
-    fontSize: 12,
+    fontSize: 13,
 
-    lineHeight: 17,
+    lineHeight: 18,
+
+  },
+
+  activeIndicator: {
+
+    position: 'absolute',
+
+    bottom: 0,
+
+    height: 3,
+
+    backgroundColor: colors.primary,
+
+    zIndex: 2,
 
   },
 

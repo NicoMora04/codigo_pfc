@@ -224,6 +224,8 @@ export default function OpportunityDetailTabs({
 
   onChange,
 
+  opciones = TAB_OPTIONS,
+
   style,
 
 }) {
@@ -257,8 +259,7 @@ export default function OpportunityDetailTabs({
       ]}
 
     >
-
-      {TAB_OPTIONS.map(opcion => (
+{opciones.map(opcion => (
 
         <DetailTabItem
 

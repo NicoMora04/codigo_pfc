@@ -472,6 +472,29 @@ const memoriaVistaMapaVoluntario = React.useMemo(
     setLoadingOrganizacionesPublicas
   ] = useState(false);
 
+  // ======================================================
+// CONTROL DE BÚSQUEDA DE ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
+
+const [
+  errorOrganizacionesPublicas,
+  setErrorOrganizacionesPublicas,
+] = useState(null);
+
+
+// Identificador de la solicitud vigente.
+
+const solicitudOrganizacionesPublicas =
+  React.useRef(0);
+
+
+// Identificador de los filtros correspondientes
+// al último listado obtenido correctamente.
+
+const claveResultadosOrganizaciones =
+  React.useRef(null);
+
 
   const [
     organizacionPublicaSeleccionada,
@@ -483,6 +506,34 @@ const memoriaVistaMapaVoluntario = React.useMemo(
     loadingDetalleOrganizacionPublica,
     setLoadingDetalleOrganizacionPublica
   ] = useState(false);
+
+  // ======================================================
+// CONTROL DE CONSULTAS DE LA FICHA INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
+
+const solicitudDetalleOrganizacionPublica =
+  React.useRef(0);
+
+
+const aperturaOrganizacionEnCurso =
+  React.useRef(null);
+
+  // ======================================================
+// ESTADOS DEL DETALLE INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
+
+const [
+  idOrganizacionPublicaSolicitada,
+  setIdOrganizacionPublicaSolicitada,
+] = useState(null);
+
+
+const [
+  errorDetalleOrganizacionPublica,
+  setErrorDetalleOrganizacionPublica,
+] = useState(null);
 
   // ======================================================
 // OPORTUNIDADES DEL PERFIL INSTITUCIONAL
@@ -775,6 +826,37 @@ const solicitudDetalleVoluntario =
     setScrollYVoluntario
   ] = useState(0);
 
+  // ======================================================
+// PERSISTENCIA DEL CONTEXTO DE ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
+
+// Posición dentro de la búsqueda de organizaciones.
+
+const [
+  scrollYOrganizacionesPublicas,
+  setScrollYOrganizacionesPublicas,
+] = useState(0);
+
+
+// ======================================================
+// MEMORIA DE DESPLAZAMIENTO INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.2
+// ======================================================
+
+const memoriaScrollDetalleOrganizacion =
+  React.useRef(0);
+
+// ======================================================
+// NAVEGACIÓN INTERNA DE LA FICHA INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.2
+// ======================================================
+
+const [
+  pestanaDetalleOrganizacion,
+  setPestanaDetalleOrganizacion,
+] = useState('INFORMACION');
+
   const [
   scrollYInicioVoluntario,
   setScrollYInicioVoluntario
@@ -866,7 +948,10 @@ React.useLayoutEffect(() => {
 
   };
 
-}, [currentScreen]);  
+}, [
+  currentScreen,
+  modoBusquedaVoluntario,
+]);
 
 // ======================================================
 // NAVEGACIÓN PRINCIPAL DEL VOLUNTARIO
@@ -5993,6 +6078,33 @@ const buscarOportunidadesPorCategoria = async (
 useEffect(() => {
 
   if (currentScreen === 'A01') {
+
+    // ======================================================
+// LIMPIAR BÚSQUEDA DE ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
+setPestanaDetalleOrganizacion(
+  'INFORMACION'
+);
+invalidarAperturaOrganizacionPublica();
+
+setScrollYOrganizacionesPublicas(0);
+
+memoriaScrollDetalleOrganizacion.current = 0;
+solicitudOrganizacionesPublicas.current += 1;
+
+claveResultadosOrganizaciones.current = null;
+
+setOrganizacionesPublicas([]);
+
+setFiltrosOrganizacionesPublicas({});
+
+setLoadingOrganizacionesPublicas(false);
+
+setErrorOrganizacionesPublicas(null);
+
+setModoBusquedaVoluntario('OPORTUNIDADES');
+
     // ======================================================
 // INVALIDAR CONSULTAS DEL VOLUNTARIO AL FINALIZAR SESIÓN
 // ======================================================
@@ -6080,66 +6192,165 @@ setUbicacionRecomendaciones(null);
     // ORGANIZACIONES PÚBLICAS
     // ======================================================
 
-    const cargarOrganizacionesPublicas =
-      async (
-        filtros = {}
-      ) => {
+    // ======================================================
+// ORGANIZACIONES PÚBLICAS
+// MEJORAS UI/UX - ACTIVIDAD 2.1
+// ======================================================
 
-        setLoadingOrganizacionesPublicas(
-          true
+const cargarOrganizacionesPublicas =
+  async (filtros = {}) => {
+
+    // ==================================================
+    // IDENTIFICAR SOLICITUD
+    // ==================================================
+
+    const idSolicitud =
+      ++solicitudOrganizacionesPublicas.current;
+
+    const solicitudVigente = () =>
+
+      idSolicitud ===
+        solicitudOrganizacionesPublicas.current;
+
+
+    // ==================================================
+    // IDENTIFICAR FILTROS DE LA CONSULTA
+    // ==================================================
+
+    const claveFiltros = JSON.stringify({
+
+      nombre:
+        filtros.nombre?.trim() || '',
+
+      ubicacion:
+        filtros.ubicacion?.trim() || '',
+
+      idTipoActividad:
+        filtros.idTipoActividad == null
+          ? null
+          : String(filtros.idTipoActividad),
+
+    });
+
+
+    const mismosFiltros =
+
+      claveResultadosOrganizaciones.current ===
+        claveFiltros;
+
+
+    // ==================================================
+    // PREPARAR BÚSQUEDA
+    // ==================================================
+
+    setLoadingOrganizacionesPublicas(true);
+
+    setErrorOrganizacionesPublicas(null);
+
+
+    // Si cambiaron los filtros, no mostrar resultados
+    // pertenecientes a una búsqueda anterior.
+
+    if (!mismosFiltros) {
+
+      setOrganizacionesPublicas([]);
+
+      claveResultadosOrganizaciones.current = null;
+
+    }
+
+
+    try {
+
+      // ================================================
+      // CONSULTAR ORGANIZACIONES
+      // ================================================
+
+      const organizaciones =
+        await listarOrganizacionesPublicas(
+          filtros
         );
 
 
-        try {
+      if (!solicitudVigente()) {
 
-          const organizaciones =
-            await listarOrganizacionesPublicas(
-              filtros
-            );
+        return false;
 
-
-          console.log(
-            'ORGANIZACIONES PÚBLICAS:',
-            organizaciones
-          );
+      }
 
 
-          setOrganizacionesPublicas(
-            Array.isArray(
-              organizaciones
-            )
-              ? organizaciones
-              : []
-          );
+      // ================================================
+      // VALIDAR RESPUESTA
+      // ================================================
 
-        }
-        catch (error) {
+      if (!Array.isArray(organizaciones)) {
 
-          console.log(
-            'ERROR AL CARGAR ORGANIZACIONES PÚBLICAS:',
-            error
-          );
+        throw new Error(
+          'La respuesta de organizaciones no es válida.'
+        );
+
+      }
 
 
-          showAlert(
-            'error',
-            'Error',
-            error.response
-              ?.data
-              ?.error ||
-            'No se pudieron cargar las organizaciones.'
-          );
+      // ================================================
+      // GUARDAR RESULTADOS
+      // ================================================
 
-        }
-        finally {
+      claveResultadosOrganizaciones.current =
+        claveFiltros;
 
-          setLoadingOrganizacionesPublicas(
-            false
-          );
+      setOrganizacionesPublicas(
+        organizaciones
+      );
 
-        }
+      return true;
 
-      };
+    }
+
+    catch (error) {
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+
+      console.warn(
+
+        'ERROR AL BUSCAR ORGANIZACIONES:',
+
+        error.response?.status ||
+          error.message
+
+      );
+
+
+      // ================================================
+      // ERROR CONTEXTUAL
+      // ================================================
+
+      setErrorOrganizacionesPublicas(
+
+        'No pudimos cargar las organizaciones. Verificá tu conexión e intentá nuevamente.'
+
+      );
+
+      return false;
+
+    }
+
+    finally {
+
+      if (solicitudVigente()) {
+
+        setLoadingOrganizacionesPublicas(false);
+
+      }
+
+    }
+
+  };
 
    // ======================================================
 // CARGAR OPORTUNIDADES DEL PERFIL INSTITUCIONAL
@@ -6298,108 +6509,317 @@ const cargarOportunidadesOrganizacionPublica =
     }
 
   };
-      // ======================================================
+
+  // ======================================================
+// INVALIDAR APERTURA DE FICHA INSTITUCIONAL
+// ======================================================
+
+const invalidarAperturaOrganizacionPublica = () => {
+
+  // Invalidar la consulta institucional.
+
+  solicitudDetalleOrganizacionPublica.current += 1;
+
+  aperturaOrganizacionEnCurso.current = null;
+
+  setLoadingDetalleOrganizacionPublica(false);
+
+  setErrorDetalleOrganizacionPublica(null);
+
+
+  // Invalidar las oportunidades pendientes de la ficha.
+
+  solicitudOportunidadesOrganizacionPublica.current += 1;
+
+  setLoadingOportunidadesOrganizacionPublica(false);
+
+};
+
+// ======================================================
+// PROTEGER APERTURAS INSTITUCIONALES PENDIENTES
+// ======================================================
+
+useEffect(() => {
+
+  const enBusquedaOrganizaciones =
+
+    currentScreen === 'VOLUNTARIO_HOME' &&
+
+    modoBusquedaVoluntario === 'ORGANIZACIONES';
+
+
+  const enFichaInstitucional =
+
+    currentScreen ===
+      'ORGANIZACION_PUBLICA_DETALLE';
+
+
+  if (
+
+    !enBusquedaOrganizaciones &&
+
+    !enFichaInstitucional &&
+
+    aperturaOrganizacionEnCurso.current !== null
+
+  ) {
+
+    invalidarAperturaOrganizacionPublica();
+
+  }
+
+}, [
+
+  currentScreen,
+
+  modoBusquedaVoluntario,
+
+]);
+
+// ======================================================
 // DETALLE INSTITUCIONAL DE ORGANIZACIÓN
-// ACTIVIDAD 3.5.1
+// MEJORAS UI/UX - ACTIVIDAD 2.1
 // ======================================================
 
 const cargarDetalleOrganizacionPublica =
-  async (
-    idOrganizacion
-  ) => {
+  async (idOrganizacion) => {
 
-    setLoadingDetalleOrganizacionPublica(
-      true
+    // ==================================================
+    // VALIDAR SOLICITUD
+    // ==================================================
+
+    if (!idOrganizacion) {
+
+      return false;
+
+    }
+
+
+    if (aperturaOrganizacionEnCurso.current !== null) {
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // IDENTIFICAR SOLICITUD
+    // ==================================================
+
+    const idSolicitud =
+      ++solicitudDetalleOrganizacionPublica.current;
+
+
+    aperturaOrganizacionEnCurso.current =
+      idSolicitud;
+
+
+    const solicitudVigente = () =>
+
+      idSolicitud ===
+        solicitudDetalleOrganizacionPublica.current;
+
+
+    // ==================================================
+    // PREPARAR ESTADO DEL DETALLE
+    // ==================================================
+
+    setIdOrganizacionPublicaSolicitada(
+      idOrganizacion
     );
-    // Invalidar consultas de organizaciones anteriores.
 
-solicitudOportunidadesOrganizacionPublica.current += 1;
+    setOrganizacionPublicaSeleccionada(null);
 
-// Limpiar oportunidades de la organización anterior.
+    setErrorDetalleOrganizacionPublica(null);
 
-setOportunidadesOrganizacionPublica([]);
+    setLoadingDetalleOrganizacionPublica(true);
 
-setErrorOportunidadesOrganizacionPublica(null);
+    memoriaScrollDetalleOrganizacion.current = 0;
+    setPestanaDetalleOrganizacion(
+  'INFORMACION'
+);
 
-setLoadingOportunidadesOrganizacionPublica(true);
+
+    // ==================================================
+    // LIMPIAR OPORTUNIDADES ANTERIORES
+    // ==================================================
+
+    solicitudOportunidadesOrganizacionPublica.current += 1;
+
+    setOportunidadesOrganizacionPublica([]);
+
+    setErrorOportunidadesOrganizacionPublica(null);
+
+    setLoadingOportunidadesOrganizacionPublica(true);
+
+
+    // ======================================================
+// NAVEGACIÓN INMEDIATA
+// ======================================================
+
+if (
+  currentScreen !==
+    'ORGANIZACION_PUBLICA_DETALLE'
+) {
+
+  setCurrentScreen(
+    'ORGANIZACION_PUBLICA_DETALLE'
+  );
+
+}
+
+    // ==================================================
+    // CONSULTAR INFORMACIÓN INSTITUCIONAL
+    // ==================================================
 
     try {
-
-      // ================================================
-      // 1. CONSULTAR FICHA INSTITUCIONAL
-      // ================================================
 
       const organizacion =
         await obtenerFichaInstitucionalOrganizacion(
           idOrganizacion
         );
 
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+
       // ================================================
-      // 2. VALIDAR RESPUESTA
+      // VALIDAR RESPUESTA
       // ================================================
 
-      if (!organizacion) {
+      if (
+
+        !organizacion?.id_organizacion ||
+
+        String(organizacion.id_organizacion) !==
+          String(idOrganizacion)
+
+      ) {
 
         throw new Error(
-          'No se encontró la información de la organización.'
+
+          'La información institucional recibida no es válida.'
+
         );
 
       }
 
+
       // ================================================
-      // 3. GUARDAR ORGANIZACIÓN SELECCIONADA
+      // MOSTRAR FICHA INSTITUCIONAL
       // ================================================
 
       setOrganizacionPublicaSeleccionada(
         organizacion
       );
 
+      setLoadingDetalleOrganizacionPublica(false);
+
+
+      // Liberar la apertura de la ficha.
+
+      aperturaOrganizacionEnCurso.current = null;
+
+
       // ================================================
-      // 4. NAVEGAR AL DETALLE
+      // CONSULTAR OPORTUNIDADES INDEPENDIENTEMENTE
       // ================================================
 
-      setCurrentScreen(
-        'ORGANIZACION_PUBLICA_DETALLE'
+      await cargarOportunidadesOrganizacionPublica(
+        idOrganizacion
       );
 
-      setTimeout(() => {
 
-        scrollRef.current?.scrollTo({
-          y: 0,
-          animated: false
-        });
-
-      }, 0);
-
-      // Consultar oportunidades personalizadas del voluntario.
-
-await cargarOportunidadesOrganizacionPublica(
-  idOrganizacion
-);
+      return solicitudVigente();
 
     }
+
     catch (error) {
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+
       setLoadingOportunidadesOrganizacionPublica(false);
 
-      console.log(
+
+      const status =
+        error.response?.status;
+
+
+      // ================================================
+      // ORGANIZACIÓN NO DISPONIBLE
+      // ================================================
+
+      if (
+        status === 404 ||
+        status === 410 ||
+        status === 403
+      ) {
+
+        setErrorDetalleOrganizacionPublica({
+
+          titulo:
+            'Organización no disponible',
+
+          mensaje:
+            'Esta organización ya no se encuentra disponible para consultar.',
+
+          reintentable: false,
+
+        });
+
+        return false;
+
+      }
+
+
+      // ================================================
+      // ERROR DE CONSULTA
+      // ================================================
+
+      console.warn(
+
         'ERROR AL CARGAR FICHA INSTITUCIONAL:',
-        error
+
+        status || error.message
+
       );
 
-      showAlert(
-        'error',
-        'Error',
-        error.response?.data?.error ||
-        error.message ||
-        'No se pudo cargar la información de la organización.'
-      );
+
+      setErrorDetalleOrganizacionPublica({
+
+        titulo:
+          'No pudimos cargar la organización',
+
+        mensaje:
+          'Verificá tu conexión e intentá nuevamente.',
+
+        reintentable: true,
+
+      });
+
+
+      return false;
 
     }
+
     finally {
 
-      setLoadingDetalleOrganizacionPublica(
-        false
-      );
+      if (solicitudVigente()) {
+
+        aperturaOrganizacionEnCurso.current = null;
+
+        setLoadingDetalleOrganizacionPublica(false);
+
+      }
 
     }
 
@@ -11246,15 +11666,13 @@ if (!fontsLoaded && !fontError) {
     <StatusBar style="dark" />
 
    <SafeAreaView
-
   edges={
-
-    currentScreen === 'OPORTUNIDAD_DETALLE'
-
+    (
+      currentScreen === 'OPORTUNIDAD_DETALLE' ||
+      currentScreen === 'ORGANIZACION_PUBLICA_DETALLE'
+    )
       ? ['top', 'left', 'right', 'bottom']
-
       : ['top', 'left', 'right']
-
   }
 
   style={{
@@ -11292,7 +11710,10 @@ if (!fontsLoaded && !fontError) {
         }}
 
       >
-        {currentScreen !== 'OPORTUNIDAD_DETALLE' && (
+        {(
+          currentScreen !== 'OPORTUNIDAD_DETALLE' &&
+          currentScreen !== 'ORGANIZACION_PUBLICA_DETALLE'
+        ) && (
 
         <ScrollView
 
@@ -11356,16 +11777,19 @@ if (!fontsLoaded && !fontError) {
               );
 
             }
-            else if (
-              currentScreen ===
-                'VOLUNTARIO_HOME'
-            ) {
+            else if (currentScreen === 'VOLUNTARIO_HOME') {
 
-              setScrollYVoluntario(
-                y
-              );
+            if (modoBusquedaVoluntario === 'ORGANIZACIONES') {
+
+              setScrollYOrganizacionesPublicas(y);
+
+            } else {
+
+              setScrollYVoluntario(y);
 
             }
+
+          }
             else if (
               currentScreen ===
                 'MIS_INSCRIPCIONES'
@@ -12098,30 +12522,66 @@ guardandoDatosPersonales={
                 memoriaVistaMapaVoluntario
               }
 
-              onCambiarModo={async (modo) => {
+            onCambiarModo={async (modo) => {
 
-                setModoBusquedaVoluntario(modo);
+            // Evitar seleccionar nuevamente la modalidad activa.
 
-                // Volver al inicio al cambiar de pestaña
-                setTimeout(() => {
+            if (modo === modoBusquedaVoluntario) {
 
-                  scrollRef.current?.scrollTo({
-                    y: 0,
-                    animated: false
-                  });
+              return;
 
-                }, 0);
+            }
 
-                // Actualizar organizaciones cuando corresponda
-                if (modo === 'ORGANIZACIONES') {
+            // Cancelar una apertura pendiente al abandonar
+              // la búsqueda de organizaciones.
 
-                  await cargarOrganizacionesPublicas(
-                    filtrosOrganizacionesPublicas
-                  );
+              if (modo !== 'ORGANIZACIONES') {
 
-                }
+                invalidarAperturaOrganizacionPublica();
 
-              }}
+              }
+
+
+            // Recuperar la posición de la modalidad de destino.
+
+            const posicion =
+
+              modo === 'ORGANIZACIONES'
+
+                ? scrollYOrganizacionesPublicas
+
+                : scrollYVoluntario;
+
+
+            // Preparar la restauración del desplazamiento.
+
+            restauracionScrollVoluntario.current = {
+
+              pantalla: 'VOLUNTARIO_HOME',
+
+              posicion: Math.max(0, posicion || 0),
+
+            };
+
+
+            // Cambiar de modalidad.
+
+            setModoBusquedaVoluntario(modo);
+
+
+            // Actualizar el directorio de organizaciones.
+
+            if (modo === 'ORGANIZACIONES') {
+
+              await cargarOrganizacionesPublicas(
+
+                filtrosOrganizacionesPublicas
+
+              );
+
+            }
+
+          }}
 
 
               // ==================================================
@@ -12250,25 +12710,47 @@ guardandoDatosPersonales={
               loadingOrganizaciones={
                 loadingOrganizacionesPublicas
               }
+              errorOrganizaciones={
+                errorOrganizacionesPublicas
+              }
+
+              onReintentarOrganizaciones={async () => {
+
+                await cargarOrganizacionesPublicas(
+                  filtrosOrganizacionesPublicas
+                );
+
+              }}
 
               filtrosOrganizaciones={
                 filtrosOrganizacionesPublicas
               }
 
-              onFiltrarOrganizaciones={async (
-                filtros
-              ) => {
+              onFiltrarOrganizaciones={async (filtros) => {
 
-                setFiltrosOrganizacionesPublicas(
-                  filtros
-                );
+              // Guardar los filtros seleccionados.
+
+              setFiltrosOrganizacionesPublicas(filtros);
 
 
-                await cargarOrganizacionesPublicas(
-                  filtros
-                );
+              // Una nueva búsqueda comienza desde arriba.
 
-              }}
+              setScrollYOrganizacionesPublicas(0);
+
+              scrollRef.current?.scrollTo({
+
+                y: 0,
+
+                animated: false,
+
+              });
+
+
+              // Ejecutar la consulta.
+
+              await cargarOrganizacionesPublicas(filtros);
+
+            }}
 
               onSeleccionarOrganizacion={async (
                 organizacion
@@ -12285,101 +12767,7 @@ guardandoDatosPersonales={
 
           )}
 
-          {/* ==================================================
-              DETALLE ORGANIZACIÓN PÚBLICA
-          ================================================== */}
-
-          {currentScreen ===
-            'ORGANIZACION_PUBLICA_DETALLE' && (
-
-            <DetalleOrganizacionPublicaScreen
-
-              organizacion={
-                organizacionPublicaSeleccionada
-              }
-
-              loading={
-                loadingDetalleOrganizacionPublica
-              }
-              oportunidades={
-                oportunidadesOrganizacionPublica
-              }
-
-              loadingOportunidades={
-                loadingOportunidadesOrganizacionPublica
-              }
-
-              errorOportunidades={
-                errorOportunidadesOrganizacionPublica
-              }
-
-              onReintentarOportunidades={() =>
-                cargarOportunidadesOrganizacionPublica(
-                  organizacionPublicaSeleccionada?.id_organizacion
-                )
-              }
-
-              onVolver={() => {
-
-                setCurrentScreen(
-                  'VOLUNTARIO_HOME'
-                );
-
-
-                setModoBusquedaVoluntario(
-                  'ORGANIZACIONES'
-                );
-
-
-                setTimeout(() => {
-
-                  scrollRef.current?.scrollTo({
-                    y: 0,
-                    animated: false
-                  });
-
-                }, 0);
-
-              }}
-
-
-              onVerOportunidad={async (
-                idOportunidad
-              ) => {
-
-                const inscripcionExistente =
-                  inscripcionesParaOportunidades.find(
-                    inscripcion =>
-                      String(
-                        inscripcion.id_oportunidad
-                      ) ===
-                      String(
-                        idOportunidad
-                      )
-                  );
-
-
-                setOrigenDetalleVoluntario(
-                  'ORGANIZACION_PUBLICA'
-                );
-
-
-                setEstadoInscripcionDetalle(
-                  inscripcionExistente
-                    ? inscripcionExistente.estado
-                    : null
-                );
-
-
-                await cargarDetalleOportunidadVoluntario(
-                  idOportunidad
-                );
-
-              }}
-
-            />
-
-          )}
+          
 
           {/* ======================================================
               MIS INSCRIPCIONES
@@ -14745,7 +15133,188 @@ guardandoDatosPersonales={
     </ScrollView>
 
 )}
-                {currentScreen ===
+{/* ==================================================
+              DETALLE ORGANIZACIÓN PÚBLICA
+          ================================================== */}
+
+          {currentScreen ===
+            'ORGANIZACION_PUBLICA_DETALLE' && (
+
+              <ScreenTransition
+
+                  transitionKey="ORGANIZACION_PUBLICA_DETALLE"
+
+                  direction="left"
+
+                  duration={280}
+
+                  offset={20}
+                    style={{ flex: 1 }}
+
+                >
+
+            <DetalleOrganizacionPublicaScreen
+
+              organizacion={
+                organizacionPublicaSeleccionada
+              }
+
+              loading={
+                loadingDetalleOrganizacionPublica
+              }
+              inscripciones={
+                inscripcionesParaOportunidades
+              }
+
+              loadingInscripcion={
+                loadingInscripcion
+              }
+
+              idOportunidadInscribiendo={
+                idOportunidadInscribiendo
+              }
+
+              onInscribirse={
+                handleInscribirse
+              }
+              error={errorDetalleOrganizacionPublica}
+              memoriaScroll={
+                memoriaScrollDetalleOrganizacion
+              }
+              onErrorPerfilWeb={mensaje => {
+
+                  showAlert(
+
+                    'warning',
+
+                    'Perfil público no disponible',
+
+                    mensaje
+
+                  );
+
+                }}
+
+              onRetry={() => {
+
+                if (idOrganizacionPublicaSolicitada) {
+
+                  cargarDetalleOrganizacionPublica(
+                    idOrganizacionPublicaSolicitada
+                  );
+
+                }
+
+              }}
+              oportunidades={
+                oportunidadesOrganizacionPublica
+              }
+
+              loadingOportunidades={
+                loadingOportunidadesOrganizacionPublica
+              }
+
+              errorOportunidades={
+                errorOportunidadesOrganizacionPublica
+              }
+              pestanaActiva={
+                pestanaDetalleOrganizacion
+              }
+
+              onCambiarPestana={
+                setPestanaDetalleOrganizacion
+              }
+
+              onReintentarOportunidades={() =>
+                cargarOportunidadesOrganizacionPublica(
+                  organizacionPublicaSeleccionada?.id_organizacion
+                )
+              }
+
+              onErrorContacto={mensaje => {
+
+                  showAlert(
+
+                    'warning',
+
+                    'No pudimos abrir el contacto',
+
+                    mensaje
+
+                  );
+
+}}
+
+              onVolver={() => {
+
+                // Invalidar cualquier consulta pendiente.
+
+                invalidarAperturaOrganizacionPublica();
+
+
+                // Restaurar el contexto de búsqueda.
+
+                setModoBusquedaVoluntario(
+                  'ORGANIZACIONES'
+                );
+
+
+                restauracionScrollVoluntario.current = {
+
+                  pantalla: 'VOLUNTARIO_HOME',
+
+                  posicion: scrollYOrganizacionesPublicas,
+
+                };
+
+
+                setCurrentScreen(
+                  'VOLUNTARIO_HOME'
+                );
+
+              }}
+
+
+              onVerOportunidad={async (
+                idOportunidad
+              ) => {
+
+                const inscripcionExistente =
+                  inscripcionesParaOportunidades.find(
+                    inscripcion =>
+                      String(
+                        inscripcion.id_oportunidad
+                      ) ===
+                      String(
+                        idOportunidad
+                      )
+                  );
+
+
+                setOrigenDetalleVoluntario(
+                  'ORGANIZACION_PUBLICA'
+                );
+
+
+                setEstadoInscripcionDetalle(
+                  inscripcionExistente
+                    ? inscripcionExistente.estado
+                    : null
+                );
+
+
+                await cargarDetalleOportunidadVoluntario(
+                  idOportunidad
+                );
+
+              }}
+
+            />
+            </ScreenTransition>
+
+          )}
+
+  {currentScreen ===
             'OPORTUNIDAD_DETALLE' && (
 
               <ScreenTransition
@@ -14974,36 +15543,22 @@ guardandoDatosPersonales={
                     return;
 
                   }
+                if (
+                  origenDetalleVoluntario ===
+                    'ORGANIZACION_PUBLICA'
+                ) {
 
+                  setModoBusquedaVoluntario(
+                    'ORGANIZACIONES'
+                  );
 
-                  if (
-                        origenDetalleVoluntario ===
-                        'ORGANIZACION_PUBLICA'
-                      ) {
+                  setCurrentScreen(
+                    'ORGANIZACION_PUBLICA_DETALLE'
+                  );
 
-                        setCurrentScreen(
-                          'ORGANIZACION_PUBLICA_DETALLE'
-                        );
+                  return;
 
-
-                        setModoBusquedaVoluntario(
-                          'ORGANIZACIONES'
-                        );
-
-
-                        setTimeout(() => {
-
-                          scrollRef.current?.scrollTo({
-                            y: 0,
-                            animated: false
-                          });
-
-                        }, 0);
-
-
-                        return;
-
-                      }
+                }
 
 
 
@@ -15113,16 +15668,33 @@ guardandoDatosPersonales={
           }}
 
 
-            onBuscar={async () => {
+           onBuscar={async () => {
+
+            const esOrganizaciones =
+
+              modoBusquedaVoluntario ===
+                'ORGANIZACIONES';
+
+
+            const posicion =
+
+              esOrganizaciones
+
+                ? scrollYOrganizacionesPublicas
+
+                : scrollYVoluntario;
+
 
             const navegacionRealizada =
+
               navegarPantallaPrincipalVoluntario(
 
                 'VOLUNTARIO_HOME',
 
-                scrollYVoluntario
+                posicion
 
               );
+
 
             if (!navegacionRealizada) {
 
@@ -15130,9 +15702,26 @@ guardandoDatosPersonales={
 
             }
 
-            await cargarOportunidadesVoluntario(
-              filtrosVoluntario
-            );
+
+            // Actualizar únicamente la modalidad visible.
+
+            if (esOrganizaciones) {
+
+              await cargarOrganizacionesPublicas(
+
+                filtrosOrganizacionesPublicas
+
+              );
+
+            } else {
+
+              await cargarOportunidadesVoluntario(
+
+                filtrosVoluntario
+
+              );
+
+            }
 
           }}
 
@@ -15764,7 +16353,7 @@ const styles =
 
       width: '100%',
 
-      height: '100%'
+      
 
     },
 

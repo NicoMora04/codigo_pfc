@@ -39,6 +39,14 @@ export default function OpportunitySearchBar({
   filtersVisible = false,
   loading = false,
 
+  placeholder = 'Buscar por título',
+
+  inputAccessibilityLabel =
+    'Buscar oportunidades por título',
+
+  searchAccessibilityLabel =
+    'Buscar por título',
+
 }) {
 
   const [focused, setFocused] =
@@ -90,13 +98,13 @@ export default function OpportunitySearchBar({
 
             onChangeText={onChangeText}
 
-            placeholder="Buscar por título"
+            placeholder={placeholder}
 
             placeholderTextColor={
               colors.textSecondary
             }
 
-            accessibilityLabel="Buscar oportunidades por título"
+            accessibilityLabel={inputAccessibilityLabel}
 
             returnKeyType="search"
 
@@ -151,7 +159,7 @@ export default function OpportunitySearchBar({
 
   accessibilityRole="button"
 
-  accessibilityLabel="Buscar por título"
+  accessibilityLabel={searchAccessibilityLabel}
 
   accessibilityState={{
     disabled: loading,

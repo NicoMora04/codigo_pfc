@@ -334,11 +334,7 @@ const styles = StyleSheet.create({
 
 },
 
-title: {
 
-  marginBottom: spacing.xxs,
-
-},
 
   title: {
 

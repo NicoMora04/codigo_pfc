@@ -21,16 +21,48 @@ import {
 
 
 export default function SearchResultsHeader({
+
   cantidad = 0,
+
   loading = false,
+
   hayFiltros = false,
+
   onLimpiarFiltros,
-  error=null,
+
+  error = null,
+
+  tipoResultado = 'oportunidades',
+
 }) {
+
+// ======================================================
+// TERMINOLOGÍA SEGÚN EL TIPO DE RESULTADO
+// ======================================================
+
+const esOrganizaciones =
+  tipoResultado === 'organizaciones';
+
+const entidadSingular = esOrganizaciones
+
+  ? 'organización'
+
+  : 'oportunidad';
+
+const entidadPlural = esOrganizaciones
+
+  ? 'organizaciones'
+
+  : 'oportunidades';
+
+
+// ======================================================
+// MENSAJE DE RESULTADOS
+// ======================================================
 
 const textoCantidad = loading
 
-  ? 'Buscando oportunidades...'
+  ? `Buscando ${entidadPlural}...`
 
   : error
 
@@ -38,14 +70,14 @@ const textoCantidad = loading
 
     : cantidad === 0
 
-      ? 'No se encontraron oportunidades'
+      ? `No se encontraron ${entidadPlural}`
 
       : cantidad === 1
 
-        ? '1 oportunidad encontrada'
+        ? `1 ${entidadSingular} encontrada`
 
-        : `${cantidad} oportunidades encontradas`;
-
+        : `${cantidad} ${entidadPlural} encontradas`;
+        
   return (
 
     <View style={styles.container}>

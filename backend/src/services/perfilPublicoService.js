@@ -247,35 +247,167 @@ exports.obtenerFichaInstitucionalPorId = async (
   }
 
 
-  // ====================================================
-  // 4. NORMALIZAR INFORMACIÓN INSTITUCIONAL
-  // ====================================================
+// ====================================================
+// 4. NORMALIZAR INFORMACIÓN INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 2.2
+// ====================================================
 
-  const ubicacionAproximada =
-    ficha.localidad || ficha.provincia
-      ? {
-          localidad: ficha.localidad,
-          provincia: ficha.provincia
-        }
-      : null;
+// ====================================================
+// NORMALIZAR DATOS TEXTUALES
+// ====================================================
 
-  const ubicacionInstitucional =
-  ficha.direccion ||
-  ficha.localidad ||
-  ficha.provincia
-    ? {
-        direccion:
-          ficha.direccion || null,
+const direccion =
+  typeof ficha.direccion === 'string'
+    ? ficha.direccion.trim() || null
+    : null;
 
-        localidad:
-          ficha.localidad || null,
+const localidad =
+  typeof ficha.localidad === 'string'
+    ? ficha.localidad.trim() || null
+    : null;
 
-        provincia:
-          ficha.provincia || null
-      }
+const provincia =
+  typeof ficha.provincia === 'string'
+    ? ficha.provincia.trim() || null
     : null;
 
 
+// ====================================================
+// NORMALIZAR COORDENADAS
+// ====================================================
+
+const normalizarCoordenada = (valor, minimo, maximo) => {
+
+  if (
+    valor == null ||
+    !['number', 'string'].includes(typeof valor) ||
+    String(valor).trim() === ''
+  ) {
+
+    return null;
+
+  }
+
+  const numero = Number(valor);
+
+  if (
+    !Number.isFinite(numero) ||
+    numero < minimo ||
+    numero > maximo
+  ) {
+
+    return null;
+
+  }
+
+  return numero;
+
+};
+
+
+const latitud = normalizarCoordenada(
+  ficha.latitud,
+  -90,
+  90
+);
+
+const longitud = normalizarCoordenada(
+  ficha.longitud,
+  -180,
+  180
+);
+
+
+// ====================================================
+// PRECISIÓN DE LA UBICACIÓN
+// ====================================================
+
+const esAproximada =
+
+  ficha.es_aproximada === true
+
+    ? true
+
+    : ficha.es_aproximada === false
+
+      ? false
+
+      : null;
+
+
+// ====================================================
+// DISPONIBILIDAD DE COORDENADAS INSTITUCIONALES
+// ====================================================
+
+// Solo exponer coordenadas exactas asociadas
+// a una dirección institucional pública.
+
+const tieneCoordenadasExactas =
+
+  esAproximada === false &&
+
+  Boolean(direccion) &&
+
+  latitud !== null &&
+
+  longitud !== null;
+
+
+// ====================================================
+// UBICACIÓN APROXIMADA
+// COMPATIBILIDAD CON CLIENTES EXISTENTES
+// ====================================================
+
+const ubicacionAproximada =
+
+  localidad || provincia
+
+    ? {
+
+        localidad,
+
+        provincia,
+
+      }
+
+    : null;
+
+
+// ====================================================
+// UBICACIÓN INSTITUCIONAL
+// ====================================================
+
+const ubicacionInstitucional =
+
+  direccion || localidad || provincia
+
+    ? {
+
+        direccion,
+
+        localidad,
+
+        provincia,
+
+        es_aproximada: esAproximada,
+
+        latitud:
+          tieneCoordenadasExactas
+            ? latitud
+            : null,
+
+        longitud:
+          tieneCoordenadasExactas
+            ? longitud
+            : null,
+
+        mapa_disponible:
+          tieneCoordenadasExactas,
+
+      }
+
+    : null;
+    
   const reputacion = {
 
     promedio:
