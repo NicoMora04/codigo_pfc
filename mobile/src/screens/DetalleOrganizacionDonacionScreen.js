@@ -1,74 +1,598 @@
-import React from 'react';
+import React, {
+  useRef,
+  useState,
+  useLayoutEffect,
+} from 'react';
 
 import {
   View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
   StyleSheet,
+  ScrollView,
 } from 'react-native';
 
 
+// ======================================================
+// COMPONENTES INSTITUCIONALES
+// ======================================================
+
+import OrganizationIdentityHeader
+  from '../components/detail/OrganizationIdentityHeader';
+
+import OrganizationInformation
+  from '../components/detail/OrganizationInformation';
+
+import OrganizationActivityAreas
+  from '../components/detail/OrganizationActivityAreas';
+
+import OrganizationReputation
+  from '../components/detail/OrganizationReputation';
+
+import OrganizationPublicProfileCard
+  from '../components/detail/OrganizationPublicProfileCard';
+
+import OrganizationLocation
+  from '../components/detail/OrganizationLocation';
+
+import OrganizationContact
+  from '../components/detail/OrganizationContact';
+
+import OrganizationSocialLinks
+  from '../components/detail/OrganizationSocialLinks';
+
+import OrganizationOpeningHours
+  from '../components/detail/OrganizationOpeningHours';
+
+import OpportunityDetailTabs
+  from '../components/detail/OpportunityDetailTabs';
+
+
+// ======================================================
+// COMPONENTES DE INTERFAZ
+// ======================================================
+
+import SkeletonLoader
+  from '../components/feedback/SkeletonLoader';
+
+import ErrorState
+  from '../components/feedback/ErrorState';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';
+
+import {
+  AppText,
+  AppIcon,
+  AppButton,
+} from '../components/ui';
+
+import {
+  colors,
+  spacing,
+  radius,
+} from '../theme';
+
+
+// ======================================================
+// PESTAÑAS DEL DETALLE DE DONACIONES
+// ======================================================
+
+const DONATION_TABS = Object.freeze({
+
+  INFORMACION: 'INFORMACION',
+
+  CONTACTO: 'CONTACTO',
+
+});
+
+
+const TAB_OPTIONS = [
+
+  {
+
+    id: DONATION_TABS.INFORMACION,
+
+    label: 'Información',
+
+    icon: 'information-circle-outline',
+
+    activeIcon: 'information-circle',
+
+  },
+
+  {
+
+    id: DONATION_TABS.CONTACTO,
+
+    label: 'Contacto',
+
+    icon: 'call-outline',
+
+    activeIcon: 'call',
+
+  },
+
+];
+
+
+// ======================================================
+// PANTALLA DE DETALLE INSTITUCIONAL PARA DONACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
 export default function DetalleOrganizacionDonacionScreen({
+
   organizacion,
-  loading,
+
+  loading = false,
+
+  error = null,
+
+  loadingCategorias = false,
+
+  onRetry,
+
   onVolver,
+
   onDonar,
+
+  onErrorContacto,
+
+  onErrorPerfilWeb,
+
 }) {
 
-  // =====================================================
-  // CARGANDO
-  // =====================================================
+  // ====================================================
+  // ESTADOS
+  // ====================================================
 
-  if (
-    loading
-  ) {
+  const [pestanaActiva, setPestanaActiva] =
+    useState(DONATION_TABS.INFORMACION);
 
-    return (
+  const [alturaVisible, setAlturaVisible] =
+    useState(0);
 
-      <View style={styles.container}>
+  const [alturaPestanas, setAlturaPestanas] =
+    useState(0);
 
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-        />
+  const [iniciandoDonacion, setIniciandoDonacion] =
+    useState(false);
 
-      </View>
+
+  // ====================================================
+  // REFERENCIAS
+  // ====================================================
+
+  const scrollRef = useRef(null);
+
+  const posicionActual = useRef(0);
+
+  const alturaEncabezado = useRef(0);
+
+  const posicionPendiente = useRef(null);
+
+  const donacionEnCurso = useRef(false);
+
+  const pantallaActiva = useRef(true);
+
+
+  // ====================================================
+  // CONTROL DEL CICLO DE VIDA
+  // ====================================================
+
+  useLayoutEffect(() => {
+
+    pantallaActiva.current = true;
+
+    return () => {
+
+      pantallaActiva.current = false;
+
+    };
+
+  }, []);
+
+
+  // ====================================================
+  // REINICIAR AL CAMBIAR DE ORGANIZACIÓN
+  // ====================================================
+
+  useLayoutEffect(() => {
+
+    setPestanaActiva(
+      DONATION_TABS.INFORMACION
+    );
+
+    posicionActual.current = 0;
+
+    posicionPendiente.current = null;
+
+    scrollRef.current?.scrollTo({
+
+      y: 0,
+
+      animated: false,
+
+    });
+
+  }, [organizacion?.id_organizacion]);
+
+
+  // ====================================================
+  // REGISTRAR DESPLAZAMIENTO
+  // ====================================================
+
+  const manejarScroll = event => {
+
+    if (
+      posicionPendiente.current !== null
+    ) {
+
+      return;
+
+    }
+
+    posicionActual.current = Math.max(
+
+      0,
+
+      event.nativeEvent.contentOffset.y
 
     );
 
-  }
+  };
 
 
-  // =====================================================
-  // SIN ORGANIZACIÓN
-  // =====================================================
+  // ====================================================
+  // CAMBIAR PESTAÑA
+  // ====================================================
 
-  if (
-    !organizacion
-  ) {
+  const manejarCambioPestana = pestana => {
+
+    if (
+
+      pestana === pestanaActiva ||
+
+      !TAB_OPTIONS.some(
+        opcion => opcion.id === pestana
+      )
+
+    ) {
+
+      return;
+
+    }
+
+
+    // Conservar la portada si está visible.
+    // Si las pestañas están adheridas,
+    // mostrar el comienzo de la nueva sección.
+
+    posicionPendiente.current = Math.min(
+
+      posicionActual.current,
+
+      alturaEncabezado.current
+
+    );
+
+
+    setPestanaActiva(pestana);
+
+  };
+
+
+  // ====================================================
+  // RESTAURAR POSICIÓN AL CAMBIAR DE PESTAÑA
+  // ====================================================
+
+  useLayoutEffect(() => {
+
+    if (
+
+      loading ||
+
+      error ||
+
+      !organizacion ||
+
+      posicionPendiente.current === null
+
+    ) {
+
+      return;
+
+    }
+
+    const frame = requestAnimationFrame(() => {
+
+      if (
+        posicionPendiente.current === null
+      ) {
+
+        return;
+
+      }
+
+      const posicion =
+        posicionPendiente.current;
+
+      scrollRef.current?.scrollTo({
+
+        y: posicion,
+
+        animated: false,
+
+      });
+
+      posicionActual.current = posicion;
+
+      posicionPendiente.current = null;
+
+    });
+
+    return () => {
+
+      cancelAnimationFrame(frame);
+
+    };
+
+  }, [
+
+    pestanaActiva,
+
+    loading,
+
+    error,
+
+    organizacion,
+
+  ]);
+
+
+  // ====================================================
+  // INICIAR OFRECIMIENTO DE DONACIÓN
+  // ====================================================
+
+  const manejarDonar = async () => {
+
+    if (
+
+      loading ||
+
+      error ||
+
+      loadingCategorias ||
+
+      donacionEnCurso.current ||
+
+      !organizacion ||
+
+      organizacion.estado_verificacion !==
+        'VERIFICADA' ||
+
+      typeof onDonar !== 'function'
+
+    ) {
+
+      return;
+
+    }
+
+
+    donacionEnCurso.current = true;
+
+    setIniciandoDonacion(true);
+
+
+    try {
+
+      await onDonar();
+
+    }
+
+    finally {
+
+      donacionEnCurso.current = false;
+
+      if (pantallaActiva.current) {
+
+        setIniciandoDonacion(false);
+
+      }
+
+    }
+
+  };
+
+
+  // ====================================================
+  // INFORMACIÓN DERIVADA
+  // ====================================================
+
+  const mostrarInformacion =
+
+    pestanaActiva ===
+      DONATION_TABS.INFORMACION;
+
+
+  const mostrarContacto =
+
+    pestanaActiva ===
+      DONATION_TABS.CONTACTO;
+
+
+  const descripcionInstitucional =
+
+    typeof organizacion?.descripcion_institucional
+      === 'string'
+
+      ? organizacion.descripcion_institucional.trim()
+
+      : '';
+
+
+  const descripcionPublica =
+
+    typeof organizacion?.descripcion_publica
+      === 'string'
+
+      ? organizacion.descripcion_publica.trim()
+
+      : '';
+
+
+  const descripcion =
+
+    descripcionInstitucional ||
+
+    descripcionPublica ||
+
+    null;
+
+
+  const procesandoDonacion =
+
+    iniciandoDonacion ||
+
+    loadingCategorias;
+
+
+  const puedeDonar =
+
+    !!organizacion &&
+
+    !loading &&
+
+    !error &&
+
+    organizacion.estado_verificacion ===
+      'VERIFICADA' &&
+
+    typeof onDonar === 'function';
+
+
+  // ====================================================
+  // ENCABEZADO FIJO
+  // ====================================================
+
+  const renderEncabezado = () => (
+
+    <View style={styles.fixedHeader}>
+
+      <AppButton
+
+        title="Volver a organizaciones"
+
+        iconLeft="arrow-back-outline"
+
+        variant="ghost"
+
+        onPress={onVolver}
+
+        disabled={procesandoDonacion}
+
+        style={styles.backAction}
+
+      />
+
+    </View>
+
+  );
+
+
+  // ====================================================
+  // ESTADO DE CARGA O ERROR
+  // ====================================================
+
+  if (loading || error || !organizacion) {
 
     return (
 
-      <View style={styles.container}>
+      <View style={styles.screen}>
 
-        <Text style={styles.emptyTitle}>
-          No se pudo cargar la organización
-        </Text>
+        {renderEncabezado()}
 
+        <ScrollView
 
-        <TouchableOpacity
-          style={styles.backButton}
-          onPress={
-            onVolver
+          style={styles.scroll}
+
+          contentContainerStyle={
+            styles.scrollContent
           }
+
+          showsVerticalScrollIndicator={false}
+
+          scrollEnabled={!loading}
+
         >
 
-          <Text style={styles.backButtonText}>
-            ← Volver
-          </Text>
+          <View style={styles.initialStateContent}>
 
-        </TouchableOpacity>
+            <ScreenTransition
+
+              transitionKey={
+                loading
+                  ? 'CARGANDO'
+                  : 'ERROR'
+              }
+
+              duration={200}
+
+              offset={0}
+
+            >
+
+              {loading ? (
+
+                <SkeletonLoader
+
+                  variant="organizationDetail"
+
+                  loadingLabel={
+                    'Cargando información institucional'
+                  }
+
+                />
+
+              ) : (
+
+                <ErrorState
+
+                  title={
+
+                    error?.titulo ||
+
+                    'No pudimos cargar la organización'
+
+                  }
+
+                  description={
+
+                    error?.mensaje ||
+
+                    'Volvé al listado de organizaciones e intentá nuevamente.'
+
+                  }
+
+                  onRetry={
+
+                    error?.reintentable !== false
+
+                      ? onRetry
+
+                      : undefined
+
+                  }
+
+                />
+
+              )}
+
+            </ScreenTransition>
+
+          </View>
+
+        </ScrollView>
 
       </View>
 
@@ -77,221 +601,370 @@ export default function DetalleOrganizacionDonacionScreen({
   }
 
 
-  // =====================================================
-  // DATOS A MOSTRAR
-  // =====================================================
-
-  const nombre =
-    organizacion.nombre_visible ||
-    organizacion.razon_social;
-
-
-const ubicacionGeneral = [
-  organizacion.localidad,
-  organizacion.provincia,
-]
-  .filter(Boolean)
-  .join(', ');
-
-
-const ubicacionCompleta =
-  organizacion.direccion ||
-  ubicacionGeneral;
-
-
-  // =====================================================
-  // RENDER
-  // =====================================================
+  // ====================================================
+  // RENDER PRINCIPAL
+  // ====================================================
 
   return (
 
-    <View style={styles.container}>
+    <View style={styles.screen}>
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={
-          onVolver
+      {/* ENCABEZADO FIJO */}
+
+      {renderEncabezado()}
+
+
+      {/* ===============================================
+          CONTENIDO DESPLAZABLE
+      =============================================== */}
+
+      <ScrollView
+
+        ref={scrollRef}
+
+        style={styles.scroll}
+
+        contentContainerStyle={
+          styles.scrollContent
         }
+
+        stickyHeaderIndices={[1]}
+
+        showsVerticalScrollIndicator={false}
+
+        scrollEventThrottle={16}
+
+        onScroll={manejarScroll}
+
+        onLayout={event => {
+
+          setAlturaVisible(
+            event.nativeEvent.layout.height
+          );
+
+        }}
+
       >
 
-        <Text style={styles.backButtonText}>
-          ← Volver
-        </Text>
+        {/* =============================================
+            IDENTIDAD Y PRESENTACIÓN
+        ============================================= */}
 
-      </TouchableOpacity>
+        <View
+
+          style={styles.identitySection}
+
+          onLayout={event => {
+
+            alturaEncabezado.current =
+              event.nativeEvent.layout.height;
+
+          }}
+
+        >
+
+          <OrganizationIdentityHeader
+
+            organizacion={organizacion}
+
+          />
 
 
-      <View style={styles.card}>
+          {/* MENSAJE SOBRE EL PROCESO DE DONACIÓN */}
 
-        <View style={styles.header}>
+          <View style={styles.donationNotice}>
 
-          <Text style={styles.title}>
-            {nombre}
-          </Text>
+            <View style={styles.noticeIcon}>
 
+              <AppIcon
 
-          <View style={styles.verifiedBadge}>
+                name="gift-outline"
 
-            <Text style={styles.verifiedText}>
-              ✓ Verificada
-            </Text>
+                size={25}
+
+                color={colors.primary}
+
+              />
+
+            </View>
+
+            <View style={styles.noticeContent}>
+
+              <AppText
+
+                variant="bodyMedium"
+
+                color={colors.primaryDark}
+
+              >
+
+                Ayudá a esta organización
+
+              </AppText>
+
+              <AppText
+
+                variant="secondary"
+
+                color={colors.textSecondary}
+
+              >
+
+                Ofrecé los bienes que querés donar.
+                La organización evaluará tu
+                ofrecimiento y, si lo acepta,
+                coordinará la entrega.
+
+              </AppText>
+
+            </View>
 
           </View>
 
         </View>
 
 
-        {organizacion.descripcion_publica && (
+        {/* =============================================
+            PESTAÑAS ADHERENTES
+        ============================================= */}
 
-          <>
-            <Text style={styles.sectionTitle}>
-              Sobre la organización
-            </Text>
+        <View
 
-            <Text style={styles.text}>
-              {organizacion.descripcion_publica}
-            </Text>
-          </>
+          style={styles.stickyTabs}
 
-        )}
+          onLayout={event => {
 
+            setAlturaPestanas(
+              event.nativeEvent.layout.height
+            );
 
-        <Text style={styles.sectionTitle}>
-          Actividades
-        </Text>
+          }}
 
-
-        {organizacion
-          .tipos_actividad
-          ?.length > 0 ? (
-
-          <Text style={styles.text}>
-
-            {
-              organizacion
-                .tipos_actividad
-                .map(
-                  (tipo) =>
-                    tipo.nombre
-                )
-                .join(', ')
-            }
-
-          </Text>
-
-        ) : (
-
-          <Text style={styles.text}>
-            No se especificaron tipos de actividad.
-          </Text>
-
-        )}
-
-
-        <Text style={styles.sectionTitle}>
-          Ubicación
-        </Text>
-
-
-        <Text style={styles.text}>
-        {
-          ubicacionCompleta ||
-          'Ubicación no especificada.'
-        }
-      </Text>
-
-        {
-          organizacion.direccion &&
-          ubicacionGeneral &&
-          organizacion.direccion !== ubicacionGeneral && (
-
-            <Text style={styles.locationSecondary}>
-              {ubicacionGeneral}
-            </Text>
-
-          )
-        }
-
-
-        {organizacion.es_aproximada && (
-
-          <Text style={styles.approximateText}>
-            La ubicación mostrada es aproximada.
-          </Text>
-
-        )}
-
-
-        {(
-          organizacion.email_contacto_publico ||
-          organizacion.telefono_contacto_publico ||
-          organizacion.sitio_web_url
-        ) && (
-
-          <>
-
-            <Text style={styles.sectionTitle}>
-              Contacto
-            </Text>
-
-
-            {
-              organizacion.email_contacto_publico && (
-
-                <Text style={styles.text}>
-                  Email: {
-                    organizacion.email_contacto_publico
-                  }
-                </Text>
-
-              )
-            }
-
-
-            {
-              organizacion.telefono_contacto_publico && (
-
-                <Text style={styles.text}>
-                  Teléfono: {
-                    organizacion.telefono_contacto_publico
-                  }
-                </Text>
-
-              )
-            }
-
-
-            {
-              organizacion.sitio_web_url && (
-
-                <Text style={styles.text}>
-                  Sitio web: {
-                    organizacion.sitio_web_url
-                  }
-                </Text>
-
-              )
-            }
-
-          </>
-
-        )}
-
-
-        <TouchableOpacity
-          style={styles.donateButton}
-          onPress={
-            onDonar
-          }
         >
 
-          <Text style={styles.donateButtonText}>
-            Donar a esta organización
-          </Text>
+          <OpportunityDetailTabs
 
-        </TouchableOpacity>
+            value={pestanaActiva}
 
-      </View>
+            onChange={manejarCambioPestana}
+
+            opciones={TAB_OPTIONS}
+
+          />
+
+        </View>
+
+
+        {/* =============================================
+            CONTENIDO DE LA PESTAÑA ACTIVA
+        ============================================= */}
+
+        <View
+
+          style={[
+
+            styles.tabContent,
+
+            {
+
+              minHeight: Math.max(
+
+                0,
+
+                alturaVisible -
+                  alturaPestanas
+
+              ),
+
+            },
+
+          ]}
+
+        >
+
+          <ScreenTransition
+
+            transitionKey={pestanaActiva}
+
+            duration={220}
+
+            offset={8}
+
+            direction="up"
+
+          >
+
+            {/* =========================================
+                PESTAÑA INFORMACIÓN
+            ========================================= */}
+
+            {mostrarInformacion && (
+
+              <>
+
+                <OrganizationInformation
+
+                  descripcion={descripcion}
+
+                  style={styles.informationSection}
+
+                />
+
+
+                <OrganizationReputation
+
+                  reputacion={
+                    organizacion.reputacion
+                  }
+
+                  style={styles.informationSection}
+
+                />
+
+
+                <OrganizationActivityAreas
+
+                  tiposActividad={
+                    organizacion.tipos_actividad
+                  }
+
+                  style={styles.informationSection}
+
+                />
+
+
+                <OrganizationPublicProfileCard
+
+                  tienePerfilPublico={
+                    organizacion.tiene_perfil_publico
+                  }
+
+                  slug={
+                    organizacion.slug
+                  }
+
+                  onError={onErrorPerfilWeb}
+
+                  style={styles.informationSection}
+
+                />
+
+              </>
+
+            )}
+
+
+            {/* =========================================
+                PESTAÑA CONTACTO
+            ========================================= */}
+
+            {mostrarContacto && (
+
+              <>
+
+                <OrganizationLocation
+
+                  organizacion={organizacion}
+
+                  style={styles.informationSection}
+
+                />
+
+
+                <OrganizationContact
+
+                  email={
+                    organizacion.email_contacto_publico
+                  }
+
+                  telefono={
+                    organizacion.telefono_contacto_publico
+                  }
+
+                  sitioWeb={
+                    organizacion.sitio_web_url
+                  }
+
+                  onError={onErrorContacto}
+
+                  style={styles.informationSection}
+
+                />
+
+
+                <OrganizationSocialLinks
+
+                  redesSociales={
+                    organizacion.redes_sociales
+                  }
+
+                  onError={onErrorContacto}
+
+                  style={styles.informationSection}
+
+                />
+
+
+                <OrganizationOpeningHours
+
+                  horarioAtencion={
+                    organizacion.horario_atencion
+                  }
+
+                  style={styles.informationSection}
+
+                />
+
+              </>
+
+            )}
+
+          </ScreenTransition>
+
+        </View>
+
+      </ScrollView>
+
+
+      {/* ===============================================
+          ACCIÓN PRINCIPAL FIJA
+      =============================================== */}
+
+      {puedeDonar && (
+
+        <View style={styles.fixedFooter}>
+
+          <View style={styles.footerContent}>
+
+            <AppButton
+
+              title="Donar a esta organización"
+
+              iconLeft="gift-outline"
+
+              variant="primary"
+
+              fullWidth
+
+              loading={procesandoDonacion}
+
+              loadingTitle="Preparando donación..."
+
+              disabled={procesandoDonacion}
+
+              onPress={manejarDonar}
+
+              accessibilityLabel={
+                'Donar a esta organización'
+              }
+
+            />
+
+          </View>
+
+        </View>
+
+      )}
 
     </View>
 
@@ -304,161 +977,225 @@ const ubicacionCompleta =
 // ESTILOS
 // ======================================================
 
-const styles =
-  StyleSheet.create({
+const styles = StyleSheet.create({
 
-    container: {
+  screen: {
 
-      width: '100%',
-      maxWidth: 700,
-      alignSelf: 'center',
-      paddingBottom: 30,
+    flex: 1,
 
-    },
+    width: '100%',
 
+    backgroundColor: colors.background,
 
-   backButton: {
-
-  alignSelf: 'flex-start',
-
-  backgroundColor: '#FFFFFF',
-
-  paddingHorizontal: 14,
-  paddingVertical: 10,
-
-  borderRadius: 10,
-
-  borderWidth: 1,
-  borderColor: '#DDE5E2',
-
-  elevation: 2,
-
-  marginBottom: 14,
-
-},
-
-
-    backButtonText: {
-
-      color: '#1F6F5C',
-      fontWeight: '600',
-      fontSize: 14,
-
-    },
-
-
-    card: {
-
-      backgroundColor: '#FFFFFF',
-      borderRadius: 16,
-      padding: 18,
-      elevation: 2,
-
-    },
-
-
-    header: {
-
-      flexDirection: 'row',
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-      gap: 10,
-      marginBottom: 20,
-
-    },
-
-
-    title: {
-
-      flex: 1,
-      fontSize: 24,
-      fontWeight: 'bold',
-      color: '#164C40',
-
-    },
-
-
-    verifiedBadge: {
-
-      backgroundColor: '#E8F5F0',
-      paddingHorizontal: 9,
-      paddingVertical: 5,
-      borderRadius: 14,
-
-    },
-
-
-    verifiedText: {
-
-      color: '#1F6F5C',
-      fontSize: 11,
-      fontWeight: '600',
-
-    },
-
-
-    sectionTitle: {
-
-      fontSize: 15,
-      fontWeight: 'bold',
-      color: '#1F2937',
-      marginTop: 12,
-      marginBottom: 5,
-
-    },
-
-
-    text: {
-
-      fontSize: 14,
-      lineHeight: 20,
-      color: '#5F6B76',
-
-    },
-
-
-    approximateText: {
-
-      fontSize: 12,
-      color: '#7A858D',
-      marginTop: 4,
-
-    },
-
-
-    donateButton: {
-
-      height: 48,
-      backgroundColor: '#1F6F5C',
-      borderRadius: 10,
-      alignItems: 'center',
-      justifyContent: 'center',
-      marginTop: 26,
-
-    },
-
-
-    donateButtonText: {
-
-      color: '#FFFFFF',
-      fontWeight: 'bold',
-      fontSize: 15,
-
-    },
-
-
-    emptyTitle: {
-
-      fontSize: 17,
-      fontWeight: 'bold',
-      color: '#1F2937',
-      marginBottom: 16,
-
-    },
-    locationSecondary: {
-    fontSize: 12,
-    color: '#7A858D',
-    marginTop: 3,
   },
 
-  });
+
+  // ====================================================
+  // ENCABEZADO FIJO
+  // ====================================================
+
+  fixedHeader: {
+
+    width: '100%',
+
+    maxWidth: 500,
+
+    alignSelf: 'center',
+
+    paddingHorizontal: spacing.md,
+
+    paddingTop: spacing.xs,
+
+    backgroundColor: colors.background,
+
+    zIndex: 10,
+
+  },
+
+  backAction: {
+
+    alignSelf: 'flex-start',
+
+    marginBottom: spacing.xs,
+
+  },
+
+
+  // ====================================================
+  // DESPLAZAMIENTO
+  // ====================================================
+
+  scroll: {
+
+    flex: 1,
+
+    width: '100%',
+
+  },
+
+  scrollContent: {
+
+    flexGrow: 1,
+
+    alignItems: 'center',
+
+  },
+
+
+  // ====================================================
+  // IDENTIDAD INSTITUCIONAL
+  // ====================================================
+
+  identitySection: {
+
+    width: '100%',
+
+    maxWidth: 500,
+
+    paddingHorizontal: spacing.md,
+
+    paddingBottom: spacing.md,
+
+  },
+
+
+  // ====================================================
+  // MENSAJE INFORMATIVO DE DONACIÓN
+  // ====================================================
+
+  donationNotice: {
+
+    width: '100%',
+
+    flexDirection: 'row',
+
+    alignItems: 'flex-start',
+
+    gap: spacing.sm,
+
+    padding: spacing.md,
+
+    marginTop: spacing.lg,
+
+    backgroundColor: colors.primarySoft,
+
+    borderRadius: radius.lg,
+
+  },
+
+  noticeIcon: {
+
+    width: 42,
+
+    height: 42,
+
+    flexShrink: 0,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    backgroundColor: colors.white,
+
+    borderRadius: radius.md,
+
+  },
+
+  noticeContent: {
+
+    flex: 1,
+
+    minWidth: 0,
+
+    gap: spacing.xxs,
+
+  },
+
+
+  // ====================================================
+  // PESTAÑAS
+  // ====================================================
+
+  stickyTabs: {
+
+    width: '100%',
+
+    maxWidth: 500,
+
+    paddingHorizontal: spacing.md,
+
+    backgroundColor: colors.background,
+
+    zIndex: 5,
+
+  },
+
+  tabContent: {
+
+    width: '100%',
+
+    maxWidth: 500,
+
+    paddingHorizontal: spacing.md,
+
+    paddingTop: spacing.xl,
+
+    paddingBottom: spacing.xl,
+
+  },
+
+  informationSection: {
+
+    marginBottom: spacing.xl,
+
+  },
+
+
+  // ====================================================
+  // ESTADOS INICIALES
+  // ====================================================
+
+  initialStateContent: {
+
+    width: '100%',
+
+    maxWidth: 500,
+
+    paddingHorizontal: spacing.md,
+
+    paddingBottom: spacing.xl,
+
+  },
+
+
+  // ====================================================
+  // ACCIÓN INFERIOR FIJA
+  // ====================================================
+
+  fixedFooter: {
+
+    width: '100%',
+
+    backgroundColor: colors.surface,
+
+    borderTopWidth: 1,
+
+    borderTopColor: colors.divider,
+
+    alignItems: 'center',
+
+  },
+
+  footerContent: {
+
+    width: '100%',
+
+    maxWidth: 500,
+
+    paddingHorizontal: spacing.md,
+
+    paddingVertical: spacing.sm,
+
+  },
+
+});

@@ -29,6 +29,9 @@ export default function RadiusSelector({
   value = '',
   onChange,
 
+  description =
+    'Elegí hasta qué distancia querés explorar oportunidades.',
+
 }) {
 
   const [focused, setFocused] =
@@ -59,8 +62,7 @@ export default function RadiusSelector({
         variant="secondary"
         color={colors.textSecondary}
       >
-        Elegí hasta qué distancia querés explorar
-        oportunidades.
+        {description}
       </AppText>
 
 

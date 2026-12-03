@@ -153,6 +153,50 @@ const obtenerCategorias = tipos => {
 
 };
 
+// ======================================================
+// NORMALIZAR DISTANCIA GEOGRÁFICA
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
+const obtenerDistanciaValida = valor => {
+
+  if (
+
+    valor == null ||
+
+    (
+
+      typeof valor !== 'number' &&
+
+      typeof valor !== 'string'
+
+    ) ||
+
+    String(valor).trim() === ''
+
+  ) {
+
+    return null;
+
+  }
+
+
+  const distancia = Number(valor);
+
+
+  return (
+
+    Number.isFinite(distancia) &&
+
+    distancia >= 0
+
+  )
+
+    ? distancia
+
+    : null;
+
+};
 
 // ======================================================
 // COMPONENTE PRINCIPAL
@@ -166,6 +210,8 @@ export default function OrganizationCard({
   onSeleccionarOrganizacion,
 
   compacta = true,
+
+  variante = 'institucional',
 
   style,
 
@@ -258,6 +304,52 @@ export default function OrganizationCard({
 
     organizacion?.tiene_perfil_publico === true;
 
+  // ======================================================
+  // INFORMACIÓN ESPECÍFICA DE DONACIONES
+  // MEJORAS UI/UX - ACTIVIDAD 2.3
+  // ======================================================
+
+  const esVarianteDonacion =
+    variante === 'donacion';
+
+
+  const estaVerificada =
+
+    organizacion?.estado_verificacion ===
+      'VERIFICADA';
+
+
+  const distanciaKm =
+
+    esVarianteDonacion
+
+      ? obtenerDistanciaValida(
+          organizacion?.distancia_km
+        )
+
+      : null;
+
+
+  const mostrarDistancia =
+
+    esVarianteDonacion &&
+
+    distanciaKm !== null;
+
+
+  const distanciaFormateada =
+
+    mostrarDistancia
+
+      ? distanciaKm.toLocaleString(
+          'es-AR',
+          {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          }
+        )
+
+      : '';
 
   // ====================================================
   // IDENTIDAD VISUAL
@@ -335,7 +427,15 @@ export default function OrganizationCard({
 
         `Ver organización ${nombre}`,
 
+        esVarianteDonacion && estaVerificada
+          ? 'Organización verificada'
+          : '',
+
         ubicacion,
+
+        mostrarDistancia
+          ? `Distancia aproximada ${distanciaFormateada} kilómetros`
+          : '',
 
         categorias.join(', '),
 
@@ -604,6 +704,42 @@ export default function OrganizationCard({
 
         </AppText>
 
+        {/* =============================================
+            ORGANIZACIÓN VERIFICADA
+            VARIANTE DONACIONES
+        ============================================= */}
+
+        {esVarianteDonacion && estaVerificada && (
+
+          <View style={styles.verificationBadge}>
+
+            <AppIcon
+
+              name="shield-checkmark-outline"
+
+              size={15}
+
+              color={colors.success}
+
+            />
+
+            <AppText
+
+              variant="caption"
+
+              color={colors.success}
+
+              style={styles.verificationText}
+
+            >
+
+              Verificada
+
+            </AppText>
+
+          </View>
+
+        )}
 
         {/* UBICACIÓN */}
 
@@ -639,6 +775,46 @@ export default function OrganizationCard({
 
         )}
 
+        {/* =============================================
+            DISTANCIA GEOGRÁFICA
+            VARIANTE DONACIONES
+        ============================================= */}
+
+        {mostrarDistancia && (
+
+          <View style={styles.distanceRow}>
+
+            <View style={styles.distanceIcon}>
+
+              <AppIcon
+
+                name="navigate-outline"
+
+                size={15}
+
+                color={colors.primary}
+
+              />
+
+            </View>
+
+            <AppText
+
+              variant="caption"
+
+              color={colors.primaryDark}
+
+              style={styles.distanceText}
+
+            >
+
+              {distanciaFormateada} km aprox.
+
+            </AppText>
+
+          </View>
+
+        )}
 
         {/* =============================================
             CATEGORÍAS
@@ -1004,6 +1180,97 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
 
   },
+
+  // ======================================================
+// VERIFICACIÓN INSTITUCIONAL
+// ======================================================
+
+verificationBadge: {
+
+  alignSelf: 'flex-start',
+
+  maxWidth: '100%',
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.xxs,
+
+  backgroundColor: colors.successSoft,
+
+  borderRadius: radius.sm,
+
+  paddingHorizontal: spacing.xs,
+
+  paddingVertical: spacing.xxs,
+
+  marginBottom: spacing.sm,
+
+},
+
+verificationText: {
+
+  flexShrink: 1,
+
+  fontSize: 11,
+
+  lineHeight: 16,
+
+},
+
+
+// ======================================================
+// DISTANCIA GEOGRÁFICA
+// ======================================================
+
+distanceRow: {
+
+  alignSelf: 'flex-start',
+
+  maxWidth: '100%',
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.xxs,
+
+  backgroundColor: colors.primarySoft,
+
+  borderRadius: radius.md,
+
+  paddingHorizontal: spacing.xs,
+
+  paddingVertical: spacing.xxs,
+
+  marginBottom: spacing.sm,
+
+},
+
+distanceIcon: {
+
+  width: 20,
+
+  height: 20,
+
+  flexShrink: 0,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+},
+
+distanceText: {
+
+  flexShrink: 1,
+
+  fontSize: 12,
+
+  lineHeight: 17,
+
+},
 
   flexText: {
 

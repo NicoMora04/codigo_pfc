@@ -38,6 +38,7 @@ export default function OpportunitySearchBar({
   activeFiltersCount = 0,
   filtersVisible = false,
   loading = false,
+  showFiltersButton = true,
 
   placeholder = 'Buscar por título',
 
@@ -203,89 +204,83 @@ export default function OpportunitySearchBar({
 
         {/* ACCESO A FILTROS */}
 
-        <AnimatedPressable
+        {showFiltersButton && (
 
-          accessibilityRole="button"
+          <AnimatedPressable
 
-          accessibilityLabel={
-            `Filtros avanzados. ${activeFiltersCount} filtros activos`
-          }
+            accessibilityRole="button"
 
-          accessibilityState={{
-
-            expanded: filtersVisible,
-
-            disabled: loading,
-
-          }}
-
-          disabled={loading}
-
-          onPress={() => {
-
-            Keyboard.dismiss();
-
-            onOpenFilters?.();
-
-          }}
-
-          scaleTo={animationScale.buttonPressed}
-
-          style={[
-
-            styles.filterButton,
-
-            (filtersVisible ||
-              activeFiltersCount > 0) &&
-              styles.filterButtonActive,
-
-          ]}
-
-        >
-
-          <AppIcon
-
-            name="options-outline"
-
-            size={24}
-
-            color={
-
-              filtersVisible ||
-              activeFiltersCount > 0
-
-                ? colors.white
-
-                : colors.primary
-
+            accessibilityLabel={
+              `Filtros avanzados. ${activeFiltersCount} filtros activos`
             }
 
-          />
+            accessibilityState={{
+              expanded: filtersVisible,
+              disabled: loading,
+            }}
 
+            disabled={loading}
 
-          {activeFiltersCount > 0 && (
+            onPress={() => {
 
-            <View style={styles.filterBadge}>
+              Keyboard.dismiss();
 
-              <AppText
+              onOpenFilters?.();
 
-                variant="badge"
+            }}
 
-                color={colors.primaryDark}
+            scaleTo={animationScale.buttonPressed}
 
-                style={styles.filterBadgeText}
+            style={[
+              styles.filterButton,
 
-              >
+              (filtersVisible ||
+                activeFiltersCount > 0) &&
+                  styles.filterButtonActive,
+            ]}
 
-                {activeFiltersCount}
+          >
 
-              </AppText>
+            <AppIcon
 
-            </View>
+              name="options-outline"
 
-          )}
+              size={24}
 
-        </AnimatedPressable>
+              color={
+                filtersVisible ||
+                activeFiltersCount > 0
+                  ? colors.white
+                  : colors.primary
+              }
+
+            />
+
+            {activeFiltersCount > 0 && (
+
+              <View style={styles.filterBadge}>
+
+                <AppText
+
+                  variant="badge"
+
+                  color={colors.primaryDark}
+
+                  style={styles.filterBadgeText}
+
+                >
+
+                  {activeFiltersCount}
+
+                </AppText>
+
+              </View>
+
+            )}
+
+          </AnimatedPressable>
+
+        )}
 
       </View>
 

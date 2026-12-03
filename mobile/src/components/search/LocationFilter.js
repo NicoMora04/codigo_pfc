@@ -58,6 +58,12 @@ export default function LocationFilter({
   onQuitarUbicacion,
   onChangeRadio,
 
+  description =
+    'Encontrá oportunidades cerca de vos o de un lugar específico.',
+
+  radiusDescription =
+    'Elegí hasta qué distancia querés explorar oportunidades.',
+
 }) {
 
   const ubicacionSeleccionada =
@@ -89,9 +95,7 @@ export default function LocationFilter({
 
       title="Ubicación"
 
-      description={
-        'Encontrá oportunidades cerca de vos o de un lugar específico.'
-      }
+      description={description}
 
       icon="location-outline"
 
@@ -436,6 +440,8 @@ export default function LocationFilter({
       value={radioBusquedaKm}
 
       onChange={onChangeRadio}
+
+      description={radiusDescription}
 
     />
 

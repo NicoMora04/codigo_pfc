@@ -44,6 +44,8 @@ export default function OrganizationGrid({
 
   maxColumnas = 2,
 
+  variante = 'institucional',
+
   style,
 
 }) {
@@ -133,6 +135,29 @@ export default function OrganizationGrid({
       ? 2
 
       : 1;
+      
+  console.log('[OrganizationGrid]', {
+
+    variante,
+
+    anchoPantalla: width,
+
+    anchoContenedor,
+
+    anchoDisponible,
+
+    anchoMinimoDosColumnas,
+
+    fontScale,
+
+    cantidadOrganizaciones:
+      organizacionesValidas.length,
+
+    maxColumnas,
+
+    cantidadColumnas,
+
+  });
 
 
   // ====================================================
@@ -264,6 +289,8 @@ export default function OrganizationGrid({
                 <OrganizationCard
 
                   organizacion={organizacion}
+
+                  variante={variante}
 
                   compacta={
                     cantidadColumnas === 2

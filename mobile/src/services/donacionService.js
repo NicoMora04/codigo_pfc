@@ -33,9 +33,11 @@ export const obtenerDetalleOrganizacionDonacion =
     const response =
       await axios.get(
         `${BASE_URL}/organizaciones/${idOrganizacion}/detalle-donacion`,
-        authHeaders(token)
+        {
+          ...authHeaders(token),
+          timeout: 10000,
+        }
       );
-
 
     return response.data;
 
@@ -48,7 +50,10 @@ export const obtenerDetalleOrganizacionDonacion =
     const response =
       await axios.get(
         `${BASE_URL}/donaciones/categorias`,
-        authHeaders(token)
+        {
+          ...authHeaders(token),
+          timeout: 10000,
+        }
       );
 
     return response.data;
