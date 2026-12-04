@@ -1,426 +1,696 @@
-import React from 'react';
+import React, {
+  useRef,
+  useEffect,
+} from 'react';
 
 import {
-  ActivityIndicator,
-  Image,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
+
   View,
+
+  FlatList,
+
+  Pressable,
+
+  StyleSheet,
+
 } from 'react-native';
 
-import BASE_URL from '../config/api';
+import AppText from '../components/ui/AppText';
+import AppIcon from '../components/ui/AppIcon';
 
+import EmptyState
+  from '../components/feedback/EmptyState';
+
+  import DonationCardSkeleton
+  from '../components/donations/DonationCardSkeleton';
+
+import ScreenHeader
+  from '../components/ui/ScreenHeader';
+
+import DonationFilters
+  from '../components/donations/DonationFilters';
+
+import DonationCard
+  from '../components/donations/DonationCard';
+  import DonationDetailOverlay
+  from '../components/donations/DonationDetailOverlay';
+
+import {
+  colors,
+  spacing,
+} from '../theme';
+
+import {
+  DONATION_STATES,
+} from '../utils/donationUtils';
+
+
+// ======================================================
+// MIS DONACIONES - VOLUNTARIO
+// ACTIVIDADES 2.6 Y 2.7
+// ======================================================
 
 export default function MisDonacionesScreen({
+
   donaciones = [],
-  loading,
+
+  loading = false,
+
+  cargadas = false,
+
+  errorConsulta = null,
+
   estadoFiltro = null,
+
   onCambiarEstado,
+
   onVerDetalle,
+
   onVolver,
+
+  onReintentar,
+
+  scrollRef,
+
+  initialScrollY = 0,
+
+  onScrollY,
+  // Detalle expandible.
+
+detalleExpandido = null,
+
+donacionDetalle = null,
+
+loadingDetalle = false,
+
+errorDetalle = null,
+
+onCerrarDetalle,
+
+onReintentarDetalle,
+
 }) {
 
-  const estados = [
-    {
-      valor: null,
-      texto: 'Todas',
-    },
-    {
-      valor: 'PENDIENTE',
-      texto: 'Pendientes',
-    },
-    {
-      valor: 'ACEPTADA',
-      texto: 'Aceptadas',
-    },
-    {
-      valor: 'RECHAZADA',
-      texto: 'Rechazadas',
-    },
-    {
-      valor: 'COORDINADA',
-      texto: 'Coordinadas',
-    },
-    {
-      valor: 'RECIBIDA',
-      texto: 'Recibidas',
-    },
-  ];
+  const posicionInicial =
+    useRef(initialScrollY).current;
+
+  const posicionRestaurada =
+    useRef(false);
+
+  const frameRestauracion =
+    useRef(null);
 
 
-  const obtenerEstadoMostrado = (estado) => {
+  const listado =
+    Array.isArray(donaciones)
+      ? donaciones
+      : [];
 
-    switch (estado) {
-
-      case 'PENDIENTE':
-        return 'Pendiente';
-
-      case 'ACEPTADA':
-        return 'Aceptada';
-
-      case 'RECHAZADA':
-        return 'Rechazada';
-
-      case 'COORDINADA':
-        return 'Coordinada';
-
-      case 'RECIBIDA':
-        return 'Recibida';
-
-      default:
-        return estado || 'Sin estado';
-
-    }
-
-  };
+  const actualizando =
+    loading && cargadas;
 
 
-  const formatearFecha = (fecha) => {
+  const filtroActivo =
+    DONATION_STATES.find(
 
-    if (!fecha) {
-      return 'Sin fecha';
-    }
+      estado =>
+        estado.value === estadoFiltro
 
-
-    const valor =
-      new Date(fecha);
-
-
-    if (
-      Number.isNaN(
-        valor.getTime()
-      )
-    ) {
-      return fecha;
-    }
-
-
-    return valor.toLocaleDateString(
-      'es-AR'
     );
 
+
+  // ====================================================
+  // RESTAURACIÓN DE DESPLAZAMIENTO
+  // ====================================================
+
+  const restaurarPosicion = () => {
+
+    if (
+
+      posicionRestaurada.current ||
+
+      !cargadas ||
+
+      !listado.length
+
+    ) {
+
+      return;
+
+    }
+
+    if (!scrollRef?.current) {
+      return;
+    }
+
+    if (frameRestauracion.current !== null) {
+      return;
+    }
+
+    if (posicionInicial <= 0) {
+
+      posicionRestaurada.current = true;
+
+      return;
+
+    }
+
+    frameRestauracion.current =
+      requestAnimationFrame(() => {
+
+        frameRestauracion.current = null;
+
+        scrollRef.current?.scrollToOffset({
+
+          offset: posicionInicial,
+
+          animated: false,
+
+        });
+
+        posicionRestaurada.current = true;
+
+      });
+
   };
 
 
-  const obtenerUrlImagen = (imagenUrl) => {
+  useEffect(() => {
 
-    if (!imagenUrl) {
-      return null;
-    }
+    return () => {
+
+      if (frameRestauracion.current !== null) {
+
+        cancelAnimationFrame(
+          frameRestauracion.current
+        );
+
+      }
+
+    };
+
+  }, []);
 
 
-    if (
-      /^https?:\/\//i.test(
-        imagenUrl
-      )
-    ) {
-      return imagenUrl;
-    }
+  // ====================================================
+  // CAMBIAR FILTRO
+  // ====================================================
 
+  const manejarCambioFiltro = nuevoEstado => {
 
-    const origenBackend =
-      BASE_URL.replace(
-        /\/api\/?$/i,
-        ''
+    posicionRestaurada.current = true;
+
+    if (frameRestauracion.current !== null) {
+
+      cancelAnimationFrame(
+        frameRestauracion.current
       );
 
+      frameRestauracion.current = null;
 
-    return (
-      `${origenBackend}${
-        imagenUrl.startsWith('/')
-          ? ''
-          : '/'
-      }${imagenUrl}`
-    );
+    }
+
+    scrollRef?.current?.scrollToOffset({
+
+      offset: 0,
+
+      animated: false,
+
+    });
+
+    onCambiarEstado?.(nuevoEstado);
 
   };
+
+
+  // ====================================================
+  // TARJETA
+  // ====================================================
+
+const renderDonacion = ({ item }) => {
+
+  const seleccionada =
+
+    detalleExpandido != null &&
+
+    String(
+      detalleExpandido.preview?.id_donacion
+    ) === String(item.id_donacion);
 
 
   return (
 
-    <View style={styles.container}>
-        
-        <TouchableOpacity
-            style={
-                styles.backButton
-            }
-            onPress={
-                onVolver
-            }
-            activeOpacity={
-                0.8
-            }
-            >
+    <View style={styles.gridItem}>
 
-            <Text
-                style={
-                styles.backButtonText
-                }
-            >
-                ← Volver a Donar
-            </Text>
+      <DonationCard
 
-            </TouchableOpacity>
+        donacion={item}
 
-      <Text style={styles.title}>
-        Mis donaciones
-      </Text>
+        variant="grid"
+
+        counterpartName={
+          item.organizacion
+        }
+
+        disabled={
+          detalleExpandido != null
+        }
+
+        style={
+
+          seleccionada
+
+            ? styles.hiddenCard
+
+            : undefined
+
+        }
+
+        onPress={(donacion, posicion) => {
+
+          onVerDetalle?.(
+
+            donacion.id_donacion,
+
+            donacion,
+
+            posicion
+
+          );
+
+        }}
+
+      />
+
+    </View>
+
+  );
+
+};
+
+  // ====================================================
+  // ENCABEZADO INTERNO DEL LISTADO
+  // ====================================================
+
+  const renderListHeader = () => (
+
+    <View>
+
+      <View style={styles.listHeader}>
+
+        <AppText
+
+          variant="subtitle"
+
+          color={colors.textStrong}
+
+          style={styles.listTitle}
+
+        >
+
+          {estadoFiltro
+
+  ? filtroActivo?.label || 'Donaciones'
+
+  : 'Todas las donaciones'}
+
+        </AppText>
 
 
-      <Text style={styles.subtitle}>
-        Consultá los bienes y materiales que ofreciste y el estado actual de cada donación.
-      </Text>
+        {cargadas && (
 
+          <AppText
 
-    <View style={styles.filterCard}>
+            variant="caption"
 
-        <Text style={styles.filterTitle}>
-          Filtrar por estado
-        </Text>
+            color={colors.textSecondary}
 
-        <View style={styles.filtersContainer}>
+            accessibilityLiveRegion="polite"
 
-          {estados.map(
-            (estado) => {
+          >
 
-              const activo =
-                estadoFiltro ===
-                estado.valor;
+            {listado.length}{' '}
 
-              return (
+            {listado.length === 1
+              ? 'donación'
+              : 'donaciones'}
 
-                <TouchableOpacity
-                  key={
-                    estado.valor ||
-                    'TODAS'
-                  }
-                  style={[
-                    styles.filterButton,
-                    activo &&
-                      styles.filterButtonActive,
-                  ]}
-                  onPress={() =>
-                    onCambiarEstado(
-                      estado.valor
-                    )
-                  }
-                >
+          </AppText>
 
-                  <Text
-                    style={[
-                      styles.filterButtonText,
-                      activo &&
-                        styles.filterButtonTextActive,
-                    ]}
-                  >
-                    {estado.texto}
-                  </Text>
-
-                </TouchableOpacity>
-
-              );
-
-            }
-          )}
-
-        </View>
+        )}
 
       </View>
 
-      {loading ? (
 
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
-        />
+      {!!errorConsulta && (
 
-      ) : donaciones.length === 0 ? (
+        <View style={styles.errorNotice}>
 
-        <View style={styles.emptyCard}>
+          <AppIcon
 
-          <Text style={styles.emptyTitle}>
-            No hay donaciones para mostrar
-          </Text>
+            name="cloud-offline-outline"
+
+            size={23}
+
+            color={colors.error}
+
+          />
 
 
-          <Text style={styles.emptyText}>
-            {estadoFiltro
-              ? 'No tenés donaciones con el estado seleccionado.'
-              : 'Cuando registres una donación, aparecerá en esta sección.'}
-          </Text>
+          <View style={styles.errorContent}>
+
+            <AppText
+
+              variant="secondary"
+
+              color={colors.textStrong}
+
+              style={styles.errorTitle}
+
+            >
+
+              No pudimos actualizar el listado
+
+            </AppText>
+
+
+            <AppText
+
+              variant="caption"
+
+              color={colors.textSecondary}
+
+            >
+
+              {errorConsulta}
+
+            </AppText>
+
+
+            <Pressable
+
+              accessibilityRole="button"
+
+              onPress={onReintentar}
+
+              style={styles.retryButton}
+
+            >
+
+              <AppText
+
+                variant="secondary"
+
+                color={colors.primary}
+
+                style={styles.retryText}
+
+              >
+
+                Reintentar
+
+              </AppText>
+
+            </Pressable>
+
+          </View>
 
         </View>
 
-      ) : (
-
-        donaciones.map(
-          (donacion) => {
-
-            const imagenUrl =
-              obtenerUrlImagen(
-                donacion.imagen_url
-              );
-
-
-            return (
-
-              <View
-                key={
-                  donacion.id_donacion
-                }
-                style={styles.card}
-              >
-
-                {imagenUrl ? (
-
-                  <Image
-                    source={{
-                      uri: imagenUrl,
-                    }}
-                    style={styles.image}
-                    resizeMode="cover"
-                  />
-
-                ) : (
-
-                  <View
-                    style={
-                      styles.noImageContainer
-                    }
-                  >
-
-                    <Text
-                      style={
-                        styles.noImageText
-                      }
-                    >
-                      Sin imagen adjunta
-                    </Text>
-
-                  </View>
-
-                )}
-
-
-                <View style={styles.cardContent}>
-
-                  <View style={styles.cardHeader}>
-
-                    <Text style={styles.cardTitle}>
-                      {donacion.categoria}
-                    </Text>
-
-
-                    <View
-                      style={
-                        styles.statusBadge
-                      }
-                    >
-
-                      <Text
-                        style={
-                          styles.statusText
-                        }
-                      >
-                        {obtenerEstadoMostrado(
-                          donacion.estado
-                        )}
-                      </Text>
-
-                    </View>
-
-                  </View>
-
-                  {donacion.estado === 'ACEPTADA' && (
-
-                      <Text style={styles.pendingCoordinationText}>
-                        ⏳ Pendiente de coordinación
-                      </Text>
-
-                    )}
-                  <Text style={styles.organization}>
-                    {donacion.organizacion}
-                  </Text>
-
-
-                  <Text style={styles.description}>
-                    {donacion.descripcion}
-                  </Text>
-
-
-                  <View style={styles.infoBlock}>
-
-                    <Text style={styles.infoText}>
-                      Cantidad:{' '}
-                      {donacion.cantidad}{' '}
-                    </Text>
-
-
-                    <Text style={styles.infoText}>
-                      Condición:{' '}
-                      {donacion.condicion_bien}
-                    </Text>
-
-
-                    <Text style={styles.infoText}>
-                      Disponible desde:{' '}
-                      {formatearFecha(
-                        donacion.disponible_desde
-                      )}
-                    </Text>
-
-
-                    {(
-                      donacion.localidad ||
-                      donacion.provincia
-                    ) && (
-
-                      <Text style={styles.infoText}>
-                        Ubicación:{' '}
-                        {[
-                          donacion.localidad,
-                          donacion.provincia,
-                        ]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </Text>
-
-                    )}
-
-                  </View>
-
-
-                  <TouchableOpacity
-                    style={styles.detailButton}
-                    onPress={() =>
-                      onVerDetalle(
-                        donacion.id_donacion
-                      )
-                    }
-                  >
-
-                    <Text
-                      style={
-                        styles.detailButtonText
-                      }
-                    >
-                      Ver detalle
-                    </Text>
-
-                  </TouchableOpacity>
-
-                </View>
-
-              </View>
-
-            );
-
-          }
-        )
-
       )}
+
+    </View>
+
+  );
+
+  // ====================================================
+// CUADRÍCULA DE CARGA
+// ====================================================
+
+const renderSkeletonGrid = () => (
+
+  <View
+
+    style={styles.skeletonGrid}
+
+    accessible
+
+    accessibilityLabel="Cargando tus donaciones"
+
+    accessibilityState={{
+      busy: true,
+    }}
+
+  >
+
+    {[0, 1].map(fila => (
+
+      <View
+
+        key={`skeleton-row-${fila}`}
+
+        style={styles.skeletonRow}
+
+      >
+
+        {[0, 1].map(columna => (
+
+          <View
+
+            key={`skeleton-${fila}-${columna}`}
+
+            style={styles.skeletonCell}
+
+          >
+
+            <DonationCardSkeleton
+              variant="grid"
+            />
+
+          </View>
+
+        ))}
+
+      </View>
+
+    ))}
+
+  </View>
+
+);
+
+
+  // ====================================================
+  // ESTADO VACÍO O CARGA INICIAL
+  // ====================================================
+
+  const renderEmpty = () => {
+
+   if (loading && listado.length === 0) {
+
+  return renderSkeletonGrid();
+
+}
+
+    if (errorConsulta || !cargadas) {
+
+      return null;
+
+    }
+
+
+    return (
+
+      <EmptyState
+
+        icon={
+
+          estadoFiltro
+            ? 'filter-outline'
+            : 'gift-outline'
+
+        }
+
+        title={
+
+          estadoFiltro
+
+            ? 'No hay donaciones con este estado'
+
+            : 'Todavía no realizaste donaciones'
+
+        }
+
+        description={
+
+          estadoFiltro
+
+            ? 'Consultá tus otros aportes cambiando el filtro.'
+
+            : 'Tus aportes aparecerán acá.'
+
+        }
+
+        actionLabel={
+
+          estadoFiltro
+
+            ? 'Ver todas'
+
+            : 'Realizar una donación'
+
+        }
+
+        onAction={
+
+          estadoFiltro
+
+            ? () => manejarCambioFiltro(null)
+
+            : onVolver
+
+        }
+
+      />
+
+    );
+
+  };
+
+
+  // ====================================================
+  // PRESENTACIÓN
+  // ====================================================
+
+  return (
+
+    <View style={styles.container}>
+
+<ScreenHeader
+
+  title="Mis donaciones"
+
+  eyebrow="TUS APORTES"
+
+  subtitle="Seguí el estado de tus aportes."
+
+  variant="light"
+
+  layout="expanded"
+
+  onBack={onVolver}
+
+  backLabel="Volver a Donar"
+
+  showDivider
+
+/>
+
+
+      <DonationFilters
+
+        value={estadoFiltro}
+
+        onChange={manejarCambioFiltro}
+
+      />
+
+
+      <FlatList
+
+        ref={scrollRef}
+
+        data={listado}
+
+        numColumns={2}
+
+        renderItem={renderDonacion}
+
+        keyExtractor={item =>
+          String(item.id_donacion)
+        }
+
+        ListHeaderComponent={renderListHeader}
+
+        ListEmptyComponent={renderEmpty}
+
+        columnWrapperStyle={styles.gridRow}
+
+        contentContainerStyle={styles.listContent}
+
+        style={styles.list}
+
+        showsVerticalScrollIndicator={false}
+
+        initialNumToRender={10}
+
+        maxToRenderPerBatch={10}
+
+        windowSize={7}
+
+        removeClippedSubviews={false}
+
+        refreshing={actualizando}
+
+        onRefresh={onReintentar}
+
+        scrollEventThrottle={32}
+
+        onContentSizeChange={restaurarPosicion}
+
+        onScroll={event => {
+
+          onScrollY?.(
+
+            event.nativeEvent.contentOffset.y
+
+          );
+
+        }}
+
+      />
+
+      {/* DETALLE EXPANDIBLE */}
+
+{detalleExpandido && (
+
+  <DonationDetailOverlay
+
+    visible
+
+    preview={
+      detalleExpandido.preview
+    }
+
+    origin={
+      detalleExpandido.origin
+    }
+
+    donacion={
+      donacionDetalle
+    }
+
+    loading={
+      loadingDetalle
+    }
+
+    error={
+      errorDetalle
+    }
+
+    onClose={
+      onCerrarDetalle
+    }
+
+    onRetry={
+      onReintentarDetalle
+    }
+
+    role="VOLUNTARIO"
+
+  />
+
+)}
 
     </View>
 
@@ -429,270 +699,152 @@ export default function MisDonacionesScreen({
 }
 
 
-const styles =
-  StyleSheet.create({
+const styles = StyleSheet.create({
 
-    container: {
-      width: '100%',
-      maxWidth: 500,
-    },
+  container: {
 
-            backButton: {
+    flex: 1,
 
-        alignSelf:
-            'flex-start',
+    backgroundColor: colors.white,
 
-        backgroundColor:
-            '#FFFFFF',
+  },
 
-        borderWidth:
-            1,
+  list: {
 
-        borderColor:
-            '#1F6F5C',
+    flex: 1,
 
-        borderRadius:
-            9,
+  },
 
-        paddingVertical:
-            9,
+  listContent: {
 
-        paddingHorizontal:
-            14,
+    flexGrow: 1,
 
-        marginBottom:
-            16,
+    paddingHorizontal: 12,
 
-        },
+    paddingTop: spacing.md,
 
+    paddingBottom: spacing.lg,
 
-        backButtonText: {
+  },
+listHeader: {
 
-        color:
-            '#1F6F5C',
+  flexDirection: 'row',
 
-        fontSize:
-            13,
+  alignItems: 'center',
 
-        fontWeight:
-            '600',
+  justifyContent: 'space-between',
 
-        },
+  gap: spacing.xs,
 
+  marginBottom: spacing.md,
 
-    title: {
-      fontSize: 24,
-      fontWeight: 'bold',
-      color: '#164C40',
-    },
+  paddingHorizontal: 8,
 
+},
 
-    subtitle: {
-      fontSize: 13,
-      color: '#5F6B76',
-      marginTop: 4,
-      marginBottom: 18,
-      lineHeight: 18,
-    },
+  listTitle: {
 
+    fontSize: 15,
 
-    filterTitle: {
-      fontSize: 13,
-      fontWeight: 'bold',
-      color: '#164C40',
-      marginBottom: 8,
-    },
+    fontWeight: '600',
 
+  },
 
-    filterButton: {
-      paddingHorizontal: 12,
-      paddingVertical: 8,
-      borderRadius: 18,
-      backgroundColor: '#F0F4F2',
-      borderWidth: 1,
-      borderColor: '#DCE5E1',
-    },
+  gridRow: {
 
-    filterButtonActive: {
-      backgroundColor: '#1F6F5C',
-      borderColor: '#1F6F5C',
-    },
+    gap: 10,
 
+    marginBottom: 10,
 
-    filterButtonText: {
-      fontSize: 12,
-      fontWeight: '600',
-      color: '#1F6F5C',
-    },
+    alignItems: 'stretch',
 
+  },
 
-    filterButtonTextActive: {
-      color: '#FFFFFF',
-    },
+  gridItem: {
 
+    flex: 1,
 
-    loader: {
-      marginTop: 30,
-    },
+    maxWidth: '50%',
 
+    minWidth: 0,
 
-    emptyCard: {
-      backgroundColor: '#FFFFFF',
-      borderRadius: 14,
-      padding: 20,
-      borderWidth: 1,
-      borderColor: '#E6F2EF',
-      alignItems: 'center',
-    },
+  },
 
 
-    emptyTitle: {
-      fontSize: 16,
-      fontWeight: 'bold',
-      color: '#164C40',
-    },
 
+  errorNotice: {
 
-    emptyText: {
-      fontSize: 13,
-      color: '#5F6B76',
-      marginTop: 6,
-      textAlign: 'center',
-      lineHeight: 18,
-    },
+    flexDirection: 'row',
 
+    alignItems: 'flex-start',
 
-    card: {
-      backgroundColor: '#FFFFFF',
-      borderRadius: 14,
-      marginBottom: 14,
-      borderWidth: 1,
-      borderColor: '#E6F2EF',
-      overflow: 'hidden',
-    },
+    gap: spacing.sm,
 
+    paddingVertical: spacing.md,
 
-    image: {
-      width: '100%',
-      height: 150,
-      backgroundColor: '#EEF4F2',
-    },
+    marginBottom: spacing.md,
 
+    borderBottomWidth: 1,
 
-    noImageContainer: {
-      height: 80,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: '#F6F9F8',
-      borderBottomWidth: 1,
-      borderBottomColor: '#E6F2EF',
-    },
-
-
-    noImageText: {
-      fontSize: 12,
-      color: '#7A8782',
-    },
-
-
-    cardContent: {
-      padding: 16,
-    },
-
-
-    cardHeader: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'flex-start',
-      gap: 10,
-    },
-
-
-    cardTitle: {
-      flex: 1,
-      fontSize: 17,
-      fontWeight: 'bold',
-      color: '#164C40',
-    },
-
-
-    statusBadge: {
-      paddingVertical: 5,
-      paddingHorizontal: 9,
-      borderRadius: 12,
-      backgroundColor: '#E6F2EF',
-    },
-
-
-    statusText: {
-      fontSize: 11,
-      fontWeight: 'bold',
-      color: '#1F6F5C',
-    },
-
-
-    organization: {
-      fontSize: 13,
-      fontWeight: '600',
-      color: '#344B45',
-      marginTop: 5,
-    },
-
-
-    description: {
-      fontSize: 13,
-      color: '#5F6B76',
-      lineHeight: 18,
-      marginTop: 10,
-    },
-
-
-    infoBlock: {
-      marginTop: 12,
-      gap: 4,
-    },
-
-
-    infoText: {
-      fontSize: 12,
-      color: '#5F6B76',
-    },
-
-
-    detailButton: {
-      marginTop: 14,
-      backgroundColor: '#1F6F5C',
-      borderRadius: 10,
-      paddingVertical: 11,
-      alignItems: 'center',
-    },
-
-
-    detailButtonText: {
-      color: '#FFFFFF',
-      fontSize: 13,
-      fontWeight: 'bold',
-    },
-    filterCard: {
-      backgroundColor: '#FFFFFF',
-      borderRadius: 16,
-      padding: 14,
-      marginBottom: 18,
-      borderWidth: 1,
-      borderColor: '#E1E8E5',
-    },
-    filtersContainer: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: 8,
-    },
-    
-    pendingCoordinationText: {
-      fontSize: 12,
-      color: '#8A6D3B',
-      fontWeight: '600',
-      marginTop: 8,
-      marginBottom: 4
-    },
-
-  });
+    borderBottomColor: colors.divider,
+
+  },
+
+  errorContent: {
+
+    flex: 1,
+
+    gap: spacing.xs,
+
+  },
+
+  errorTitle: {
+
+    fontWeight: '600',
+
+  },
+
+  retryButton: {
+
+    alignSelf: 'flex-start',
+
+    minHeight: 40,
+
+    justifyContent: 'center',
+
+  },
+
+  retryText: {
+
+    fontWeight: '600',
+
+  },
+  hiddenCard: {
+
+  opacity: 0,
+
+},
+// ======================================================
+// CUADRÍCULA DE SKELETONS
+// ======================================================
+
+skeletonGrid: {
+  width: '100%',
+  alignSelf: 'stretch',
+},
+
+skeletonRow: {
+  width: '100%',
+  flexDirection: 'row',
+  alignItems: 'stretch',
+  gap: 10,
+  marginBottom: 10,
+},
+
+skeletonCell: {
+  flex: 1,
+  flexBasis: 0,
+  minWidth: 0,
+},
+
+});

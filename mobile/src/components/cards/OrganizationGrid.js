@@ -42,6 +42,12 @@ export default function OrganizationGrid({
 
   onSeleccionarOrganizacion,
 
+  onDonar,
+
+  idOrganizacionDonando = null,
+
+  preparandoDonacion = false,
+
   maxColumnas = 2,
 
   variante = 'institucional',
@@ -49,7 +55,6 @@ export default function OrganizationGrid({
   style,
 
 }) {
-
   const {
 
     width,
@@ -136,28 +141,7 @@ export default function OrganizationGrid({
 
       : 1;
       
-  console.log('[OrganizationGrid]', {
-
-    variante,
-
-    anchoPantalla: width,
-
-    anchoContenedor,
-
-    anchoDisponible,
-
-    anchoMinimoDosColumnas,
-
-    fontScale,
-
-    cantidadOrganizaciones:
-      organizacionesValidas.length,
-
-    maxColumnas,
-
-    cantidadColumnas,
-
-  });
+  
 
 
   // ====================================================
@@ -298,6 +282,21 @@ export default function OrganizationGrid({
 
                   onSeleccionarOrganizacion={
                     onSeleccionarOrganizacion
+                  }
+
+                  onDonar={onDonar}
+
+                  loadingDonacion={
+
+                    preparandoDonacion &&
+
+                    String(idOrganizacionDonando) ===
+                      String(organizacion.id_organizacion)
+
+                  }
+
+                  deshabilitarAcciones={
+                    preparandoDonacion
                   }
 
                 />

@@ -12,6 +12,7 @@ import {
 import {
   AppText,
   AppIcon,
+  AppButton,
 } from '../ui';
 
 import AnimatedPressable
@@ -208,6 +209,12 @@ export default function OrganizationCard({
   organizacion,
 
   onSeleccionarOrganizacion,
+
+  onDonar,
+
+  loadingDonacion = false,
+
+  deshabilitarAcciones = false,
 
   compacta = true,
 
@@ -418,6 +425,7 @@ export default function OrganizationCard({
   // ====================================================
 
   return (
+     <View style={[styles.card, style]}>
 
     <AnimatedPressable
 
@@ -449,10 +457,11 @@ export default function OrganizationCard({
         'Abre la ficha institucional'
       }
 
-      disabled={
+     disabled={
 
-        typeof onSeleccionarOrganizacion
-          !== 'function'
+        deshabilitarAcciones ||
+
+        typeof onSeleccionarOrganizacion !== 'function'
 
       }
 
@@ -466,13 +475,7 @@ export default function OrganizationCard({
 
       }}
 
-      style={[
-
-        styles.card,
-
-        style,
-
-      ]}
+      style={styles.pressableContent}
 
     >
 
@@ -690,6 +693,13 @@ export default function OrganizationCard({
 
       <View style={styles.body}>
 
+      {/* ===============================================
+          NOMBRE E INDICADOR DE VERIFICACIÓN
+          MEJORAS UI/UX - ACTIVIDAD 2.3
+      =============================================== */}
+
+      <View style={styles.nameRow}>
+
         <AppText
 
           variant="cardTitle"
@@ -704,42 +714,25 @@ export default function OrganizationCard({
 
         </AppText>
 
-        {/* =============================================
-            ORGANIZACIÓN VERIFICADA
-            VARIANTE DONACIONES
-        ============================================= */}
-
         {esVarianteDonacion && estaVerificada && (
 
-          <View style={styles.verificationBadge}>
+          <View style={styles.verifiedIcon}>
 
             <AppIcon
 
-              name="shield-checkmark-outline"
+              name="checkmark-circle"
 
-              size={15}
+              size={19}
 
-              color={colors.success}
+              color={colors.primary}
 
             />
-
-            <AppText
-
-              variant="caption"
-
-              color={colors.success}
-
-              style={styles.verificationText}
-
-            >
-
-              Verificada
-
-            </AppText>
 
           </View>
 
         )}
+
+      </View>
 
         {/* UBICACIÓN */}
 
@@ -949,42 +942,104 @@ export default function OrganizationCard({
 
 
         {/* =============================================
-            ACCESO A LA FICHA INSTITUCIONAL
-        ============================================= */}
+                ACCESO A LA FICHA INSTITUCIONAL
+            ============================================= */}
 
-        <View style={styles.detailAction}>
+            <View
 
-          <AppText
+              style={[
 
-            variant="buttonSmall"
+                styles.detailAction,
 
-            color={colors.primary}
+                esVarianteDonacion &&
+                  styles.donationDetailAction,
 
-            style={styles.flexText}
+              ]}
 
-          >
+            >
 
-            Ver organización
+              <AppText
 
-          </AppText>
+                variant="buttonSmall"
 
-          <AppIcon
+                color={colors.primary}
 
-            name="arrow-forward-outline"
+                style={styles.flexText}
 
-            size={18}
+              >
 
-            color={colors.primary}
+                Ver organización
 
-          />
+              </AppText>
 
-        </View>
+              <AppIcon
+
+                name="arrow-forward-outline"
+
+                size={18}
+
+                color={colors.primary}
+
+              />
+
+            </View>
 
       </View>
 
     </AnimatedPressable>
 
-  );
+
+    {/* ===============================================
+        ACCIÓN PRINCIPAL DE DONACIÓN
+    =============================================== */}
+
+    {esVarianteDonacion && (
+
+      <View style={styles.donationAction}>
+
+        <AppButton
+
+          title="Donar"
+
+          variant="primary"
+
+          icon="gift-outline"
+
+          loadingTitle=""
+
+          fullWidth
+
+          loading={loadingDonacion}
+
+          disabled={
+
+            deshabilitarAcciones ||
+
+            loadingDonacion ||
+
+            !estaVerificada ||
+
+            typeof onDonar !== 'function'
+
+          }
+
+          onPress={() => {
+
+            onDonar?.(organizacion);
+
+          }}
+
+          accessibilityLabel={`Donar a ${nombre}`}
+
+        />
+
+      </View>
+
+    )}
+
+  </View>
+
+);
 
 }
 
@@ -1163,11 +1218,39 @@ const styles = StyleSheet.create({
 
   },
 
-  name: {
+ // ======================================================
+// NOMBRE E INDICADOR DE VERIFICACIÓN
+// ======================================================
 
-    marginBottom: spacing.xs,
+nameRow: {
 
-  },
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.xxs,
+
+  marginBottom: spacing.xs,
+
+},
+
+name: {
+
+  flexShrink: 1,
+
+  minWidth: 0,
+
+},
+
+verifiedIcon: {
+
+  flexShrink: 0,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+},
 
   locationRow: {
 
@@ -1180,44 +1263,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.sm,
 
   },
-
-  // ======================================================
-// VERIFICACIÓN INSTITUCIONAL
-// ======================================================
-
-verificationBadge: {
-
-  alignSelf: 'flex-start',
-
-  maxWidth: '100%',
-
-  flexDirection: 'row',
-
-  alignItems: 'center',
-
-  gap: spacing.xxs,
-
-  backgroundColor: colors.successSoft,
-
-  borderRadius: radius.sm,
-
-  paddingHorizontal: spacing.xs,
-
-  paddingVertical: spacing.xxs,
-
-  marginBottom: spacing.sm,
-
-},
-
-verificationText: {
-
-  flexShrink: 1,
-
-  fontSize: 11,
-
-  lineHeight: 16,
-
-},
 
 
 // ======================================================
@@ -1351,5 +1396,45 @@ distanceText: {
     paddingVertical: spacing.xs,
 
   },
+  // ======================================================
+// CONTENIDO INTERACTIVO DE LA TARJETA
+// ======================================================
+
+pressableContent: {
+
+  flex: 1,
+
+  minWidth: 0,
+
+},
+
+// ======================================================
+// ACCIÓN PRINCIPAL DE DONACIÓN
+// ======================================================
+
+donationAction: {
+
+  marginHorizontal: spacing.sm,
+
+  paddingTop: spacing.sm,
+
+  paddingBottom: spacing.sm,
+
+  borderTopWidth: 1,
+
+  borderTopColor: colors.divider,
+
+},
+donationDetailAction: {
+
+  borderTopWidth: 0,
+
+  minHeight: 36,
+
+  paddingTop: spacing.xs,
+
+  paddingBottom: spacing.xxs,
+
+},
 
 });

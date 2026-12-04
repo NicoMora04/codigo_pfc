@@ -7,21 +7,31 @@ const authHeaders = (token) => ({
   },
 });
 
-export const obtenerOrganizacionesDonacion = async (
-  token,
-  filtros = {}
-) => {
+export const obtenerOrganizacionesDonacion =
+  async (
+    token,
+    filtros = {}
+  ) => {
 
-  const response = await axios.get(
-    `${BASE_URL}/organizaciones/disponibles-donacion`,
-    {
-      ...authHeaders(token),
-      params: filtros,
-    }
-  );
+    const response = await axios.get(
 
-  return response.data;
-};
+      `${BASE_URL}/organizaciones/disponibles-donacion`,
+
+      {
+
+        ...authHeaders(token),
+
+        params: filtros,
+
+        timeout: 10000,
+
+      }
+
+    );
+
+    return response.data;
+
+  };
 
 
 export const obtenerDetalleOrganizacionDonacion =
@@ -65,33 +75,26 @@ export const obtenerDetalleOrganizacionDonacion =
 // REGISTRAR DONACIÓN
 // ======================================================
 
-export const registrarDonacion =
-  async (
-    token,
+export const registrarDonacion = async (
+  token,
+  datos,
+  idempotencyKey
+) => {
+
+  const response = await axios.post(
+    `${BASE_URL}/donaciones`,
     datos,
-    idempotencyKey
-  ) => {
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Idempotency-Key': idempotencyKey,
+      },
+      timeout: 20000,
+    }
+  );
 
-    const response =
-      await axios.post(
-        `${BASE_URL}/donaciones`,
-        datos,
-        {
-          headers: {
-            Authorization:
-              `Bearer ${token}`,
-
-            'Idempotency-Key':
-              idempotencyKey
-          }
-        }
-      );
-
-
-    return response.data;
-
-  };
-
+  return response.data;
+};
 
   // ======================================================
 // SUBIR IMAGEN DE UNA DONACIÓN
@@ -133,17 +136,16 @@ export const subirImagenDonacion =
     );
 
 
-    const response =
-      await axios.patch(
-        `${BASE_URL}/donaciones/${idDonacion}/imagen`,
-        formData,
-        {
-          headers: {
-            Authorization:
-              `Bearer ${token}`
-          }
-        }
-      );
+   const response = await axios.patch(
+  `${BASE_URL}/donaciones/${idDonacion}/imagen`,
+  formData,
+  {
+    headers: {
+      Authorization: `Bearer ${token}`,
+    },
+    timeout: 45000,
+  }
+);
 
 
     return response.data;
@@ -152,60 +154,52 @@ export const subirImagenDonacion =
 
 
 
-  // ======================================================
-// OBTENER MIS DONACIONES
-// ======================================================
+ export const obtenerMisDonaciones = async (
+  token,
+  estado = null
+) => {
 
-export const obtenerMisDonaciones =
-  async (
-    token,
-    estado = null
-  ) => {
+  const params = {};
 
-    const params = {};
+  if (estado) {
+    params.estado = estado;
+  }
 
-    if (estado) {
-      params.estado =
-        estado;
+  const response = await axios.get(
+
+    `${BASE_URL}/donaciones/mias`,
+
+    {
+      ...authHeaders(token),
+      params,
+      timeout: 15000,
     }
 
+  );
 
-    const response =
-      await axios.get(
-        `${BASE_URL}/donaciones/mias`,
-        {
-          ...authHeaders(token),
-          params
-        }
-      );
+  return response.data;
 
+};
 
-    return response.data;
+export const obtenerDetalleDonacion = async (
+  token,
+  idDonacion
+) => {
 
-  };
+  const response = await axios.get(
 
+    `${BASE_URL}/donaciones/${idDonacion}`,
 
-// ======================================================
-// OBTENER DETALLE DE UNA DONACIÓN
-// ======================================================
+    {
+      ...authHeaders(token),
+      timeout: 15000,
+    }
 
-export const obtenerDetalleDonacion =
-  async (
-    token,
-    idDonacion
-  ) => {
+  );
 
-    const response =
-      await axios.get(
-        `${BASE_URL}/donaciones/${idDonacion}`,
-        authHeaders(token)
-      );
+  return response.data;
 
-
-    return response.data;
-
-  };
-
+};
 
   // ======================================================
 // DONACIONES RECIBIDAS POR ORGANIZACIÓN

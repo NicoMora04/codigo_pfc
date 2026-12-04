@@ -3,8 +3,6 @@ import React from 'react';
 import DonationHeader
   from '../components/donations/DonationHeader';
 
-import MyDonationsShortcut
-  from '../components/donations/MyDonationsShortcut';
 
 import {
   spacing,
@@ -33,6 +31,26 @@ import OrganizationGrid
 import SearchResultsHeader
   from '../components/search/SearchResultsHeader';
 
+// ======================================================
+// ESTADOS VISUALES Y TRANSICIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
+import SkeletonLoader
+  from '../components/feedback/SkeletonLoader';
+
+import EmptyState
+  from '../components/feedback/EmptyState';
+
+import ErrorState
+  from '../components/feedback/ErrorState';
+
+import RefreshWarning
+  from '../components/feedback/RefreshWarning';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';  
+
 import {
   View,
   Text,
@@ -41,17 +59,38 @@ import {
 } from 'react-native';
 
 export default function OrganizacionesDonacionScreen({
+
   organizaciones = [],
-  loading,
+
+  loading = false,
+
+  error = null,
+
+  organizacionesCargadas = false,
+
   tiposActividad = [],
+
   onFiltrar,
+
   filtrosGuardados = {},
+
   onSeleccionarOrganizacion,
+  onDonar,
+
+idOrganizacionDonando = null,
+
+preparandoDonacion = false,
+
   onBuscarUbicacion,
+
   estadoUbicacionGuardado,
+
   onGuardarEstadoUbicacion,
+
   showAlert,
+
   onMisDonaciones,
+
 }) {
 
   const [
@@ -224,49 +263,85 @@ React.useEffect(() => {
 
 
   // ======================================================
-  // BUSCAR POR NOMBRE
-  // ======================================================
+// BUSCAR POR NOMBRE
+// ======================================================
 
-  const handleBuscarNombre = async () => {
+const handleBuscarNombre = async () => {
 
-    if (loading) {
-      return;
-    }
+  if (
 
-    const nombre =
-      nombreBusqueda.trim();
+    loading ||
 
-    setNombreBusqueda(nombre);
+    consultaEnCurso.current
 
+  ) {
+
+    return;
+
+  }
+
+  const nombre =
+    nombreBusqueda.trim();
+
+  const resultado =
     await ejecutarBusqueda({
 
       nombre,
 
     });
 
-  };
+  if (resultado) {
+
+    setNombreBusqueda(nombre);
+
+  } else {
+
+    // Recuperar el último nombre aplicado
+    // correctamente.
+
+    setNombreBusqueda(nombreAplicado);
+
+  }
+
+};
 
 
-  // ======================================================
-  // LIMPIAR NOMBRE
-  // ======================================================
+ // ======================================================
+// LIMPIAR NOMBRE
+// ======================================================
 
-  const handleLimpiarNombre = async () => {
+const handleLimpiarNombre = async () => {
 
-    if (loading) {
-      return;
-    }
+  if (
 
-    setNombreBusqueda('');
+    loading ||
 
+    consultaEnCurso.current
+
+  ) {
+
+    return;
+
+  }
+
+  const resultado =
     await ejecutarBusqueda({
 
       nombre: '',
 
     });
 
-  };
+  if (resultado) {
 
+    setNombreBusqueda('');
+
+  } else {
+
+    setNombreBusqueda(nombreAplicado);
+
+  }
+
+};
 
   // ======================================================
   // SELECCIONAR TIPO DE ACTIVIDAD
@@ -587,6 +662,121 @@ const hayFiltros =
 
   tieneFiltroGeografico;
 
+  // ======================================================
+// ESTADOS VISUALES DEL LISTADO
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
+const hayOrganizaciones =
+  organizaciones.length > 0;
+
+
+// ======================================================
+// ESTADO DE CARGA
+// ======================================================
+
+const mostrarCarga =
+
+  loading ||
+
+  (!organizacionesCargadas && !error);
+
+
+// ======================================================
+// ERROR SIN CONSULTA EXITOSA ANTERIOR
+// ======================================================
+
+const mostrarErrorInicial =
+
+  !mostrarCarga &&
+
+  Boolean(error) &&
+
+  !organizacionesCargadas;
+
+
+// ======================================================
+// ERROR CON CONSULTA EXITOSA ANTERIOR
+// ======================================================
+
+const mostrarAdvertencia =
+
+  !mostrarCarga &&
+
+  Boolean(error) &&
+
+  organizacionesCargadas;
+
+
+// ======================================================
+// ESTADO VACÍO
+// ======================================================
+
+const mostrarVacio =
+
+  !mostrarCarga &&
+
+  !mostrarErrorInicial &&
+
+  !hayOrganizaciones;
+
+
+// ======================================================
+// RESULTADOS DISPONIBLES
+// ======================================================
+
+const mostrarResultados =
+
+  !mostrarCarga &&
+
+  !mostrarErrorInicial &&
+
+  hayOrganizaciones;
+
+
+// ======================================================
+// CLAVE DE TRANSICIÓN VISUAL
+// ======================================================
+
+const estadoResultados =
+
+  mostrarCarga
+
+    ? 'CARGANDO'
+
+    : mostrarErrorInicial
+
+      ? 'ERROR'
+
+      : mostrarVacio
+
+        ? 'VACIO'
+
+        : 'RESULTADOS';
+
+
+// ======================================================
+// REINTENTAR ÚLTIMA CONSULTA CONFIRMADA
+// ======================================================
+
+const handleReintentar = async () => {
+
+  if (
+
+    loading ||
+
+    consultaEnCurso.current
+
+  ) {
+
+    return false;
+
+  }
+
+  return ejecutarBusqueda();
+
+};
+
 
   return (
 
@@ -596,25 +786,18 @@ const hayFiltros =
       }
     >
 
-      {/* ==================================================
-          ENCABEZADO DEL MÓDULO DE DONACIONES
-          MEJORAS UI/UX - ACTIVIDAD 2.3
-      ================================================== */}
+     {/* ==================================================
+    ENCABEZADO INTEGRADO DEL MÓDULO DE DONACIONES
+    MEJORAS UI/UX - ACTIVIDAD 2.3
+================================================== */}
 
-      <DonationHeader
-        style={styles.donationHeader}
-      />
+<DonationHeader
 
-      {/* ==================================================
-          ACCESO DIRECTO A MIS DONACIONES
-          MEJORAS UI/UX - ACTIVIDAD 2.3
-      ================================================== */}
+  onMisDonaciones={onMisDonaciones}
 
-      <MyDonationsShortcut
-        onPress={onMisDonaciones}
-        style={styles.myDonationsShortcut}
-      />
+  style={styles.donationHeader}
 
+/>
       {/* ==================================================
           BUSCADOR DE ORGANIZACIONES
           MEJORAS UI/UX - ACTIVIDAD 2.3
@@ -719,74 +902,245 @@ const hayFiltros =
           MEJORAS UI/UX - ACTIVIDAD 2.3
       ================================================== */}
 
-      <SearchResultsHeader
+      <View style={styles.resultsHeaderContainer}>
 
-        cantidad={organizaciones.length}
+  <SearchResultsHeader
+
+    cantidad={organizaciones.length}
+
+    loading={mostrarCarga}
+
+    error={
+      mostrarErrorInicial ? error : null
+    }
+
+    hayFiltros={hayFiltros}
+
+    onLimpiarFiltros={limpiarFiltros}
+
+    tipoResultado="organizaciones"
+
+  />
+
+</View>
+   {/* ==================================================
+    RESULTADOS DE ORGANIZACIONES
+    MEJORAS UI/UX - ACTIVIDAD 2.3
+================================================== */}
+
+<View style={styles.resultsSection}>
+
+  {/* ================================================
+      ADVERTENCIA DE ACTUALIZACIÓN
+  ================================================ */}
+
+  {mostrarAdvertencia && (
+
+    <ScreenTransition
+
+      transitionKey="ADVERTENCIA"
+
+      duration={220}
+
+      offset={6}
+
+      direction="up"
+
+    >
+
+      <RefreshWarning
+
+        title={
+          'No pudimos actualizar los resultados'
+        }
+
+        description={
+
+          'Se conserva la última búsqueda realizada correctamente. ' +
+
+          error
+
+        }
+
+        actionLabel="Reintentar"
+
+        onRetry={handleReintentar}
 
         loading={loading}
 
-        hayFiltros={hayFiltros}
-
-        onLimpiarFiltros={limpiarFiltros}
-
-        tipoResultado="organizaciones"
+        style={styles.refreshWarning}
 
       />
 
-    {/* ==================================================
-        RESULTADOS DE ORGANIZACIONES
-        MEJORAS UI/UX - ACTIVIDAD 2.3
-    ================================================== */}
-      {loading ? (
+    </ScreenTransition>
 
-        <ActivityIndicator
+  )}
 
-          size="large"
 
-          color={colors.primary}
+  {/* ================================================
+      TRANSICIÓN ENTRE ESTADOS
+  ================================================ */}
 
-          style={{
-            marginTop: 30,
-          }}
+  <ScreenTransition
 
-        />
+    transitionKey={estadoResultados}
 
-      ) : organizaciones.length === 0 ? (
+    duration={220}
 
-        <View style={styles.emptyCard}>
+    offset={mostrarCarga ? 0 : 8}
 
-          <Text style={styles.emptyTitle}>
+    direction="up"
 
-            No encontramos organizaciones
+  >
 
-          </Text>
+    {/* ==============================================
+        ESTADO DE CARGA
+    ============================================== */}
 
-          <Text style={styles.emptyText}>
+    {mostrarCarga && (
 
-            Probá modificando los filtros
-            o ampliando la búsqueda.
+      <SkeletonLoader
 
-          </Text>
+        variant="organizationGrid"
 
-        </View>
+        count={4}
 
-      ) : (
+        loadingLabel={
+          'Buscando organizaciones disponibles para donación'
+        }
 
-        <OrganizationGrid
+        style={styles.resultsContent}
 
-          organizaciones={organizaciones}
+      />
 
-          variante="donacion"
+    )}
 
-          maxColumnas={2}
 
-          onSeleccionarOrganizacion={
-            onSeleccionarOrganizacion
-          }
+    {/* ==============================================
+        ERROR SIN RESULTADOS ANTERIORES
+    ============================================== */}
 
-        />
+    {mostrarErrorInicial && (
 
-      )}
+      <ErrorState
+
+        title={
+          'No pudimos cargar las organizaciones'
+        }
+
+        description={error}
+
+        onRetry={handleReintentar}
+
+        loading={loading}
+
+        style={styles.resultsContent}
+
+      />
+
+    )}
+
+
+    {/* ==============================================
+        SIN ORGANIZACIONES
+    ============================================== */}
+
+    {mostrarVacio && (
+
+      <EmptyState
+
+        icon={
+
+          hayFiltros
+
+            ? 'search-outline'
+
+            : 'heart-outline'
+
+        }
+
+        title={
+
+          hayFiltros
+
+            ? 'No encontramos organizaciones'
+
+            : 'No hay organizaciones disponibles'
+
+        }
+
+        description={
+
+          hayFiltros
+
+            ? 'Probá modificando los filtros o ampliando la zona de búsqueda.'
+
+            : 'Por el momento no hay organizaciones disponibles para recibir donaciones. Volvé a consultar más adelante.'
+
+        }
+
+        actionLabel={
+
+          hayFiltros
+
+            ? 'Limpiar filtros'
+
+            : 'Actualizar'
+
+        }
+
+        onAction={
+
+          hayFiltros
+
+            ? limpiarFiltros
+
+            : handleReintentar
+
+        }
+
+        style={styles.resultsContent}
+
+      />
+
+    )}
+
+
+    {/* ==============================================
+        ORGANIZACIONES DISPONIBLES
+    ============================================== */}
+
+    {mostrarResultados && (
+
+      <OrganizationGrid
+
+  organizaciones={organizaciones}
+
+  variante="donacion"
+
+  maxColumnas={2}
+
+  onSeleccionarOrganizacion={
+    onSeleccionarOrganizacion
+  }
+
+  onDonar={onDonar}
+
+  idOrganizacionDonando={
+    idOrganizacionDonando
+  }
+
+  preparandoDonacion={
+    preparandoDonacion
+  }
+
+/>
+
+    )}
+
+  </ScreenTransition>
+
+</View>
 
     {/* ==================================================
           PANEL GEOGRÁFICO DE DONACIONES
@@ -825,35 +1179,51 @@ const hayFiltros =
 const styles =
   StyleSheet.create({
 
-    container: {
-      width: '100%',
-      maxWidth: 700,
-      alignSelf: 'center',
-      paddingBottom: 30,
-    },
+   container: {
 
-    donationHeader: {
-      width: '100%',
-      alignSelf: 'stretch',
-      marginBottom: spacing.md,
-    },
+  width: '100%',
 
-    myDonationsShortcut: {
-      width: '100%',
-      alignSelf: 'stretch',
-      marginBottom: spacing.xl,
-    },
+  maxWidth: 700,
 
+  alignSelf: 'center',
+
+  backgroundColor: colors.white,
+
+  paddingBottom: 24,
+
+},
+
+ donationHeader: {
+
+  width: '100%',
+
+  alignSelf: 'stretch',
+
+},
     // ======================================================
     // BUSCADOR DE ORGANIZACIONES
     // MEJORAS UI/UX - ACTIVIDAD 2.3
     // ======================================================
 
     searchSection: {
-      width: '100%',
-      alignSelf: 'stretch',
-      marginBottom: spacing.sm,
-    },
+
+  width: '100%',
+
+  alignSelf: 'stretch',
+
+  paddingHorizontal: 20,
+
+  paddingTop: spacing.md,
+
+  paddingBottom: spacing.md,
+
+  marginBottom: spacing.sm,
+
+  borderBottomWidth: 1,
+
+  borderBottomColor: colors.divider,
+
+},
 
     searchHeading: {
       width: '100%',
@@ -861,40 +1231,40 @@ const styles =
       marginBottom: spacing.md,
     },
 
-    emptyCard: {
+    // ======================================================
+// RESULTADOS Y ESTADOS VISUALES
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
 
-      backgroundColor: '#FFFFFF',
+resultsSection: {
 
-      borderRadius: 14,
+  width: '100%',
 
-      padding: 22,
+  alignSelf: 'stretch',
 
-      alignItems: 'center',
+  paddingHorizontal: 20,
 
-    },
+},
 
+resultsContent: {
 
-    emptyTitle: {
+  width: '100%',
 
-      fontSize: 16,
+  alignSelf: 'stretch',
 
-      fontWeight: 'bold',
+},
 
-      color: '#1F2937',
+refreshWarning: {
 
-      marginBottom: 6,
+  marginBottom: spacing.md,
 
-    },
+},
+resultsHeaderContainer: {
 
+  width: '100%',
 
-    emptyText: {
+  paddingHorizontal: 20,
 
-      fontSize: 13,
-
-      color: '#5F6B76',
-
-      textAlign: 'center',
-
-    },
+},
 
   });

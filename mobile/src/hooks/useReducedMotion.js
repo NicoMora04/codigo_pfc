@@ -7,10 +7,12 @@ import { AccessibilityInfo } from 'react-native';
  * configuradas por el usuario.
  */
 
-export default function useReducedMotion() {
+export default function useReducedMotion(
+  initialValue = true
+) {
 
   const [reduceMotion, setReduceMotion] =
-    useState(true);
+    useState(initialValue);
 
   useEffect(() => {
 
@@ -43,8 +45,11 @@ export default function useReducedMotion() {
 
       .catch(() => {
 
-        // Ante un error, conservar la configuración
-        // inicial de movimiento reducido.
+       if (mounted && !eventReceived) {
+
+          setReduceMotion(true);
+
+        }
 
       });
 

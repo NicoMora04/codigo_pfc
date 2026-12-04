@@ -725,10 +725,7 @@ exports.cancelarOportunidad = async (
       );
 
 
-      console.log(
-        'Actividad cancelada:',
-        oportunidadCancelada.id_oportunidad
-      );
+   
 
       console.log(
         'Notificaciones de cancelación generadas:',
@@ -944,11 +941,6 @@ finally {
 // ======================================================
 // 6. REGISTRAR RESULTADO
 // ======================================================
-
-console.log(
-  'Oportunidad publicada:',
-  oportunidadPublicada.id_oportunidad
-);
 
 console.log(
   'Notificaciones generadas:',

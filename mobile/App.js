@@ -229,8 +229,6 @@ import DetalleOrganizacionDonacionScreen
 import MisDonacionesScreen
   from './src/screens/MisDonacionesScreen';
 
-import DetalleDonacionScreen
-  from './src/screens/DetalleDonacionScreen';
 
 import DonacionesRecibidasScreen
   from './src/screens/DonacionesRecibidasScreen';
@@ -335,6 +333,45 @@ export default function App() {
     setCurrentScreen
   ] = useState('A01');
 
+  // ======================================================
+// CONTEXTO DE TRANSICIONES ENTRE PANTALLAS
+// SISTEMA DE NAVEGACIÓN UI/UX
+// ======================================================
+
+const [contextoTransicion, setContextoTransicion] =
+  useState({
+    origen: null,
+    destino: currentScreen,
+  });
+
+if (contextoTransicion.destino !== currentScreen) {
+
+  setContextoTransicion({
+
+    origen: contextoTransicion.destino,
+
+    destino: currentScreen,
+
+  });
+
+}
+
+const regresandoADonar =
+
+  currentScreen === 'VOLUNTARIO_DONAR' &&
+
+  [
+    'MIS_DONACIONES',
+    'REGISTRAR_DONACION',
+    'DETALLE_ORGANIZACION_DONACION',
+  ].includes(contextoTransicion.origen);
+
+
+const regresandoAlDetalleOrganizacion =
+
+  currentScreen === 'DETALLE_ORGANIZACION_DONACION' &&
+
+  contextoTransicion.origen === 'REGISTRAR_DONACION';
 
   const [
     loading,
@@ -1190,6 +1227,24 @@ const [
   setLoadingDonacion
 ] = useState(false);
 
+// ======================================================
+// CONTROL DE ESTADOS DEL LISTADO DE DONACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
+const [
+  errorOrganizacionesDonacion,
+  setErrorOrganizacionesDonacion,
+] = useState(null);
+
+const [
+  organizacionesDonacionCargadas,
+  setOrganizacionesDonacionCargadas,
+] = useState(false);
+
+const solicitudOrganizacionesDonacion =
+  React.useRef(0);
+
 
 const [
   organizacionDonacionSeleccionada,
@@ -1225,6 +1280,27 @@ const solicitudDetalleOrganizacionDonacion =
 const aperturaDonacionEnCurso =
   React.useRef(null);
 
+  // ======================================================
+// ACCESO DIRECTO AL FORMULARIO DE DONACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
+const [
+  preparandoDonacion,
+  setPreparandoDonacion,
+] = useState(false);
+
+const [
+  idOrganizacionDonando,
+  setIdOrganizacionDonando,
+] = useState(null);
+
+const preparacionDonacionEnCurso =
+  React.useRef(null);
+
+const origenFormularioDonacion =
+  React.useRef('DETALLE_ORGANIZACION_DONACION');
+
 const [
   scrollYDonacion,
   setScrollYDonacion
@@ -1255,6 +1331,14 @@ const [
   loadingRegistroDonacion,
   setLoadingRegistroDonacion
 ] = useState(false);
+
+// ======================================================
+// CONTROL DE REGISTROS SIMULTÁNEOS DE DONACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.4
+// ======================================================
+
+const registroDonacionEnCurso =
+  React.useRef(false);
 
 // ======================================================
 // DONACIONES RECIBIDAS - ORGANIZACIÓN
@@ -1312,6 +1396,35 @@ const [
   setLoadingMisDonaciones
 ] = useState(false);
 
+// ======================================================
+// CONTROL DE CONSULTAS DE MIS DONACIONES
+// MEJORAS UI/UX - ACTIVIDADES 2.6 Y 2.7
+// ======================================================
+
+const [
+  errorMisDonaciones,
+  setErrorMisDonaciones,
+] = useState(null);
+
+
+const [
+  misDonacionesCargadas,
+  setMisDonacionesCargadas,
+] = useState(false);
+
+
+const solicitudMisDonaciones =
+  React.useRef(0);
+
+
+const ultimoFiltroDonacionesCargado =
+  React.useRef(undefined);
+
+
+// Posición propia del nuevo listado.
+
+const scrollMisDonacionesRef =
+  React.useRef(null);
 
 const [
   donacionSeleccionada,
@@ -1324,6 +1437,33 @@ const [
   setLoadingDetalleDonacionPropia
 ] = useState(false);
 
+// ======================================================
+// DETALLE EXPANDIBLE DE DONACIONES
+// MEJORAS UI/UX - ACTIVIDADES 2.6 Y 2.7
+// ======================================================
+
+const [
+  detalleDonacionExpandido,
+  setDetalleDonacionExpandido,
+] = useState(null);
+
+
+const [
+  errorDetalleDonacionPropia,
+  setErrorDetalleDonacionPropia,
+] = useState(null);
+
+
+const solicitudDetalleDonacionPropia =
+  React.useRef(0);
+
+
+const donacionExpandidaRef =
+  React.useRef(null);
+
+
+const consultaDetalleDonacionEnCurso =
+  React.useRef(false);
 
 const [
   scrollYMisDonaciones,
@@ -6107,10 +6247,32 @@ useEffect(() => {
 // LIMPIAR BÚSQUEDA DE ORGANIZACIONES
 // MEJORAS UI/UX - ACTIVIDAD 2.1
 // ======================================================
+// ======================================================
+// LIMPIAR CONTEXTO DE MIS DONACIONES
+// ======================================================
+
+solicitudMisDonaciones.current += 1;
+
+ultimoFiltroDonacionesCargado.current =
+  undefined;
+
+setDonacionesVoluntario([]);
+
+setErrorMisDonaciones(null);
+
+setMisDonacionesCargadas(false);
+
+setLoadingMisDonaciones(false);
+
+setFiltroEstadoDonaciones(null);
+
+setScrollYMisDonaciones(0);
+
 setPestanaDetalleOrganizacion(
   'INFORMACION'
 );
 invalidarAperturaOrganizacionPublica();
+
 
 setScrollYOrganizacionesPublicas(0);
 
@@ -6128,6 +6290,50 @@ setLoadingOrganizacionesPublicas(false);
 setErrorOrganizacionesPublicas(null);
 
 setModoBusquedaVoluntario('OPORTUNIDADES');
+// ======================================================
+// LIMPIAR CONSULTAS DE ORGANIZACIONES PARA DONACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
+solicitudOrganizacionesDonacion.current += 1;
+
+setOrganizacionesDonacion([]);
+
+setOrganizacionesDonacionCargadas(false);
+
+setErrorOrganizacionesDonacion(null);
+
+setLoadingDonacion(false);
+
+setFiltrosDonacion({});
+
+setScrollYDonacion(0);
+
+invalidarAperturaOrganizacionDonacion();
+// Limpiar preparación de donaciones.
+
+invalidarPreparacionDonacion();
+
+origenFormularioDonacion.current =
+  'DETALLE_ORGANIZACION_DONACION';
+
+setCategoriasDonacion([]);
+
+setEstadoUbicacionDonacion({
+
+  modoUbicacion: null,
+
+  ubicacionActual: null,
+
+  ubicacionManualSeleccionada: null,
+
+  direccionActual: '',
+
+  textoUbicacion: '',
+
+  radioBusquedaKm: '',
+
+});
 
     // ======================================================
 // INVALIDAR CONSULTAS DEL VOLUNTARIO AL FINALIZAR SESIÓN
@@ -10052,86 +10258,278 @@ const cargarReputacionOrganizacion = async () => {
 
 };
 
-  // ======================================================
-  // CARGAR ORGANIZACIONES PARA DONACIÓN
-  // MEJORAS UI/UX - ACTIVIDAD 2.3
-  // ======================================================
+ // ======================================================
+// CARGAR ORGANIZACIONES PARA DONACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
 
-  const cargarOrganizacionesDonacion =
-    async (filtros = {}) => {
+const cargarOrganizacionesDonacion =
+  async (filtros = {}) => {
 
-      try {
+    // ==================================================
+    // 1. IDENTIFICAR LA CONSULTA
+    // ==================================================
 
-        setLoadingDonacion(true);
+    const idSolicitud =
+      ++solicitudOrganizacionesDonacion.current;
 
-        const token =
-          await obtenerToken();
+    const solicitudVigente = () =>
 
-        if (!token) {
+      idSolicitud ===
+        solicitudOrganizacionesDonacion.current;
 
-          return false;
+    // ==================================================
+    // 2. PREPARAR ESTADO DE CARGA
+    // ==================================================
 
-        }
+    setLoadingDonacion(true);
 
-        const data =
-          await obtenerOrganizacionesDonacion(
-            token,
-            filtros
-          );
+    setErrorOrganizacionesDonacion(null);
 
-        setOrganizacionesDonacion(
-          data.organizaciones || []
-        );
+    let token = null;
 
-        setFiltrosDonacion(filtros);
+    try {
 
-        return true;
+      // ================================================
+      // 3. VALIDAR SESIÓN
+      // ================================================
+
+      token = await obtenerToken();
+
+      if (!solicitudVigente()) {
+
+        return false;
 
       }
 
-      catch (error) {
+      if (!token) {
 
-        console.error(
-          'ERROR AL CARGAR ORGANIZACIONES PARA DONACIÓN:',
-          error
-        );
-
-        if (
-          error.response?.status === 401
-        ) {
-
-          await eliminarToken();
-
-          setCurrentScreen('A01');
-
-          showAlert(
-            'error',
-            'Sesión finalizada',
-            'Tu sesión venció. Iniciá sesión nuevamente.'
-          );
-
-          return false;
-
-        }
+        setCurrentScreen('A01');
 
         showAlert(
+
           'error',
-          'No se pudieron cargar las organizaciones',
-          error.response?.data?.error ||
-            'Ocurrió un error al consultar las organizaciones.'
+
+          'Sesión finalizada',
+
+          'Tu sesión venció. Iniciá sesión nuevamente.'
+
         );
 
         return false;
 
       }
 
-      finally {
+      // ================================================
+      // 4. CONSULTAR ORGANIZACIONES
+      // ================================================
+
+      const data =
+        await obtenerOrganizacionesDonacion(
+
+          token,
+
+          filtros
+
+        );
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+      // Comprobar que la sesión siga vigente.
+
+      const tokenActual =
+        await obtenerToken();
+
+      if (
+
+        !solicitudVigente() ||
+
+        tokenActual !== token
+
+      ) {
+
+        return false;
+
+      }
+
+      // ================================================
+      // 5. VALIDAR RESPUESTA
+      // ================================================
+
+      if (
+        !Array.isArray(data?.organizaciones)
+      ) {
+
+        throw new Error(
+
+          'La respuesta de organizaciones no es válida.'
+
+        );
+
+      }
+
+      // ================================================
+      // 6. GUARDAR RESULTADOS Y FILTROS
+      // ================================================
+
+      setOrganizacionesDonacion(
+        data.organizaciones
+      );
+
+      setFiltrosDonacion(filtros);
+
+      setOrganizacionesDonacionCargadas(true);
+
+      setErrorOrganizacionesDonacion(null);
+
+      return true;
+
+    }
+
+    catch (error) {
+
+      // ================================================
+      // 7. IGNORAR CONSULTAS DESACTUALIZADAS
+      // ================================================
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+      if (token) {
+
+        const tokenActual =
+          await obtenerToken();
+
+        if (
+
+          !solicitudVigente() ||
+
+          tokenActual !== token
+
+        ) {
+
+          return false;
+
+        }
+
+      }
+
+      const status =
+        error.response?.status;
+
+      // ================================================
+      // 8. SESIÓN VENCIDA
+      // ================================================
+
+      if (status === 401) {
+
+        await eliminarToken();
+
+        if (!solicitudVigente()) {
+
+          return false;
+
+        }
+
+        setOrganizacionesDonacion([]);
+
+        setOrganizacionesDonacionCargadas(false);
+
+        setCurrentScreen('A01');
+
+        showAlert(
+
+          'error',
+
+          'Sesión finalizada',
+
+          'Tu sesión venció. Iniciá sesión nuevamente.'
+
+        );
+
+        return false;
+
+      }
+
+      // ================================================
+      // 9. DIAGNÓSTICO
+      // ================================================
+
+      console.warn(
+
+        '[Listado organizaciones donación]',
+
+        {
+
+          status: status ?? null,
+
+          code: error.code ?? null,
+
+          mensaje: error.message,
+
+        }
+
+      );
+
+      // ================================================
+      // 10. CONSTRUIR MENSAJE DE ERROR
+      // ================================================
+
+      let mensaje =
+        'No pudimos consultar las organizaciones. Intentá nuevamente.';
+
+      if (!error.response) {
+
+        mensaje =
+          'Verificá tu conexión e intentá nuevamente.';
+
+      }
+
+      else if (status === 403) {
+
+        mensaje =
+          'Tu cuenta no tiene permisos para consultar estas organizaciones.';
+
+      }
+
+      else if (status >= 500) {
+
+        mensaje =
+          'El servicio no está disponible en este momento. Intentá nuevamente más tarde.';
+
+      }
+
+      setErrorOrganizacionesDonacion(mensaje);
+
+      // Conservar los resultados y filtros
+      // de la última consulta exitosa.
+
+      return false;
+
+    }
+
+    finally {
+
+      // ================================================
+      // 11. FINALIZAR CONSULTA VIGENTE
+      // ================================================
+
+      if (solicitudVigente()) {
 
         setLoadingDonacion(false);
 
       }
 
-    };
+    }
+
+  };
 
   // ======================================================
 // CARGAR DONACIONES RECIBIDAS - ORGANIZACIÓN
@@ -10806,6 +11204,22 @@ const invalidarAperturaOrganizacionDonacion = () => {
 
 };
 
+// ======================================================
+// INVALIDAR PREPARACIÓN DE DONACIONES
+// ======================================================
+
+const invalidarPreparacionDonacion = () => {
+
+  preparacionDonacionEnCurso.current = null;
+
+  setPreparandoDonacion(false);
+
+  setIdOrganizacionDonando(null);
+
+  setLoadingCategoriasDonacion(false);
+
+};
+
  // ======================================================
 // CARGAR DETALLE DE ORGANIZACIÓN PARA DONACIONES
 // MEJORAS UI/UX - ACTIVIDAD 2.3
@@ -10818,17 +11232,19 @@ const cargarDetalleOrganizacionDonacion =
     // 1. VALIDAR APERTURA
     // ==================================================
 
-    if (
+  if (
 
-      !idOrganizacion ||
+  !idOrganizacion ||
 
-      aperturaDonacionEnCurso.current !== null
+  aperturaDonacionEnCurso.current !== null ||
 
-    ) {
+  preparacionDonacionEnCurso.current !== null
 
-      return false;
+) {
 
-    }
+  return false;
+
+}
 
     const idSolicitud =
       ++solicitudDetalleOrganizacionDonacion.current;
@@ -11178,258 +11594,424 @@ React.useEffect(() => {
 
 }, [currentScreen]);
 
-// ======================================================
-// CARGAR CATEGORÍAS DE DONACIÓN
+
+  // ======================================================
+// PREPARAR FORMULARIO DE DONACIÓN
 // MEJORAS UI/UX - ACTIVIDAD 2.3
 // ======================================================
 
-const cargarCategoriasDonacion =
-  async () => {
+const prepararFormularioDonacion = async (
 
-    try {
+  organizacion,
 
-      setLoadingCategoriasDonacion(true);
+  origen = 'DETALLE_ORGANIZACION_DONACION'
 
+) => {
 
-      const token =
-        await obtenerToken();
+  // ====================================================
+  // 1. VALIDAR SOLICITUD
+  // ====================================================
 
+  const idOrganizacion =
+    organizacion?.id_organizacion;
 
-      if (!token) {
+  const origenValido =
 
-        await eliminarToken();
+    origen === 'VOLUNTARIO_DONAR' ||
 
-        setCurrentScreen('A01');
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
-
-        return false;
-
-      }
+    origen === 'DETALLE_ORGANIZACION_DONACION';
 
 
-      const data =
-        await obtenerCategoriasDonacion(
-          token
-        );
+  if (
+
+    !idOrganizacion ||
+
+    !origenValido ||
+
+    currentScreen !== origen ||
+
+    preparacionDonacionEnCurso.current !== null ||
+
+    aperturaDonacionEnCurso.current !== null ||
+
+    loadingDonacion ||
+
+    loadingDetalleDonacion ||
+
+    loadingCategoriasDonacion ||
+
+    loadingRegistroDonacion
+
+  ) {
+
+    return false;
+
+  }
 
 
-      const categorias =
+  // ====================================================
+  // 2. IDENTIFICAR OPERACIÓN
+  // ====================================================
 
-        Array.isArray(data.categorias)
+  const operacion = {
 
-          ? data.categorias
+    idOrganizacion: String(idOrganizacion),
 
-          : [];
+    origen,
 
+  };
 
-      setCategoriasDonacion(categorias);
+  preparacionDonacionEnCurso.current =
+    operacion;
 
+  const operacionVigente = () =>
 
-      if (categorias.length === 0) {
-
-        showAlert(
-
-          'warning',
-
-          'Categorías no disponibles',
-
-          'Por el momento no hay categorías de donación disponibles. Intentá nuevamente más tarde.'
-
-        );
-
-        return false;
-
-      }
+    preparacionDonacionEnCurso.current ===
+      operacion;
 
 
-      return true;
+  setPreparandoDonacion(true);
 
-    }
+  setIdOrganizacionDonando(idOrganizacion);
 
-    catch (error) {
-
-      console.warn(
-        '[Categorías donación]',
-        {
-          status: error.response?.status ?? null,
-          code: error.code ?? null,
-          mensaje: error.message,
-        }
-      );
+  setLoadingCategoriasDonacion(true);
 
 
-      if (error.response?.status === 401) {
-
-        await eliminarToken();
-
-        setCurrentScreen('A01');
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
-
-        return false;
-
-      }
+  let token = null;
 
 
-      showAlert(
+  try {
 
-        'error',
+    // ==================================================
+    // 3. RECUPERAR SESIÓN
+    // ==================================================
 
-        'Error',
+    token = await obtenerToken();
 
-        'No se pudieron cargar las categorías de donación. Intentá nuevamente.'
-
-      );
-
+    if (!operacionVigente()) {
 
       return false;
 
     }
 
-    finally {
+    if (!token) {
 
-      setLoadingCategoriasDonacion(false);
+      setCurrentScreen('A01');
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+
+      );
+
+      return false;
 
     }
 
-  };
 
-  const handleRegistrarDonacion =
-  async (
-    datos,
-    idempotencyKey,
-    imagenSeleccionada
-  ) => {
+    // ==================================================
+    // 4. CONSULTAR ORGANIZACIÓN ACTUALIZADA
+    // ==================================================
 
-    try {
+    const dataOrganizacion =
 
-      setLoadingRegistroDonacion(
-        true
+      await obtenerDetalleOrganizacionDonacion(
+
+        token,
+
+        idOrganizacion
+
       );
 
 
-      const token =
+    if (!operacionVigente()) {
+
+      return false;
+
+    }
+
+
+    const organizacionActualizada =
+      dataOrganizacion?.organizacion;
+
+
+    // ==================================================
+    // 5. VALIDAR ORGANIZACIÓN
+    // ==================================================
+
+    if (
+
+      !organizacionActualizada ||
+
+      String(
+        organizacionActualizada.id_organizacion
+      ) !== String(idOrganizacion)
+
+    ) {
+
+      showAlert(
+
+        'error',
+
+        'Organización no disponible',
+
+        'No pudimos obtener los datos de la organización seleccionada.'
+
+      );
+
+      return false;
+
+    }
+
+
+    if (
+
+      organizacionActualizada.estado_verificacion !==
+        'VERIFICADA'
+
+    ) {
+
+      showAlert(
+
+        'warning',
+
+        'Organización no disponible',
+
+        'Esta organización no se encuentra habilitada para recibir donaciones.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 6. CONSULTAR CATEGORÍAS
+    // ==================================================
+
+    const dataCategorias =
+      await obtenerCategoriasDonacion(token);
+
+
+    if (!operacionVigente()) {
+
+      return false;
+
+    }
+
+
+    const categorias =
+
+      Array.isArray(dataCategorias?.categorias)
+
+        ? dataCategorias.categorias
+
+        : [];
+
+
+    if (categorias.length === 0) {
+
+      showAlert(
+
+        'warning',
+
+        'Categorías no disponibles',
+
+        'Por el momento no hay categorías de donación disponibles. Intentá nuevamente más tarde.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 7. VERIFICAR VIGENCIA DE LA SESIÓN
+    // ==================================================
+
+    const tokenActual =
+      await obtenerToken();
+
+
+    if (
+
+      !operacionVigente() ||
+
+      tokenActual !== token
+
+    ) {
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 8. PREPARAR FORMULARIO
+    // ==================================================
+
+    setOrganizacionDonacionSeleccionada(
+      organizacionActualizada
+    );
+
+    setCategoriasDonacion(categorias);
+
+    setErrorDetalleOrganizacionDonacion(null);
+
+    origenFormularioDonacion.current =
+      origen;
+
+
+
+    // ==================================================
+    // 10. ABRIR FORMULARIO
+    // ==================================================
+
+    setCurrentScreen(
+      'REGISTRAR_DONACION'
+    );
+
+
+    return true;
+
+  }
+
+  catch (error) {
+
+    // ==================================================
+    // 11. IGNORAR OPERACIONES INVALIDADAS
+    // ==================================================
+
+    if (!operacionVigente()) {
+
+      return false;
+
+    }
+
+
+    if (token) {
+
+      const tokenActual =
         await obtenerToken();
 
-
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
       if (
-        !organizacionDonacionSeleccionada
-          ?.id_organizacion
+
+        !operacionVigente() ||
+
+        tokenActual !== token
+
       ) {
 
-        showAlert(
-          'error',
-          'Organización no disponible',
-          'No se pudo determinar la organización destinataria.'
-        );
+        return false;
 
+      }
+
+    }
+
+
+    const status =
+      error.response?.status;
+
+
+    console.warn(
+
+      '[Preparación de donación]',
+
+      {
+
+        status: status ?? null,
+
+        code: error.code ?? null,
+
+        mensaje: error.message,
+
+      }
+
+    );
+
+
+    // ==================================================
+    // 12. SESIÓN VENCIDA
+    // ==================================================
+
+    if (status === 401) {
+
+      await eliminarToken();
+
+      if (!operacionVigente()) {
 
         return false;
 
       }
 
+      setCurrentScreen('A01');
 
-      const respuesta =
-  await registrarDonacion(
-    token,
-    {
-      ...datos,
+      showAlert(
 
-      id_organizacion:
-        organizacionDonacionSeleccionada
-          .id_organizacion
-    },
-    idempotencyKey
-  );
+        'error',
 
+        'Sesión finalizada',
 
-const donacionRegistrada =
-  respuesta?.donacion ||
-  respuesta;
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+
+      );
+
+      return false;
+
+    }
 
 
-const idDonacion =
-  donacionRegistrada
-    ?.id_donacion;
+    // ==================================================
+    // 13. ORGANIZACIÓN NO DISPONIBLE
+    // ==================================================
+
+    if (
+
+      status === 404 ||
+
+      status === 410 ||
+
+      status === 403
+
+    ) {
+
+      showAlert(
+
+        'warning',
+
+        'Donación no disponible',
+
+        'No es posible iniciar una donación para esta organización en este momento.'
+
+      );
+
+      return false;
+
+    }
 
 
-if (
-  imagenSeleccionada
-) {
-
-  if (
-    !idDonacion
-  ) {
-
-    throw new Error(
-      'No se pudo identificar la donación registrada.'
-    );
-
-  }
-
-
-  try {
-
-    await subirImagenDonacion(
-      token,
-      idDonacion,
-      imagenSeleccionada
-    );
-
-  }
-  catch (errorImagen) {
-
-    console.error(
-      'ERROR AL SUBIR IMAGEN DE DONACIÓN:',
-      errorImagen
-    );
-
+    // ==================================================
+    // 14. ERROR RECUPERABLE
+    // ==================================================
 
     showAlert(
+
       'error',
-      'Imagen no adjuntada',
-      errorImagen.response
-        ?.data
-        ?.error ||
-        'La donación fue registrada, pero no se pudo adjuntar la imagen. Podés reemplazarla, quitarla o intentar nuevamente.'
+
+      'No pudimos preparar tu donación',
+
+      !error.response
+
+        ? 'Verificá tu conexión a Internet e intentá nuevamente.'
+
+        : 'Ocurrió un inconveniente al preparar el formulario. Intentá nuevamente.'
+
     );
 
 
@@ -11437,329 +12019,1078 @@ if (
 
   }
 
-}
+  finally {
 
+    // ==================================================
+    // 15. FINALIZAR OPERACIÓN VIGENTE
+    // ==================================================
 
-      showAlert(
-        'success',
-        'Donación registrada',
-        'Tu donación fue enviada correctamente a la organización y quedó pendiente de revisión.'
-      );
+    if (operacionVigente()) {
 
-
-      setCurrentScreen(
-        'DETALLE_ORGANIZACION_DONACION'
-      );
-
-
-      return true;
+      invalidarPreparacionDonacion();
 
     }
-    catch (error) {
 
-      console.error(
-        'ERROR AL REGISTRAR DONACIÓN:',
-        error.response?.data ||
-        error.message
-      );
+  }
 
+};
+
+// ======================================================
+// PROTEGER PREPARACIÓN DE DONACIONES
+// ======================================================
+
+React.useLayoutEffect(() => {
+
+  const operacion =
+    preparacionDonacionEnCurso.current;
+
+  if (
+
+    operacion &&
+
+    currentScreen !== operacion.origen
+
+  ) {
+
+    invalidarPreparacionDonacion();
+
+  }
+
+}, [currentScreen]);
+
+// ======================================================
+// REGRESAR DESDE EL FORMULARIO DE DONACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
+const volverDesdeFormularioDonacion = () => {
+
+  const origen =
+    origenFormularioDonacion.current;
+
+
+  // ====================================================
+  // REGRESAR AL LISTADO
+  // ====================================================
+
+  if (origen === 'VOLUNTARIO_DONAR') {
+
+    invalidarAperturaOrganizacionDonacion();
+
+    restauracionScrollVoluntario.current = {
+
+      pantalla: 'VOLUNTARIO_DONAR',
+
+      posicion: scrollYDonacion,
+
+    };
+
+    setCurrentScreen(
+      'VOLUNTARIO_DONAR'
+    );
+
+    return;
+
+  }
+
+
+  // ====================================================
+  // REGRESAR A LA FICHA INSTITUCIONAL
+  // ====================================================
+
+  setCurrentScreen(
+    'DETALLE_ORGANIZACION_DONACION'
+  );
+
+};
+
+  // ======================================================
+// REGISTRAR DONACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 2.4
+// ======================================================
+
+const handleRegistrarDonacion = async (
+  datos,
+  idempotencyKey,
+  imagenSeleccionada,
+  opciones = {}
+) => {
+
+  // ====================================================
+  // 1. EVITAR SOLICITUDES SIMULTÁNEAS
+  // ====================================================
+
+  if (registroDonacionEnCurso.current) {
+
+    return {
+      estado: 'INCIERTO',
+      mensaje: 'Ya existe una operación en curso.',
+    };
+
+  }
+
+  registroDonacionEnCurso.current = true;
+
+  setLoadingRegistroDonacion(true);
+
+
+  // Si la donación ya fue registrada, reutilizarla.
+
+  let donacionRegistrada =
+    opciones.donacionRegistrada || null;
+
+  let envioDonacionIniciado = false;
+
+
+  try {
+
+    // ==================================================
+    // 2. RECUPERAR SESIÓN
+    // ==================================================
+
+    const token = await obtenerToken();
+
+    if (
+      !token ||
+      (
+        opciones.tokenEsperado &&
+        token !== opciones.tokenEsperado
+      )
+    ) {
+
+      return {
+        estado: 'SESION_INVALIDA',
+        donacion: donacionRegistrada,
+        mensaje:
+          'Tu sesión no está disponible. Iniciá sesión nuevamente.',
+      };
+
+    }
+
+
+    // ==================================================
+    // 3. REGISTRAR DONACIÓN
+    // ==================================================
+
+    if (!donacionRegistrada?.id_donacion) {
 
       if (
-        error.response?.status ===
-        401
+        !organizacionDonacionSeleccionada
+          ?.id_organizacion ||
+        String(datos?.id_organizacion) !==
+          String(
+            organizacionDonacionSeleccionada
+              .id_organizacion
+          )
       ) {
 
-        await eliminarToken();
+        return {
+          estado: 'RECHAZADO',
+          mensaje:
+            'No se pudo identificar la organización destinataria.',
+        };
 
-        setCurrentScreen(
-          'A01'
-        );
+      }
 
+      if (!idempotencyKey) {
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
+        return {
+          estado: 'RECHAZADO',
+          mensaje:
+            'No se pudo identificar la operación de registro.',
+        };
 
       }
 
 
-      showAlert(
-        'error',
-        'No se pudo registrar la donación',
-        error.response?.data?.error ||
-        'Ocurrió un error al registrar la donación.'
+      opciones.onCambiarFase?.(
+        'ENVIANDO_DONACION'
+      );
+
+      envioDonacionIniciado = true;
+
+
+      const respuesta = await registrarDonacion(
+        token,
+        datos,
+        idempotencyKey
       );
 
 
-      return false;
+      donacionRegistrada =
+        respuesta?.donacion ||
+        respuesta;
+
+
+      // No confirmar una donación sin identificador.
+
+      if (!donacionRegistrada?.id_donacion) {
+
+        return {
+          estado: 'INCIERTO',
+          mensaje:
+            'El servidor respondió, pero no pudimos identificar la donación registrada.',
+        };
+
+      }
 
     }
-    finally {
 
-      setLoadingRegistroDonacion(
-        false
+
+    // ==================================================
+    // 4. ADJUNTAR IMAGEN OPCIONAL
+    // ==================================================
+
+    if (imagenSeleccionada?.uri) {
+
+      opciones.onCambiarFase?.(
+        'SUBIENDO_IMAGEN'
       );
 
+      try {
+
+        const tokenActual = await obtenerToken();
+
+        if (tokenActual !== token) {
+
+          return {
+            estado: 'SESION_INVALIDA',
+            donacion: donacionRegistrada,
+            mensaje:
+              'Tu donación fue registrada, pero la sesión cambió antes de adjuntar la imagen.',
+          };
+
+        }
+
+        await subirImagenDonacion(
+          token,
+          donacionRegistrada.id_donacion,
+          imagenSeleccionada
+        );
+
+      }
+
+      catch (errorImagen) {
+
+        console.warn(
+          'ERROR AL ADJUNTAR IMAGEN:',
+          errorImagen.response?.status ||
+          errorImagen.message
+        );
+
+        if (errorImagen.response?.status === 401) {
+
+          return {
+            estado: 'SESION_INVALIDA',
+            donacion: donacionRegistrada,
+            mensaje:
+              'Tu donación fue registrada, pero tu sesión venció durante la carga de la imagen.',
+          };
+
+        }
+
+        return {
+          estado: 'IMAGEN_PENDIENTE',
+          donacion: donacionRegistrada,
+          mensaje:
+            'Tu donación fue registrada correctamente, pero no pudimos confirmar la carga de la imagen.',
+        };
+
+      }
+
     }
 
-  };
+
+    // ==================================================
+    // 5. REGISTRO COMPLETADO
+    // ==================================================
+
+    return {
+      estado: 'COMPLETADO',
+      donacion: donacionRegistrada,
+    };
+
+  }
+
+  catch (error) {
+
+    const status =
+      error.response?.status;
+
+    const mensajeBackend =
+      error.response?.data?.mensaje ||
+      error.response?.data?.error;
+
+    console.warn(
+      'ERROR AL REGISTRAR DONACIÓN:',
+      status || error.message
+    );
+
+
+    // ==================================================
+    // 6. CONTROLAR SESIÓN INVÁLIDA
+    // ==================================================
+
+    if (status === 401) {
+
+      return {
+        estado: 'SESION_INVALIDA',
+        donacion: donacionRegistrada,
+        mensaje:
+          'Tu sesión venció. Iniciá sesión nuevamente.',
+      };
+
+    }
+
+
+    // ==================================================
+    // 7. CONTROLAR RECHAZOS DEL SERVIDOR
+    // ==================================================
+
+    if (
+      [400, 403, 404, 422].includes(status) &&
+      !opciones.esReintento
+    ) {
+
+      return {
+        estado: 'RECHAZADO',
+        mensaje:
+          typeof mensajeBackend === 'string'
+            ? mensajeBackend
+            : 'No fue posible registrar la donación. Revisá los datos ingresados.',
+      };
+
+    }
+
+
+    // ==================================================
+    // 8. CONTROLAR RESULTADOS INCIERTOS
+    // ==================================================
+
+    return {
+      estado: envioDonacionIniciado ||
+        opciones.esReintento
+          ? 'INCIERTO'
+          : 'RECHAZADO',
+
+      mensaje:
+        'No pudimos confirmar el registro. Verificá tu conexión e intentá nuevamente.',
+    };
+
+  }
+
+  finally {
+
+    registroDonacionEnCurso.current = false;
+
+    setLoadingRegistroDonacion(false);
+
+  }
+
+};
 
 // ======================================================
 // MIS DONACIONES - VOLUNTARIO
 // ======================================================
+const cargarMisDonaciones = async (
+  estado = null
+) => {
 
-const cargarMisDonaciones =
-  async (
-    estado = null
-  ) => {
-
-    try {
-
-      setLoadingMisDonaciones(
-        true
-      );
+  const idSolicitud =
+    ++solicitudMisDonaciones.current;
 
 
-      const token =
-        await obtenerToken();
+  const solicitudVigente = () =>
+
+    idSolicitud ===
+      solicitudMisDonaciones.current;
 
 
-      if (!token) {
+  const mismoFiltro =
 
-        await eliminarToken();
-
-        setDonacionesVoluntario(
-          []
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
+    ultimoFiltroDonacionesCargado.current ===
+      estado;
 
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+  setLoadingMisDonaciones(true);
+
+  setErrorMisDonaciones(null);
 
 
-        return false;
+  // Evitar mostrar donaciones de otro filtro.
 
-      }
+  if (!mismoFiltro) {
 
+    setDonacionesVoluntario([]);
 
-      const data =
-        await obtenerMisDonaciones(
-          token,
-          estado
-        );
+    setMisDonacionesCargadas(false);
 
+    ultimoFiltroDonacionesCargado.current =
+      undefined;
 
-      setDonacionesVoluntario(
-
-        Array.isArray(
-          data?.donaciones
-        )
-
-          ? data.donaciones
-
-          : []
-
-      );
+  }
 
 
-      return true;
-
-    }
-    catch (error) {
-
-      console.error(
-        'ERROR AL CARGAR MIS DONACIONES:',
-        error
-      );
+  let token = null;
 
 
-      if (
-        error.response?.status ===
-        401
-      ) {
+  try {
 
-        await eliminarToken();
-
-        setDonacionesVoluntario(
-          []
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
+    token = await obtenerToken();
 
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      showAlert(
-        'error',
-        'Error',
-        error.response
-          ?.data
-          ?.error ||
-        'No se pudieron cargar tus donaciones.'
-      );
-
+    if (!solicitudVigente()) {
 
       return false;
 
     }
-    finally {
 
-      setLoadingMisDonaciones(
-        false
+
+    // ================================================
+    // VALIDAR SESIÓN
+    // ================================================
+
+    if (!token) {
+
+      setDonacionesVoluntario([]);
+
+      setMisDonacionesCargadas(false);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ================================================
+    // CONSULTAR DONACIONES
+    // ================================================
+
+    const data = await obtenerMisDonaciones(
+
+      token,
+
+      estado
+
+    );
+
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    const tokenActual = await obtenerToken();
+
+
+    if (
+
+      !solicitudVigente() ||
+
+      tokenActual !== token
+
+    ) {
+
+      return false;
+
+    }
+
+
+    // ================================================
+    // VALIDAR RESPUESTA
+    // ================================================
+
+    if (!Array.isArray(data?.donaciones)) {
+
+      throw new Error(
+
+        'La respuesta de donaciones no es válida.'
+
       );
 
     }
 
+
+    // ================================================
+    // GUARDAR RESULTADOS
+    // ================================================
+
+    ultimoFiltroDonacionesCargado.current =
+      estado;
+
+
+    setDonacionesVoluntario(
+
+      data.donaciones
+
+    );
+
+
+    setMisDonacionesCargadas(true);
+
+    return true;
+
+  }
+
+  catch (error) {
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    if (token) {
+
+      const tokenActual = await obtenerToken();
+
+
+      if (
+
+        !solicitudVigente() ||
+
+        tokenActual !== token
+
+      ) {
+
+        return false;
+
+      }
+
+    }
+
+
+    // ================================================
+    // SESIÓN VENCIDA
+    // ================================================
+
+    if (error.response?.status === 401) {
+
+      await eliminarToken();
+
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+
+      setDonacionesVoluntario([]);
+
+      setMisDonacionesCargadas(false);
+
+      setCurrentScreen('A01');
+
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ================================================
+    // ERROR CONTEXTUAL DEL LISTADO
+    // ================================================
+
+    console.warn(
+
+      'ERROR AL CARGAR MIS DONACIONES:',
+
+      error.response?.status ||
+        error.message
+
+    );
+
+
+    setErrorMisDonaciones(
+
+      'No pudimos cargar tus donaciones. Verificá tu conexión e intentá nuevamente.'
+
+    );
+
+
+    return false;
+
+  }
+
+  finally {
+
+    if (solicitudVigente()) {
+
+      setLoadingMisDonaciones(false);
+
+    }
+
+  }
+
+};
+
+
+  // ======================================================
+// CONSULTAR DETALLE DE DONACIÓN EXPANDIDA
+// ======================================================
+
+const consultarDetalleDonacionExpandida = async (
+  idDonacion
+) => {
+
+  if (
+
+    consultaDetalleDonacionEnCurso.current ||
+
+    String(
+      donacionExpandidaRef.current?.idDonacion
+    ) !== String(idDonacion)
+
+  ) {
+
+    return false;
+
+  }
+
+
+  consultaDetalleDonacionEnCurso.current =
+    true;
+
+
+  const idSolicitud =
+    ++solicitudDetalleDonacionPropia.current;
+
+
+  const solicitudVigente = () =>
+
+    idSolicitud ===
+      solicitudDetalleDonacionPropia.current &&
+
+    String(
+      donacionExpandidaRef.current?.idDonacion
+    ) === String(idDonacion);
+
+
+  setLoadingDetalleDonacionPropia(true);
+
+  setErrorDetalleDonacionPropia(null);
+
+
+  let token = null;
+
+
+  try {
+
+    token = await obtenerToken();
+
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    // VALIDAR SESIÓN
+
+    if (!token) {
+
+      cerrarDetalleDonacionExpandida();
+
+      setCurrentScreen('A01');
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // CONSULTAR DETALLE
+
+    const data =
+      await obtenerDetalleDonacion(
+
+        token,
+
+        idDonacion
+
+      );
+
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    const tokenActual =
+      await obtenerToken();
+
+
+    if (
+
+      !solicitudVigente() ||
+
+      tokenActual !== token
+
+    ) {
+
+      return false;
+
+    }
+
+
+    // VALIDAR RESPUESTA
+
+    const detalle =
+      data?.donacion;
+
+
+    if (
+
+      !detalle?.id_donacion ||
+
+      String(detalle.id_donacion) !==
+        String(idDonacion)
+
+    ) {
+
+      throw new Error(
+
+        'El detalle recibido no corresponde a la donación solicitada.'
+
+      );
+
+    }
+
+
+    // GUARDAR INFORMACIÓN ACTUALIZADA
+
+    setDonacionSeleccionada(detalle);
+
+
+    return true;
+
+  }
+
+  catch (error) {
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    if (token) {
+
+      const tokenActual =
+        await obtenerToken();
+
+
+      if (
+
+        !solicitudVigente() ||
+
+        tokenActual !== token
+
+      ) {
+
+        return false;
+
+      }
+
+    }
+
+
+    const status =
+      error.response?.status;
+
+
+    // SESIÓN VENCIDA
+
+    if (status === 401) {
+
+      await eliminarToken();
+
+
+      if (!solicitudVigente()) {
+
+        return false;
+
+      }
+
+
+      cerrarDetalleDonacionExpandida();
+
+      setCurrentScreen('A01');
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // DONACIÓN NO DISPONIBLE
+
+    if (
+
+      status === 404 ||
+
+      status === 410 ||
+
+      status === 403
+
+    ) {
+
+      setErrorDetalleDonacionPropia({
+
+        titulo: 'Donación no disponible',
+
+        mensaje:
+
+          'Esta donación ya no se encuentra disponible para consultar.',
+
+        reintentable: false,
+
+      });
+
+      return false;
+
+    }
+
+
+    // ERROR RECUPERABLE
+
+    console.warn(
+
+      'ERROR AL CONSULTAR DONACIÓN EXPANDIDA:',
+
+      status || error.message
+
+    );
+
+
+    setErrorDetalleDonacionPropia({
+
+      titulo:
+
+        'No pudimos cargar el detalle',
+
+      mensaje:
+
+        'Verificá tu conexión e intentá nuevamente.',
+
+      reintentable: true,
+
+    });
+
+
+    return false;
+
+  }
+
+  finally {
+
+    if (solicitudVigente()) {
+
+      consultaDetalleDonacionEnCurso.current =
+        false;
+
+      setLoadingDetalleDonacionPropia(false);
+
+    }
+
+  }
+
+};
+
+// ======================================================
+// ABRIR DONACIÓN MEDIANTE EXPANSIÓN
+// ======================================================
+
+const abrirDetalleDonacionExpandida = (
+
+  idDonacion,
+
+  preview,
+
+  origin
+
+) => {
+
+  if (
+
+    currentScreen !== 'MIS_DONACIONES' ||
+
+    !idDonacion ||
+
+    !preview ||
+
+    String(preview.id_donacion) !==
+      String(idDonacion) ||
+
+    donacionExpandidaRef.current != null
+
+  ) {
+
+    return false;
+
+  }
+
+
+  const seleccion = {
+
+    idDonacion,
+
+    preview,
+
+    origin: origin || null,
+
   };
 
 
-// ======================================================
-// DETALLE DE DONACIÓN PROPIA
-// ======================================================
+  // Bloqueo inmediato frente a pulsaciones repetidas.
 
-const cargarDetalleDonacionPropia =
-  async (
+  donacionExpandidaRef.current =
+    seleccion;
+
+
+  setDonacionSeleccionada(null);
+
+  setErrorDetalleDonacionPropia(null);
+
+  setLoadingDetalleDonacionPropia(true);
+
+
+  // Abrir inmediatamente el detalle.
+
+  setDetalleDonacionExpandido(
+    seleccion
+  );
+
+
+  // Consultar el servidor mientras
+  // se ejecuta la animación.
+
+  void consultarDetalleDonacionExpandida(
+
     idDonacion
-  ) => {
 
-    try {
-
-      setLoadingDetalleDonacionPropia(
-        true
-      );
+  );
 
 
-      const token =
-        await obtenerToken();
+  return true;
+
+};
+
+// ======================================================
+// CERRAR DETALLE EXPANDIDO
+// ======================================================
+
+const cerrarDetalleDonacionExpandida = () => {
+
+  // Invalidar respuestas pendientes.
+
+  solicitudDetalleDonacionPropia.current += 1;
 
 
-      if (!token) {
-
-        await eliminarToken();
-
-        setDonacionSeleccionada(
-          null
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
+  consultaDetalleDonacionEnCurso.current =
+    false;
 
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+  donacionExpandidaRef.current =
+    null;
 
 
-        return false;
+  setDetalleDonacionExpandido(null);
 
-      }
+  setDonacionSeleccionada(null);
 
+  setErrorDetalleDonacionPropia(null);
 
-      const data =
-        await obtenerDetalleDonacion(
-          token,
-          idDonacion
-        );
+  setLoadingDetalleDonacionPropia(false);
 
+};
 
-      setDonacionSeleccionada(
-        data?.donacion || null
-      );
+// ======================================================
+// REINTENTAR CONSULTA DEL DETALLE
+// ======================================================
 
+const reintentarDetalleDonacionExpandida = () => {
 
-      setCurrentScreen(
-        'DETALLE_DONACION'
-      );
+  const seleccion =
+    donacionExpandidaRef.current;
 
+  if (!seleccion?.idDonacion) {
 
-      return true;
+    return false;
 
-    }
-    catch (error) {
+  }
 
-      console.error(
-        'ERROR AL CARGAR DETALLE DE DONACIÓN:',
-        error
-      );
+  return consultarDetalleDonacionExpandida(
+    seleccion.idDonacion
+  );
 
+};
+// ======================================================
+// PROTEGER CONTEXTO DEL DETALLE EXPANDIDO
+// ======================================================
 
-      if (
-        error.response?.status ===
-        401
-      ) {
+useEffect(() => {
 
-        await eliminarToken();
+  if (
 
-        setDonacionSeleccionada(
-          null
-        );
+    currentScreen !== 'MIS_DONACIONES' &&
 
-        setCurrentScreen(
-          'A01'
-        );
+    donacionExpandidaRef.current != null
 
+  ) {
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
+    cerrarDetalleDonacionExpandida();
 
+  }
 
-        return false;
-
-      }
-
-
-      showAlert(
-        'error',
-        'Donación no disponible',
-        error.response
-          ?.data
-          ?.error ||
-        'No se pudo consultar la donación.'
-      );
-
-
-      return false;
-
-    }
-    finally {
-
-      setLoadingDetalleDonacionPropia(
-        false
-      );
-
-    }
-
-  };
+}, [currentScreen]);
 
   // ======================================================
 // OBTENER CANTIDAD DE NOTIFICACIONES NO LEÍDAS
@@ -11982,6 +13313,21 @@ useEffect(() => {
 
 }, [currentScreen]);
 
+// ======================================================
+// PANTALLAS CON ENCABEZADO VERDE
+// SISTEMA DE DISEÑO UI/UX
+// ======================================================
+
+const pantallasConEncabezadoVerde = [
+  'REGISTRAR_DONACION',
+];
+
+const encabezadoVerdeActivo =
+
+  pantallasConEncabezadoVerde.includes(
+    currentScreen
+  );
+
   // ======================================================
   // RENDER PRINCIPAL
   // ======================================================
@@ -12057,43 +13403,57 @@ if (!fontsLoaded && !fontError) {
 
     <SafeAreaProvider>
 
-    <StatusBar style="dark" />
+<StatusBar
+
+  style={
+    encabezadoVerdeActivo
+      ? 'light'
+      : 'dark'
+  }
+
+/>
 
    <SafeAreaView
-  edges={
-
-  (
-
-    currentScreen === 'OPORTUNIDAD_DETALLE' ||
-
-    currentScreen === 'ORGANIZACION_PUBLICA_DETALLE' ||
-
-    currentScreen === 'DETALLE_ORGANIZACION_DONACION'
-
-  )
-
-    ? ['top', 'left', 'right', 'bottom']
-
-    : ['top', 'left', 'right']
-
+edges={
+  currentScreen === 'REGISTRAR_DONACION'
+    ? ['top', 'left', 'right']
+    : (
+        currentScreen === 'OPORTUNIDAD_DETALLE' ||
+        currentScreen === 'ORGANIZACION_PUBLICA_DETALLE' ||
+        currentScreen === 'DETALLE_ORGANIZACION_DONACION'
+      )
+      ? ['top', 'left', 'right', 'bottom']
+      : ['top', 'left', 'right']
 }
 
   style={{
+  flex: 1,
+backgroundColor:
 
-    flex: 1,
+  encabezadoVerdeActivo
 
-    backgroundColor: colors.background,
+    ? colors.primary
 
-  }}
+    : (
+        currentScreen === 'MIS_DONACIONES' ||
+        currentScreen === 'VOLUNTARIO_DONAR'
+      )
+
+      ? colors.white
+
+      : colors.background,
+}}
 
 >
 
-      <View
-        style={
-          styles.mainContainer
-        }
-      >
-
+    <View
+  style={[
+    styles.mainContainer,
+    currentScreen === 'REGISTRAR_DONACION' && {
+      backgroundColor: colors.white,
+    },
+  ]}
+>
       <ImageBackground
 
         source={
@@ -12119,7 +13479,11 @@ if (!fontsLoaded && !fontError) {
 
           currentScreen !== 'ORGANIZACION_PUBLICA_DETALLE' &&
 
-          currentScreen !== 'DETALLE_ORGANIZACION_DONACION'
+          currentScreen !== 'DETALLE_ORGANIZACION_DONACION'&&
+
+          currentScreen !== 'REGISTRAR_DONACION' &&
+
+           currentScreen !== 'MIS_DONACIONES'
 
         ) && (
 
@@ -12162,6 +13526,9 @@ if (!fontsLoaded && !fontError) {
 
           currentScreen === 'MIS_INSCRIPCIONES' &&
             styles.scrollContainerInscripciones,
+
+            currentScreen === 'VOLUNTARIO_DONAR' &&
+           styles.scrollContainerDonaciones,
 
         ]}
           onScroll={(
@@ -13291,10 +14658,34 @@ guardandoDatosPersonales={
           ================================================== */}
 
 
-        {currentScreen ===
-          'VOLUNTARIO_DONAR' && (
+       {currentScreen ===
+  'VOLUNTARIO_DONAR' && (
 
-          <OrganizacionesDonacionScreen
+  <ScreenTransition
+
+    transitionKey="VOLUNTARIO_DONAR"
+
+    direction={
+      regresandoADonar
+        ? 'right'
+        : 'up'
+    }
+
+    duration={
+      regresandoADonar
+        ? 280
+        : 200
+    }
+
+    offset={
+      regresandoADonar
+        ? 20
+        : 0
+    }
+
+  >
+
+    <OrganizacionesDonacionScreen
 
             organizaciones={
               organizacionesDonacion
@@ -13302,6 +14693,34 @@ guardandoDatosPersonales={
 
             loading={
               loadingDonacion
+            }
+
+            error={
+              errorOrganizacionesDonacion
+            }
+
+            organizacionesCargadas={
+              organizacionesDonacionCargadas
+            }
+
+            preparandoDonacion={
+              preparandoDonacion
+            }
+
+            idOrganizacionDonando={
+              idOrganizacionDonando
+            }
+
+            onDonar={organizacion =>
+
+              prepararFormularioDonacion(
+
+                organizacion,
+
+                'VOLUNTARIO_DONAR'
+
+              )
+
             }
 
             tiposActividad={
@@ -13380,185 +14799,13 @@ guardandoDatosPersonales={
               }
             }
 
-          />
+            />
 
-        )}
+  </ScreenTransition>
 
-
-            {/* ==================================================
-                REGISTRAR DONACIÓN - V06
-            ================================================== */}
-
-            {currentScreen ===
-              'REGISTRAR_DONACION' && (
-
-              <RegistrarDonacionScreen
-
-                organizacion={
-                  organizacionDonacionSeleccionada
-                }
-
-                categorias={
-                  categoriasDonacion
-                }
-
-                loadingCategorias={
-                  loadingCategoriasDonacion
-                }
-                loadingRegistro={
-                  loadingRegistroDonacion
-                }
-
-                showAlert={
-                  showAlert
-                }
-
-                onVolver={() => {
-
-                  setCurrentScreen(
-                    'DETALLE_ORGANIZACION_DONACION'
-                  );
-
-                }}
-
-                 onRegistrar={
-                  handleRegistrarDonacion
-                }
-
-              />
-
-            )}
-
-      {/* ==================================================
-          MIS DONACIONES - V07
-      ================================================== */}
-
-      {currentScreen ===
-        'MIS_DONACIONES' && (
-
-        <MisDonacionesScreen
-
-          donaciones={
-            donacionesVoluntario
-          }
-
-          loading={
-            loadingMisDonaciones
-          }
-
-          estadoFiltro={
-            filtroEstadoDonaciones
-          }
-
-          onCambiarEstado={
-            async (
-              nuevoEstado
-            ) => {
-
-              setFiltroEstadoDonaciones(
-                nuevoEstado
-              );
+)}
 
 
-              await cargarMisDonaciones(
-                nuevoEstado
-              );
-
-
-              scrollRef.current
-                ?.scrollTo({
-                  y: 0,
-                  animated: true
-                });
-
-            }
-          }
-
-
-          onVolver={() => {
-
-            setCurrentScreen(
-              'VOLUNTARIO_DONAR'
-            );
-
-
-            setTimeout(
-              () => {
-
-                scrollRef.current
-                  ?.scrollTo({
-                    y:
-                      scrollYDonacion,
-
-                    animated:
-                      true
-                  });
-
-              },
-              0.1
-            );
-
-          }}
-
-          onVerDetalle={
-            cargarDetalleDonacionPropia
-          }
-
-        />
-
-      )}
-
-
-    {/* ==================================================
-        DETALLE DE DONACIÓN
-    ================================================== */}
-
-    {currentScreen ===
-      'DETALLE_DONACION' && (
-
-      <DetalleDonacionScreen
-
-        donacion={
-          donacionSeleccionada
-        }
-
-        loading={
-          loadingDetalleDonacionPropia
-        }
-
-        onVolver={() => {
-
-          setDonacionSeleccionada(
-            null
-          );
-
-
-          setCurrentScreen(
-            'MIS_DONACIONES'
-          );
-
-
-          setTimeout(
-            () => {
-
-              scrollRef.current
-                ?.scrollTo({
-                  y:
-                    scrollYMisDonaciones,
-                  animated:
-                    true
-                });
-
-            },
-            0.1
-          );
-
-        }}
-
-      />
-
-    )}  
-    
     {/* ==================================================
     NOTIFICACIONES DE ORGANIZACIÓN
     ACTIVIDAD 3.3.2
@@ -15492,6 +16739,241 @@ guardandoDatosPersonales={
 
 )}
 
+
+{/* ======================================================
+    MIS DONACIONES
+    MEJORAS UI/UX - ACTIVIDADES 2.6 Y 2.7
+====================================================== */}
+
+{currentScreen === 'MIS_DONACIONES' && (
+
+  <ScreenTransition
+
+    transitionKey="MIS_DONACIONES"
+
+    direction="left"
+
+    duration={280}
+
+    offset={28}
+
+    style={{ flex: 1 }}
+
+  >
+
+    <MisDonacionesScreen
+
+    donaciones={donacionesVoluntario}
+
+    loading={loadingMisDonaciones}
+
+    cargadas={misDonacionesCargadas}
+
+    errorConsulta={errorMisDonaciones}
+
+    estadoFiltro={filtroEstadoDonaciones}
+
+    scrollRef={scrollMisDonacionesRef}
+
+    initialScrollY={scrollYMisDonaciones}
+
+    onScrollY={setScrollYMisDonaciones}
+
+
+    onCambiarEstado={nuevoEstado => {
+
+      setFiltroEstadoDonaciones(nuevoEstado);
+
+      setScrollYMisDonaciones(0);
+
+
+    scrollMisDonacionesRef.current?.scrollToOffset({
+
+  offset: 0,
+
+  animated: false,
+
+});
+
+
+      return cargarMisDonaciones(
+
+        nuevoEstado
+
+      );
+
+    }}
+
+
+    onReintentar={() =>
+
+      cargarMisDonaciones(
+
+        filtroEstadoDonaciones
+
+      )
+
+    }
+
+
+    onVolver={() => {
+
+      navegarPantallaPrincipalVoluntario(
+
+        'VOLUNTARIO_DONAR',
+
+        scrollYDonacion
+
+      );
+
+    }}
+
+
+ onVerDetalle={
+  abrirDetalleDonacionExpandida
+}
+
+detalleExpandido={
+  detalleDonacionExpandido
+}
+
+donacionDetalle={
+  donacionSeleccionada
+}
+
+loadingDetalle={
+  loadingDetalleDonacionPropia
+}
+
+errorDetalle={
+  errorDetalleDonacionPropia
+}
+
+onCerrarDetalle={
+  cerrarDetalleDonacionExpandida
+}
+
+onReintentarDetalle={
+  reintentarDetalleDonacionExpandida
+}
+
+    />
+
+  </ScreenTransition>
+
+)}
+
+{/* ==================================================
+    REGISTRAR DONACIÓN - V06
+    MEJORAS UI/UX - ACTIVIDAD 2.4
+================================================== */}
+
+{currentScreen === 'REGISTRAR_DONACION' && (
+
+  <ScreenTransition
+
+    transitionKey="REGISTRAR_DONACION"
+
+    direction="left"
+
+    duration={280}
+
+    offset={20}
+
+    style={{ flex: 1 }}
+
+  >
+
+    <RegistrarDonacionScreen
+
+      key={
+        organizacionDonacionSeleccionada
+          ?.id_organizacion ||
+        'registrar-donacion'
+      }
+
+      organizacion={
+        organizacionDonacionSeleccionada
+      }
+
+      categorias={
+        categoriasDonacion
+      }
+
+      loadingCategorias={
+        loadingCategoriasDonacion
+      }
+
+      loadingRegistro={
+        loadingRegistroDonacion
+      }
+
+      showAlert={
+        showAlert
+      }
+
+      onVolver={() => {
+
+        if (!loadingRegistroDonacion) {
+
+          volverDesdeFormularioDonacion();
+
+        }
+
+      }}
+
+      onRegistrar={
+        handleRegistrarDonacion
+      }
+
+     onVerMisDonaciones={async () => {
+
+  setFiltroEstadoDonaciones(null);
+
+  setScrollYMisDonaciones(0);
+
+  setDonacionesVoluntario([]);
+
+  setMisDonacionesCargadas(false);
+
+
+  navegarPantallaPrincipalVoluntario(
+
+    'MIS_DONACIONES',
+
+    0
+
+  );
+
+
+  await cargarMisDonaciones(null);
+
+  return true;
+
+}}
+
+      onSesionInvalida={async () => {
+
+        await eliminarToken();
+
+        setDonacionesVoluntario([]);
+
+        setOrganizacionDonacionSeleccionada(null);
+
+        setDonacionSeleccionada(null);
+
+        setCurrentScreen('A01');
+
+        return true;
+
+      }}
+
+    />
+
+  </ScreenTransition>
+
+)}
+
 {/* ==================================================
     DETALLE INSTITUCIONAL DE DONACIONES
     MEJORAS UI/UX - ACTIVIDAD 2.3
@@ -15506,7 +16988,11 @@ guardandoDatosPersonales={
         'DETALLE_ORGANIZACION_DONACION'
       }
 
-      direction="left"
+      direction={
+        regresandoAlDetalleOrganizacion
+          ? 'right'
+          : 'left'
+      }
 
       duration={280}
 
@@ -15529,6 +17015,7 @@ guardandoDatosPersonales={
         loadingCategorias={
           loadingCategoriasDonacion
         }
+        
 
         error={
           errorDetalleOrganizacionDonacion
@@ -15601,20 +17088,17 @@ guardandoDatosPersonales={
 
         }}
 
-        onDonar={async () => {
+        onDonar={() =>
 
-          const resultado =
-            await cargarCategoriasDonacion();
+          prepararFormularioDonacion(
 
-          if (resultado === true) {
+            organizacionDonacionSeleccionada,
 
-            setCurrentScreen(
-              'REGISTRAR_DONACION'
-            );
+            'DETALLE_ORGANIZACION_DONACION'
 
-          }
+          )
 
-        }}
+        }
 
       />
 
@@ -17074,4 +18558,21 @@ scrollContainerInscripciones: {
         'bold'
 
     },
+    // ======================================================
+// CONTENEDOR PRINCIPAL DE DONACIONES
+// ======================================================
+
+scrollContainerDonaciones: {
+
+  justifyContent: 'flex-start',
+
+  paddingTop: 0,
+
+  paddingBottom: 0,
+
+  paddingHorizontal: 0,
+
+  backgroundColor: colors.white,
+
+},
   });

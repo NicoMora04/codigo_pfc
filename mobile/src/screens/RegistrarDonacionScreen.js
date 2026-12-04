@@ -1,2149 +1,1486 @@
 import React, {
-  useState
+  useRef,
+  useState,
+  useEffect,
+  useLayoutEffect,
 } from 'react';
 
-import DateTimePicker
-  from '@react-native-community/datetimepicker';
+import {
+  View,
+  ScrollView,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Keyboard,
+  Platform,
+  BackHandler,
+  ActivityIndicator,
+  useWindowDimensions,
+} from 'react-native';
+
+import {
+  BACKEND_URL,
+} from '../config/api';
+
+import {
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+
+// ======================================================
+// COMPONENTES GENERALES
+// ======================================================
+
+import AppText from '../components/ui/AppText';
+
+import AppIcon from '../components/ui/AppIcon';
+
+import AppButton from '../components/ui/AppButton';
 
 import ConfirmModal
   from '../components/ConfirmModal';
 
- import * as Location
-  from 'expo-location'; 
+import ScreenTransition
+  from '../components/motion/ScreenTransition';
+
+
+// ======================================================
+// COMPONENTES REUTILIZABLES DE FORMULARIOS
+// ======================================================
+
+import FormHeader
+  from '../components/forms/FormHeader';
+
+import FormStepIndicator
+  from '../components/forms/FormStepIndicator';
+
+import FormFooter
+  from '../components/forms/FormFooter';
+
+  import FormSuccessModal
+  from '../components/forms/FormSuccessModal';
+
+// ======================================================
+// COMPONENTES ESPECÍFICOS DE DONACIONES
+// ======================================================
+
+import DonationRecipientCard
+  from '../components/donations/form/DonationRecipientCard';
+
+import DonationContributionStep
+  from '../components/donations/form/DonationContributionStep';
+
+import DonationAvailabilityStep
+  from '../components/donations/form/DonationAvailabilityStep';
+
+import DonationReviewStep
+  from '../components/donations/form/DonationReviewStep';
+
+
+// ======================================================
+// LÓGICA Y SISTEMA DE DISEÑO
+// ======================================================
+
+import useDonationForm
+  from '../hooks/useDonationForm';
 
 import {
-  obtenerToken
-} from '../services/authStorage';
-
-import * as ImagePicker
-  from 'expo-image-picker';
+  DONATION_STEPS,
+} from '../utils/donationFormValidation';
 
 import {
-  buscarUbicacionesPorTexto,
-  registrarUbicacion
-} from '../services/ubicacionService';  
+  colors,
+  spacing,
+  radius,
+} from '../theme';
 
-import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-  Image
-} from 'react-native';
 
-import {
-  formatearUbicacion
-} from '../utils/formatearUbicacion';
+// ======================================================
+// CONFIGURACIÓN DE ETAPAS
+// ======================================================
+
+const ETAPAS_DONACION = [
+
+  'Tu aporte',
+
+  'Disponibilidad',
+
+  'Confirmación',
+
+];
+
+const CATEGORIAS_VACIAS = [];
+
+
+// ======================================================
+// MENSAJES DE PROCESAMIENTO
+// ======================================================
+
+const MENSAJES_REGISTRO = {
+
+  PREPARANDO:
+    'Preparando tu donación...',
+
+  REGISTRANDO_UBICACION:
+    'Registrando ubicación...',
+
+  ENVIANDO_DONACION:
+    'Enviando tu donación...',
+
+  SUBIENDO_IMAGEN:
+    'Adjuntando fotografía...',
+
+  COMPLETADO:
+    'Donación registrada.',
+
+};
+
+
+// ======================================================
+// REGISTRAR DONACIÓN - V06
+// MEJORAS UI/UX - ACTIVIDAD 2.4
+// ======================================================
 
 export default function RegistrarDonacionScreen({
+
   organizacion,
-  categorias,
-  loadingCategorias,
+
+  categorias = CATEGORIAS_VACIAS,
+
+  loadingCategorias = false,
+
+  loadingRegistro = false,
+
   onVolver,
+
   onRegistrar,
-  loadingRegistro,
-  showAlert
+
+  onVerMisDonaciones,
+
+  onSesionInvalida,
+
+  showAlert,
+
 }) {
 
-  const [
-    idCategoria,
-    setIdCategoria
-  ] = useState(null);
 
-  const [
-    descripcion,
-    setDescripcion
-  ] = useState('');
+  // ====================================================
+  // HOOK CENTRAL DEL FORMULARIO
+  // ====================================================
 
-  const [
-    cantidad,
-    setCantidad
-  ] = useState('');
+  const formulario = useDonationForm({
 
-  const [
-    unidad,
-    setUnidad
-  ] = useState('');
+    organizacion,
 
-  const [
-    condicionBien,
-    setCondicionBien
-  ] = useState('');
+    categorias,
+
+    loadingRegistro,
+
+    onRegistrar,
+
+    onVolver,
+
+  });
+
+
+  const {
+
+    datos,
+
+    errores,
+
+    etapaActual,
+
+    direccionTransicion,
+
+    etapasCompletadas,
+
+    nombreOrganizacion,
+
+    organizacionVerificada,
+
+    categoriasValidas,
+
+    bloqueado,
+
+    procesandoRegistro,
+
+    faseRegistro,
+
+    registroPendienteConfirmacion,
+    donacionRegistrada,
+
+registroCompletado,
+
+imagenPendiente,
+
+advertenciaRegistro,
+
+sesionInvalida,
+
+errorRegistro,
+
+reintentarImagen,
+
+finalizarSinImagen,
+
+    confirmacionSalidaVisible,
+
+    esPrimeraEtapa,
+
+    esUltimaEtapa,
+
+    navegacionBloqueada,
+
+    editandoDesdeResumen,
+
+    textoAccionPrincipal,
+
+    accionPrincipalDeshabilitada,
+
+    manejarVolver,
+
+    ejecutarAccionPrincipal,
+
+    retrocederEtapa,
+
+    solicitarSalida,
+
+    cancelarSalida,
+
+    confirmarSalida,
+
+  } = formulario;
+
+
+  // ====================================================
+  // REFERENCIAS Y DIMENSIONES
+  // ====================================================
+
+  const scrollRef = useRef(null);
+  // ======================================================
+// CONTROL DE NAVEGACIÓN POSTERIOR AL REGISTRO
+// ======================================================
+
+const salidaResultadoEnCurso =
+  useRef(false);
 
 const [
-  disponibleDesde,
-  setDisponibleDesde
-] = useState(null);
-
-const [
-  mostrarFechaDisponible,
-  setMostrarFechaDisponible
+  navegandoResultado,
+  setNavegandoResultado,
 ] = useState(false);
 
-const [
-  confirmacionVisible,
-  setConfirmacionVisible
-] = useState(false);
 
-const [
-  busquedaUbicacion,
-  setBusquedaUbicacion
-] = useState('');
+const manejarSalidaResultado = async destino => {
 
-const [
-  resultadosUbicacion,
-  setResultadosUbicacion
-] = useState([]);
+  if (
+    salidaResultadoEnCurso.current ||
+    typeof destino !== 'function'
+  ) {
 
-const [
-  ubicacionSeleccionada,
-  setUbicacionSeleccionada
-] = useState(null);
+    return false;
 
-const [
-  buscandoUbicacion,
-  setBuscandoUbicacion
-] = useState(false);
+  }
 
+  salidaResultadoEnCurso.current = true;
 
-const [
-  modoUbicacion,
-  setModoUbicacion
-] = useState(null);
+  setNavegandoResultado(true);
 
+  try {
 
-const [
-  ubicacionActual,
-  setUbicacionActual
-] = useState(null);
+    const resultado = await destino();
 
+    return resultado !== false;
 
-const [
-  direccionActual,
-  setDireccionActual
-] = useState('');
+  }
 
+  catch (error) {
 
-const [
-  obteniendoUbicacion,
-  setObteniendoUbicacion
-] = useState(false);
+    showAlert?.(
 
-const [
-  imagenSeleccionada,
-  setImagenSeleccionada
-] = useState(null);
+      'error',
 
+      'No pudimos continuar',
 
-const generarUuid =
-  () => {
+      'Intentá nuevamente.',
 
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'
-      .replace(
-        /[xy]/g,
-        (caracter) => {
+    );
 
-          const random =
-            Math.random() * 16 | 0;
+    return false;
 
-          const valor =
-            caracter === 'x'
-              ? random
-              : (
-                  random & 0x3 |
-                  0x8
-                );
+  }
+
+  finally {
+
+    salidaResultadoEnCurso.current = false;
+
+    setNavegandoResultado(false);
+
+  }
+
+};
+
+  const etapaAnterior = useRef(etapaActual);
+
+  const { height, fontScale } =
+    useWindowDimensions();
 
 
-          return valor.toString(
-            16
-          );
+  // ====================================================
+  // ESTADOS DERIVADOS
+  // ====================================================
 
-        }
-      );
+  const registroActivo =
 
-  };
+    procesandoRegistro ||
 
-  const idempotencyKey =
-  React.useRef(
-    generarUuid()
+    loadingRegistro;
+
+    // ======================================================
+// INFORMACIÓN DEL RESULTADO DEL REGISTRO
+// ======================================================
+
+const ESTADOS_DONACION = {
+
+  PENDIENTE:
+    'Pendiente de revisión',
+
+  ACEPTADA:
+    'Aceptada',
+
+  RECHAZADA:
+    'Rechazada',
+
+  COORDINADA:
+    'Coordinada',
+
+  RECIBIDA:
+    'Recibida',
+
+};
+
+
+const estadoDonacionVisible =
+
+  ESTADOS_DONACION[
+    donacionRegistrada?.estado
+  ] ||
+
+  'Registrada';
+
+// ======================================================
+// LOGO DE LA ORGANIZACIÓN DESTINATARIA
+// ======================================================
+
+const imagenesOrganizacion =
+
+  Array.isArray(organizacion?.imagenes)
+
+    ? organizacion.imagenes
+
+    : [];
+
+
+const logoOrganizacion =
+
+  imagenesOrganizacion.find(
+    imagen => imagen?.tipo === 'LOGO'
   );
 
-  const nombreOrganizacion =
-    organizacion?.nombre_visible ||
-    organizacion?.razon_social ||
-    'Organización';
+
+const logoUrl =
+
+  typeof logoOrganizacion?.url === 'string'
+
+    ? logoOrganizacion.url.trim()
+
+    : '';
 
 
-const buscarUbicacion =
-  async (texto) => {
+const logoUri =
 
-    const busqueda =
-      texto.trim();
+  /^https?:\/\//i.test(logoUrl)
 
-    if (
-      busqueda.length < 3
-    ) {
+    ? logoUrl
 
-      setResultadosUbicacion(
-        []
-      );
+    : logoUrl.startsWith('/uploads/')
 
-      return;
+      ? `${BACKEND_URL.replace(/\/+$/, '')}${logoUrl}`
 
-    }
+      : null;
 
+  const controlesDeshabilitados =
 
-    try {
+    bloqueado ||
 
-      setBuscandoUbicacion(
-        true
-      );
+    registroPendienteConfirmacion;
 
 
-      const token =
-        await obtenerToken();
+  const mensajeRegistro =
+
+    MENSAJES_REGISTRO[faseRegistro] ||
+
+    'Enviando tu donación...';
 
 
-      const data =
-        await buscarUbicacionesPorTexto(
-          token,
-          busqueda
-        );
+  const organizacionDisponible =
+
+    Boolean(organizacion?.id_organizacion) &&
+
+    organizacionVerificada;
 
 
-      setResultadosUbicacion(
-        data.resultados || []
-      );
+  const sinCategorias =
 
-    }
-    catch (error) {
+    !loadingCategorias &&
 
-      console.log(
-        'Error buscando ubicación:',
-        error.response?.data ||
-        error.message
-      );
+    categoriasValidas.length === 0;
 
 
-      setResultadosUbicacion(
-        []
-      );
+  const mostrarFormulario =
 
-    }
-    finally {
+    !loadingCategorias &&
 
-      setBuscandoUbicacion(
-        false
-      );
+    organizacionDisponible &&
 
-    }
+    !sinCategorias;
 
-  };    
 
-React.useEffect(
-  () => {
+  const compactarEncabezado =
 
-    if (
-      busquedaUbicacion
-        .trim()
-        .length < 3
-    ) {
+    height < 570 ||
 
-      setResultadosUbicacion(
-        []
-      );
+    fontScale > 1.3;
+
+    const insets = useSafeAreaInsets();
+
+
+  // ====================================================
+  // DESPLAZAMIENTO AL CAMBIAR DE ETAPA
+  // ====================================================
+
+  useLayoutEffect(() => {
+
+    if (etapaAnterior.current === etapaActual) {
 
       return;
 
     }
 
 
-    if (
-      ubicacionSeleccionada
-    ) {
-
-      return;
-
-    }
+    etapaAnterior.current = etapaActual;
 
 
-    const temporizador =
-      setTimeout(
-        () => {
+    Keyboard.dismiss();
 
-          buscarUbicacion(
-            busquedaUbicacion
-          );
 
-        },
-        600
-      );
+    const frame = requestAnimationFrame(() => {
+
+      scrollRef.current?.scrollTo({
+
+        y: 0,
+
+        animated: false,
+
+      });
+
+    });
 
 
     return () => {
 
-      clearTimeout(
-        temporizador
-      );
+      cancelAnimationFrame(frame);
 
     };
 
-  },
-  [
-    busquedaUbicacion,
-    ubicacionSeleccionada
-  ]
-);
+  }, [etapaActual]);
 
 
-const obtenerIdUbicacion =
-  async () => {
+  // ====================================================
+  // CONTROL DE RETROCESO NATIVO EN ANDROID
+  // ====================================================
 
-    const ubicacion =
+  useEffect(() => {
 
-      modoUbicacion === 'GPS'
-        ? ubicacionActual
+    const subscription = BackHandler.addEventListener(
 
-        : modoUbicacion === 'MANUAL'
-          ? ubicacionSeleccionada
+      'hardwareBackPress',
 
-          : null;
+      () => {
 
+        Keyboard.dismiss();
 
-    if (
-      !ubicacion
-    ) {
+        manejarVolver();
 
-      return null;
+        // Consumir el evento incluso cuando
+        // el formulario no permita retroceder.
 
-    }
-
-
-    const token =
-      await obtenerToken();
-
-
-    const data =
-      await registrarUbicacion(
-        token,
-        {
-
-          latitud:
-            ubicacion.latitud,
-
-          longitud:
-            ubicacion.longitud,
-
-          localidad:
-            ubicacion.localidad ||
-            null,
-
-          provincia:
-            ubicacion.provincia ||
-            null,
-
-          esAproximada:
-            true,
-
-          direccion:
-            ubicacion.nombre ||
-            direccionActual ||
-            null
-
-        }
-      );
-
-
-    return data
-      .ubicacion
-      .id_ubicacion;
-
-  };
-
-
-const obtenerUbicacionActual =
-  async () => {
-
-    try {
-
-      setObteniendoUbicacion(
-        true
-      );
-
-
-      const {
-        status
-      } =
-        await Location
-          .requestForegroundPermissionsAsync();
-
-
-      if (
-        status !== 'granted'
-      ) {
-
-        showAlert(
-          'error',
-          'Permiso de ubicación',
-          'No fue posible acceder a tu ubicación actual. Verificá el permiso de ubicación de la aplicación en la configuración del dispositivo. También podés buscar una ubicación manualmente.'
-        );
-
-        return;
+        return true;
 
       }
 
-
-      const ubicacion =
-        await Location
-          .getCurrentPositionAsync({
-            accuracy:
-              Location.Accuracy.Balanced
-          });
-
-
-      const direcciones =
-        await Location
-          .reverseGeocodeAsync({
-
-            latitude:
-              ubicacion.coords.latitude,
-
-            longitude:
-              ubicacion.coords.longitude
-
-          });
-
-
-      let localidad =
-        null;
-
-      let provincia =
-        null;
-
-      let direccionTexto =
-        'Ubicación actual';
-
-
-      if (
-        direcciones.length > 0
-      ) {
-
-        const direccion =
-          direcciones[0];
-
-
-        localidad =
-          direccion.city ||
-          direccion.subregion ||
-          null;
-
-
-        provincia =
-          direccion.region ||
-          null;
-
-
-        const partes = [
-
-          direccion.street,
-
-          direccion.streetNumber,
-
-          direccion.city,
-
-          direccion.region
-
-        ].filter(Boolean);
-
-
-        if (
-          partes.length > 0
-        ) {
-
-          direccionTexto =
-            partes.join(', ');
-
-        }
-
-      }
-
-
-      const coordenadas = {
-
-        latitud:
-          ubicacion.coords.latitude,
-
-        longitud:
-          ubicacion.coords.longitude,
-
-        localidad,
-
-        provincia,
-
-        nombre:
-          direccionTexto
-
-      };
-
-
-      setUbicacionActual(
-        coordenadas
-      );
-
-      setDireccionActual(
-        direccionTexto
-      );
-
-      setModoUbicacion(
-        'GPS'
-      );
-
-
-      setUbicacionSeleccionada(
-        null
-      );
-
-      setBusquedaUbicacion(
-        ''
-      );
-
-      setResultadosUbicacion(
-        []
-      );
-
-    }
-    catch (error) {
-
-      console.log(
-        'Error obteniendo ubicación:',
-        error.message
-      );
-
-
-      showAlert(
-        'error',
-        'Ubicación no disponible',
-        'No se pudo obtener tu ubicación actual.'
-      );
-
-    }
-    finally {
-
-      setObteniendoUbicacion(
-        false
-      );
-
-    }
-
-  };  
-
-// ======================================================
-// SELECCIONAR IMAGEN DE LA DONACIÓN
-// ======================================================
-
-const seleccionarImagen =
-  async () => {
-
-    try {
-
-      const permiso =
-        await ImagePicker
-          .requestMediaLibraryPermissionsAsync();
-
-
-      if (
-        !permiso.granted
-      ) {
-
-        showAlert(
-          'error',
-          'Permiso requerido',
-          'Necesitamos permiso para acceder a tus imágenes. También podés registrar la donación sin adjuntar una imagen.'
-        );
-
-        return;
-
-      }
-
-
-      const resultado =
-        await ImagePicker
-          .launchImageLibraryAsync({
-
-            mediaTypes: [
-              'images'
-            ],
-
-            allowsEditing:
-              false,
-
-            quality:
-              0.85
-
-          });
-
-
-      if (
-        resultado.canceled
-      ) {
-
-        return;
-
-      }
-
-
-      const imagen =
-        resultado.assets[0];
-
-
-      // Máximo 5 MB
-      if (
-        imagen.fileSize &&
-        imagen.fileSize >
-          5 * 1024 * 1024
-      ) {
-
-        showAlert(
-          'error',
-          'Imagen demasiado grande',
-          'La imagen no puede superar los 5 MB.'
-        );
-
-        return;
-
-      }
-
-
-      const tiposPermitidos = [
-        'image/jpeg',
-        'image/png',
-        'image/webp'
-      ];
-
-
-      if (
-        imagen.mimeType &&
-        !tiposPermitidos.includes(
-          imagen.mimeType
-        )
-      ) {
-
-        showAlert(
-          'error',
-          'Formato no permitido',
-          'La imagen debe ser JPG, PNG o WEBP.'
-        );
-
-        return;
-
-      }
-
-
-      setImagenSeleccionada(
-        imagen
-      );
-
-    }
-    catch (error) {
-
-      console.error(
-        'ERROR AL SELECCIONAR IMAGEN:',
-        error
-      );
-
-
-      showAlert(
-        'error',
-        'No se pudo seleccionar la imagen',
-        'Intentá nuevamente.'
-      );
-
-    }
-
-  };  
-  
-const validarFormulario =
-  () => {
-
-    if (!idCategoria) {
-
-      showAlert(
-        'error',
-        'Campo incompleto',
-        'Seleccioná una categoría para la donación.'
-      );
-
-      return false;
-
-    }
-
-
-    if (!descripcion.trim()) {
-
-      showAlert(
-        'error',
-        'Campo incompleto',
-        'Ingresá una descripción de los bienes que querés donar.'
-      );
-
-      return false;
-
-    }
-
-
-    const cantidadNumerica =
-      Number(
-        cantidad
-      );
-
-
-    if (
-      !cantidad ||
-      !Number.isFinite(
-        cantidadNumerica
-      ) ||
-      cantidadNumerica <= 0
-    ) {
-
-      showAlert(
-        'error',
-        'Cantidad inválida',
-        'Ingresá una cantidad mayor que cero.'
-      );
-
-      return false;
-
-    }
-
-
-    if (!unidad.trim()) {
-
-      showAlert(
-        'error',
-        'Campo incompleto',
-        'Indicá la unidad de la donación, por ejemplo kg, unidades o cajas.'
-      );
-
-      return false;
-
-    }
-
-
-    if (!condicionBien.trim()) {
-
-      showAlert(
-        'error',
-        'Campo incompleto',
-        'Indicá la condición del bien.'
-      );
-
-      return false;
-
-    }
-
-
-    if (!disponibleDesde) {
-
-      showAlert(
-        'error',
-        'Campo incompleto',
-        'Seleccioná desde qué fecha estará disponible la donación.'
-      );
-
-      return false;
-
-    }
-
-    if (
-       modoUbicacion === 'MANUAL' &&
-      busquedaUbicacion.trim() &&
-      !ubicacionSeleccionada
-    ) {
-
-      showAlert(
-        'error',
-        'Ubicación no seleccionada',
-        'Seleccioná una ubicación de los resultados o dejá el campo vacío.'
-      );
-
-      return false;
-
-    }
-
-
-    return true;
-
-  };
-
-
-const continuar =
-  () => {
-
-    if (
-      !validarFormulario()
-    ) {
-
-      return;
-
-    }
-
-
-    setConfirmacionVisible(
-      true
     );
 
-  };
 
-const formatearFechaVisible =
-  (fecha) => {
+    return () => {
 
-    if (!fecha) {
-      return '';
-    }
+      subscription.remove();
 
-    const dia =
-      String(
-        fecha.getDate()
-      ).padStart(
-        2,
-        '0'
-      );
+    };
 
-    const mes =
-      String(
-        fecha.getMonth() + 1
-      ).padStart(
-        2,
-        '0'
-      );
-
-    const anio =
-      fecha.getFullYear();
+  }, [manejarVolver]);
 
 
-    return `${dia}/${mes}/${anio}`;
+  // ====================================================
+  // MANEJAR ACCIÓN PRINCIPAL
+  // ====================================================
 
-  };
+  const manejarAccionPrincipal = () => {
 
-
-const formatearFechaBackend =
-  (fecha) => {
-
-    if (!fecha) {
-      return null;
-    }
-
-    const dia =
-      String(
-        fecha.getDate()
-      ).padStart(
-        2,
-        '0'
-      );
-
-    const mes =
-      String(
-        fecha.getMonth() + 1
-      ).padStart(
-        2,
-        '0'
-      );
-
-    const anio =
-      fecha.getFullYear();
-
-
-    return `${anio}-${mes}-${dia}`;
-
-  };
-
-
-  const confirmarRegistro =
-  async () => {
-
-     let idUbicacion =
-      null;
-
-
-    try {
-
-      idUbicacion =
-        await obtenerIdUbicacion();
-
-    }
-    catch (error) {
-
-      console.log(
-        'Error registrando ubicación:',
-        error.response?.data ||
-        error.message
-      );
-
-
-      showAlert(
-        'error',
-        'No se pudo guardar la ubicación',
-        'Intentá nuevamente o registrá la donación sin ubicación.'
-      );
-
+    if (accionPrincipalDeshabilitada) {
 
       return;
 
     }
 
-    const datos = {
 
-      id_categoria_donacion:
-        idCategoria,
+    Keyboard.dismiss();
 
-      descripcion:
-        descripcion.trim(),
-
-      cantidad:
-        Number(cantidad),
-
-      unidad:
-        unidad.trim(),
-
-      condicion_bien:
-        condicionBien.trim(),
-
-      disponible_desde:
-        formatearFechaBackend(
-          disponibleDesde
-        ),
-      
-      id_ubicacion:idUbicacion  
-
-    };
-
-
-    const correcto =
-      await onRegistrar?.(
-        datos,
-        idempotencyKey.current,
-        imagenSeleccionada
-      );
-
-
-    if (
-      correcto
-    ) {
-
-      setConfirmacionVisible(
-        false
-      );
-
-    }
+    ejecutarAccionPrincipal();
 
   };
 
 
-  if (
-    loadingCategorias
-  ) {
+  // ====================================================
+  // MANEJAR ACCIÓN ANTERIOR
+  // ====================================================
+
+  const manejarAnterior = () => {
+
+    if (navegacionBloqueada) {
+
+      return;
+
+    }
+
+
+    Keyboard.dismiss();
+
+    retrocederEtapa();
+
+  };
+
+
+  // ====================================================
+  // MANEJAR RETROCESO DEL ENCABEZADO
+  // ====================================================
+const manejarRetrocesoEncabezado = () => {
+  Keyboard.dismiss();
+
+  if (confirmacionSalidaVisible) {
+    cancelarSalida();
+    return;
+  }
+
+  solicitarSalida();
+};
+
+
+  // ====================================================
+  // ESTADO DE CARGA DE CATEGORÍAS
+  // ====================================================
+
+  if (loadingCategorias) {
 
     return (
-      <View style={styles.center}>
-        <ActivityIndicator
-          size="large"
+
+      <View style={styles.container}>
+
+        <FormHeader
+
+          title="Nueva donación"
+
+  
+
+          onBack={manejarRetrocesoEncabezado}
+
+          backDisabled={registroActivo}
+          variant="primary"
+            compact
+
         />
 
-        <Text style={styles.loadingText}>
-          Cargando formulario...
-        </Text>
+
+        <View style={styles.centeredState}>
+
+          <View style={styles.stateIcon}>
+
+            <ActivityIndicator
+
+              color={colors.primary}
+
+              size="large"
+
+            />
+
+          </View>
+
+
+          <AppText
+
+            variant="subtitle"
+
+            color={colors.textStrong}
+
+            align="center"
+
+          >
+
+            Preparando tu donación
+
+          </AppText>
+
+
+          <AppText
+
+            variant="secondary"
+
+            color={colors.textSecondary}
+
+            align="center"
+
+          >
+
+            Estamos cargando las categorías disponibles.
+
+          </AppText>
+
+        </View>
+
       </View>
+
     );
 
   }
 
+
+  // ====================================================
+  // ORGANIZACIÓN O CATEGORÍAS NO DISPONIBLES
+  // ====================================================
+
+  if (!mostrarFormulario) {
+
+    return (
+
+      <View style={styles.container}>
+
+        <FormHeader
+
+          title="Nueva donación"
+
+          variant="primary"
+        compact
+
+          onBack={manejarRetrocesoEncabezado}
+
+        />
+
+
+        <View style={styles.centeredState}>
+
+          <View
+
+            style={[
+
+              styles.stateIcon,
+
+              styles.stateIconError,
+
+            ]}
+
+          >
+
+            <AppIcon
+
+              name="alert-circle-outline"
+
+              size={38}
+
+              color={colors.error}
+
+            />
+
+          </View>
+
+
+          <AppText
+
+            variant="subtitle"
+
+            color={colors.textStrong}
+
+            align="center"
+
+          >
+
+            {
+
+              !organizacionDisponible
+
+                ? 'Organización no disponible'
+
+                : 'No hay categorías disponibles'
+
+            }
+
+          </AppText>
+
+
+          <AppText
+
+            variant="secondary"
+
+            color={colors.textSecondary}
+
+            align="center"
+
+          >
+
+            {
+
+              !organizacionDisponible
+
+                ? 'No pudimos identificar una organización habilitada para recibir donaciones.'
+
+                : 'No pudimos cargar las categorías necesarias. Regresá e intentá nuevamente.'
+
+            }
+
+          </AppText>
+
+
+          <AppButton
+
+            title="Volver"
+
+            variant="outline"
+
+            iconLeft="arrow-back-outline"
+
+            onPress={solicitarSalida}
+
+            style={styles.stateButton}
+
+          />
+
+        </View>
+
+      </View>
+
+    );
+
+  }
+
+
+  // ====================================================
+  // PRESENTACIÓN DEL FORMULARIO
+  // ====================================================
 
   return (
 
-    <ScrollView
-      contentContainerStyle={
-        styles.container
+    <KeyboardAvoidingView
+
+      style={[
+        styles.container,
+        {
+          paddingBottom: insets.bottom,
+        },
+      ]}
+
+      enabled={Platform.OS === 'ios'}
+
+      behavior={
+        Platform.OS === 'ios'
+          ? 'padding'
+          : undefined
       }
-      keyboardShouldPersistTaps="handled"
+
     >
 
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={onVolver}
-      >
-        <Text
-          style={
-            styles.backButtonText
-          }
-        >
-          ← Volver
-        </Text>
-      </TouchableOpacity>
 
-
-      <Text style={styles.title}>
-        Nueva donación
-      </Text>
-
-      <Text style={styles.subtitle}>
-        Completá los datos del bien
-        que querés ofrecer.
-      </Text>
-
-
-      {/* ORGANIZACIÓN DESTINATARIA */}
-
-      <View style={styles.orgCard}>
-
-        <Text style={styles.orgLabel}>
-          Organización destinataria
-        </Text>
-
-        <Text style={styles.orgName}>
-          {nombreOrganizacion}
-        </Text>
-
-        <Text style={styles.verified}>
-          ✓ Organización verificada
-        </Text>
-
-      </View>
-
-
-      {/* CATEGORÍA */}
-
-      <Text style={styles.label}>
-        Categoría *
-      </Text>
-
-      <View style={styles.optionsContainer}>
-
-        {
-          categorias?.map(
-            (categoria) => {
-
-              const seleccionada =
-                idCategoria ===
-                categoria.id_categoria_donacion;
-
-              return (
-
-                <TouchableOpacity
-                  key={
-                    categoria
-                      .id_categoria_donacion
-                  }
-                  style={[
-                    styles.optionButton,
-                    seleccionada &&
-                      styles.optionSelected
-                  ]}
-                  onPress={
-                    () =>
-                      setIdCategoria(
-                        categoria
-                          .id_categoria_donacion
-                      )
-                  }
-                >
-
-                  <Text
-                    style={[
-                      styles.optionText,
-                      seleccionada &&
-                        styles.optionTextSelected
-                    ]}
-                  >
-                    {categoria.nombre}
-                  </Text>
-
-                </TouchableOpacity>
-
-              );
-
-            }
-          )
-        }
-
-      </View>
-
-
-      {/* DESCRIPCIÓN */}
-
-      <Text style={styles.label}>
-        Descripción *
-      </Text>
-
-      <TextInput
-        style={[
-          styles.input,
-          styles.textArea
-        ]}
-        placeholder={
-          'Ej.: Arroz, fideos y leche larga vida.'
-        }
-        placeholderTextColor="#6B7280"
-        multiline
-        value={descripcion}
-        onChangeText={
-          setDescripcion
-        }
-      />
-
-
-      {/* CANTIDAD */}
-
-      <Text style={styles.label}>
-        Cantidad *
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder="Ej.: 15"
-        placeholderTextColor="#6B7280"
-        keyboardType="decimal-pad"
-        value={cantidad}
-        onChangeText={
-          setCantidad
-        }
-      />
-
-
-      {/* UNIDAD */}
-
-      <Text style={styles.label}>
-        Unidad *
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder={
-          'Ej.: kg, unidades, cajas'
-        }
-        placeholderTextColor="#6B7280"
-        value={unidad}
-        onChangeText={
-          setUnidad
-        }
-      />
-
-
-      {/* CONDICIÓN */}
-
-      <Text style={styles.label}>
-        Condición del bien *
-      </Text>
-
-      <TextInput
-        style={styles.input}
-        placeholder={
-          'Ej.: Buen estado'
-        }
-        placeholderTextColor="#6B7280"
-        value={condicionBien}
-        onChangeText={
-          setCondicionBien
-        }
-      />
-
-
-      {/* DISPONIBILIDAD */}
-
-      <Text style={styles.label}>
-        ¿Desde qué fecha estará disponible? *
-        </Text>
-
-        <Text style={styles.fieldHelp}>
-        Indicá desde cuándo la organización podrá coordinar
-        la entrega o retiro de la donación.
-        </Text>
-
-        <TouchableOpacity
-        style={styles.input}
-        onPress={
-            () =>
-            setMostrarFechaDisponible(
-                true
-            )
-        }
-        >
-
-        <Text
-            style={{
-            color:
-                disponibleDesde
-                ? '#1F2933'
-                : '#777777'
-            }}
-        >
-
-            {
-            disponibleDesde
-                ? formatearFechaVisible(
-                    disponibleDesde
-                )
-                : 'DD/MM/AAAA'
-            }
-
-        </Text>
-
-        </TouchableOpacity>
-
-
-        {mostrarFechaDisponible && (
-
-        <DateTimePicker
-
-            value={
-            disponibleDesde ||
-            new Date()
-            }
-
-            mode="date"
-
-             minimumDate={
-                new Date()
-            }
-
-            onChange={(
-            event,
-            fechaSeleccionada
-            ) => {
-
-            setMostrarFechaDisponible(
-                false
-            );
-
-
-            if (
-                event.type ===
-                'dismissed' ||
-                !fechaSeleccionada
-            ) {
-
-                return;
-
-            }
-
-
-            setDisponibleDesde(
-                fechaSeleccionada
-            );
-
-            }}
-
-        />
-
-        )}
-
-
-      <Text style={styles.label}>
-  Ubicación aproximada
-</Text>
-
-<Text style={styles.fieldHelp}>
-  Opcional. Indicá una zona donde podría coordinarse la entrega o retiro de la donación.
-</Text>
-
-
-<View
-  style={
-    styles.locationModeContainer
+      {/* ================================================
+          ENCABEZADO FIJO
+      ================================================ */}
+
+<FormHeader
+  title="Nueva donación"
+  variant="primary"
+  compact
+  onBack={manejarRetrocesoEncabezado}
+  backDisabled={
+    registroActivo ||
+    formulario.seleccionandoImagen
   }
 >
 
-  <TouchableOpacity
+  <FormStepIndicator
+    variant="inverse"
+    steps={ETAPAS_DONACION}
+    currentStep={etapaActual}
+    completedSteps={etapasCompletadas}
+    compact={compactarEncabezado}
+  />
 
-    style={[
-      styles.locationModeButton,
+</FormHeader>
+      {/* ================================================
+          CONTENIDO DESPLAZABLE
+      ================================================ */}
 
-      modoUbicacion === 'GPS' &&
-        styles.locationModeButtonActive
-    ]}
+      <ScrollView
 
-    onPress={
-      obtenerUbicacionActual
-    }
+        ref={scrollRef}
 
-    disabled={
-      obteniendoUbicacion
-    }
+        style={styles.scrollArea}
 
-  >
-
-    <Text
-      style={[
-        styles.locationModeButtonText,
-
-        modoUbicacion === 'GPS' &&
-          styles.locationModeButtonTextActive
-      ]}
-    >
-
-      {
-        obteniendoUbicacion
-          ? 'Obteniendo...'
-          : 'Ubicación actual'
-      }
-
-    </Text>
-
-  </TouchableOpacity>
-
-
-  <TouchableOpacity
-
-    style={[
-      styles.locationModeButton,
-
-      modoUbicacion === 'MANUAL' &&
-        styles.locationModeButtonActive
-    ]}
-
-    onPress={
-      () => {
-
-        setModoUbicacion(
-          'MANUAL'
-        );
-
-        setUbicacionActual(
-          null
-        );
-
-        setDireccionActual(
-          ''
-        );
-
-        setUbicacionSeleccionada(
-          null
-        );
-
-        setBusquedaUbicacion(
-          ''
-        );
-
-        setResultadosUbicacion(
-          []
-        );
-
-      }
-    }
-
-  >
-
-    <Text
-      style={[
-        styles.locationModeButtonText,
-
-        modoUbicacion === 'MANUAL' &&
-          styles.locationModeButtonTextActive
-      ]}
-    >
-      Elegir manualmente
-    </Text>
-
-  </TouchableOpacity>
-
-</View>
-
-
-{modoUbicacion === 'GPS' &&
-  ubicacionActual && (
-
-  <View
-    style={
-      styles.selectedLocation
-    }
-  >
-
-    <Text
-      style={
-        styles.selectedLocationTitle
-      }
-    >
-      Ubicación actual seleccionada
-    </Text>
-
-    <Text
-      style={
-        styles.selectedLocationText
-      }
-    >
-      {direccionActual}
-    </Text>
-
-  </View>
-
-)}
-
-
-{modoUbicacion === 'MANUAL' && (
-
-  <>
-
-    <TextInput
-
-      style={
-        styles.input
-      }
-
-      placeholder="Buscar dirección o lugar..."
-      placeholderTextColor="#6B7280"
-
-      value={
-        busquedaUbicacion
-      }
-
-      onChangeText={
-        (texto) => {
-
-          setBusquedaUbicacion(
-            texto
-          );
-
-          setUbicacionSeleccionada(
-            null
-          );
-
+        contentContainerStyle={
+          styles.scrollContent
         }
-      }
 
-    />
+        keyboardShouldPersistTaps="handled"
 
+        keyboardDismissMode="on-drag"
 
-    {buscandoUbicacion && (
+        showsVerticalScrollIndicator={false}
 
-      <Text
-        style={
-          styles.searchingText
-        }
-      >
-        Buscando...
-      </Text>
-
-    )}
-
-
-    {resultadosUbicacion.map(
-      (resultado) => (
-
-        <TouchableOpacity
-
-          key={
-            resultado.placeId
-          }
-
-          style={
-            styles.locationResult
-          }
-
-          onPress={
-            () => {
-
-              setUbicacionSeleccionada(
-                resultado
-              );
-
-              setBusquedaUbicacion(
-               formatearUbicacion(resultado)
-              );
-
-              setResultadosUbicacion(
-                []
-              );
-
-            }
-          }
-
-        >
-
-          <Text
-            style={
-              styles.locationResultText
-            }
-          >
-            {resultado.nombre}
-          </Text>
-
-
-          <Text
-            style={
-              styles.locationResultDetail
-            }
-          >
-            {resultado.detalle}
-          </Text>
-
-        </TouchableOpacity>
-
-      )
-    )}
-
-
-    {ubicacionSeleccionada && (
-
-      <View
-        style={
-          styles.selectedLocation
-        }
       >
 
-        <Text
-          style={
-            styles.selectedLocationTitle
-          }
-        >
-          Ubicación seleccionada
-        </Text>
-
-        <Text
-          style={
-            styles.selectedLocationText
-          }
-        >
-          {formatearUbicacion(
-          ubicacionSeleccionada
-        )}
-        </Text>
-
-      </View>
-
-    )}
-
-  </>
-
-)}
-
-{/* ==================================================
-    IMAGEN OPCIONAL
-================================================== */}
-
-<Text style={styles.label}>
-  Imagen de referencia
-</Text>
-
-<Text style={styles.fieldHelp}>
-  Podés adjuntar una imagen JPG, PNG o WEBP de hasta 5 MB.
-</Text>
+        <View style={styles.content}>
 
 
-{
-  imagenSeleccionada ? (
+          {/* IDENTIDAD DE LA ORGANIZACIÓN */}
 
-    <View
-      style={
-        styles.imageCard
-      }
-    >
+       <DonationRecipientCard
+  nombre={nombreOrganizacion}
+  logoUri={logoUri}
+/>
 
-      <Image
 
-        source={{
-          uri:
-            imagenSeleccionada.uri
-        }}
+          {/* ============================================
+              TRANSICIÓN ENTRE ETAPAS
+          ============================================ */}
 
-        style={
-          styles.imagePreview
+          <ScreenTransition
+
+            transitionKey={etapaActual}
+
+            direction={direccionTransicion}
+
+            duration={240}
+
+            offset={16}
+
+            style={styles.transitionContent}
+
+          >
+
+
+            {/* ==========================================
+                ETAPA 1 - TU APORTE
+            ========================================== */}
+
+            {etapaActual ===
+              DONATION_STEPS.APORTE && (
+
+                <DonationContributionStep
+
+                  datos={datos}
+
+                  errores={errores}
+
+                  categorias={categoriasValidas}
+
+                  onCambiarCampo={
+                    formulario.actualizarCampo
+                  }
+
+                  onSeleccionarCategoria={
+                    formulario.seleccionarCategoria
+                  }
+
+                  disabled={controlesDeshabilitados}
+
+                />
+
+            )}
+
+
+            {/* ==========================================
+                ETAPA 2 - DISPONIBILIDAD
+            ========================================== */}
+
+            {etapaActual ===
+              DONATION_STEPS.DISPONIBILIDAD && (
+
+                <DonationAvailabilityStep
+
+                  formulario={formulario}
+
+                  disabled={controlesDeshabilitados}
+
+                />
+
+            )}
+
+
+            {/* ==========================================
+                ETAPA 3 - CONFIRMACIÓN
+            ========================================== */}
+
+            {etapaActual ===
+              DONATION_STEPS.CONFIRMACION && (
+
+                <DonationReviewStep
+
+                  formulario={formulario}
+
+                  disabled={registroActivo}
+
+                />
+
+            )}
+
+          </ScreenTransition>
+
+        </View>
+
+      </ScrollView>
+
+
+      {/* ================================================
+          BARRA INFERIOR FIJA
+      ================================================ */}
+
+      <FormFooter
+
+        primaryLabel={textoAccionPrincipal}
+
+        primaryIcon={
+
+          esUltimaEtapa
+
+            ? 'checkmark-circle-outline'
+
+            : editandoDesdeResumen
+
+              ? 'checkmark-outline'
+
+              : 'arrow-forward-outline'
+
         }
 
-        resizeMode="cover"
+        primaryIconPosition={
+
+          esUltimaEtapa ||
+          editandoDesdeResumen
+
+            ? 'left'
+
+            : 'right'
+
+        }
+
+        onPrimary={manejarAccionPrincipal}
+
+        primaryDisabled={accionPrincipalDeshabilitada}
+
+        showSecondary={
+
+          !esPrimeraEtapa &&
+
+          !editandoDesdeResumen &&
+
+          !registroPendienteConfirmacion
+
+        }
+
+        secondaryLabel="Anterior"
+
+        onSecondary={manejarAnterior}
+
+        secondaryDisabled={navegacionBloqueada}
+
+        loading={registroActivo}
+
+        loadingTitle="..."
+
+        loadingMessage={mensajeRegistro}
+
+       helperText={
+          registroPendienteConfirmacion
+            ? 'Reintentá la misma operación para confirmar el envío.'
+            : undefined
+        }
 
       />
 
 
-      <View
-        style={
-          styles.imageActions
-        }
-      >
+      {/* ================================================
+          CONFIRMACIÓN DE ABANDONO
+      ================================================ */}
 
-        <TouchableOpacity
+  <ConfirmModal
 
-          style={
-            styles.imageReplaceButton
-          }
+  visible={confirmacionSalidaVisible}
 
-          onPress={
-            seleccionarImagen
-          }
+  title={
 
-        >
+    registroPendienteConfirmacion
 
-          <Text
-            style={
-              styles.imageReplaceText
-            }
-          >
-            Reemplazar
-          </Text>
+      ? '¿Salir sin confirmar el envío?'
 
-        </TouchableOpacity>
+      : '¿Salir de la donación?'
 
+  }
 
-        <TouchableOpacity
+  message={
 
-          style={
-            styles.imageRemoveButton
-          }
+    registroPendienteConfirmacion
 
-          onPress={() =>
-            setImagenSeleccionada(
-              null
-            )
-          }
+      ? 'Es posible que tu donación ya haya sido registrada. Si salís, perderás la posibilidad de recuperar este envío desde el formulario. Consultá Mis donaciones antes de crear otra.'
 
-        >
+      : 'Los datos que ingresaste todavía no fueron enviados. Si salís del formulario, perderás esta información.'
 
-          <Text
-            style={
-              styles.imageRemoveText
-            }
-          >
-            Quitar
-          </Text>
+  }
 
-        </TouchableOpacity>
+  confirmText={
 
-      </View>
+    registroPendienteConfirmacion
 
-    </View>
+      ? 'Salir'
 
-  ) : (
+      : 'Descartar y salir'
 
-    <TouchableOpacity
+  }
 
-      style={
-        styles.imageSelectButton
-      }
+  cancelText="Cancelar"
 
-      onPress={
-        seleccionarImagen
-      }
+  icon="alert-circle-outline"
+
+  destructive
+
+  loading={registroActivo}
+
+  onCancel={cancelarSalida}
+
+  onConfirm={confirmarSalida}
+
+/>
+{/* =====================================================
+    RESULTADO DEL REGISTRO DE DONACIÓN
+===================================================== */}
+
+<FormSuccessModal
+
+  visible={
+    !sesionInvalida &&
+    (
+      registroCompletado ||
+      imagenPendiente
+    )
+  }
+
+  tone={
+    imagenPendiente
+      ? 'warning'
+      : 'success'
+  }
+
+  title={
+    imagenPendiente
+      ? 'Tu donación ya fue registrada'
+      : '¡Gracias por tu aporte!'
+  }
+
+  message={
+    imagenPendiente
+
+      ? 'No pudimos confirmar la carga de la fotografía. Podés reintentar sin volver a registrar la donación.'
+
+      : 'Tu donación fue enviada correctamente a la organización.'
+  }
+
+  primaryLabel={
+    imagenPendiente
+      ? 'Reintentar imagen'
+      : 'Ver mis donaciones'
+  }
+
+  primaryIcon={
+    imagenPendiente
+      ? 'refresh-outline'
+      : 'arrow-forward-outline'
+  }
+
+  onPrimary={
+    imagenPendiente
+
+      ? reintentarImagen
+
+      : () => manejarSalidaResultado(
+          onVerMisDonaciones
+        )
+  }
+
+  secondaryLabel={
+    imagenPendiente
+      ? 'Finalizar sin confirmar imagen'
+      : 'Volver'
+  }
+
+  onSecondary={
+    imagenPendiente
+
+      ? finalizarSinImagen
+
+      : () => manejarSalidaResultado(
+          onVolver
+        )
+  }
+
+  loading={
+    registroActivo ||
+    navegandoResultado
+  }
+
+  loadingTitle={
+    imagenPendiente
+      ? 'Adjuntando imagen...'
+      : 'Cargando...'
+  }
+
+  onRequestClose={() => {
+
+    if (
+      registroCompletado &&
+      !registroActivo &&
+      !navegandoResultado
+    ) {
+
+      manejarSalidaResultado(onVolver);
+
+    }
+
+  }}
+
+>
+
+  <View style={styles.resultDetails}>
+
+    {/* ORGANIZACIÓN */}
+
+    <AppText
+
+      variant="caption"
+
+      color={colors.textSecondary}
 
     >
 
-      <Text
-        style={
-          styles.imageSelectText
+      Organización
+
+    </AppText>
+
+    <AppText
+
+      variant="subtitle"
+
+      color={colors.textStrong}
+
+      style={styles.resultValue}
+
+    >
+
+      {nombreOrganizacion}
+
+    </AppText>
+
+
+    <View style={styles.resultDivider} />
+
+
+    {/* ESTADO */}
+
+    <AppText
+
+      variant="caption"
+
+      color={colors.textSecondary}
+
+    >
+
+      Estado
+
+    </AppText>
+
+
+    <View style={styles.resultStatus}>
+
+      <AppIcon
+
+        name={
+          donacionRegistrada?.estado === 'PENDIENTE'
+            ? 'time-outline'
+            : 'checkmark-circle-outline'
         }
+
+        size={19}
+
+        color={colors.primary}
+
+      />
+
+      <AppText
+
+        variant="body"
+
+        color={colors.primaryDark}
+
+        style={styles.resultStatusText}
+
       >
-        Seleccionar imagen
-      </Text>
 
-    </TouchableOpacity>
+        {estadoDonacionVisible}
 
-  )
-}
+      </AppText>
+
+    </View>
 
 
-      <TouchableOpacity
-        style={styles.primaryButton}
-        onPress={continuar}
-      >
+    {/* ADVERTENCIA DE IMAGEN */}
 
-        <Text
-          style={
-            styles.primaryButtonText
-          }
+    {Boolean(advertenciaRegistro) && (
+
+      <View style={styles.resultWarning}>
+
+        <AppIcon
+
+          name="information-circle-outline"
+
+          size={18}
+
+          color={colors.warning}
+
+        />
+
+        <AppText
+
+          variant="caption"
+
+          color={colors.warning}
+
+          style={styles.resultWarningText}
+
         >
-          Registrar donación
-        </Text>
 
-      </TouchableOpacity>
+          {advertenciaRegistro}
+
+        </AppText>
+
+      </View>
+
+    )}
+
+  </View>
+
+</FormSuccessModal>
 
 
-    <ConfirmModal
+{/* =====================================================
+    SESIÓN NO DISPONIBLE
+===================================================== */}
 
-      visible={
-        confirmacionVisible
-      }
+<FormSuccessModal
 
-      title="Registrar donación"
+  visible={sesionInvalida}
 
-      message={
-        `Vas a registrar esta donación para ${nombreOrganizacion}. La organización podrá revisarla y el estado inicial será Pendiente. ¿Deseás continuar?`
-      }
+  tone="warning"
 
-      confirmText="Confirmar registro"
+  title="Tu sesión no está disponible"
 
-      cancelText="Revisar datos"
+  message={
 
-      destructive={
-        false
-      }
+    donacionRegistrada?.id_donacion
 
-      loading={
-        loadingRegistro
-      }
+      ? 'Tu donación ya fue registrada. Volvé a iniciar sesión para consultar su estado.'
 
-      onCancel={
-        () =>
-          setConfirmacionVisible(
-            false
-          )
-      }
+      : registroPendienteConfirmacion
 
-      onConfirm={
-        confirmarRegistro
-      }
+        ? 'No pudimos confirmar el envío. Iniciá sesión nuevamente y revisá Mis donaciones antes de crear otra.'
 
-    />       
+        : 'Necesitás iniciar sesión nuevamente para registrar tu donación.'
 
-    </ScrollView>
+  }
+
+  primaryLabel="Volver a iniciar sesión"
+
+  primaryIcon="log-in-outline"
+
+  onPrimary={() =>
+
+    manejarSalidaResultado(
+      onSesionInvalida
+    )
+
+  }
+
+  loading={navegandoResultado}
+
+/>
+
+    </KeyboardAvoidingView>
 
   );
 
 }
 
 
-const styles =
-  StyleSheet.create({
+// ======================================================
+// ESTILOS
+// ======================================================
 
-    container: {
-      padding: 18,
-      paddingBottom: 40,
-      backgroundColor:
-        '#F5F7F6'
-    },
+const styles = StyleSheet.create({
 
-
-    center: {
-      flex: 1,
-      justifyContent:
-        'center',
-      alignItems:
-        'center'
-    },
-
-
-    loadingText: {
-      marginTop: 12
-    },
-
-
-    backButton: {
-      alignSelf:
-        'flex-start',
-
-      backgroundColor:
-        '#FFFFFF',
-
-      paddingHorizontal: 14,
-      paddingVertical: 10,
-
-      borderRadius: 10,
-
-      borderWidth: 1,
-      borderColor:
-        '#DDE5E2',
-
-      elevation: 2,
-
-      marginBottom: 14
-    },
-
-
-    backButtonText: {
-      color:
-        '#1F6F5C',
-
-      fontWeight:
-        '600',
-
-      fontSize: 14
-    },
-
-
-    title: {
-      fontSize: 24,
-      fontWeight: '700',
-      color: '#1F2933'
-    },
-
-
-    subtitle: {
-      marginTop: 4,
-      marginBottom: 18,
-      color: '#667085',
-      fontSize: 14
-    },
-
-
-    orgCard: {
-      backgroundColor:
-        '#FFFFFF',
-
-      borderRadius: 14,
-
-      padding: 16,
-
-      borderWidth: 1,
-      borderColor:
-        '#DDE5E2',
-
-      marginBottom: 20
-    },
-
-
-    orgLabel: {
-      fontSize: 12,
-      color: '#667085'
-    },
-
-
-    orgName: {
-      fontSize: 18,
-      fontWeight: '700',
-      color: '#1F2933',
-      marginTop: 4
-    },
-
-
-    verified: {
-      color: '#1F6F5C',
-      marginTop: 5,
-      fontWeight: '600'
-    },
-
-
-    label: {
-      fontSize: 14,
-      fontWeight: '600',
-      color: '#344054',
-      marginBottom: 7,
-      marginTop: 12
-    },
-
-
-    input: {
-      backgroundColor:
-        '#FFFFFF',
-
-      borderWidth: 1,
-      borderColor:
-        '#D0D5DD',
-
-      borderRadius: 10,
-
-      paddingHorizontal: 13,
-      paddingVertical: 11,
-
-      fontSize: 15,
-      color: '#1F2933'
-    },
-
-
-    textArea: {
-      minHeight: 100,
-      textAlignVertical:
-        'top'
-    },
-
-
-    optionsContainer: {
-      flexDirection:
-        'row',
-
-      flexWrap:
-        'wrap',
-
-      gap: 8
-    },
-
-
-    optionButton: {
-      paddingHorizontal: 14,
-      paddingVertical: 9,
-
-      borderRadius: 20,
-
-      backgroundColor:
-        '#FFFFFF',
-
-      borderWidth: 1,
-      borderColor:
-        '#D0D5DD'
-    },
-
-
-    optionSelected: {
-      backgroundColor:
-        '#1F6F5C',
-
-      borderColor:
-        '#1F6F5C'
-    },
-
-
-    optionText: {
-      color:
-        '#344054'
-    },
-
-
-    optionTextSelected: {
-      color:
-        '#FFFFFF',
-
-      fontWeight:
-        '600'
-    },
-
-
-    help: {
-      marginTop: 18,
-      color: '#667085',
-      fontSize: 12,
-      lineHeight: 18
-    },
-
-
-    primaryButton: {
-      backgroundColor:
-        '#1F6F5C',
-
-      paddingVertical: 14,
-
-      borderRadius: 12,
-
-      alignItems:
-        'center',
-
-      marginTop: 22
-    },
-
-
-    primaryButtonText: {
-      color:
-        '#FFFFFF',
-
-      fontSize: 16,
-      fontWeight: '700'
-    },
-
-    fieldHelp: {
-  fontSize: 12,
-  color: '#667085',
-  lineHeight: 17,
-  marginBottom: 8
-},
-
-searchingText: {
-  marginTop: 8,
-  color: '#667085',
-  fontSize: 12
-},
-
-locationResult: {
-  backgroundColor: '#FFFFFF',
-  borderWidth: 1,
-  borderColor: '#D0D5DD',
-  borderRadius: 10,
-  padding: 12,
-  marginTop: 6
-},
-
-locationResultText: {
-  fontSize: 13,
-  color: '#344054',
-  fontWeight: '600'
-},
-
-locationResultDetail: {
-  fontSize: 11,
-  color: '#667085',
-  marginTop: 3
-},
-
-selectedLocation: {
-  backgroundColor: '#E8F3EF',
-  borderRadius: 10,
-  padding: 12,
-  marginTop: 10
-},
-
-selectedLocationTitle: {
-  fontSize: 12,
-  fontWeight: '700',
-  color: '#1F6F5C',
-  marginBottom: 4
-},
-
-selectedLocationText: {
-  fontSize: 12,
-  color: '#344054'
-},
-
-locationModeContainer: {
-  flexDirection: 'row',
-  gap: 8,
-  marginTop: 4,
-  marginBottom:12
-},
-
-locationModeButton: {
+  container: {
   flex: 1,
-  minHeight: 44,
-  backgroundColor: '#FFFFFF',
-  borderWidth: 1,
-  borderColor: '#D0D5DD',
-  borderRadius: 12,
-  justifyContent: 'center',
-  alignItems: 'center',
-  paddingHorizontal: 10
-},
-
-locationModeButtonActive: {
-  backgroundColor: '#1F6F5C',
-  borderColor: '#1F6F5C'
-},
-
-locationModeButtonText: {
-  fontSize: 12,
-  fontWeight: '600',
-  color: '#667085',
-  textAlign: 'center'
-},
-
-locationModeButtonTextActive: {
-  color: '#FFFFFF'
-},
-imageSelectButton: {
-
-  backgroundColor:
-    '#FFFFFF',
-
-  borderWidth: 1,
-  borderColor:
-    '#1F6F5C',
-
-  borderRadius: 10,
-
-  paddingVertical: 12,
-
-  alignItems:
-    'center',
-
-  marginBottom: 8
-
-},
-
-
-imageSelectText: {
-
-  color:
-    '#1F6F5C',
-
-  fontWeight:
-    '600'
-
-},
-
-
-imageCard: {
-
-  backgroundColor:
-    '#FFFFFF',
-
-  borderWidth: 1,
-  borderColor:
-    '#DDE5E2',
-
-  borderRadius: 12,
-
-  padding: 10,
-
-  marginBottom: 8
-
-},
-
-
-imagePreview: {
-
   width: '100%',
-  height: 220,
-
-  borderRadius: 9,
-
-  backgroundColor:
-    '#E5E7EB'
-
+  backgroundColor: colors.white,
 },
 
 
-imageActions: {
+  // ÁREA DESPLAZABLE
 
-  flexDirection:
-    'row',
+  scrollArea: {
 
-  gap: 10,
+    flex: 1,
 
-  marginTop: 10
+    width: '100%',
 
+  },
+
+scrollContent: {
+  flexGrow: 1,
+  paddingHorizontal: spacing.md,
+  paddingTop: spacing.xs,
+  paddingBottom: spacing.lg,
 },
 
+content: {
+  width: '100%',
+  maxWidth: 700,
+  alignSelf: 'center',
+  gap: spacing.sm,
+},
+  transitionContent: {
 
-imageReplaceButton: {
+    width: '100%',
 
+  },
+
+
+  // ESTADOS DE CARGA Y ERROR
+
+  centeredState: {
+
+    flex: 1,
+
+    width: '100%',
+
+    maxWidth: 450,
+
+    alignSelf: 'center',
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    gap: spacing.sm,
+
+    padding: spacing.xl,
+
+  },
+
+  stateIcon: {
+
+    width: 82,
+
+    height: 82,
+
+    borderRadius: radius.full,
+
+    backgroundColor: colors.primarySoft,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    marginBottom: spacing.sm,
+
+  },
+
+  stateIconError: {
+
+    backgroundColor: colors.errorSoft,
+
+  },
+
+  stateButton: {
+
+    alignSelf: 'center',
+
+    marginTop: spacing.sm,
+
+  },
+  // ======================================================
+// RESULTADO DEL REGISTRO
+// ======================================================
+
+resultDetails: {
+  width: '100%',
+  gap: spacing.xs,
+},
+
+resultValue: {
+  fontWeight: '600',
+},
+
+resultDivider: {
+  height: 1,
+  backgroundColor: colors.divider,
+  marginVertical: spacing.xs,
+},
+
+resultStatus: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.xs,
+},
+
+resultStatusText: {
   flex: 1,
-
-  borderWidth: 1,
-  borderColor:
-    '#1F6F5C',
-
-  paddingVertical: 10,
-
-  borderRadius: 9,
-
-  alignItems:
-    'center'
-
+  fontWeight: '600',
 },
 
-
-imageReplaceText: {
-
-  color:
-    '#1F6F5C',
-
-  fontWeight:
-    '600'
-
+resultWarning: {
+  flexDirection: 'row',
+  alignItems: 'flex-start',
+  gap: spacing.xs,
+  padding: spacing.sm,
+  backgroundColor: colors.warningSoft,
+  borderRadius: radius.md,
+  marginTop: spacing.sm,
 },
 
-
-imageRemoveButton: {
-
+resultWarningText: {
   flex: 1,
-
-  borderWidth: 1,
-  borderColor:
-    '#B42318',
-
-  paddingVertical: 10,
-
-  borderRadius: 9,
-
-  alignItems:
-    'center'
-
+  lineHeight: 18,
 },
 
-
-imageRemoveText: {
-
-  color:
-    '#B42318',
-
-  fontWeight:
-    '600'
-
-},
-
-  });
+});

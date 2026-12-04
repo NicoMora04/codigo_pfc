@@ -1,4 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, {
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
+
 
 import {
   View,
@@ -25,6 +30,8 @@ import {
   getCategoryVisual,
 } from '../../theme';
 
+import CarouselHint
+  from '../ui/CarouselHint';
 
 // ======================================================
 // COMPONENTE PRINCIPAL
@@ -48,6 +55,26 @@ export default function SearchCategoryChips({
 
   const reduceMotion = useReducedMotion();
 
+  // ======================================================
+// MEDICIÓN DEL CONTENIDO HORIZONTAL
+// ======================================================
+
+const [
+  anchoVisible,
+  setAnchoVisible,
+] = useState(0);
+
+const [
+  anchoContenido,
+  setAnchoContenido,
+] = useState(0);
+
+
+const mostrarIndicadorDesplazamiento =
+
+  anchoVisible > 0 &&
+
+  anchoContenido > anchoVisible + 2;
 
   // ====================================================
   // VALIDAR CATEGORÍAS
@@ -171,25 +198,38 @@ export default function SearchCategoryChips({
       </AppText>
 
 
-      <ScrollView
+     <ScrollView
 
-        ref={scrollRef}
+  ref={scrollRef}
 
-        horizontal
+  horizontal
 
-        nestedScrollEnabled
+  nestedScrollEnabled
 
-        showsHorizontalScrollIndicator={false}
+  showsHorizontalScrollIndicator={false}
 
-        contentContainerStyle={
-          styles.scrollContent
-        }
+  contentContainerStyle={
+    styles.scrollContent
+  }
 
-        onContentSizeChange={
-          mostrarCategoriaActiva
-        }
+  onLayout={event => {
 
-      >
+    const ancho =
+      event.nativeEvent.layout.width;
+
+    setAnchoVisible(ancho);
+
+  }}
+
+  onContentSizeChange={(width, height) => {
+
+    setAnchoContenido(width);
+
+    mostrarCategoriaActiva();
+
+  }}
+
+>
 
         {opciones.map(opcion => {
 
@@ -315,7 +355,21 @@ export default function SearchCategoryChips({
 
         })}
 
-      </ScrollView>
+         </ScrollView>
+
+      {/* ===============================================
+          INDICADOR INFERIOR DE DESPLAZAMIENTO
+      =============================================== */}
+
+      <CarouselHint
+
+        visible={
+          mostrarIndicadorDesplazamiento
+        }
+
+        text="Deslizá para ver más categorías"
+
+      />
 
     </View>
 

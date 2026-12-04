@@ -44,6 +44,7 @@ export const registrarUbicacion = async (
       headers: {
         Authorization: `Bearer ${token}`,
       },
+      timeout: 15000,
     }
   );
 
