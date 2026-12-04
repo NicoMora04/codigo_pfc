@@ -39,9 +39,8 @@ export default function ProfileActionRow({
   destructive = false,
 
   showChevron = true,
-
-  divider = true,
-
+expanded = false,
+divider = true,
   iconColor,
 
   iconBackground,
@@ -221,11 +220,15 @@ export default function ProfileActionRow({
 
       {showChevron && (
 
-        <AppIcon
+  <AppIcon
 
-          name="chevron-forward-outline"
+    name={
+      expanded
+        ? 'chevron-down-outline'
+        : 'chevron-forward-outline'
+    }
 
-          size={18}
+    size={18}
 
           color={
 

@@ -4,7 +4,7 @@ import {
   View,
   StyleSheet,
 } from 'react-native';
-
+import { LinearGradient } from 'expo-linear-gradient';
 import AppText from '../ui/AppText';
 import AppIcon from '../ui/AppIcon';
 
@@ -14,6 +14,7 @@ import {
   colors,
   spacing,
   radius,
+  gradients
 } from '../../theme';
 
 
@@ -44,8 +45,11 @@ export default function ProfileIdentity({
   action,
 
   style,
+  variant = 'light',
 
 }) {
+
+  const isGreen = variant === 'green';
 
   return (
 
@@ -59,36 +63,78 @@ export default function ProfileIdentity({
 
         importantForAccessibility="no-hide-descendants"
 
-        style={styles.decorativeArea}
+        style={[
+
+          styles.decorativeArea,
+
+          isGreen && styles.decorativeAreaGreen,
+
+        ]}
 
       >
+        {isGreen && (
 
-        <View style={styles.circleLarge} />
+  <LinearGradient
 
-        <View style={styles.circleSmall} />
+    colors={gradients.profileCover}
 
-        <View style={styles.circleLeft} />
+    start={{ x: 0.5, y: 0 }}
+
+    end={{ x: 0.5, y: 1 }}
+
+    style={StyleSheet.absoluteFillObject}
+
+  />
+
+)}
+
+      <View
+  style={[
+    styles.circleLarge,
+    isGreen && styles.circleGreen,
+  ]}
+/>
+
+<View
+  style={[
+    styles.circleSmall,
+    isGreen && styles.circleGreen,
+  ]}
+/>
+
+<View
+  style={[
+    styles.circleLeft,
+    isGreen && styles.circleGreen,
+  ]}
+/>
 
       </View>
 
 
       {/* IDENTIDAD */}
 
-      <View style={styles.identityContent}>
+      <View
 
-        <ProfileAvatar
+  style={[
 
-          name={name}
+    styles.identityContent,
 
-          initials={initials}
+    isGreen && styles.identityContentGreen,
 
-          imageSource={imageSource}
+  ]}
 
-          fallbackIcon={fallbackIcon}
+>
 
-          size={92}
-
-        />
+<ProfileAvatar
+  name={name}
+  initials={initials}
+  imageSource={imageSource}
+  fallbackIcon={fallbackIcon}
+  size={84}
+  backgroundColor={colors.primarySoft}
+  foregroundColor={colors.primaryDark}
+/>
 
 
         <AppText
@@ -313,7 +359,7 @@ const styles = StyleSheet.create({
 
     lineHeight: 30,
 
-    fontWeight: '600',
+    fontWeight: '700',
 
     marginTop: spacing.xs,
 
@@ -362,5 +408,26 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
 
   },
+  decorativeAreaGreen: {
+
+  height: 60,
+
+  backgroundColor: colors.primary,
+
+},
+
+circleGreen: {
+
+  backgroundColor: colors.white,
+
+  opacity: 0.12,
+
+},
+
+identityContentGreen: {
+
+  paddingTop: 18,
+
+},
 
 });

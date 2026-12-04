@@ -1483,6 +1483,230 @@ function OrganizationDetailSkeleton() {
 
 }
 
+// ======================================================
+// SKELETON REUTILIZABLE DE PERFIL
+// MEJORAS UI/UX - ACTIVIDADES 2.8 Y 2.9
+// ======================================================
+
+function ProfileRowSkeleton({
+
+  showDescription = true,
+
+  divider = true,
+
+  action = false,
+
+}) {
+
+  return (
+
+    <View
+
+      style={[
+
+        styles.profileSkeletonRow,
+
+        divider &&
+          styles.profileSkeletonDivider,
+
+      ]}
+
+    >
+
+      <SkeletonBlock
+
+        width={42}
+
+        height={42}
+
+        borderRadius={radius.md}
+
+      />
+
+
+      <View style={styles.profileSkeletonRowContent}>
+
+        <SkeletonBlock
+
+          width="45%"
+
+          height={12}
+
+        />
+
+        {showDescription && (
+
+          <SkeletonBlock
+
+            width="80%"
+
+            height={15}
+
+          />
+
+        )}
+
+      </View>
+
+
+      {action && (
+
+        <SkeletonBlock
+
+          width={12}
+
+          height={16}
+
+          borderRadius={radius.sm}
+
+        />
+
+      )}
+
+    </View>
+
+  );
+
+}
+
+
+function ProfileSkeleton() {
+
+  return (
+
+    <View style={styles.profileSkeleton}>
+
+      {/* IDENTIDAD */}
+
+      <View style={styles.profileSkeletonIdentity}>
+
+        <View style={styles.profileSkeletonCover} />
+
+        <View style={styles.profileSkeletonAvatarFrame}>
+
+          <SkeletonBlock
+
+            width={76}
+
+            height={76}
+
+            borderRadius={radius.full}
+
+          />
+
+        </View>
+
+
+        <SkeletonBlock
+
+          width="58%"
+
+          height={24}
+
+        />
+
+
+        <SkeletonBlock
+
+          width={104}
+
+          height={27}
+
+          borderRadius={radius.full}
+
+        />
+
+
+        <SkeletonBlock
+
+          width="74%"
+
+          height={48}
+
+          borderRadius={radius.lg}
+
+          style={styles.profileSkeletonEditButton}
+
+        />
+
+      </View>
+
+
+      {/* INFORMACIÓN PERSONAL */}
+
+      <View style={styles.profileSkeletonSection}>
+
+        <SkeletonBlock
+
+          width="48%"
+
+          height={12}
+
+        />
+
+
+        <ProfileRowSkeleton />
+
+        <ProfileRowSkeleton divider={false} />
+
+      </View>
+
+
+      {/* EXPERIENCIA */}
+
+      <View style={styles.profileSkeletonSection}>
+
+        <SkeletonBlock
+
+          width="35%"
+
+          height={12}
+
+        />
+
+
+        <ProfileRowSkeleton action />
+
+        <ProfileRowSkeleton
+
+          action
+
+          divider={false}
+
+        />
+
+      </View>
+
+
+      {/* CUENTA */}
+
+      <View style={styles.profileSkeletonSection}>
+
+        <SkeletonBlock
+
+          width="22%"
+
+          height={12}
+
+        />
+
+
+        <ProfileRowSkeleton
+
+          showDescription={false}
+
+          divider={false}
+
+        />
+
+      </View>
+
+    </View>
+
+  );
+
+}
+
 // =====================================================
 // COMPONENTE PRINCIPAL
 // =====================================================
@@ -1594,6 +1818,11 @@ export default function SkeletonLoader({
   const renderContent = () => {
 
     switch (variant) {
+
+      case 'profile':
+
+  return <ProfileSkeleton />;
+
       case 'organizationDetail':
 
   return <OrganizationDetailSkeleton />;
@@ -2497,6 +2726,122 @@ organizationSkeletonRatingNotice: {
   borderTopColor: colors.divider,
 
   paddingTop: spacing.md,
+
+  gap: spacing.xs,
+
+},
+
+// ======================================================
+// SKELETON DE PERFIL
+// ======================================================
+
+profileSkeleton: {
+
+  width: '100%',
+
+},
+
+profileSkeletonIdentity: {
+
+  width: '100%',
+
+  alignItems: 'center',
+
+  paddingTop: 18,
+
+  paddingBottom: spacing.lg,
+
+  paddingHorizontal: spacing.lg,
+
+  gap: spacing.sm,
+
+  borderBottomWidth: 1,
+
+  borderBottomColor: colors.divider,
+
+  overflow: 'hidden',
+
+},
+
+profileSkeletonCover: {
+
+  position: 'absolute',
+
+  top: 0,
+
+  left: 0,
+
+  right: 0,
+
+  height: 60,
+
+  backgroundColor: colors.primarySoft,
+
+},
+
+profileSkeletonAvatarFrame: {
+
+  width: 84,
+
+  height: 84,
+
+  borderRadius: 42,
+
+  backgroundColor: colors.white,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+},
+
+profileSkeletonEditButton: {
+
+  marginTop: spacing.xs,
+
+  maxWidth: 260,
+
+},
+
+profileSkeletonSection: {
+
+  paddingHorizontal: spacing.lg,
+
+  paddingTop: spacing.lg,
+
+  paddingBottom: spacing.xs,
+
+},
+
+profileSkeletonRow: {
+
+  width: '100%',
+
+  minHeight: 68,
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.sm,
+
+  paddingVertical: spacing.sm,
+
+},
+
+profileSkeletonDivider: {
+
+  borderBottomWidth: 1,
+
+  borderBottomColor: colors.divider,
+
+},
+
+profileSkeletonRowContent: {
+
+  flex: 1,
+
+  minWidth: 0,
 
   gap: spacing.xs,
 

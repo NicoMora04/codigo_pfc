@@ -1,764 +1,930 @@
-import React, { useEffect, useState } from 'react';
+import React, {
+  useEffect,
+  useState,
+  useRef,
+} from 'react';
 
 import {
   View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
   StyleSheet,
-  TextInput
+  ActivityIndicator,
 } from 'react-native';
+
+import AppText
+  from '../components/ui/AppText';
+
+import AppIcon
+  from '../components/ui/AppIcon';
+
+import AppButton
+  from '../components/ui/AppButton';
+
+import ScreenHeader
+  from '../components/ui/ScreenHeader';
+
+import ProfileIdentity
+  from '../components/profile/ProfileIdentity';
+
+import ProfileInfoRow
+  from '../components/profile/ProfileInfoRow';
+
+import ProfileActionRow
+  from '../components/profile/ProfileActionRow';
+
+import EditPersonalDataSheet
+  from '../components/profile/EditPersonalDataSheet';
+
+import AnimatedPressable
+  from '../components/motion/AnimatedPressable';
+
+import ConfirmModal
+  from '../components/ConfirmModal';
+
+import usePersonalDataForm
+  from '../hooks/usePersonalDataForm';
+
+import SkeletonLoader
+  from '../components/feedback/SkeletonLoader';
+
+import ErrorState
+  from '../components/feedback/ErrorState';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';  
+
+import {
+  colors,
+  spacing,
+  radius,
+  gradients,
+  getCategoryVisual,
+} from '../theme';  
+
 
 
 // ======================================================
 // MI PERFIL - VOLUNTARIO
-// ACTIVIDAD 3.2.1
+// MEJORAS UI/UX - ACTIVIDADES 2.8 Y 2.9
 // ======================================================
 
 export default function MiPerfilVoluntarioScreen({
+
   voluntario,
-  loading,
+
+  loading = false,
+
   onVerReputacion,
+
   onLogout,
+
+  onReintentar,
+
   tiposActividad = [],
+
   intereses,
+
   loadingIntereses = false,
+
   onGuardarIntereses,
+
   onGuardarDatosPersonales,
-  guardandoDatosPersonales = false
+
+  guardandoDatosPersonales = false,
+
 }) {
 
-  const [interesesSeleccionados, setInteresesSeleccionados] = useState([]);
-  // ======================================================
-// EDICIÓN DE DATOS PERSONALES
-// ACTIVIDAD 3.5.1
-// ======================================================
 
-const [editandoDatos, setEditandoDatos] = useState(false);
+  // ====================================================
+  // ESTADOS DEL PERFIL
+  // ====================================================
 
-const [datosEditables, setDatosEditables] = useState({
-  nombre: '',
-  apellido: '',
-  telefono: ''
-});
+  const [edicionVisible, setEdicionVisible] =
+    useState(false);
 
-const [errorEdicion, setErrorEdicion] = useState('');
+  const [confirmarDescarte, setConfirmarDescarte] =
+    useState(false);
 
+  const [interesesVisibles, setInteresesVisibles] =
+    useState(false);
 
-// ======================================================
-// INICIAR EDICIÓN
-// ======================================================
+  const [interesesSeleccionados, setInteresesSeleccionados] =
+    useState([]);
 
-const iniciarEdicion = () => {
+  const guardandoInteresesRef =
+    useRef(false);
 
-  if (!voluntario) return;
+  const [procesandoIntereses, setProcesandoIntereses] =
+    useState(false);
 
-  setDatosEditables({
-    nombre: voluntario.nombre || '',
-    apellido: voluntario.apellido || '',
-    telefono: voluntario.telefono || ''
-  });
 
-  setErrorEdicion('');
-  setEditandoDatos(true);
+  // ====================================================
+  // FORMULARIO DE DATOS PERSONALES
+  // ====================================================
 
-};
+  const formulario = usePersonalDataForm({
 
+    onGuardar: onGuardarDatosPersonales,
 
-// ======================================================
-// CANCELAR EDICIÓN
-// ======================================================
-
-const cancelarEdicion = () => {
-
-  if (guardandoDatosPersonales) return;
-
-  setEditandoDatos(false);
-  setErrorEdicion('');
-
-};
-
-
-// ======================================================
-// GUARDAR DATOS PERSONALES
-// ======================================================
-
-const guardarDatosPersonales = async () => {
-
-  if (
-    !onGuardarDatosPersonales ||
-    guardandoDatosPersonales
-  ) {
-    return;
-  }
-
-  const nombre = datosEditables.nombre.trim();
-  const apellido = datosEditables.apellido.trim();
-  const telefono = datosEditables.telefono.trim();
-
-  // ==================================================
-  // VALIDACIONES
-  // ==================================================
-
-  if (!nombre || nombre.length > 100) {
-
-    setErrorEdicion(
-      'El nombre es obligatorio y no puede superar los 100 caracteres.'
-    );
-
-    return;
-  }
-
-  if (!apellido || apellido.length > 100) {
-
-    setErrorEdicion(
-      'El apellido es obligatorio y no puede superar los 100 caracteres.'
-    );
-
-    return;
-  }
-
-  if (
-    telefono &&
-    !/^\d{7,15}$/.test(telefono)
-  ) {
-
-    setErrorEdicion(
-      'El teléfono debe contener entre 7 y 15 dígitos numéricos.'
-    );
-
-    return;
-  }
-
-  setErrorEdicion('');
-
-  // ==================================================
-  // ACTUALIZAR PERFIL
-  // ==================================================
-
-  try {
-
-    const actualizado = await onGuardarDatosPersonales({
-      nombre,
-      apellido,
-      telefono: telefono || null
-    });
-
-    // Cerrar el formulario únicamente si
-    // la actualización fue satisfactoria.
-
-    if (actualizado === true) {
-
-      setEditandoDatos(false);
-      setErrorEdicion('');
-
-    }
-
-  }
-  catch (error) {
-
-    setErrorEdicion(
-      error.response?.data?.error ||
-      'No se pudieron guardar los cambios.'
-    );
-
-  }
-
-};
-
-  // ======================================================
-// DETECTAR MODIFICACIONES EN LOS INTERESES
-// MEJORA UX - ACTIVIDAD 3.3.2
-// ======================================================
-
-const interesesGuardados =
-  (Array.isArray(intereses) ? intereses : [])
-    .map((interes) => {
-
-      if (
-        typeof interes === 'object' &&
-        interes !== null
-      ) {
-        return Number(interes.id_tipo_actividad);
-      }
-
-      return Number(interes);
-
-    })
-    .filter(Number.isFinite);
-
-
-// Ordenar los identificadores para comparar
-// independientemente del orden de selección.
-
-const normalizarIds = (ids) =>
-  [...new Set(ids)].sort((a, b) => a - b);
-
-
-const seleccionActual =
-  normalizarIds(interesesSeleccionados);
-
-const seleccionGuardada =
-  normalizarIds(interesesGuardados);
-
-
-// Determinar si existen cambios sin guardar.
-
-const hayCambios =
-  seleccionActual.length !== seleccionGuardada.length ||
-  seleccionActual.some(
-    (id, index) => id !== seleccionGuardada[index]
-  );
-
-
-const botonActualizarDeshabilitado =
-  loadingIntereses ||
-  !hayCambios ||
-  tiposActividad.length === 0;
-
-  useEffect(() => {
-
-  const listaIntereses =
-    Array.isArray(intereses)
-      ? intereses
-      : [];
-
-  const ids = listaIntereses.map((interes) => {
-
-    if (
-      typeof interes === 'object' &&
-      interes !== null
-    ) {
-      return Number(interes.id_tipo_actividad);
-    }
-
-    return Number(interes);
+    guardando: guardandoDatosPersonales,
 
   });
 
-  setInteresesSeleccionados(ids);
 
-}, [intereses]);
+  const iniciarEdicion = () => {
 
+    if (!voluntario || formulario.estaGuardando) {
 
-  const alternarInteres = (idTipoActividad) => {
-    const id = Number(idTipoActividad);
+      return;
 
-    setInteresesSeleccionados((actuales) => {
-      if (actuales.includes(id)) {
-        return actuales.filter((item) => item !== id);
-      }
+    }
 
-      return [...actuales, id];
-    });
+    formulario.iniciar(voluntario);
+
+    setConfirmarDescarte(false);
+
+    setEdicionVisible(true);
+
   };
 
 
-// ======================================================
-// ACTUALIZAR INTERESES
-// MEJORA UX - ACTIVIDAD 3.3.2
-// ======================================================
+  const solicitarCerrarEdicion = () => {
 
-const guardarIntereses = async () => {
+    if (formulario.estaGuardando) {
 
-  if (
-    !onGuardarIntereses ||
-    botonActualizarDeshabilitado
-  ) {
-    return;
-  }
+      return;
 
-  await onGuardarIntereses(
-    interesesSeleccionados
-  );
+    }
 
-};
-  // ======================================================
-  // ESTADO DE CARGA
-  // ======================================================
 
-  if (loading) {
+    if (formulario.hayCambios) {
 
-    return (
-      <View style={styles.container}>
+      setConfirmarDescarte(true);
 
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
-        />
+      return;
 
-      </View>
+    }
+
+
+    setEdicionVisible(false);
+
+  };
+
+
+  const descartarCambios = () => {
+
+    setConfirmarDescarte(false);
+
+    formulario.restablecer();
+
+    setEdicionVisible(false);
+
+  };
+
+
+  const guardarEdicion = async () => {
+
+    const actualizado =
+      await formulario.guardar();
+
+    if (actualizado) {
+
+      setEdicionVisible(false);
+
+    }
+
+  };
+
+
+  // ====================================================
+  // INTERESES DEL VOLUNTARIO
+  // ====================================================
+
+  const normalizarIds = ids =>
+
+    [...new Set(ids)]
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b);
+
+
+  const obtenerIdsIntereses = lista =>
+
+    normalizarIds(
+
+      (Array.isArray(lista) ? lista : [])
+        .map(interes =>
+
+          typeof interes === 'object' &&
+          interes !== null
+
+            ? Number(interes.id_tipo_actividad)
+
+            : Number(interes)
+
+        )
+
     );
 
-  }
 
+  useEffect(() => {
 
-  if (!voluntario) {
-
-    return (
-      <View style={styles.container}>
-
-        <Text style={styles.emptyText}>
-          No se pudo cargar la información
-          del perfil.
-        </Text>
-
-      </View>
+    setInteresesSeleccionados(
+      obtenerIdsIntereses(intereses)
     );
 
-  }
+  }, [intereses]);
 
+
+  const interesesGuardados =
+    obtenerIdsIntereses(intereses);
+
+
+  const seleccionActual =
+    normalizarIds(interesesSeleccionados);
+
+
+  const hayCambiosIntereses =
+
+    seleccionActual.length !==
+      interesesGuardados.length ||
+
+    seleccionActual.some(
+
+      (id, index) =>
+        id !== interesesGuardados[index]
+
+    );
+
+
+  const guardandoIntereses =
+    loadingIntereses || procesandoIntereses;
+
+
+  const alternarInteres = idTipoActividad => {
+
+    if (guardandoInteresesRef.current || guardandoIntereses) {
+
+      return;
+
+    }
+
+
+    const id = Number(idTipoActividad);
+
+
+    if (!Number.isFinite(id)) {
+
+      return;
+
+    }
+
+
+    setInteresesSeleccionados(actuales =>
+
+      actuales.includes(id)
+
+        ? actuales.filter(item => item !== id)
+
+        : [...actuales, id]
+
+    );
+
+  };
+
+
+  const guardarIntereses = async () => {
+
+    if (
+
+      guardandoInteresesRef.current ||
+
+      guardandoIntereses ||
+
+      !hayCambiosIntereses ||
+
+      !tiposActividad.length ||
+
+      typeof onGuardarIntereses !== 'function'
+
+    ) {
+
+      return;
+
+    }
+
+
+    guardandoInteresesRef.current = true;
+
+    setProcesandoIntereses(true);
+
+
+    try {
+
+      await onGuardarIntereses(
+        seleccionActual
+      );
+
+    }
+
+    finally {
+
+      guardandoInteresesRef.current = false;
+
+      setProcesandoIntereses(false);
+
+    }
+
+  };
+
+
+  // ====================================================
+  // IDENTIDAD DEL VOLUNTARIO
+  // ====================================================
 
   const nombreCompleto = [
-    voluntario.nombre,
-    voluntario.apellido
-  ]
-    .filter(Boolean)
-    .join(' ');
 
+    voluntario?.nombre,
+
+    voluntario?.apellido,
+
+  ].filter(Boolean).join(' ');
+
+
+  // ====================================================
+  // ENCABEZADO
+  // ====================================================
+const renderHeader = () => (
+
+  <ScreenHeader
+
+    title="Mi perfil"
+
+    eyebrow="TU CUENTA"
+
+    subtitle="Tu espacio personal"
+
+    variant="green"
+
+    gradientColors={gradients.profileHeader}
+
+    layout="expanded"
+
+    showDivider={false}
+
+    style={{
+      minHeight: 112,
+      paddingTop: spacing.md,
+      paddingBottom: spacing.sm,
+    }}
+
+  />
+
+);
+
+// ====================================================
+// CARGA INICIAL
+// ====================================================
+
+if (loading && !voluntario) {
 
   return (
 
     <View style={styles.container}>
 
-      {/* ============================================ */}
-      {/* ENCABEZADO */}
-      {/* ============================================ */}
+      {renderHeader()}
 
-      <View style={styles.header}>
+      <SkeletonLoader
 
-        <View>
+        variant="profile"
 
-          <Text style={styles.title}>
-            Mi perfil
-          </Text>
+        loadingLabel="Cargando tu perfil"
 
-          <Text style={styles.subtitle}>
-            Información de tu cuenta de voluntariado.
-          </Text>
+      />
 
-        </View>
+    </View>
 
-        <TouchableOpacity
+  );
+
+}
+
+
+// ====================================================
+// PERFIL NO DISPONIBLE
+// ====================================================
+
+if (!voluntario) {
+
+  return (
+
+    <View style={styles.container}>
+
+      {renderHeader()}
+
+
+      <View style={styles.errorContainer}>
+
+        <ErrorState
+
+          title="No pudimos cargar tu perfil"
+
+          description="Verificá tu conexión e intentá nuevamente."
+
+          icon="person-circle-outline"
+
+          actionLabel="Reintentar"
+
+          onRetry={onReintentar}
+
+          loading={loading}
+
+        />
+
+
+        <AppButton
+
+          title="Cerrar sesión"
+
+          variant="ghost"
+
           onPress={onLogout}
-        >
 
-          <Text style={styles.logoutText}>
-            Cerrar sesión
-          </Text>
+          style={styles.logoutErrorButton}
 
-        </TouchableOpacity>
+        />
 
       </View>
 
+    </View>
 
-      {/* ============================================ */}
-      {/* IDENTIDAD DEL VOLUNTARIO */}
-      {/* ============================================ */}
+  );
 
-      <View style={styles.identityCard}>
+}
 
-        <View style={styles.iconCircle}>
+  // ====================================================
+  // PRESENTACIÓN PRINCIPAL
+  // ====================================================
 
-          <Text style={styles.icon}>
-            👤
-          </Text>
+  return (
 
-        </View>
+  <View style={styles.container}>
 
-        <Text style={styles.volunteerName}>
-          {nombreCompleto || 'Voluntario'}
-        </Text>
+  <ScreenTransition
 
-        <View style={styles.roleBadge}>
+    transitionKey="perfil-contenido"
 
-          <Text style={styles.roleText}>
-            Voluntario
-          </Text>
+    direction="up"
 
-        </View>
+    duration={260}
 
-      </View>
+    offset={8}
 
+  >
 
-      {/* ============================================ */}
-      {/* INFORMACIÓN PERSONAL */}
-      {/* ============================================ */}
+    {renderHeader()}
 
-      <View style={styles.infoCard}>
+    {/* IDENTIDAD */}
 
-        <Text style={styles.sectionTitle}>
-          Información personal
-        </Text>
+      <ProfileIdentity
 
-        {!editandoDatos ? (
+        name={nombreCompleto || 'Voluntario'}
 
-          <>
-            {/* ======================================== */}
-            {/* MODO CONSULTA */}
-            {/* ======================================== */}
+        badgeLabel="Voluntario"
 
-            <View style={styles.infoRow}>
+        badgeIcon="person-outline"
+        variant="green"
 
-              <Text style={styles.infoLabel}>
-                Nombre
-              </Text>
+        action={
 
-              <Text style={styles.infoValue}>
-                {voluntario.nombre || 'No disponible'}
-              </Text>
+          <AppButton
 
-            </View>
+            title="Editar perfil"
 
-            <View style={styles.separator} />
+            iconLeft="create-outline"
 
-            <View style={styles.infoRow}>
+            variant="outline"
 
-              <Text style={styles.infoLabel}>
-                Apellido
-              </Text>
+            fullWidth
 
-              <Text style={styles.infoValue}>
-                {voluntario.apellido || 'No disponible'}
-              </Text>
+            onPress={iniciarEdicion}
 
-            </View>
+            disabled={formulario.estaGuardando}
 
-            <View style={styles.separator} />
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Correo electrónico
-              </Text>
-
-              <Text style={styles.infoValue}>
-                {voluntario.email || 'No disponible'}
-              </Text>
-
-            </View>
-
-            <View style={styles.separator} />
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Teléfono
-              </Text>
-
-              <Text style={styles.infoValue}>
-                {voluntario.telefono || 'No registrado'}
-              </Text>
-
-            </View>
-
-            {/* ======================================== */}
-            {/* BOTÓN EDITAR */}
-            {/* ======================================== */}
-
-            <TouchableOpacity
-              style={styles.editButton}
-              onPress={iniciarEdicion}
-            >
-
-              <Text style={styles.editButtonText}>
-                ✏️ Editar datos personales
-              </Text>
-
-            </TouchableOpacity>
-
-          </>
-
-        ) : (
-
-          <>
-            {/* ======================================== */}
-            {/* MODO EDICIÓN */}
-            {/* ======================================== */}
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Nombre
-              </Text>
-
-              <TextInput
-                style={styles.input}
-                value={datosEditables.nombre}
-                onChangeText={(texto) =>
-                  setDatosEditables((actual) => ({
-                    ...actual,
-                    nombre: texto
-                  }))
-                }
-                placeholder="Ingresá tu nombre"
-                autoCapitalize="words"
-                maxLength={100}
-                editable={!guardandoDatosPersonales}
-              />
-
-            </View>
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Apellido
-              </Text>
-
-              <TextInput
-                style={styles.input}
-                value={datosEditables.apellido}
-                onChangeText={(texto) =>
-                  setDatosEditables((actual) => ({
-                    ...actual,
-                    apellido: texto
-                  }))
-                }
-                placeholder="Ingresá tu apellido"
-                autoCapitalize="words"
-                maxLength={100}
-                editable={!guardandoDatosPersonales}
-              />
-
-            </View>
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Correo electrónico
-              </Text>
-
-              <Text style={styles.infoValue}>
-                {voluntario.email || 'No disponible'}
-              </Text>
-
-              <Text style={styles.readOnlyText}>
-                El correo electrónico no puede modificarse.
-              </Text>
-
-            </View>
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Teléfono
-              </Text>
-
-              <TextInput
-                style={styles.input}
-                value={datosEditables.telefono}
-                onChangeText={(texto) =>
-                  setDatosEditables((actual) => ({
-                    ...actual,
-                    telefono: texto
-                  }))
-                }
-                placeholder="Ingresá tu teléfono"
-                keyboardType="phone-pad"
-                maxLength={15}
-                editable={!guardandoDatosPersonales}
-              />
-
-            </View>
-
-            {/* ======================================== */}
-            {/* ERRORES DE VALIDACIÓN */}
-            {/* ======================================== */}
-
-            {errorEdicion ? (
-
-              <Text style={styles.errorEdicion}>
-                {errorEdicion}
-              </Text>
-
-            ) : null}
-
-            {/* ======================================== */}
-            {/* ACCIONES */}
-            {/* ======================================== */}
-
-            <View style={styles.editActions}>
-
-              <TouchableOpacity
-                style={[
-                  styles.cancelEditButton,
-                  guardandoDatosPersonales && styles.disabledButton
-                ]}
-                onPress={cancelarEdicion}
-                disabled={guardandoDatosPersonales}
-              >
-
-                <Text style={styles.cancelEditButtonText}>
-                  Cancelar
-                </Text>
-
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                style={[
-                  styles.saveEditButton,
-                  guardandoDatosPersonales && styles.disabledButton
-                ]}
-                onPress={guardarDatosPersonales}
-                disabled={guardandoDatosPersonales}
-              >
-
-                <Text style={styles.saveEditButtonText}>
-                  {guardandoDatosPersonales
-                    ? 'Guardando...'
-                    : 'Guardar cambios'}
-                </Text>
-
-              </TouchableOpacity>
-
-            </View>
-
-          </>
-
-        )}
-
-      </View>
-
-      {/* ============================================ */}
-      {/* INTERESES DEL VOLUNTARIO */}
-      {/* ============================================ */}
-
-      <View style={styles.interestsCard}>
-
-        <Text style={styles.sectionTitle}>
-          Mis intereses
-        </Text>
-
-        <Text style={styles.interestsDescription}>
-          Seleccioná los tipos de actividades que más te interesan.
-          Esta información se utiliza para mejorar tus recomendaciones.
-        </Text>
-
-        {loadingIntereses ? (
-
-          <ActivityIndicator
-            size="small"
-            color="#1F6F5C"
-            style={styles.interestsLoader}
           />
 
-        ) : tiposActividad.length === 0 ? (
+        }
 
-          <Text style={styles.emptyInterestsText}>
-            No hay tipos de actividad disponibles.
-          </Text>
+      />
 
-        ) : (
 
-          <View style={styles.interestsList}>
+      {/* INFORMACIÓN PERSONAL */}
 
-            {tiposActividad.map((tipo) => {
+      <View style={styles.section}>
 
-              const id = Number(tipo.id_tipo_actividad);
+        <AppText
 
-              const seleccionado =
-                interesesSeleccionados.includes(id);
+          variant="label"
 
-              return (
+          color={colors.textSecondary}
 
-                <TouchableOpacity
-                  key={id}
-                  style={[
-                    styles.interestOption,
-                    seleccionado && styles.interestOptionSelected
-                  ]}
-                  onPress={() => alternarInteres(id)}
-                >
+          style={styles.sectionTitle}
 
-                  <View
-                    style={[
-                      styles.checkbox,
-                      seleccionado && styles.checkboxSelected
-                    ]}
-                  >
+          accessibilityRole="header"
 
-                    {seleccionado && (
+        >
 
-                      <Text style={styles.checkboxText}>
-                        ✓
-                      </Text>
+          INFORMACIÓN PERSONAL
 
-                    )}
+        </AppText>
 
-                  </View>
 
-                  <Text
-                    style={[
-                      styles.interestText,
-                      seleccionado && styles.interestTextSelected
-                    ]}
-                  >
-                    {tipo.nombre}
-                  </Text>
+        <ProfileInfoRow
 
-                </TouchableOpacity>
+          icon="mail-outline"
 
-              );
+          label="Correo electrónico"
 
-            })}
+          value={voluntario.email}
+
+          fallback="No disponible"
+
+        />
+
+
+        <ProfileInfoRow
+
+          icon="call-outline"
+
+          label="Teléfono"
+
+          value={voluntario.telefono}
+
+          divider={false}
+
+        />
+
+      </View>
+
+
+      {/* EXPERIENCIA PERSONAL */}
+
+      <View style={styles.section}>
+
+        <AppText
+
+          variant="label"
+
+          color={colors.textSecondary}
+
+          style={styles.sectionTitle}
+
+          accessibilityRole="header"
+
+        >
+
+          TU EXPERIENCIA
+
+        </AppText>
+
+
+        <ProfileActionRow
+
+          icon="heart-outline"
+
+          title="Mis intereses"
+
+          description="Personalizá tus recomendaciones"
+
+          value={interesesGuardados.length}
+
+          onPress={() =>
+            setInteresesVisibles(actual => !actual)
+          }
+
+          showChevron
+          expanded={interesesVisibles}
+
+          divider={!interesesVisibles}
+
+        />
+
+
+        {/* INTERESES - INTEGRACIÓN TEMPORAL */}
+
+        {interesesVisibles && (
+
+          <View style={styles.interestsContainer}>
+
+            <AppText
+
+              variant="secondary"
+
+              color={colors.textSecondary}
+
+            >
+
+              Elegí los tipos de actividades
+              que más te interesan.
+
+            </AppText>
+
+
+            {loadingIntereses && !tiposActividad.length ? (
+
+              <ActivityIndicator
+                color={colors.primary}
+              />
+
+            ) : !tiposActividad.length ? (
+
+              <AppText
+
+                variant="caption"
+
+                color={colors.textSecondary}
+
+              >
+
+                No hay categorías disponibles.
+
+              </AppText>
+
+            ) : (
+
+              <View style={styles.interestsList}>
+
+                {tiposActividad.map(tipo => {
+
+                  const id =
+                    Number(tipo.id_tipo_actividad);
+
+                  const seleccionado =
+                    interesesSeleccionados.includes(id);const visual =
+  getCategoryVisual(tipo.nombre);
+
+
+                  return (
+
+                    <AnimatedPressable
+
+                      key={String(id)}
+
+                      disabled={guardandoIntereses}
+
+                      onPress={() => alternarInteres(id)}
+
+                      accessibilityRole="checkbox"
+
+                      accessibilityLabel={tipo.nombre}
+
+                      accessibilityState={{
+
+                        checked: seleccionado,
+
+                        disabled: guardandoIntereses,
+
+                      }}
+
+                      style={[
+
+                        styles.interestOption,
+
+                        seleccionado &&
+                          styles.interestSelected,
+
+                      ]}
+
+                    >
+
+                      {/* ICONO DE LA CATEGORÍA */}
+
+<View
+
+  style={[
+
+    styles.interestIconContainer,
+
+    {
+      backgroundColor:
+        visual.backgroundColor,
+    },
+
+  ]}
+
+>
+
+  <AppIcon
+
+    name={visual.icon}
+
+    size={21}
+
+    color={visual.iconColor}
+
+  />
+
+</View>
+
+
+{/* NOMBRE DE LA CATEGORÍA */}
+
+<AppText
+
+  variant="secondary"
+
+  color={colors.textStrong}
+
+  style={styles.interestName}
+
+>
+
+  {tipo.nombre}
+
+</AppText>
+
+
+{/* INDICADOR DE SELECCIÓN */}
+
+<AppIcon
+
+  name={
+
+    seleccionado
+
+      ? 'checkbox'
+
+      : 'square-outline'
+
+  }
+
+  size={23}
+
+  color={
+
+    seleccionado
+
+      ? colors.primary
+
+      : colors.textSecondary
+
+  }
+
+/>
+
+                    </AnimatedPressable>
+
+                  );
+
+                })}
+
+              </View>
+
+            )}
+
+
+            <AppButton
+
+              title="Guardar intereses"
+
+              fullWidth
+
+              loading={guardandoIntereses}
+
+              loadingTitle="Actualizando..."
+
+              disabled={
+
+                !guardandoIntereses &&
+
+                (
+
+                  !hayCambiosIntereses ||
+
+                  !tiposActividad.length
+
+                )
+
+              }
+
+              onPress={guardarIntereses}
+
+            />
 
           </View>
 
         )}
 
-        <TouchableOpacity
-        style={[
-          styles.saveInterestsButton,
-          botonActualizarDeshabilitado &&
-            styles.disabledButton
-        ]}
-        onPress={guardarIntereses}
-        disabled={botonActualizarDeshabilitado}
-      >
 
-        <Text style={styles.saveInterestsButtonText}>
-          {loadingIntereses
-            ? 'Actualizando...'
-            : 'Actualizar intereses'}
-        </Text>
+        <ProfileActionRow
 
-      </TouchableOpacity>
+          icon="star-outline"
+
+          title="Mi reputación"
+
+          description="Consultá tus valoraciones"
+
+          iconColor={colors.warning}
+
+          iconBackground={colors.warningSoft}
+
+          onPress={onVerReputacion}
+
+          divider={false}
+
+        />
+
       </View>
 
 
-      {/* ============================================ */}
-      {/* REPUTACIÓN DEL VOLUNTARIO */}
-      {/* ============================================ */}
+      {/* CUENTA */}
 
-      <View style={styles.reputationCard}>
+      <View style={styles.section}>
 
-        <Text style={styles.sectionTitle}>
-          Mi reputación
-        </Text>
+        <AppText
 
-        <Text style={styles.reputationIcon}>
-          ⭐
-        </Text>
+          variant="label"
 
-        <Text style={styles.reputationDescription}>
-          Consultá las calificaciones que recibiste
-          de las organizaciones por tu participación
-          en actividades de voluntariado.
-        </Text>
+          color={colors.textSecondary}
 
-        <TouchableOpacity
-          style={styles.reputationButton}
-          onPress={onVerReputacion}
+          style={styles.sectionTitle}
+
+          accessibilityRole="header"
+
         >
 
-          <Text style={styles.reputationButtonText}>
-            Ver mi reputación
-          </Text>
+          CUENTA
 
-        </TouchableOpacity>
+        </AppText>
+
+
+        <ProfileActionRow
+
+          icon="log-out-outline"
+
+          title="Cerrar sesión"
+
+          onPress={onLogout}
+
+          destructive
+
+          showChevron={false}
+
+          divider={false}
+
+        />
 
       </View>
+
+
+      {/* VENTANA DE EDICIÓN */}
+
+      <EditPersonalDataSheet
+
+        visible={edicionVisible}
+
+        email={voluntario.email}
+
+        datos={formulario.datos}
+
+        errores={formulario.errores}
+
+        errorGeneral={formulario.errorGeneral}
+
+        hayCambios={formulario.hayCambios}
+
+        guardando={formulario.estaGuardando}
+
+        onCambiarCampo={formulario.actualizarCampo}
+
+        onGuardar={guardarEdicion}
+
+        onCerrar={solicitarCerrarEdicion}
+
+      />
+      </ScreenTransition>
+
+
+      {/* CONFIRMACIÓN DE CAMBIOS PENDIENTES */}
+
+      <ConfirmModal
+
+        visible={confirmarDescarte}
+
+        title="¿Descartar los cambios?"
+
+        message="Tenés modificaciones sin guardar. Podés continuar editando o descartar los cambios."
+
+        confirmText="Descartar"
+
+        cancelText="Cancelar"
+
+        destructive
+
+        onConfirm={descartarCambios}
+
+        onCancel={() =>
+          setConfirmarDescarte(false)
+        }
+
+      />
 
     </View>
 
@@ -774,356 +940,130 @@ const guardarIntereses = async () => {
 const styles = StyleSheet.create({
 
   container: {
+
     width: '100%',
-    maxWidth: 500
+
+    backgroundColor: colors.white,
+
+    paddingBottom: spacing.md,
+
   },
 
-  loader: {
-    marginTop: 50
-  },
+  section: {
 
-  emptyText: {
-    color: '#5F6B76',
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 40
-  },
+    paddingHorizontal: spacing.lg,
 
-  header: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 20,
-    borderWidth: 1,
-    borderColor: '#DDE5E2',
-    elevation: 2
-  },
+    paddingTop: spacing.lg,
 
-  title: {
-    fontSize: 26,
-    fontWeight: 'bold',
-    color: '#164C40'
-  },
+    paddingBottom: spacing.xs,
 
-  subtitle: {
-    fontSize: 14,
-    color: '#5F6B76',
-    marginTop: 5
-  },
-
-  logoutText: {
-    color: '#C62828',
-    fontWeight: '600',
-    marginTop: 12
-  },
-
-  identityCard: {
-    backgroundColor: '#EAF5F2',
-    borderRadius: 18,
-    padding: 22,
-    alignItems: 'center',
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#CFE4DE'
-  },
-
-  iconCircle: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-    backgroundColor: '#FFFFFF',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-
-  icon: {
-    fontSize: 34
-  },
-
-  volunteerName: {
-    fontSize: 21,
-    fontWeight: '700',
-    color: '#164C40',
-    marginTop: 12
-  },
-
-  roleBadge: {
-    backgroundColor: '#D1EAE1',
-    borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    marginTop: 10
-  },
-
-  roleText: {
-    color: '#1F6F5C',
-    fontWeight: '700',
-    fontSize: 13
-  },
-
-  infoCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#DDE5E2'
   },
 
   sectionTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#164C40',
-    marginBottom: 16
-  },
 
-  infoRow: {
-    marginVertical: 8
-  },
+    fontSize: 12,
 
-  infoLabel: {
-    fontSize: 13,
-    color: '#5F6B76',
-    marginBottom: 4
-  },
+    letterSpacing: 0.8,
 
-  infoValue: {
-    fontSize: 15,
     fontWeight: '600',
-    color: '#1F2937'
-  },
 
-  separator: {
-    height: 1,
-    backgroundColor: '#E6F2EF',
-    marginVertical: 6
-  },
+    marginBottom: spacing.xs,
 
-  interestsCard: {
-  backgroundColor: '#FFFFFF',
-  borderRadius: 16,
-  padding: 18,
-  marginBottom: 18,
-  borderWidth: 1,
-  borderColor: '#DDE5E2'
+  },
+  errorContainer: {
+
+  width: '100%',
+
+  paddingHorizontal: spacing.lg,
+
+  paddingVertical: spacing.xl,
+
+  gap: spacing.md,
+
 },
 
-  interestsDescription: {
-    fontSize: 14,
-    color: '#5F6B76',
-    lineHeight: 20,
-    marginBottom: 16
-  },
+logoutErrorButton: {
 
-  interestsLoader: {
-    marginVertical: 18
-  },
+  alignSelf: 'center',
 
-  emptyInterestsText: {
-    fontSize: 14,
-    color: '#5F6B76',
-    marginBottom: 14
+},
+
+
+  interestsContainer: {
+
+    gap: spacing.md,
+
+    paddingVertical: spacing.md,
+
+    borderBottomWidth: 1,
+
+    borderBottomColor: colors.divider,
+
   },
 
   interestsList: {
-    marginBottom: 18
+
+    gap: spacing.xs,
+
   },
 
   interestOption: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 46,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#DDE5E2',
-    paddingHorizontal: 12,
-    marginBottom: 10,
-    backgroundColor: '#FFFFFF'
-  },
 
-  interestOptionSelected: {
-    borderColor: '#1F6F5C',
-    backgroundColor: '#EAF5F2'
-  },
+  minHeight: 62,
 
-  checkbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: '#A9B7B3',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-    backgroundColor: '#FFFFFF'
-  },
-
-  checkboxSelected: {
-    backgroundColor: '#1F6F5C',
-    borderColor: '#1F6F5C'
-  },
-
-  checkboxText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '700'
-  },
-
-  interestText: {
-    flex: 1,
-    fontSize: 14,
-    color: '#1F2937'
-  },
-
-  interestTextSelected: {
-    color: '#164C40',
-    fontWeight: '600'
-  },
-
-  saveInterestsButton: {
-    width: '100%',
-    minHeight: 46,
-    borderRadius: 10,
-    backgroundColor: '#1F6F5C',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-
-  saveInterestsButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14
-  },
-
-  disabledButton: {
-    opacity: 0.6
-  },
-
-  reputationCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#DDE5E2',
-    alignItems: 'center'
-  },
-
-  reputationIcon: {
-    fontSize: 42,
-    marginBottom: 10
-  },
-
-  reputationDescription: {
-    fontSize: 14,
-    color: '#5F6B76',
-    textAlign: 'center',
-    lineHeight: 21,
-    marginBottom: 20
-  },
-
-  reputationButton: {
-    width: '100%',
-    minHeight: 46,
-    borderRadius: 10,
-    backgroundColor: '#1F6F5C',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-
-  reputationButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 14
-  },
-  // ======================================================
-// EDICIÓN DE DATOS PERSONALES
-// ACTIVIDAD 3.5.1
-// ======================================================
-
-editButton: {
-  backgroundColor: '#EAF5F2',
-  borderWidth: 1,
-  borderColor: '#1F6F5C',
-  borderRadius: 10,
-  minHeight: 46,
-  alignItems: 'center',
-  justifyContent: 'center',
-  marginTop: 20,
-  paddingHorizontal: 12
-},
-
-editButtonText: {
-  color: '#1F6F5C',
-  fontSize: 14,
-  fontWeight: '700'
-},
-
-input: {
-  width: '100%',
-  minHeight: 46,
-  borderWidth: 1,
-  borderColor: '#C9D6D1',
-  backgroundColor: '#FFFFFF',
-  borderRadius: 10,
-  paddingHorizontal: 12,
-  paddingVertical: 10,
-  fontSize: 15,
-  color: '#1F2937'
-},
-
-readOnlyText: {
-  fontSize: 12,
-  color: '#6B7280',
-  marginTop: 6
-},
-
-errorEdicion: {
-  color: '#C62828',
-  fontSize: 13,
-  marginTop: 10,
-  marginBottom: 6
-},
-
-editActions: {
   flexDirection: 'row',
-  gap: 10,
-  marginTop: 20
-},
 
-cancelEditButton: {
-  flex: 1,
-  minHeight: 46,
-  borderRadius: 10,
+  alignItems: 'center',
+
+  paddingHorizontal: spacing.sm,
+
+  paddingVertical: spacing.xs,
+
+  gap: spacing.sm,
+
   borderWidth: 1,
-  borderColor: '#CBD5D1',
-  backgroundColor: '#FFFFFF',
+
+  borderColor: colors.border,
+
+  borderRadius: radius.md,
+
+  backgroundColor: colors.white,
+
+},
+interestIconContainer: {
+
+  width: 38,
+
+  height: 38,
+
+  borderRadius: radius.md,
+
   alignItems: 'center',
+
   justifyContent: 'center',
-  paddingHorizontal: 8
+
+  flexShrink: 0,
+
 },
 
-cancelEditButtonText: {
-  color: '#374151',
-  fontSize: 14,
-  fontWeight: '700'
-},
+  interestSelected: {
 
-saveEditButton: {
+    borderColor: colors.primary,
+
+    backgroundColor: colors.primarySoft,
+
+  },
+
+  interestName: {
+
   flex: 1,
-  minHeight: 46,
-  borderRadius: 10,
-  backgroundColor: '#1F6F5C',
-  alignItems: 'center',
-  justifyContent: 'center',
-  paddingHorizontal: 8
-},
 
-saveEditButtonText: {
-  color: '#FFFFFF',
-  fontSize: 14,
-  fontWeight: '700',
-  textAlign: 'center'
+  minWidth: 0,
+
+  fontWeight: '500',
+
+  lineHeight: 20,
+
 },
 
 });

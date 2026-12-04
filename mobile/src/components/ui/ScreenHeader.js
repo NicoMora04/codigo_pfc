@@ -6,6 +6,8 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import { LinearGradient } from 'expo-linear-gradient';
+
 import AppText from './AppText';
 import AppIcon from './AppIcon';
 
@@ -35,7 +37,9 @@ export default function ScreenHeader({
 
   variant = 'light',
 
-  layout = 'expanded',
+gradientColors = null,
+
+layout = 'expanded',
 
   showDivider = true,
 
@@ -45,6 +49,21 @@ export default function ScreenHeader({
 
   const isGreen =
     variant === 'green';
+
+    const hasGradient =
+  Array.isArray(gradientColors) &&
+  gradientColors.length >= 2;
+
+const HeaderContainer =
+  hasGradient ? LinearGradient : View;
+
+const gradientProps = hasGradient
+  ? {
+      colors: gradientColors,
+      start: { x: 0.5, y: 0 },
+      end: { x: 0.5, y: 1 },
+    }
+  : {};
 
   const isCompact =
     layout === 'compact';
@@ -170,11 +189,10 @@ const titleColor = isGreen
 
     return (
 
-      <View
-
-        style={[
-
-          styles.compactContainer,
+  <HeaderContainer
+  {...gradientProps}
+  style={[
+    styles.compactContainer,
 
           {
             backgroundColor: isGreen
@@ -245,7 +263,7 @@ const titleColor = isGreen
 
         )}
 
-      </View>
+     </HeaderContainer>
 
     );
 
@@ -256,13 +274,12 @@ const titleColor = isGreen
   // VARIANTE EXTENDIDA
   // ====================================================
 
-  return (
+return (
 
-    <View
-
-      style={[
-
-        styles.expandedContainer,
+  <HeaderContainer
+    {...gradientProps}
+    style={[
+      styles.expandedContainer,
 
         {
           backgroundColor: isGreen
@@ -355,7 +372,7 @@ const titleColor = isGreen
 
       )}
 
-    </View>
+   </HeaderContainer>
 
   );
 

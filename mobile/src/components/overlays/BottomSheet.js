@@ -54,6 +54,8 @@ export default function BottomSheet({
 
   dismissOnBackdrop = true,
 
+  closeDisabled = false,
+
 }) {
 
   const { height } =
@@ -175,15 +177,17 @@ export default function BottomSheet({
     });
 
 
-  const handleClose = () => {
+const handleClose = () => {
 
-  if (visible) {
+  if (!visible || closeDisabled) {
 
-    Keyboard.dismiss();
-
-    onClose?.();
+    return;
 
   }
+
+  Keyboard.dismiss();
+
+  onClose?.();
 
 };
 
@@ -230,11 +234,16 @@ export default function BottomSheet({
 
             style={StyleSheet.absoluteFill}
 
-            onPress={
-              dismissOnBackdrop
-                ? handleClose
-                : undefined
-            }
+           onPress={
+
+          dismissOnBackdrop && !closeDisabled
+
+            ? handleClose
+
+            : undefined
+
+        }
+        disabled={!dismissOnBackdrop || closeDisabled}
 
             accessible={false}
 
@@ -303,6 +312,11 @@ export default function BottomSheet({
                 accessibilityRole="button"
 
                 accessibilityLabel="Cerrar panel"
+                disabled={closeDisabled}
+
+              accessibilityState={{
+                disabled: closeDisabled,
+              }}
 
                 onPress={handleClose}
 
@@ -310,7 +324,15 @@ export default function BottomSheet({
                   animationScale.iconPressed
                 }
 
-                style={styles.closeButton}
+                style={[
+
+                styles.closeButton,
+
+                closeDisabled && {
+                  opacity: 0.4,
+                },
+
+              ]}
 
               >
 

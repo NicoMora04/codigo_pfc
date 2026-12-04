@@ -105,6 +105,15 @@ export const gradients = {
     '#164C40',
     '#1F6F5C',
   ],
+  profileHeader: [
+  colors.primaryDark,
+  colors.primary,
+],
+
+profileCover: [
+  colors.primary,
+  colors.primaryLight,
+],
 
   community: [
     '#164C40',

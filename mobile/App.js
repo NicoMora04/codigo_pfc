@@ -13806,6 +13806,10 @@ backgroundColor:
     loadingDatosVoluntario
   }
 
+  onReintentar={
+  cargarDatosVoluntario
+}
+
   onLogout={
     handleLogout
   }
