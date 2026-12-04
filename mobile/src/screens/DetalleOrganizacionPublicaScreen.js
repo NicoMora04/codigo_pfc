@@ -35,10 +35,8 @@ import ScreenTransition
 
   import OrganizationOpportunities
   from '../components/detail/OrganizationOpportunities';
-import {
-  AppButton,
-} from '../components/ui';
-
+import BackButton
+  from '../components/ui/BackButton';
 import {
   spacing,
   colors,
@@ -305,19 +303,13 @@ if (loading || error || !organizacion) {
 
       <View style={styles.fixedHeader}>
 
-        <AppButton
-
-          title="Volver a organizaciones"
-
-          iconLeft="arrow-back-outline"
-
-          variant="ghost"
-
-          onPress={onVolver}
-
-          style={styles.backAction}
-
-        />
+       <BackButton
+  onPress={onVolver}
+  accessibilityLabel="Volver a organizaciones"
+  variant="light"
+  label="Volver"
+  style={styles.backAction}
+/>
 
       </View>
 
@@ -447,19 +439,13 @@ return (
           BOTÓN VOLVER
       =============================================== */}
 
-      <AppButton
-
-        title="Volver a organizaciones"
-
-        iconLeft="arrow-back-outline"
-
-        variant="ghost"
-
-        onPress={onVolver}
-
-        style={styles.backAction}
-
-      />
+      <BackButton
+  onPress={onVolver}
+  accessibilityLabel="Volver a organizaciones"
+  variant="light"
+  label="Volver"
+  style={styles.backAction}
+/>
 </View>
 <ScrollView
 
@@ -813,21 +799,13 @@ screen: {
 },
 
 fixedHeader: {
-
   width: '100%',
-
   maxWidth: 500,
-
   alignSelf: 'center',
-
-  paddingHorizontal: spacing.md,
-
+  paddingHorizontal: 0,
   paddingTop: spacing.xs,
-
   backgroundColor: colors.background,
-
   zIndex: 10,
-
 },
 
 scroll: {

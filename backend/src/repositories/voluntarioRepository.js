@@ -141,17 +141,13 @@ const obtenerTiposExistentes = async (
 };
 
 // ======================================================
-// ACTUALIZAR DATOS PERSONALES DEL VOLUNTARIO
+// ACTUALIZAR TELÉFONO DEL VOLUNTARIO
 // ACTIVIDAD 3.5.1
 // ======================================================
 
 const actualizarDatosPersonales = async (
   idUsuario,
-  {
-    nombre,
-    apellido,
-    telefono
-  }
+  { telefono }
 ) => {
 
   const resultado = await pool.query(
@@ -159,11 +155,9 @@ const actualizarDatosPersonales = async (
     UPDATE perfil_voluntario
 
     SET
-      nombre = $1,
-      apellido = $2,
-      telefono = $3
+      telefono = $1
 
-    WHERE id_usuario = $4
+    WHERE id_usuario = $2
 
     RETURNING
       id_usuario,
@@ -172,8 +166,6 @@ const actualizarDatosPersonales = async (
       telefono
     `,
     [
-      nombre,
-      apellido,
       telefono,
       idUsuario
     ]

@@ -31,41 +31,55 @@ const normalizarDatos = datos => ({
 });
 
 
-const validarDatos = datos => {
+const validarDatos = (
+  datos,
+  phoneOnly = false
+) => {
 
   const errores = {};
 
 
-  if (!datos.nombre) {
+  // ==================================================
+  // VALIDAR IDENTIDAD
+  // ==================================================
 
-    errores.nombre = 'Ingresá tu nombre.';
+  if (!phoneOnly) {
 
-  } else if (datos.nombre.length > 100) {
+    if (!datos.nombre) {
 
-    errores.nombre =
-      'El nombre no puede superar los 100 caracteres.';
+      errores.nombre =
+        'Ingresá tu nombre.';
+
+    } else if (datos.nombre.length > 100) {
+
+      errores.nombre =
+        'El nombre no puede superar los 100 caracteres.';
+
+    }
+
+
+    if (!datos.apellido) {
+
+      errores.apellido =
+        'Ingresá tu apellido.';
+
+    } else if (datos.apellido.length > 100) {
+
+      errores.apellido =
+        'El apellido no puede superar los 100 caracteres.';
+
+    }
 
   }
 
 
-  if (!datos.apellido) {
-
-    errores.apellido = 'Ingresá tu apellido.';
-
-  } else if (datos.apellido.length > 100) {
-
-    errores.apellido =
-      'El apellido no puede superar los 100 caracteres.';
-
-  }
-
+  // ==================================================
+  // VALIDAR TELÉFONO
+  // ==================================================
 
   if (
-
     datos.telefono &&
-
     !/^\d{7,15}$/.test(datos.telefono)
-
   ) {
 
     errores.telefono =
@@ -73,11 +87,9 @@ const validarDatos = datos => {
 
   }
 
-
   return errores;
 
 };
-
 
 // ======================================================
 // HOOK DEL FORMULARIO DE EDICIÓN PERSONAL
@@ -88,6 +100,8 @@ export default function usePersonalDataForm({
   onGuardar,
 
   guardando = false,
+
+  phoneOnly = false,
 
 } = {}) {
 
@@ -128,19 +142,28 @@ export default function usePersonalDataForm({
       normalizarDatos(datosIniciales);
 
 
-    return (
+if (phoneOnly) {
 
-      actuales.nombre !== originales.nombre ||
+  return (
+    actuales.telefono !== originales.telefono
+  );
 
-      actuales.apellido !== originales.apellido ||
+}
 
-      actuales.telefono !== originales.telefono
+return (
 
-    );
+  actuales.nombre !== originales.nombre ||
+
+  actuales.apellido !== originales.apellido ||
+
+  actuales.telefono !== originales.telefono
+
+);
 
   }, [
     datos,
     datosIniciales,
+    phoneOnly
   ]);
 
 
@@ -188,7 +211,15 @@ export default function usePersonalDataForm({
 
       estaGuardando ||
 
-      !['nombre', 'apellido', 'telefono'].includes(campo)
+      !(
+
+  phoneOnly
+
+    ? ['telefono']
+
+    : ['nombre', 'apellido', 'telefono']
+
+).includes(campo)
 
     ) {
 
@@ -272,7 +303,7 @@ export default function usePersonalDataForm({
 
 
     const erroresValidacion =
-      validarDatos(valores);
+  validarDatos(valores, phoneOnly);
 
 
     setErrores(erroresValidacion);
@@ -294,15 +325,21 @@ export default function usePersonalDataForm({
 
     try {
 
-      const actualizado = await onGuardar({
+ const datosEnviar = phoneOnly
 
-        nombre: valores.nombre,
+  ? {
+      telefono: valores.telefono || null,
+    }
 
-        apellido: valores.apellido,
+  : {
+      nombre: valores.nombre,
+      apellido: valores.apellido,
+      telefono: valores.telefono || null,
+    };
 
-        telefono: valores.telefono || null,
 
-      });
+const actualizado =
+  await onGuardar(datosEnviar);
 
 
       if (actualizado !== true) {
@@ -334,7 +371,14 @@ export default function usePersonalDataForm({
 
         error.response?.data?.error ||
 
-        'Ocurrió un inconveniente al actualizar tus datos.'
+        (
+  phoneOnly
+
+    ? 'Ocurrió un inconveniente al actualizar tu teléfono.'
+
+    : 'Ocurrió un inconveniente al actualizar tus datos.'
+
+)
 
       );
 

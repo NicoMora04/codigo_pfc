@@ -287,14 +287,222 @@ const desactivarTokenDispositivo = async (
   }
 
 };
+
+// ======================================================
+// CONTROLADOR DE OPERACIONES INDIVIDUALES
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const ejecutarOperacionIndividual = (
+  operacion,
+  mensajeExito,
+  mensajeError
+) => {
+
+  return async (req, res) => {
+
+    try {
+
+      const idUsuario = req.user.id;
+
+      const { idNotificacion } =
+        req.params;
+
+
+      const notificacion =
+        await operacion(
+          idNotificacion,
+          idUsuario
+        );
+
+
+      return res.status(200).json({
+
+        mensaje: mensajeExito,
+
+        notificacion
+
+      });
+
+    }
+
+    catch (error) {
+
+      console.error(
+        mensajeError,
+        error
+      );
+
+
+      const status =
+        Number.isInteger(error.status) &&
+        error.status >= 400 &&
+        error.status < 500
+
+          ? error.status
+
+          : 500;
+
+
+      return res.status(status).json({
+
+        mensaje:
+          status === 500
+            ? mensajeError
+            : error.message
+
+      });
+
+    }
+
+  };
+
+};
+const ocultarNotificacion =
+  ejecutarOperacionIndividual(
+
+    notificacionService.ocultarNotificacion,
+
+    'Notificación ocultada correctamente',
+
+    'No se pudo ocultar la notificación'
+
+  );
+
+
+const restaurarNotificacion =
+  ejecutarOperacionIndividual(
+
+    notificacionService.restaurarNotificacion,
+
+    'Notificación restaurada correctamente',
+
+    'No se pudo restaurar la notificación'
+
+  );
+  // ======================================================
+// CONTROLADOR DE OPERACIONES MASIVAS
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const ejecutarOperacionMasiva = (
+  operacion,
+  mensajeExito,
+  mensajeError
+) => {
+
+  return async (req, res) => {
+
+    try {
+
+      const idUsuario = req.user.id;
+
+
+      const cantidad =
+        await operacion(idUsuario);
+
+
+      return res.status(200).json({
+
+        mensaje: mensajeExito,
+
+        cantidad
+
+      });
+
+    }
+
+    catch (error) {
+
+      console.error(
+        mensajeError,
+        error
+      );
+
+
+      const status =
+        Number.isInteger(error.status) &&
+        error.status >= 400 &&
+        error.status < 500
+
+          ? error.status
+
+          : 500;
+
+
+      return res.status(status).json({
+
+        mensaje:
+          status === 500
+            ? mensajeError
+            : error.message
+
+      });
+
+    }
+
+  };
+
+};
+
+const marcarTodasComoLeidas =
+  ejecutarOperacionMasiva(
+
+    notificacionService.marcarTodasComoLeidas,
+
+    'Notificaciones marcadas como leídas',
+
+    'No se pudieron marcar las notificaciones como leídas'
+
+  );
+
+
+const ocultarNotificacionesLeidas =
+  ejecutarOperacionMasiva(
+
+    notificacionService.ocultarNotificacionesLeidas,
+
+    'Notificaciones leídas ocultadas correctamente',
+
+    'No se pudieron ocultar las notificaciones leídas'
+
+  );
+
+
+const ocultarTodasLasNotificaciones =
+  ejecutarOperacionMasiva(
+
+    notificacionService.ocultarTodasLasNotificaciones,
+
+    'Notificaciones ocultadas correctamente',
+
+    'No se pudieron ocultar las notificaciones'
+
+  );
 // ======================================================
 // EXPORTACIONES
 // ======================================================
 
 module.exports = {
+
   listarMisNotificaciones,
+
   marcarComoLeida,
+
   contarMisNoLeidas,
+
+  ocultarNotificacion,
+
+  restaurarNotificacion,
+
+  marcarTodasComoLeidas,
+
+  ocultarNotificacionesLeidas,
+
+  ocultarTodasLasNotificaciones,
+
   registrarTokenDispositivo,
+
   desactivarTokenDispositivo
+
 };

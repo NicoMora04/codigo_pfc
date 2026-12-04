@@ -45,7 +45,8 @@ import OrganizationOpeningHours
 import OpportunityDetailTabs
   from '../components/detail/OpportunityDetailTabs';
 
-
+import BackButton
+  from '../components/ui/BackButton';
 // ======================================================
 // COMPONENTES DE INTERFAZ
 // ======================================================
@@ -475,29 +476,22 @@ export default function DetalleOrganizacionDonacionScreen({
   // ENCABEZADO FIJO
   // ====================================================
 
-  const renderEncabezado = () => (
+ const renderEncabezado = () => (
 
-    <View style={styles.fixedHeader}>
+  <View style={styles.fixedHeader}>
 
-      <AppButton
+    <BackButton
+      onPress={onVolver}
+      accessibilityLabel="Volver a Donar"
+      variant="light"
+      label="Volver"
+      disabled={procesandoDonacion}
+      style={styles.backAction}
+    />
 
-        title="Volver a organizaciones"
+  </View>
 
-        iconLeft="arrow-back-outline"
-
-        variant="ghost"
-
-        onPress={onVolver}
-
-        disabled={procesandoDonacion}
-
-        style={styles.backAction}
-
-      />
-
-    </View>
-
-  );
+);
 
 
   // ====================================================
@@ -994,31 +988,20 @@ const styles = StyleSheet.create({
   // ENCABEZADO FIJO
   // ====================================================
 
-  fixedHeader: {
+fixedHeader: {
+  width: '100%',
+  maxWidth: 500,
+  alignSelf: 'center',
+  paddingHorizontal: 0,
+  paddingTop: spacing.xs,
+  backgroundColor: colors.background,
+  zIndex: 10,
+},
 
-    width: '100%',
-
-    maxWidth: 500,
-
-    alignSelf: 'center',
-
-    paddingHorizontal: spacing.md,
-
-    paddingTop: spacing.xs,
-
-    backgroundColor: colors.background,
-
-    zIndex: 10,
-
-  },
-
-  backAction: {
-
-    alignSelf: 'flex-start',
-
-    marginBottom: spacing.xs,
-
-  },
+backAction: {
+  alignSelf: 'flex-start',
+  marginBottom: spacing.xs,
+},
 
 
   // ====================================================

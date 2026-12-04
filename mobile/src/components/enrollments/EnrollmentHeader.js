@@ -36,12 +36,15 @@ export default function EnrollmentHeader({
 
         <View style={styles.iconContainer}>
 
-          <AppIcon
-            name="heart-outline"
-            size={18}
-            color={colors.primary}
-          />
+         <View style={styles.iconContainer}>
 
+  <AppIcon
+    name="heart-outline"
+    size={18}
+    color={colors.primary}
+  />
+
+</View>
         </View>
 
         <AppText
@@ -132,13 +135,18 @@ const styles = StyleSheet.create({
 
   },
 
-  eyebrowText: {
-
-    letterSpacing: 0.8,
-
-    flexShrink: 1,
-
-  },
+ eyebrowText: {
+  letterSpacing: 0.8,
+  flexShrink: 1,
+},
+iconContainer: {
+  width: 30,
+  height: 30,
+  borderRadius: radius.sm,
+  backgroundColor: colors.primarySoft,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
 
   title: {
 

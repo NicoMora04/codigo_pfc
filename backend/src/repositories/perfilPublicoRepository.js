@@ -243,8 +243,9 @@ exports.obtenerFichaInstitucionalPorId = async (
         '[]'::json
       ) AS tipos_actividad,
 
-      reputacion.promedio AS reputacion_promedio,
-      reputacion.cantidad AS reputacion_cantidad
+     reputacion.promedio AS reputacion_promedio,
+reputacion.cantidad AS reputacion_cantidad,
+reputacion.calificaciones AS reputacion_calificaciones
 
     FROM organizacion o
 
@@ -265,33 +266,67 @@ exports.obtenerFichaInstitucionalPorId = async (
 
     LEFT JOIN LATERAL (
 
-      SELECT
-        ROUND(
-          AVG(c.puntuacion)::numeric,
-          1
-        ) AS promedio,
+  SELECT
 
-        COUNT(*)::integer AS cantidad
+    ROUND(
+      AVG(c.puntuacion)::numeric,
+      1
+    ) AS promedio,
 
-      FROM calificacion c
+    COUNT(*)::integer AS cantidad,
 
-      INNER JOIN inscripcion i
-        ON i.id_inscripcion =
-          c.id_inscripcion
+    COALESCE(
 
-      INNER JOIN oportunidad op
-        ON op.id_oportunidad =
-          i.id_oportunidad
+      JSON_AGG(
 
-      WHERE op.id_organizacion =
-        o.id_organizacion
+        JSON_BUILD_OBJECT(
 
-        AND i.estado = 'COMPLETADA'
+          'id_calificacion',
+          c.id_calificacion,
 
-        AND c.autor_rol = 'VOLUNTARIO'
+          'puntuacion',
+          c.puntuacion,
 
-    ) reputacion ON TRUE
+          'comentario',
+          c.comentario,
 
+          'creada_en',
+          c.creada_en,
+
+          'oportunidad_titulo',
+          op.titulo
+
+        )
+
+        ORDER BY
+          c.creada_en DESC,
+          c.id_calificacion DESC
+
+      ),
+
+      '[]'::json
+
+    ) AS calificaciones
+
+  FROM calificacion c
+
+  INNER JOIN inscripcion i
+    ON i.id_inscripcion =
+      c.id_inscripcion
+
+  INNER JOIN oportunidad op
+    ON op.id_oportunidad =
+      i.id_oportunidad
+
+  WHERE op.id_organizacion =
+    o.id_organizacion
+
+    AND i.estado = 'COMPLETADA'
+
+    AND c.autor_rol = 'VOLUNTARIO'
+
+) reputacion ON TRUE
+ 
     WHERE o.id_organizacion = $1
 
       AND u.estado_cuenta = 'ACTIVA'

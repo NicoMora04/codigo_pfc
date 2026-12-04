@@ -55,6 +55,7 @@ export default function DonationFilters({
   showDivider = true,
 
   style,
+  compact = false,
 
 }) {
 
@@ -187,14 +188,11 @@ export default function DonationFilters({
     <View
 
       style={[
-
-        styles.container,
-
-        showDivider && styles.divider,
-
-        style,
-
-      ]}
+  styles.container,
+  compact && styles.containerCompact,
+  showDivider && styles.divider,
+  style,
+]}
 
     >
 
@@ -208,7 +206,10 @@ export default function DonationFilters({
 
           color={colors.textStrong}
 
-          style={styles.title}
+          style={[
+  styles.title,
+  compact && styles.titleCompact,
+]}
 
         >
 
@@ -342,13 +343,11 @@ export default function DonationFilters({
 
                 }}
 
-                style={[
-
-                  styles.chip,
-
-                  selected && styles.chipActive,
-
-                ]}
+              style={[
+  styles.chip,
+  compact && styles.chipCompact,
+  selected && styles.chipActive,
+]}
 
               >
 
@@ -356,7 +355,7 @@ export default function DonationFilters({
 
                   name={icono}
 
-                  size={18}
+                 size={compact ? 16 : 18}
 
                   color={
 
@@ -380,6 +379,7 @@ export default function DonationFilters({
                       : colors.textSecondary
 
                   }
+                  style={compact ? styles.chipTextCompact : undefined}
 
                 >
 
@@ -402,7 +402,12 @@ export default function DonationFilters({
 
       {hayDesbordamiento && (
 
-        <View style={styles.hintContainer}>
+        <View
+  style={[
+    styles.hintContainer,
+    compact && styles.hintCompact,
+  ]}
+>
 
           {hayMasFiltros && (
 
@@ -542,5 +547,33 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
 
   },
+  // ======================================================
+// VARIANTE COMPACTA
+// ======================================================
+
+containerCompact: {
+  paddingTop: spacing.xxs,
+  paddingBottom: spacing.xs,
+  gap: spacing.xxs,
+},
+
+titleCompact: {
+  fontSize: 14,
+},
+
+chipCompact: {
+  minHeight: 44,
+  paddingHorizontal: spacing.sm,
+  paddingVertical: spacing.xxs,
+  gap: spacing.xs,
+},
+
+chipTextCompact: {
+  fontSize: 13,
+},
+
+hintCompact: {
+  minHeight: 18,
+},
 
 });

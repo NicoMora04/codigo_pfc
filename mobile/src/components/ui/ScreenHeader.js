@@ -17,6 +17,8 @@ import {
   radius,
 } from '../../theme';
 
+import BackButton from './BackButton';
+
 
 // ======================================================
 // ENCABEZADO GENERAL DE PANTALLAS
@@ -98,49 +100,23 @@ const titleColor = isGreen
 
   const renderIcon = () => {
 
-    if (tieneBotonVolver) {
+   if (tieneBotonVolver) {
 
-      return (
+  return (
 
-        <Pressable
+    <BackButton
 
-          accessibilityRole="button"
+      onPress={onBack}
 
-          accessibilityLabel={backLabel}
+      accessibilityLabel={backLabel}
 
-          onPress={onBack}
+      variant={isGreen ? 'green' : 'light'}
 
-          hitSlop={6}
+    />
 
-          style={({ pressed }) => [
+  );
 
-            styles.iconContainer,
-
-            !isCompact && {
-              backgroundColor: iconBackground,
-            },
-
-            pressed && styles.pressed,
-
-          ]}
-
-        >
-
-          <AppIcon
-
-            name="arrow-back-outline"
-
-            size={isCompact ? 25 : 19}
-
-            color={iconColor}
-
-          />
-
-        </Pressable>
-
-      );
-
-    }
+}
 
 
     if (!icon) {
@@ -164,15 +140,11 @@ const titleColor = isGreen
 
       >
 
-        <AppIcon
-
-          name={icon}
-
-          size={isCompact ? 27 : 19}
-
-          color={iconColor}
-
-        />
+       <AppIcon
+  name={icon}
+  size={isCompact ? 27 : 18}
+  color={iconColor}
+/>
 
       </View>
 
@@ -299,7 +271,12 @@ return (
 
       <View style={styles.topRow}>
 
-        <View style={styles.eyebrowRow}>
+        <View
+  style={[
+    styles.eyebrowRow,
+    tieneBotonVolver && styles.eyebrowBackRow,
+  ]}
+>
 
           {renderIcon()}
 
@@ -311,7 +288,10 @@ return (
 
               color={iconColor}
 
-              style={styles.eyebrowText}
+            style={[
+  styles.eyebrowText,
+  tieneBotonVolver && styles.eyebrowBackText,
+]}
 
             >
 
@@ -437,6 +417,8 @@ expandedSubtitle: {
   lineHeight: 21,
 },
 
+// ENCABEZADO CON ICONO DECORATIVO
+
 eyebrowRow: {
   flex: 1,
   flexDirection: 'row',
@@ -447,11 +429,21 @@ eyebrowRow: {
 
 eyebrowText: {
   flexShrink: 1,
-  fontSize: 12,
-  letterSpacing: 1,
-  fontWeight: '600',
+  letterSpacing: 0.8,
+},
+// ENCABEZADO CON FLECHA DE REGRESO
+
+eyebrowBackRow: {
+  gap: 0,
+  minHeight: 44,
+  marginLeft: -12,
 },
 
+eyebrowBackText: {
+  fontSize: 15,
+  letterSpacing: 0,
+  fontWeight: '500',
+},
 iconContainer: {
   width: 30,
   height: 30,

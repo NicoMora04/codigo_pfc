@@ -120,9 +120,8 @@ const actualizarIntereses = async (
     );
 
 };
-
 // ======================================================
-// ACTUALIZAR DATOS PERSONALES DEL VOLUNTARIO
+// ACTUALIZAR TELÉFONO DEL VOLUNTARIO
 // ACTIVIDAD 3.5.1
 // ======================================================
 
@@ -131,24 +130,18 @@ const actualizarDatosPersonales = async (
   datos
 ) => {
 
-  const {
-    nombre,
-    apellido,
-    telefono
-  } = datos;
-
   // ==================================================
-  // 1. VALIDAR NOMBRE
+  // 1. VALIDAR ESTRUCTURA DE LA SOLICITUD
   // ==================================================
 
   if (
-    typeof nombre !== 'string' ||
-    !nombre.trim() ||
-    nombre.trim().length > 100
+    !datos ||
+    typeof datos !== 'object' ||
+    Array.isArray(datos)
   ) {
 
     const error = new Error(
-      'El nombre es obligatorio y no puede superar los 100 caracteres'
+      'Los datos enviados no son válidos'
     );
 
     error.status = 400;
@@ -156,18 +149,28 @@ const actualizarDatosPersonales = async (
 
   }
 
+
   // ==================================================
-  // 2. VALIDAR APELLIDO
+  // 2. RESTRINGIR CAMPOS MODIFICABLES
   // ==================================================
 
-  if (
-    typeof apellido !== 'string' ||
-    !apellido.trim() ||
-    apellido.trim().length > 100
-  ) {
+  const camposPermitidos = [
+    'telefono'
+  ];
+
+  const camposRecibidos =
+    Object.keys(datos);
+
+  const contieneCamposNoPermitidos =
+    camposRecibidos.some(
+      campo =>
+        !camposPermitidos.includes(campo)
+    );
+
+  if (contieneCamposNoPermitidos) {
 
     const error = new Error(
-      'El apellido es obligatorio y no puede superar los 100 caracteres'
+      'Solo está permitido modificar el teléfono'
     );
 
     error.status = 400;
@@ -175,24 +178,68 @@ const actualizarDatosPersonales = async (
 
   }
 
+
   // ==================================================
-  // 3. VALIDAR TELÉFONO
+  // 3. VERIFICAR PRESENCIA DEL TELÉFONO
+  // ==================================================
+
+  if (
+    !Object.prototype.hasOwnProperty.call(
+      datos,
+      'telefono'
+    )
+  ) {
+
+    const error = new Error(
+      'Debe enviarse el campo telefono'
+    );
+
+    error.status = 400;
+    throw error;
+
+  }
+
+
+  // ==================================================
+  // 4. VALIDAR TIPO DE DATO
+  // ==================================================
+
+  const { telefono } = datos;
+
+  if (
+    telefono !== null &&
+    typeof telefono !== 'string'
+  ) {
+
+    const error = new Error(
+      'El teléfono debe enviarse como texto o null'
+    );
+
+    error.status = 400;
+    throw error;
+
+  }
+
+
+  // ==================================================
+  // 5. NORMALIZAR TELÉFONO
   // ==================================================
 
   const telefonoNormalizado =
-    telefono == null || telefono === ''
+    telefono === null
+
       ? null
-      : typeof telefono === 'string'
-        ? telefono.trim()
-        : telefono;
+
+      : telefono.trim() || null;
+
+
+  // ==================================================
+  // 6. VALIDAR FORMATO
+  // ==================================================
 
   if (
     telefonoNormalizado !== null &&
-    telefonoNormalizado !== '' &&
-    (
-      typeof telefonoNormalizado !== 'string' ||
-      !/^\d{7,15}$/.test(telefonoNormalizado)
-    )
+    !/^\d{7,15}$/.test(telefonoNormalizado)
   ) {
 
     const error = new Error(
@@ -204,8 +251,9 @@ const actualizarDatosPersonales = async (
 
   }
 
+
   // ==================================================
-  // 4. ACTUALIZAR DATOS EN BASE DE DATOS
+  // 7. ACTUALIZAR TELÉFONO
   // ==================================================
 
   const voluntarioActualizado =
@@ -213,14 +261,13 @@ const actualizarDatosPersonales = async (
       .actualizarDatosPersonales(
         idUsuario,
         {
-          nombre: nombre.trim(),
-          apellido: apellido.trim(),
-          telefono: telefonoNormalizado || null
+          telefono: telefonoNormalizado
         }
       );
 
+
   // ==================================================
-  // 5. VERIFICAR EXISTENCIA
+  // 8. VERIFICAR EXISTENCIA DEL PERFIL
   // ==================================================
 
   if (!voluntarioActualizado) {
@@ -234,8 +281,9 @@ const actualizarDatosPersonales = async (
 
   }
 
+
   // ==================================================
-  // 6. DEVOLVER PERFIL ACTUALIZADO
+  // 9. DEVOLVER PERFIL ACTUALIZADO
   // ==================================================
 
   return voluntarioActualizado;

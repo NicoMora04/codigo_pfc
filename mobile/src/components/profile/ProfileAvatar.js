@@ -98,11 +98,9 @@ export default function ProfileAvatar({
 
   return (
 
-    <View
-
-      accessible={false}
-
-      importantForAccessibility="no"
+   <View
+  accessible={false}
+  importantForAccessibility="no-hide-descendants"
 
       style={[
 

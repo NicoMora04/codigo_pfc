@@ -263,13 +263,171 @@ const generarPorNuevaOportunidad = async (
 
 };
 // ======================================================
+// OCULTAR NOTIFICACIÓN
+// ======================================================
+
+const ocultarNotificacion = async (
+  idNotificacion,
+  idUsuario
+) => {
+
+  validarUUID(
+    idNotificacion,
+    'notificación'
+  );
+
+  validarUUID(
+    idUsuario,
+    'usuario'
+  );
+
+
+  const notificacion =
+    await notificacionRepository
+      .ocultarNotificacion(
+        idNotificacion,
+        idUsuario
+      );
+
+
+  if (!notificacion) {
+
+    throw crearError(
+      'Notificación no encontrada',
+      404
+    );
+
+  }
+
+
+  return notificacion;
+
+};
+// ======================================================
+// RESTAURAR NOTIFICACIÓN
+// ======================================================
+
+const restaurarNotificacion = async (
+  idNotificacion,
+  idUsuario
+) => {
+
+  validarUUID(
+    idNotificacion,
+    'notificación'
+  );
+
+  validarUUID(
+    idUsuario,
+    'usuario'
+  );
+
+
+  const notificacion =
+    await notificacionRepository
+      .restaurarNotificacion(
+        idNotificacion,
+        idUsuario
+      );
+
+
+  if (!notificacion) {
+
+    throw crearError(
+      'Notificación no encontrada',
+      404
+    );
+
+  }
+
+
+  return notificacion;
+
+};
+// ======================================================
+// MARCAR TODAS COMO LEÍDAS
+// ======================================================
+
+const marcarTodasComoLeidas = async (
+  idUsuario
+) => {
+
+  validarUUID(
+    idUsuario,
+    'usuario'
+  );
+
+
+  return await notificacionRepository
+    .marcarTodasComoLeidas(
+      idUsuario
+    );
+
+};
+// ======================================================
+// OCULTAR NOTIFICACIONES LEÍDAS
+// ======================================================
+
+const ocultarNotificacionesLeidas = async (
+  idUsuario
+) => {
+
+  validarUUID(
+    idUsuario,
+    'usuario'
+  );
+
+
+  return await notificacionRepository
+    .ocultarNotificacionesLeidas(
+      idUsuario
+    );
+
+};
+// ======================================================
+// OCULTAR TODAS LAS NOTIFICACIONES
+// ======================================================
+
+const ocultarTodasLasNotificaciones = async (
+  idUsuario
+) => {
+
+  validarUUID(
+    idUsuario,
+    'usuario'
+  );
+
+
+  return await notificacionRepository
+    .ocultarTodasLasNotificaciones(
+      idUsuario
+    );
+
+};
+// ======================================================
 // EXPORTACIONES
 // ======================================================
 
 module.exports = {
+
   crearNotificacion,
+
   listarMisNotificaciones,
+
   marcarComoLeida,
+
   contarMisNoLeidas,
+
+  ocultarNotificacion,
+
+  restaurarNotificacion,
+
+  marcarTodasComoLeidas,
+
+  ocultarNotificacionesLeidas,
+
+  ocultarTodasLasNotificaciones,
+
   generarPorNuevaOportunidad
+
 };

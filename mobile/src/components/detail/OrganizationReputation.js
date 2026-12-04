@@ -3,7 +3,7 @@ import React from 'react';
 import {
   View,
   StyleSheet,
-  useWindowDimensions,
+  
 } from 'react-native';
 
 import {
@@ -15,237 +15,14 @@ import {
   colors,
   spacing,
   radius,
-  shadows,
 } from '../../theme';
 
-
-// ======================================================
-// CONFIGURACIÓN
-// ======================================================
-
-const PUNTUACION_MAXIMA = 5;
-
-const ESTRELLAS = [1, 2, 3, 4, 5];
+import ReputationSection
+  from '../reputation/ReputationSection';
 
 
 // ======================================================
-// NORMALIZAR REPUTACIÓN
-// ======================================================
-
-function normalizarReputacion(reputacion) {
-
-  const cantidad = Number(
-    reputacion?.cantidad ?? 0
-  );
-
-  const promedioOriginal =
-    reputacion?.promedio;
-
-  const promedio = Number(
-    promedioOriginal
-  );
-
-
-  const cantidadValida =
-
-    Number.isInteger(cantidad) &&
-
-    cantidad >= 0;
-
-
-  const promedioValido =
-
-    promedioOriginal != null &&
-
-    promedioOriginal !== '' &&
-
-    Number.isFinite(promedio) &&
-
-    promedio >= 1 &&
-
-    promedio <= PUNTUACION_MAXIMA;
-
-
-  return {
-
-    cantidad:
-      cantidadValida
-        ? cantidad
-        : null,
-
-    promedio:
-      promedioValido
-        ? promedio
-        : null,
-
-    sinValoraciones:
-      cantidadValida &&
-      cantidad === 0,
-
-    tieneValoraciones:
-
-      cantidadValida &&
-
-      cantidad > 0 &&
-
-      promedioValido,
-
-  };
-
-}
-
-
-// ======================================================
-// REPRESENTACIÓN VISUAL DE ESTRELLAS
-// ======================================================
-
-function RatingStars({
-
-  promedio = 0,
-
-  size = 23,
-
-}) {
-
-  return (
-
-    <View
-
-      accessible={false}
-
-      importantForAccessibility="no-hide-descendants"
-
-      style={styles.stars}
-
-    >
-
-      {ESTRELLAS.map(numero => {
-
-        // Determinar la proporción correspondiente
-        // a cada estrella individual.
-
-        const proporcion = Math.min(
-
-          1,
-
-          Math.max(
-
-            0,
-
-            promedio - (numero - 1)
-
-          )
-
-        );
-
-
-        return (
-
-          <View
-
-            key={numero}
-
-            style={{
-
-              width: size,
-
-              height: size,
-
-              position: 'relative',
-
-            }}
-
-          >
-
-            {/* ESTRELLA VACÍA */}
-
-            <AppIcon
-
-              name="star-outline"
-
-              size={size}
-
-              color={
-
-                proporcion > 0
-
-                  ? colors.accent
-
-                  : colors.disabled
-
-              }
-
-            />
-
-
-            {/* RELLENO PROPORCIONAL */}
-
-            {proporcion > 0 && (
-
-              <View
-
-                pointerEvents="none"
-
-                style={[
-
-                  styles.starFill,
-
-                  {
-
-                    width: size * proporcion,
-
-                    height: size,
-
-                  },
-
-                ]}
-
-              >
-
-                <View
-
-                  style={{
-
-                    width: size,
-
-                    height: size,
-
-                  }}
-
-                >
-
-                  <AppIcon
-
-                    name="star"
-
-                    size={size}
-
-                    color={colors.accent}
-
-                  />
-
-                </View>
-
-              </View>
-
-            )}
-
-          </View>
-
-        );
-
-      })}
-
-    </View>
-
-  );
-
-}
-
-
-// ======================================================
-// COMPONENTE PRINCIPAL
-// MEJORAS UI/UX - ACTIVIDAD 2.2
+// REPUTACIÓN INSTITUCIONAL
 // ======================================================
 
 export default function OrganizationReputation({
@@ -256,89 +33,65 @@ export default function OrganizationReputation({
 
 }) {
 
-  const {
+  // ====================================================
+  // ADAPTAR VALORACIONES
+  // ====================================================
 
-    width,
+  const valoracionesVoluntarios =
 
-    fontScale,
+    Array.isArray(reputacion?.calificaciones)
 
-  } = useWindowDimensions();
+      ? reputacion.calificaciones.map(
+          calificacion => ({
 
+            id:
+              calificacion.id_calificacion,
 
-  const {
+            authorName:
+              'Voluntario',
 
-    cantidad,
+            authorImage:
+              null,
+              authorIcon:
+            'person-outline',
+              
 
-    promedio,
+            activityName:
+              calificacion.oportunidad_titulo,
 
-    tieneValoraciones,
+            rating:
+              calificacion.puntuacion,
 
-    sinValoraciones,
+            comment:
+              calificacion.comentario,
 
-  } = normalizarReputacion(reputacion);
+            date:
+              calificacion.creada_en,
 
+          })
+        )
 
-  // Adaptar la distribución a pantallas estrechas
-  // y configuraciones de accesibilidad.
-
-  const distribucionVertical =
-
-    width < 360 ||
-
-    fontScale > 1.2;
-
-
-  const promedioFormateado =
-
-    tieneValoraciones
-
-      ? promedio.toFixed(1).replace('.', ',')
-
-      : null;
-
-
-  const cantidadFormateada =
-
-    tieneValoraciones
-
-      ? cantidad.toLocaleString('es-AR')
-
-      : null;
+      : [];
 
 
-  const textoValoraciones =
-
-    tieneValoraciones
-
-      ? `${cantidadFormateada} ${
-          cantidad === 1
-            ? 'valoración'
-            : 'valoraciones'
-        }`
-
-      : null;
-
+  // ====================================================
+  // PRESENTACIÓN
+  // ====================================================
 
   return (
 
     <View style={[styles.container, style]}>
 
-      {/* ===============================================
-          ENCABEZADO
-      =============================================== */}
+      {/* ENCABEZADO INSTITUCIONAL */}
 
       <View style={styles.header}>
 
         <View style={styles.headerIcon}>
 
           <AppIcon
-
             name="star-outline"
-
             size={25}
-
             color={colors.primary}
-
           />
 
         </View>
@@ -360,6 +113,7 @@ export default function OrganizationReputation({
 
           </AppText>
 
+
           <AppText
 
             variant="secondary"
@@ -377,278 +131,64 @@ export default function OrganizationReputation({
       </View>
 
 
-      {/* ===============================================
-          ORGANIZACIÓN CON VALORACIONES
-      =============================================== */}
+      {/* INFORMACIÓN COMPLEMENTARIA */}
 
-      {tieneValoraciones ? (
+      <View style={styles.ratingExplanation}>
 
-        <View style={styles.ratingCard}>
+        <AppIcon
 
-          <View
+          name="information-circle-outline"
 
-            accessible
+          size={18}
 
-            accessibilityLabel={
-              `${promedioFormateado} de 5 estrellas. ${textoValoraciones}.`
-            }
+          color={colors.primary}
 
-            style={[
+        />
 
-              styles.ratingSummary,
 
-              distribucionVertical &&
-                styles.ratingSummaryVertical,
+        <AppText
 
-            ]}
+          variant="caption"
 
-          >
+          color={colors.textSecondary}
 
-            {/* PROMEDIO NUMÉRICO */}
+          style={styles.explanationText}
 
-            <View style={styles.scoreContainer}>
+        >
 
-              <AppText
+          Valoraciones de voluntarios que completaron
+          actividades de esta organización.
 
-                variant="display"
+        </AppText>
 
-                color={colors.primaryDark}
+      </View>
 
-                align="center"
 
-                style={styles.score}
+      {/* RESUMEN Y OPINIONES */}
 
-              >
+      <ReputationSection
 
-                {promedioFormateado}
+        resumen={reputacion}
 
-              </AppText>
+        valoraciones={valoracionesVoluntarios}
 
+        showSummary={true}
+        collapsibleReviews={true}
 
-              <AppText
+        summaryTitle="Reputación general"
 
-              variant="bodyMedium"
+        reviewsTitle="Opiniones de voluntarios"
 
-              color={colors.textSecondary}
+        initialVisibleReviews={3}
 
-              align="center"
+        emptyTitle="Aún no tiene valoraciones"
 
-              style={styles.scoreMaximum}
+        emptyDescription={
+          'Las valoraciones aparecerán cuando los ' +
+          'voluntarios califiquen sus experiencias.'
+        }
 
-            >
-
-              de 5
-
-            </AppText>
-
-            </View>
-
-
-            {/* SEPARADOR VERTICAL */}
-
-            {!distribucionVertical && (
-
-              <View style={styles.verticalDivider} />
-
-            )}
-
-
-            {/* ESTRELLAS Y CANTIDAD */}
-
-            <View
-
-              style={[
-
-                styles.ratingDetails,
-
-                distribucionVertical &&
-                  styles.ratingDetailsVertical,
-
-              ]}
-
-            >
-
-              <RatingStars
-
-                promedio={promedio}
-
-                size={23}
-
-              />
-
-              <AppText
-
-                variant="bodyMedium"
-
-                color={colors.textStrong}
-
-                align={
-                  distribucionVertical
-                    ? 'center'
-                    : 'left'
-                }
-
-              >
-
-                {textoValoraciones}
-
-              </AppText>
-
-            </View>
-
-          </View>
-
-
-          {/* INFORMACIÓN SOBRE LAS VALORACIONES */}
-
-          <View style={styles.ratingExplanation}>
-
-            <AppIcon
-
-              name="information-circle-outline"
-
-              size={20}
-
-              color={colors.primary}
-
-            />
-
-            <AppText
-
-              variant="caption"
-
-              color={colors.textSecondary}
-
-              style={styles.explanationText}
-
-            >
-
-              Valoraciones realizadas por voluntarios que
-              completaron actividades de esta organización.
-
-            </AppText>
-
-          </View>
-
-        </View>
-
-
-      /* ================================================
-          ORGANIZACIÓN SIN VALORACIONES
-      ================================================ */
-
-      ) : sinValoraciones ? (
-
-        <View style={styles.emptyCard}>
-
-          <View style={styles.emptyIcon}>
-
-            <AppIcon
-
-              name="star-outline"
-
-              size={32}
-
-              color={colors.primary}
-
-            />
-
-          </View>
-
-
-          <RatingStars
-
-            promedio={0}
-
-            size={22}
-
-          />
-
-
-          <AppText
-
-            variant="bodyMedium"
-
-            color={colors.textStrong}
-
-            align="center"
-
-          >
-
-            Aún no tiene valoraciones
-
-          </AppText>
-
-
-          <AppText
-
-            variant="secondary"
-
-            color={colors.textSecondary}
-
-            align="center"
-
-          >
-
-            Las valoraciones aparecerán cuando los
-            voluntarios califiquen sus experiencias
-            de participación.
-
-          </AppText>
-
-        </View>
-
-
-      /* ================================================
-          INFORMACIÓN INCONSISTENTE O NO DISPONIBLE
-      ================================================ */
-
-      ) : (
-
-        <View style={styles.emptyCard}>
-
-          <AppIcon
-
-            name="information-circle-outline"
-
-            size={28}
-
-            color={colors.textSecondary}
-
-          />
-
-          <AppText
-
-            variant="bodyMedium"
-
-            color={colors.textStrong}
-
-            align="center"
-
-          >
-
-            Reputación no disponible
-
-          </AppText>
-
-          <AppText
-
-            variant="secondary"
-
-            color={colors.textSecondary}
-
-            align="center"
-
-          >
-
-            No contamos con información suficiente
-            para mostrar la reputación institucional.
-
-          </AppText>
-
-        </View>
-
-      )}
+      />
 
     </View>
 
@@ -667,14 +207,10 @@ const styles = StyleSheet.create({
 
     width: '100%',
 
-    gap: spacing.md,
+    gap: spacing.sm,
 
   },
 
-
-  // ====================================================
-  // ENCABEZADO
-  // ====================================================
 
   header: {
 
@@ -685,6 +221,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
 
   },
+
 
   headerIcon: {
 
@@ -704,6 +241,7 @@ const styles = StyleSheet.create({
 
   },
 
+
   headerText: {
 
     flex: 1,
@@ -714,148 +252,17 @@ const styles = StyleSheet.create({
 
   },
 
+ratingExplanation: {
 
-  // ====================================================
-  // TARJETA DE REPUTACIÓN
-  // ====================================================
+  flexDirection: 'row',
 
-  ratingCard: {
+  alignItems: 'flex-start',
 
-    width: '100%',
+  gap: spacing.xs,
 
-    backgroundColor: colors.surface,
-
-    borderRadius: radius.lg,
-
-    borderWidth: 1,
-
-    borderColor: colors.border,
-
-    padding: spacing.lg,
-
-    gap: spacing.md,
-
-    ...shadows.card,
-
-  },
-
-  ratingSummary: {
-
-    flexDirection: 'row',
-
-    alignItems: 'center',
-
-    justifyContent: 'center',
-
-    gap: spacing.lg,
-
-  },
-
-  ratingSummaryVertical: {
-
-    flexDirection: 'column',
-
-    gap: spacing.md,
-
-  },
-
-  scoreContainer: {
-
-    alignItems: 'center',
-
-    justifyContent: 'center',
-
-  },
-
- score: {
-
-  fontSize: 35,
-
-  lineHeight: 40,
+  paddingHorizontal: spacing.md,
 
 },
-
-  verticalDivider: {
-
-    width: 1,
-
-    alignSelf: 'stretch',
-
-    backgroundColor: colors.divider,
-
-  },
-
-  ratingDetails: {
-
-    flex: 1,
-
-    minWidth: 0,
-
-    justifyContent: 'center',
-
-    gap: spacing.xs,
-
-  },
-
-  ratingDetailsVertical: {
-
-    flex: 0,
-
-    width: '100%',
-
-    alignItems: 'center',
-
-  },
-
-
-  // ====================================================
-  // ESTRELLAS
-  // ====================================================
-
-  stars: {
-
-    flexDirection: 'row',
-
-    alignItems: 'center',
-
-    flexWrap: 'wrap',
-
-    gap: spacing.xxs,
-
-  },
-
-  starFill: {
-
-    position: 'absolute',
-
-    top: 0,
-
-    left: 0,
-
-    overflow: 'hidden',
-
-  },
-
-
-  // ====================================================
-  // INFORMACIÓN COMPLEMENTARIA
-  // ====================================================
-
-  ratingExplanation: {
-
-    flexDirection: 'row',
-
-    alignItems: 'flex-start',
-
-    gap: spacing.xs,
-
-    borderTopWidth: 1,
-
-    borderTopColor: colors.divider,
-
-    paddingTop: spacing.md,
-
-  },
 
   explanationText: {
 
@@ -863,58 +270,8 @@ const styles = StyleSheet.create({
 
     minWidth: 0,
 
-  },
-
-
-  // ====================================================
-  // ESTADOS ALTERNATIVOS
-  // ====================================================
-
-  emptyCard: {
-
-    width: '100%',
-
-    backgroundColor: colors.surfaceSecondary,
-
-    borderRadius: radius.lg,
-
-    borderWidth: 1,
-
-    borderColor: colors.border,
-
-    padding: spacing.lg,
-
-    alignItems: 'center',
-
-    justifyContent: 'center',
-
-    gap: spacing.sm,
+    lineHeight: 18,
 
   },
-
-  emptyIcon: {
-
-    width: 60,
-
-    height: 60,
-
-    borderRadius: radius.full,
-
-    backgroundColor: colors.primarySoft,
-
-    alignItems: 'center',
-
-    justifyContent: 'center',
-
-    marginBottom: spacing.xxs,
-
-  },
-  scoreMaximum: {
-
-  fontSize: 16,
-
-  lineHeight: 23,
-
-},
 
 });

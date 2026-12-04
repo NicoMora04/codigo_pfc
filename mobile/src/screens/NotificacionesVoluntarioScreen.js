@@ -1,17 +1,117 @@
-import React from 'react';
+import React, {
+
+  useState,
+
+  useMemo,
+
+  useRef,
+
+  useEffect,
+
+} from 'react';
+
 
 import {
+
   View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  StyleSheet
+
+  ScrollView,
+
+  StyleSheet,
+
 } from 'react-native';
 
 
+import {
+  AppText,
+  AppIcon,
+  AppButton,
+} from '../components/ui';
+
+import BackButton
+  from '../components/ui/BackButton';
+
+
+import AnimatedPressable
+
+  from '../components/motion/AnimatedPressable';
+
+
+
+
+
+import NotificationList
+
+  from '../components/notifications/NotificationList';
+
+
+import NotificationActionsMenu
+
+  from '../components/notifications/NotificationActionsMenu';
+
+
+import {
+
+  getNotificationAction,
+
+  getNotificationStatus,
+
+} from '../components/notifications/notificationActions';
+
+
+import EmptyState
+
+  from '../components/feedback/EmptyState';
+
+
+import ErrorState
+
+  from '../components/feedback/ErrorState';
+
+
+import SkeletonLoader
+
+  from '../components/feedback/SkeletonLoader';
+
+
+import ConfirmModal
+
+  from '../components/ConfirmModal';
+
+
+import {
+
+  colors,
+
+  spacing,
+
+  radius,
+
+} from '../theme';
+
+
 // ======================================================
-// PANTALLA DE NOTIFICACIONES DEL VOLUNTARIO
-// ACTIVIDAD 3.3.1
+// OPERACIONES DISPONIBLES
+// ======================================================
+
+const ACTIONS = Object.freeze({
+
+  MARK_READ: 'MARK_READ',
+
+  HIDE: 'HIDE',
+
+  MARK_ALL_READ: 'MARK_ALL_READ',
+
+  HIDE_READ: 'HIDE_READ',
+
+  HIDE_ALL: 'HIDE_ALL',
+
+});
+
+
+// ======================================================
+// PANTALLA COMPARTIDA DE NOTIFICACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.13
 // ======================================================
 
 export default function NotificacionesVoluntarioScreen({
@@ -20,49 +120,221 @@ export default function NotificacionesVoluntarioScreen({
 
   loading = false,
 
+  error = null,
+
+  unreadCount,
+
   onVolver,
 
   onRecargar,
 
   onMarcarLeida,
 
+  onOcultar,
+
+
+
+  onMarcarTodasLeidas,
+
+  onOcultarLeidas,
+
+  onOcultarTodas,
+
   onVerOportunidad,
+
   onVerInscripciones,
+
   onVerDonaciones,
-  modoOrganizacion=false,
+
+  modoOrganizacion = false,
+
   onVerDonacion,
+
   onGestionarInscripciones,
+
+  hayMasNotificaciones = false,
+
+  cargandoMas = false,
+
+  onCargarMas,
 
 }) {
 
 
   // ====================================================
-  // FORMATEAR FECHA
+  // ESTADOS
   // ====================================================
 
-  const formatearFecha = (fecha) => {
 
-    if (!fecha) {
-      return '';
+
+  const [menu, setMenu] = useState(null);
+
+
+  const [confirmacion, setConfirmacion] =
+
+    useState(null);
+
+
+  const [procesando, setProcesando] =
+
+    useState(false);
+
+
+  const [idsProcesando, setIdsProcesando] =
+
+    useState([]);
+
+
+  const [aviso, setAviso] =
+
+    useState(null);
+
+
+  const operacionActivaRef = useRef(false);
+
+
+  const montadoRef = useRef(true);
+
+
+  // ====================================================
+  // CICLO DE VIDA
+  // ====================================================
+
+  useEffect(() => {
+
+    montadoRef.current = true;
+
+    return () => {
+
+      montadoRef.current = false;
+
+    };
+
+  }, []);
+
+
+  // ====================================================
+  // AVISO TEMPORAL
+  // ====================================================
+
+  useEffect(() => {
+
+    if (!aviso) {
+
+      return;
+
     }
 
-    const valor = new Date(fecha);
 
-    if (Number.isNaN(valor.getTime())) {
-      return '';
+    const timeout = setTimeout(() => {
+
+      setAviso(null);
+
+    }, 8000);
+
+
+    return () => {
+
+      clearTimeout(timeout);
+
+    };
+
+  }, [aviso]);
+
+
+  // ====================================================
+  // NORMALIZAR NOTIFICACIONES
+  // ====================================================
+
+  const lista = useMemo(() => {
+
+    return Array.isArray(notificaciones)
+
+      ? notificaciones.filter(
+
+          notificacion =>
+
+            notificacion &&
+
+            !notificacion.ocultada_en
+
+        )
+
+      : [];
+
+  }, [notificaciones]);
+
+
+  const cantidadNoLeidasLocal =
+
+    lista.filter(
+
+      notificacion => !notificacion.leida_en
+
+    ).length;
+
+
+  const cantidadNoLeidas =
+
+    Number.isInteger(unreadCount) &&
+
+    unreadCount >= 0
+
+      ? unreadCount
+
+      : cantidadNoLeidasLocal;
+
+
+  
+
+  // ====================================================
+  // ACCIONES DE NAVEGACIÓN
+  // ====================================================
+
+  const obtenerAccion = notificacion => (
+
+    getNotificationAction(
+
+      notificacion,
+
+      {
+
+        modoOrganizacion,
+
+        onVerOportunidad,
+
+        onVerInscripciones,
+
+        onVerDonaciones,
+
+        onVerDonacion,
+
+        onGestionarInscripciones,
+
+      }
+
+    )
+
+  );
+
+
+
+  // ====================================================
+  // ABRIR MENÚ GENERAL
+  // ====================================================
+
+  const abrirMenuGeneral = () => {
+
+    if (operacionActivaRef.current) {
+
+      return;
+
     }
 
-    return valor.toLocaleString('es-AR', {
 
-      day: '2-digit',
+    setMenu({
 
-      month: '2-digit',
-
-      year: 'numeric',
-
-      hour: '2-digit',
-
-      minute: '2-digit'
+      tipo: 'GENERAL',
 
     });
 
@@ -70,435 +342,854 @@ export default function NotificacionesVoluntarioScreen({
 
 
   // ====================================================
-  // OBTENER ESTADO DE DISPONIBILIDAD
+  // CERRAR MENÚ
   // ====================================================
 
-  const obtenerEstado = (notificacion) => {
+  const cerrarMenu = () => {
 
-    if (
-      notificacion.tipo !== 'NUEVA_OPORTUNIDAD'
-    ) {
+    if (operacionActivaRef.current) {
 
-      return null;
+      return;
 
     }
 
-    if (
-      notificacion.oportunidad_disponible === true
-    ) {
+    setMenu(null);
 
-      return 'Disponible';
+  };
+
+
+  // ====================================================
+  // ACCIONES DEL MENÚ
+  // ====================================================
+
+  const accionesMenu = (() => {
+
+    if (!menu) {
+
+      return [];
 
     }
 
-    switch (notificacion.oportunidad_estado) {
 
-      case 'CANCELADA':
-        return 'Cancelada';
+  
 
-      case 'CERRADA':
-        return 'Cerrada';
 
-      case 'FINALIZADA':
-        return 'Finalizada';
+    const acciones = [];
 
-      default:
-        return 'No disponible';
+
+    if (
+
+      typeof onMarcarTodasLeidas === 'function'
+
+    ) {
+
+      acciones.push({
+
+        id: ACTIONS.MARK_ALL_READ,
+
+        label: 'Marcar todas como leídas',
+
+        icon: 'checkmark-done-outline',
+
+        disabled: cantidadNoLeidas === 0,
+
+      });
+
+    }
+
+
+    if (
+
+      typeof onOcultarLeidas === 'function'
+
+    ) {
+
+      acciones.push({
+
+        id: ACTIONS.HIDE_READ,
+
+        label: 'Eliminar notificaciones leídas',
+
+        icon: 'trash-outline',
+
+        destructive: true,
+
+      });
+
+    }
+
+
+    if (
+
+      typeof onOcultarTodas === 'function'
+
+    ) {
+
+      acciones.push({
+
+        id: ACTIONS.HIDE_ALL,
+
+        label: 'Eliminar todas las notificaciones',
+
+        icon: 'trash-outline',
+
+        destructive: true,
+
+      });
+
+    }
+
+
+    return acciones;
+
+  })();
+
+
+  // ====================================================
+  // EJECUTAR OPERACIÓN INDIVIDUAL
+  // ====================================================
+
+  const ejecutarIndividual = async (
+
+    operacion,
+
+    notificacion
+
+  ) => {
+
+    if (
+
+      operacionActivaRef.current ||
+
+      !notificacion
+
+    ) {
+
+      return;
+
+    }
+
+
+    operacionActivaRef.current = true;
+
+
+    setIdsProcesando([
+
+      notificacion.id_notificacion,
+
+    ]);
+
+
+    setMenu(null);
+
+
+    try {
+
+      let resultado;
+
+
+      if (operacion === ACTIONS.MARK_READ) {
+
+        resultado = await onMarcarLeida?.(
+
+          notificacion
+
+        );
+
+      }
+
+
+      if (operacion === ACTIONS.HIDE) {
+
+        await onOcultar?.(notificacion);
+
+
+        if (
+
+          resultado === true &&
+
+          montadoRef.current
+
+        ) {
+
+          setAviso({
+
+            mensaje: 'Notificación eliminada',
+
+            notificacion,
+
+          });
+
+        }
+
+      }
+
+    }
+
+    catch (errorOperacion) {
+
+      if (montadoRef.current) {
+
+        setAviso({
+
+          mensaje:
+
+            'No se pudo actualizar la notificación.',
+
+          error: true,
+
+        });
+
+      }
+
+    }
+
+    finally {
+
+      operacionActivaRef.current = false;
+
+
+      if (montadoRef.current) {
+
+        setIdsProcesando([]);
+
+      }
 
     }
 
   };
 
 
+  // ====================================================
+  // EJECUTAR OPERACIÓN MASIVA
+  // ====================================================
+
+  const ejecutarMasiva = async operacion => {
+
+    if (operacionActivaRef.current) {
+
+      return;
+
+    }
+
+
+    const operaciones = {
+
+      [ACTIONS.MARK_ALL_READ]:
+
+        onMarcarTodasLeidas,
+
+      [ACTIONS.HIDE_READ]:
+
+        onOcultarLeidas,
+
+      [ACTIONS.HIDE_ALL]:
+
+        onOcultarTodas,
+
+    };
+
+
+    const ejecutar = operaciones[operacion];
+
+
+    if (typeof ejecutar !== 'function') {
+
+      return;
+
+    }
+
+
+    operacionActivaRef.current = true;
+
+
+    setProcesando(true);
+
+    setMenu(null);
+
+
+    try {
+
+      const resultado = await ejecutar();
+
+
+      if (
+
+        resultado === true &&
+
+        montadoRef.current
+
+      ) {
+
+        setAviso({
+
+          mensaje:
+
+            operacion === ACTIONS.MARK_ALL_READ
+
+              ? 'Notificaciones marcadas como leídas'
+
+              : 'Notificaciones eliminadas',
+
+        });
+
+      }
+
+    }
+
+    catch (errorOperacion) {
+
+      if (montadoRef.current) {
+
+        setAviso({
+
+          mensaje:
+
+            'No se pudieron actualizar las notificaciones.',
+
+          error: true,
+
+        });
+
+      }
+
+    }
+
+    finally {
+
+      operacionActivaRef.current = false;
+
+
+      if (montadoRef.current) {
+
+        setProcesando(false);
+
+        setConfirmacion(null);
+
+      }
+
+    }
+
+  };
+
+
+  // ====================================================
+  // SELECCIONAR ACCIÓN DEL MENÚ
+  // ====================================================
+
+ const seleccionarAccion = accion => {
+
+  if (!menu || operacionActivaRef.current) {
+
+    return;
+
+  }
+
+
+  if (accion === ACTIONS.MARK_ALL_READ) {
+
+    ejecutarMasiva(accion);
+
+    return;
+
+  }
+
+
+  if (
+
+    accion === ACTIONS.HIDE_READ ||
+
+    accion === ACTIONS.HIDE_ALL
+
+  ) {
+
+    setMenu(null);
+
+    setConfirmacion(accion);
+
+  }
+
+};
+
+
+
+  // ====================================================
+  // ESTADO GENERAL
+  // ====================================================
+
+  const ocupado =
+
+    procesando ||
+
+    idsProcesando.length > 0;
+
+
+  const cargaInicial =
+
+    loading && lista.length === 0;
+
+
+  const tieneAccionesGenerales =
+
+    typeof onMarcarTodasLeidas === 'function' ||
+
+    typeof onOcultarLeidas === 'function' ||
+
+    typeof onOcultarTodas === 'function';
+
+
+ 
+
+  // ====================================================
+  // PRESENTACIÓN
+  // ====================================================
+
   return (
 
     <View style={styles.container}>
 
 
-      {/* =============================================== */}
       {/* ENCABEZADO */}
-      {/* =============================================== */}
 
-      <View style={styles.header}>
+     <View style={styles.header}>
 
-        <TouchableOpacity
-          onPress={onVolver}
-          style={styles.backButton}
-        >
+<BackButton
 
-          <Text style={styles.backText}>
-            ← Volver
-          </Text>
+  onPress={onVolver}
 
-        </TouchableOpacity>
+  accessibilityLabel="Volver"
+
+  variant="green"
+
+/>
 
 
-        <Text style={styles.title}>
-          Mis notificaciones
-        </Text>
+  <AppText
+
+    variant="subtitle"
+
+    color={colors.white}
+
+    accessibilityRole="header"
+
+    style={styles.headerTitle}
+
+  >
+
+    Notificaciones
+
+  </AppText>
 
 
-        <Text style={styles.subtitle}>
-        {modoOrganizacion
-          ? 'Consultá las novedades relacionadas con tus actividades y donaciones.'
-          : 'Consultá las novedades relacionadas con tu participación como voluntario.'}
-      </Text>
+  <AnimatedPressable
+
+    onPress={onRecargar}
+
+    disabled={loading || ocupado}
+
+    accessibilityRole="button"
+
+    accessibilityLabel="Actualizar notificaciones"
+
+    accessibilityState={{
+      disabled: loading || ocupado,
+    }}
+
+    style={styles.headerButton}
+
+  >
+
+    <AppIcon
+
+      name="refresh-outline"
+
+      size={23}
+
+      color={colors.white}
+
+    />
+
+  </AnimatedPressable>
+
+  {/* MARCAR TODAS COMO LEÍDAS */}
+
+{typeof onMarcarTodasLeidas === 'function' && (
+
+  <AnimatedPressable
+
+    onPress={() =>
+
+      ejecutarMasiva(
+        ACTIONS.MARK_ALL_READ
+      )
+
+    }
+
+    disabled={
+      ocupado ||
+      loading ||
+      cantidadNoLeidas === 0
+    }
+
+    accessibilityRole="button"
+
+    accessibilityLabel="Marcar todas como leídas"
+
+    accessibilityState={{
+
+      disabled:
+        ocupado ||
+        loading ||
+        cantidadNoLeidas === 0,
+
+    }}
+
+    style={[
+
+      styles.headerButton,
+
+      cantidadNoLeidas === 0 &&
+        styles.headerButtonDisabled,
+
+    ]}
+
+  >
+
+    <AppIcon
+
+      name="checkmark-done-outline"
+
+      size={23}
+
+      color={colors.white}
+
+    />
+
+  </AnimatedPressable>
+
+)}
 
 
-        <TouchableOpacity
-          style={styles.refreshButton}
-          onPress={onRecargar}
-          disabled={loading}
-        >
+  {tieneAccionesGenerales && (
 
-          <Text style={styles.refreshText}>
-            Actualizar
-          </Text>
+    <AnimatedPressable
 
-        </TouchableOpacity>
+      onPress={abrirMenuGeneral}
 
-      </View>
+      disabled={ocupado || loading}
+
+      accessibilityRole="button"
+
+      accessibilityLabel="Gestionar notificaciones"
+
+      style={styles.headerButton}
+
+    >
+
+      <AppIcon
+
+        name="ellipsis-vertical"
+
+        size={22}
+
+        color={colors.white}
+
+      />
+
+    </AnimatedPressable>
+
+  )}
+
+</View>
+
+      <ScrollView
+
+  style={styles.scrollArea}
+
+  contentContainerStyle={styles.content}
+
+  showsVerticalScrollIndicator={false}
+
+  keyboardShouldPersistTaps="handled"
+
+>
+
+        {/* AVISO TEMPORAL */}
+
+        {!!aviso && (
+
+          <View
+
+            accessibilityLiveRegion="polite"
+
+            style={[
+
+              styles.notice,
+
+              aviso.error && styles.noticeError,
+
+            ]}
+
+          >
+
+            <AppIcon
+
+              name={
+
+                aviso.error
+
+                  ? 'alert-circle-outline'
+
+                  : 'information-circle-outline'
+
+              }
+
+              size={20}
+
+              color={
+
+                aviso.error
+
+                  ? colors.error
+
+                  : colors.primary
+
+              }
+
+            />
 
 
-      {/* =============================================== */}
-      {/* CARGANDO */}
-      {/* =============================================== */}
+            <AppText
 
-      {loading ? (
+              variant="secondary"
 
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
-        />
+              color={colors.textStrong}
 
-      ) : notificaciones.length === 0 ? (
-
-        <View style={styles.emptyCard}>
-
-          <Text style={styles.emptyIcon}>
-            🔔
-          </Text>
-
-          <Text style={styles.emptyTitle}>
-            No tenés notificaciones
-          </Text>
-
-          <Text style={styles.emptyText}>
-            {modoOrganizacion
-              ? 'Cuando recibas novedades relacionadas con inscripciones o donaciones, aparecerán acá.'
-              : 'Cuando tengas novedades relacionadas con tus actividades, aparecerán acá.'}
-          </Text>
-
-        </View>
-
-      ) : (
-
-        notificaciones.map((notificacion) => {
-
-          const noLeida =
-            !notificacion.leida_en;
-
-          const esOportunidad =
-          !modoOrganizacion &&
-          notificacion.tipo ===
-          'NUEVA_OPORTUNIDAD';
-          
-           const esInscripcion =
-            !modoOrganizacion &&
-            notificacion.tipo ===
-              'INSCRIPCION_ACEPTADA';
-
-          const esDonacion =
-            !modoOrganizacion &&
-            notificacion.tipo ===
-              'DONACION_COORDINADA';
-
-          const disponible =
-            notificacion.oportunidad_disponible ===
-            true;
-
-          const estado =
-            obtenerEstado(notificacion);
-          
-            const esNuevaDonacion =
-            modoOrganizacion &&
-            notificacion.tipo ===
-              'NUEVA_DONACION_ORGANIZACION';
-
-          const esInscripcionCancelada =
-            modoOrganizacion &&
-            notificacion.tipo ===
-              'INSCRIPCION_CANCELADA_ORGANIZACION';
-
-          return (
-
-            <View
-
-              key={notificacion.id_notificacion}
-
-              style={[
-
-                styles.card,
-
-                noLeida && styles.cardUnread
-
-              ]}
+              style={styles.noticeMessage}
 
             >
 
+              {aviso.mensaje}
 
-              {/* ======================================= */}
-              {/* ESTADO DE LECTURA */}
-              {/* ======================================= */}
+            </AppText>
 
-              <View style={styles.cardTop}>
 
-                <Text style={styles.cardIcon}>
-                  🔔
-                </Text>
 
+          </View>
 
-                {noLeida && (
+        )}
 
-                  <View style={styles.unreadBadge}>
 
-                    <Text style={styles.unreadText}>
-                      Nueva
-                    </Text>
+        {/* ESTADO DE ERROR */}
 
-                  </View>
+        {!!error && (
 
-                )}
+          <ErrorState
 
-              </View>
+            compact
 
+            title="No pudimos actualizar las notificaciones"
 
-              {/* ======================================= */}
-              {/* CONTENIDO */}
-              {/* ======================================= */}
+            description={
 
-              <Text style={styles.cardTitle}>
+              lista.length > 0
 
-                {notificacion.titulo}
+                ? 'Se muestran las últimas notificaciones disponibles.'
 
-              </Text>
+                : error
 
+            }
 
-              <Text style={styles.cardMessage}>
+            onRetry={onRecargar}
 
-                {notificacion.mensaje}
+            loading={loading}
 
-              </Text>
+          />
 
+        )}
 
-              <Text style={styles.cardDate}>
 
-                {formatearFecha(
-                  notificacion.creada_en
-                )}
+     {/* CARGA INICIAL */}
 
-              </Text>
+{cargaInicial ? (
 
+  <SkeletonLoader
 
-              {/* ======================================= */}
-              {/* DISPONIBILIDAD */}
-              {/* ======================================= */}
+    variant="list"
 
-              {esOportunidad && (
+    count={4}
 
-                <View style={[
+    loadingLabel="Cargando notificaciones"
 
-                  styles.statusBadge,
+  />
 
-                  disponible
-                    ? styles.statusAvailable
-                    : styles.statusUnavailable
+) : lista.length > 0 ? (
 
-                ]}>
+  <NotificationList
 
-                  <Text style={[
+    notificaciones={lista}
 
-                    styles.statusText,
+    getAction={obtenerAccion}
 
-                    disponible
-                      ? styles.statusAvailableText
-                      : styles.statusUnavailableText
+    getStatus={getNotificationStatus}
 
-                  ]}>
+    onMarkRead={
 
-                    {estado}
+      typeof onMarcarLeida === 'function'
 
-                  </Text>
+        ? notificacion =>
 
-                </View>
+            ejecutarIndividual(
 
-              )}
+              ACTIONS.MARK_READ,
 
+              notificacion
 
-              {/* ======================================= */}
-              {/* ACCIONES */}
-              {/* ======================================= */}
+            )
 
-              <View style={styles.actions}>
+        : undefined
 
+    }
 
-                {noLeida && (
+    onHide={
 
-                  <TouchableOpacity
+      typeof onOcultar === 'function'
 
-                    style={styles.readButton}
+        ? notificacion =>
 
-                    onPress={() =>
-                      onMarcarLeida(notificacion)
-                    }
+            ejecutarIndividual(
 
-                  >
+              ACTIONS.HIDE,
 
-                    <Text style={styles.readButtonText}>
-                      Marcar como leída
-                    </Text>
+              notificacion
 
-                  </TouchableOpacity>
+            )
 
-                )}
+        : undefined
 
+    }
 
-                {esOportunidad && disponible && (
+    processingIds={idsProcesando}
 
-                  <TouchableOpacity
+    processingAll={ocupado}
 
-                    style={styles.detailButton}
+  />
 
-                    onPress={() =>
-                      onVerOportunidad(notificacion)
-                    }
+) : !error ? (
 
-                  >
+  <EmptyState
 
-                    <Text style={styles.detailButtonText}>
-                      Ver oportunidad
-                    </Text>
+    icon="notifications-outline"
 
-                  </TouchableOpacity>
-                )}
+    title="No tenés notificaciones"
 
-                {/* ======================================= */}
-                {/* VER INSCRIPCIONES */}
-                {/* ======================================= */}
+    description="Tus próximas novedades aparecerán acá."
 
-                {esInscripcion && (
+  />
 
-                  <TouchableOpacity
+) : null}
 
-                    style={styles.detailButton}
+        {/* PAGINACIÓN */}
 
-                    onPress={() =>
-                      onVerInscripciones(notificacion)
-                    }
+        {!cargaInicial &&
 
-                  >
+          hayMasNotificaciones &&
 
-                    <Text style={styles.detailButtonText}>
-                      Ver mis inscripciones
-                    </Text>
+          typeof onCargarMas === 'function' && (
 
-                  </TouchableOpacity>
+            <AppButton
 
-                )}
+              title="Cargar más notificaciones"
 
+              variant="ghost"
 
-                {/* ======================================= */}
-                {/* VER DONACIONES */}
-                {/* ======================================= */}
+              fullWidth
 
-                {esDonacion && (
+              iconRight="chevron-down-outline"
 
-                  <TouchableOpacity
+              loading={cargandoMas}
 
-                    style={styles.detailButton}
+              disabled={ocupado || loading}
 
-                    onPress={() =>
-                      onVerDonaciones(notificacion)
-                    }
+              onPress={onCargarMas}
 
-                  >
+            />
 
-                    <Text style={styles.detailButtonText}>
-                      Ver mis donaciones
-                    </Text>
+          )}
 
-                  </TouchableOpacity>
+     </ScrollView>
+      {/* MENÚ DE ACCIONES */}
 
-                )}
+      <NotificationActionsMenu
 
-              {/* ==================================================
-                    VER DONACIÓN RECIBIDA
-                    ACTIVIDAD 3.3.2
-                ================================================== */}
+        visible={!!menu}
 
-                {esNuevaDonacion &&
-                  notificacion.id_donacion && (
+        title="Gestionar notificaciones"
 
-                  <TouchableOpacity
+        actions={accionesMenu}
 
-                    style={styles.detailButton}
+        onClose={cerrarMenu}
 
-                   onPress={() =>
-                      onVerDonacion(notificacion)
-                    }
+        onSelectAction={seleccionarAccion}
 
-                    activeOpacity={0.8}
+        processing={ocupado}
 
-                  >
+      />
 
-                    <Text style={styles.detailButtonText}>
-                      Ver donación
-                    </Text>
 
-                  </TouchableOpacity>
+      {/* CONFIRMACIÓN DE OCULTAMIENTO MASIVO */}
 
-                )}
+      <ConfirmModal
 
+        visible={!!confirmacion}
 
-                {/* ==================================================
-                    GESTIONAR INSCRIPCIONES
-                    ACTIVIDAD 3.3.2
-                ================================================== */}
+        title={
 
-                {esInscripcionCancelada &&
-                  notificacion.id_oportunidad && (
+          confirmacion === ACTIONS.HIDE_READ
 
-                  <TouchableOpacity
+            ? 'Eliminar notificaciones leídas'
 
-                    style={styles.detailButton}
+            : 'Eliminar todas las notificaciones'
 
-                   onPress={() =>
-                    onGestionarInscripciones(notificacion)
-                  }
+        }
 
-                    activeOpacity={0.8}
+        message={
 
-                  >
+          confirmacion === ACTIONS.HIDE_READ
 
-                    <Text style={styles.detailButtonText}>
-                      Gestionar inscripciones
-                    </Text>
+            ? '¿Querés eliminar todas las notificaciones leídas? Las pendientes de lectura se conservarán.'
 
-                  </TouchableOpacity>
+            : '¿Querés eliminar todas tus notificaciones, incluidas las pendientes de lectura?'
 
-                )}
+        }
 
-              </View>
+        confirmText="Eliminar"
 
+        cancelText="Cancelar"
 
-            </View>
+        destructive
 
-          );
+        icon="trash-outline"
 
-        })
+        loading={procesando}
 
-      )}
+        onConfirm={() =>
+
+          ejecutarMasiva(confirmacion)
+
+        }
+
+        onCancel={() => {
+
+          if (!procesando) {
+
+            setConfirmacion(null);
+
+          }
+
+        }}
+
+      />
 
     </View>
 
@@ -514,214 +1205,132 @@ export default function NotificacionesVoluntarioScreen({
 const styles = StyleSheet.create({
 
   container: {
+
     width: '100%',
-    maxWidth: 500,
-    paddingBottom: 24
+
   },
 
-  header: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 18,
-    marginBottom: 18,
-    borderWidth: 1,
-    borderColor: '#DDE5E2'
-  },
 
-backButton: {
-  alignSelf: 'flex-start',
-  backgroundColor: '#1F6F5C',
-  borderRadius: 9,
-  paddingVertical: 10,
-  paddingHorizontal: 16,
-  marginBottom: 16
+content: {
+
+  width: '100%',
+
+  paddingBottom: spacing.xl,
+
+  gap: spacing.xs,
+
 },
 
-backText: {
-  color: '#FFFFFF',
-  fontWeight: '700',
-  fontSize: 14
+
+  notice: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    backgroundColor: colors.primarySoft,
+
+    borderRadius: radius.md,
+
+    padding: spacing.sm,
+
+    gap: spacing.xs,
+
+  },
+
+
+  noticeError: {
+
+    backgroundColor: colors.errorSoft,
+
+  },
+
+
+  noticeMessage: {
+
+    flex: 1,
+
+    minWidth: 0,
+
+  },
+header: {
+
+  width: '100%',
+  flexShrink: 0,
+
+  minHeight: 56,
+
+  backgroundColor: colors.primary,
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  paddingHorizontal: spacing.xs,
+
 },
 
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#164C40'
-  },
+headerButton: {
 
-  subtitle: {
-    marginTop: 8,
-    fontSize: 13,
-    color: '#5F6B76',
-    lineHeight: 19
-  },
+  width: 44,
 
-  refreshButton: {
-    marginTop: 14,
-    alignSelf: 'flex-start',
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    borderRadius: 9,
-    backgroundColor: '#EAF5F2'
-  },
+  height: 44,
 
-  refreshText: {
-    color: '#1F6F5C',
-    fontWeight: '700'
-  },
+  alignItems: 'center',
 
-  loader: {
-    marginTop: 32
-  },
+  justifyContent: 'center',
 
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-    padding: 28,
-    borderRadius: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#DDE5E2'
-  },
+  flexShrink: 0,
 
-  emptyIcon: {
-    fontSize: 36,
-    marginBottom: 12
-  },
+},
 
-  emptyTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: '#164C40'
-  },
+headerTitle: {
 
-  emptyText: {
-    fontSize: 13,
-    color: '#5F6B76',
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 20
-  },
+  flex: 1,
 
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#DDE5E2',
-    borderRadius: 16,
-    padding: 16,
-    marginBottom: 12
-  },
+  minWidth: 0,
 
-  cardUnread: {
-    backgroundColor: '#F0F9F6',
-    borderColor: '#9FD0C1',
-    borderLeftWidth: 4,
-    borderLeftColor: '#1F6F5C'
-  },
+  fontSize: 18,
 
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8
-  },
+  fontWeight: '600',
 
-  cardIcon: {
-    fontSize: 20
-  },
+},
 
-  unreadBadge: {
-    marginLeft: 8,
-    backgroundColor: '#1F6F5C',
-    paddingHorizontal: 9,
-    paddingVertical: 4,
-    borderRadius: 10
-  },
+headerButtonDisabled: {
 
-  unreadText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700'
-  },
+  opacity: 0.40,
 
-  cardTitle: {
-    color: '#164C40',
-    fontSize: 16,
-    fontWeight: '700',
-    marginBottom: 8
-  },
+},
+container: {
 
-  cardMessage: {
-    color: '#4B5563',
-    fontSize: 13,
-    lineHeight: 20
-  },
+  flex: 1,
 
-  cardDate: {
-    color: '#87929D',
-    fontSize: 11,
-    marginTop: 12
-  },
+  width: '100%',
 
-  statusBadge: {
-    alignSelf: 'flex-start',
-    borderRadius: 9,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    marginTop: 12
-  },
+  backgroundColor: colors.white,
 
-  statusAvailable: {
-    backgroundColor: '#E0F2E9'
-  },
+},
 
-  statusUnavailable: {
-    backgroundColor: '#F3F4F6'
-  },
+scrollArea: {
 
-  statusText: {
-    fontSize: 12,
-    fontWeight: '700'
-  },
+  flex: 1,
 
-  statusAvailableText: {
-    color: '#167349'
-  },
+  minHeight: 0,
 
-  statusUnavailableText: {
-    color: '#6B7280'
-  },
+  width: '100%',
 
-  actions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
-    marginTop: 14
-  },
+},
 
-  readButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 9,
-    borderWidth: 1,
-    borderColor: '#1F6F5C'
-  },
+content: {
 
-  readButtonText: {
-    color: '#1F6F5C',
-    fontWeight: '700',
-    fontSize: 12
-  },
+  flexGrow: 1,
 
-  detailButton: {
-    backgroundColor: '#1F6F5C',
-    borderRadius: 9,
-    paddingHorizontal: 12,
-    paddingVertical: 10
-  },
+  width: '100%',
 
-  detailButtonText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 12
-  }
+  paddingBottom: spacing.xl,
+
+  gap: spacing.xs,
+
+},
 
 });

@@ -652,7 +652,6 @@ export default function CalificacionModal({
 
                 size="medium"
 
-                iconLeft="checkmark-circle-outline"
 
                 fullWidth
 

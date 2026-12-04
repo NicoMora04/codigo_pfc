@@ -38,6 +38,79 @@ router.get(
   notificacionController.contarMisNoLeidas
 );
 
+// ======================================================
+// MARCAR TODAS COMO LEÍDAS
+// ======================================================
+
+router.patch(
+
+  '/leer-todas',
+
+  verificarToken,
+
+  notificacionController.marcarTodasComoLeidas
+
+);
+
+
+// ======================================================
+// OCULTAR NOTIFICACIONES LEÍDAS
+// ======================================================
+
+router.patch(
+
+  '/ocultar-leidas',
+
+  verificarToken,
+
+  notificacionController.ocultarNotificacionesLeidas
+
+);
+
+
+// ======================================================
+// OCULTAR TODAS LAS NOTIFICACIONES
+// ======================================================
+
+router.patch(
+
+  '/ocultar-todas',
+
+  verificarToken,
+
+  notificacionController.ocultarTodasLasNotificaciones
+
+);
+
+
+// ======================================================
+// OCULTAR NOTIFICACIÓN INDIVIDUAL
+// ======================================================
+
+router.patch(
+
+  '/:idNotificacion/ocultar',
+
+  verificarToken,
+
+  notificacionController.ocultarNotificacion
+
+);
+
+
+// ======================================================
+// RESTAURAR NOTIFICACIÓN INDIVIDUAL
+// ======================================================
+
+router.patch(
+
+  '/:idNotificacion/restaurar',
+
+  verificarToken,
+
+  notificacionController.restaurarNotificacion
+
+);
 
 // ======================================================
 // MARCAR NOTIFICACIÓN COMO LEÍDA

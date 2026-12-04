@@ -153,20 +153,15 @@ obteniendoUbicacionRecomendaciones = false,
       {/* =============================================== */}
       {/* ENCABEZADO */}
       {/* =============================================== */}
+<VolunteerHomeHeader
 
-      <AnimatedEntrance index={0}>
+  nombre={voluntario?.nombre}
 
-  <VolunteerHomeHeader
+  mostrarBarra={false}
 
-    nombre={voluntario?.nombre}
+  mostrarSaludo={true}
 
-    cantidadNoLeidas={cantidadNoLeidas}
-
-    onNotificaciones={onNotificaciones}
-
-  />
-
-</AnimatedEntrance>
+/>
 
 
       {/* =============================================== */}

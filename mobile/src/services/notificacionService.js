@@ -9,7 +9,14 @@ import BASE_URL from '../config/api';
 // ======================================================
 
 export const obtenerMisNotificaciones = async (
-  token
+
+  token,
+
+  {
+    limite = 30,
+    offset = 0,
+  } = {}
+
 ) => {
 
   const response = await axios.get(
@@ -17,9 +24,21 @@ export const obtenerMisNotificaciones = async (
     `${BASE_URL}/notificaciones`,
 
     {
+
+      params: {
+
+        limite,
+
+        offset,
+
+      },
+
       headers: {
-        Authorization: `Bearer ${token}`
-      }
+
+        Authorization: `Bearer ${token}`,
+
+      },
+
     }
 
   );
@@ -80,3 +99,106 @@ export const marcarNotificacionLeida = async (
   return response.data;
 
 };
+
+// ======================================================
+// EJECUTAR OPERACIÓN SOBRE NOTIFICACIONES
+// ======================================================
+
+const ejecutarOperacionNotificacion = async (
+  token,
+  ruta
+) => {
+
+  const response = await axios.patch(
+
+    `${BASE_URL}/notificaciones/${ruta}`,
+
+    {},
+
+    {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+
+  );
+
+  return response.data;
+
+};
+
+
+// ======================================================
+// OCULTAR NOTIFICACIÓN
+// ======================================================
+
+export const ocultarNotificacion = async (
+  token,
+  idNotificacion
+) => {
+
+  return ejecutarOperacionNotificacion(
+
+    token,
+
+    `${idNotificacion}/ocultar`
+
+  );
+
+};
+
+
+
+
+// ======================================================
+// MARCAR TODAS COMO LEÍDAS
+// ======================================================
+
+export const marcarTodasNotificacionesLeidas =
+  async token => {
+
+    return ejecutarOperacionNotificacion(
+
+      token,
+
+      'leer-todas'
+
+    );
+
+  };
+
+
+// ======================================================
+// OCULTAR NOTIFICACIONES LEÍDAS
+// ======================================================
+
+export const ocultarNotificacionesLeidas =
+  async token => {
+
+    return ejecutarOperacionNotificacion(
+
+      token,
+
+      'ocultar-leidas'
+
+    );
+
+  };
+
+
+// ======================================================
+// OCULTAR TODAS LAS NOTIFICACIONES
+// ======================================================
+
+export const ocultarTodasLasNotificaciones =
+  async token => {
+
+    return ejecutarOperacionNotificacion(
+
+      token,
+
+      'ocultar-todas'
+
+    );
+
+  };

@@ -1,38 +1,33 @@
 import React, {
   useRef,
   useEffect,
+  useMemo,
+  useState,
 } from 'react';
-
 import {
-
   View,
-
   FlatList,
-
   Pressable,
-
   StyleSheet,
-
 } from 'react-native';
 
 import AppText from '../components/ui/AppText';
 import AppIcon from '../components/ui/AppIcon';
+import BackButton from '../components/ui/BackButton';
 
 import EmptyState
   from '../components/feedback/EmptyState';
 
-  import DonationCardSkeleton
+import DonationCardSkeleton
   from '../components/donations/DonationCardSkeleton';
-
-import ScreenHeader
-  from '../components/ui/ScreenHeader';
 
 import DonationFilters
   from '../components/donations/DonationFilters';
 
 import DonationCard
   from '../components/donations/DonationCard';
-  import DonationDetailOverlay
+
+import DonationDetailOverlay
   from '../components/donations/DonationDetailOverlay';
 
 import {
@@ -53,43 +48,36 @@ import {
 export default function MisDonacionesScreen({
 
   donaciones = [],
-
   loading = false,
-
   cargadas = false,
-
   errorConsulta = null,
 
   estadoFiltro = null,
 
   onCambiarEstado,
-
   onVerDetalle,
-
   onVolver,
-
   onReintentar,
 
   scrollRef,
-
   initialScrollY = 0,
-
   onScrollY,
+
   // Detalle expandible.
 
-detalleExpandido = null,
+  detalleExpandido = null,
+  donacionDetalle = null,
+  loadingDetalle = false,
+  errorDetalle = null,
 
-donacionDetalle = null,
-
-loadingDetalle = false,
-
-errorDetalle = null,
-
-onCerrarDetalle,
-
-onReintentarDetalle,
+  onCerrarDetalle,
+  onReintentarDetalle,
 
 }) {
+
+  // ====================================================
+  // REFERENCIAS
+  // ====================================================
 
   const posicionInicial =
     useRef(initialScrollY).current;
@@ -101,22 +89,112 @@ onReintentarDetalle,
     useRef(null);
 
 
+  // ====================================================
+  // INFORMACIÓN DEL LISTADO
+  // ====================================================
+
   const listado =
     Array.isArray(donaciones)
       ? donaciones
       : [];
 
-  const actualizando =
-    loading && cargadas;
+// ======================================================
+// ACTUALIZACIÓN MANUAL DEL LISTADO
+// ======================================================
 
+const [
+  actualizandoManualmente,
+  setActualizandoManualmente,
+] = useState(false);
+
+const manejarActualizacionManual = async () => {
+
+  if (loading || actualizandoManualmente) {
+    return;
+  }
+
+  setActualizandoManualmente(true);
+
+  try {
+
+    await onReintentar?.();
+
+  } finally {
+
+    setActualizandoManualmente(false);
+
+  }
+
+};
 
   const filtroActivo =
     DONATION_STATES.find(
-
-      estado =>
-        estado.value === estadoFiltro
-
+      estado => estado.value === estadoFiltro
     );
+
+
+  // ====================================================
+  // ESTRUCTURA DEL LISTADO CON FILTROS ADHERENTES
+  // ====================================================
+
+  const filasListado = useMemo(() => {
+
+    const filas = [
+
+      {
+        id: 'ENCABEZADO',
+        tipo: 'ENCABEZADO',
+      },
+
+      {
+        id: 'FILTROS',
+        tipo: 'FILTROS',
+      },
+
+      {
+        id: 'RESUMEN',
+        tipo: 'RESUMEN',
+      },
+
+    ];
+
+
+    if (listado.length === 0) {
+
+      filas.push({
+
+        id: 'ESTADO_VACIO',
+        tipo: 'ESTADO_VACIO',
+
+      });
+
+      return filas;
+
+    }
+
+
+    // Construir filas de hasta dos donaciones.
+
+    for (let i = 0; i < listado.length; i += 2) {
+
+      const elementos =
+        listado.slice(i, i + 2);
+
+      filas.push({
+
+        id: `fila-${elementos[0].id_donacion}`,
+
+        tipo: 'DONACIONES',
+
+        elementos,
+
+      });
+
+    }
+
+    return filas;
+
+  }, [listado]);
 
 
   // ====================================================
@@ -139,13 +217,20 @@ onReintentarDetalle,
 
     }
 
+
     if (!scrollRef?.current) {
+
       return;
+
     }
 
+
     if (frameRestauracion.current !== null) {
+
       return;
+
     }
+
 
     if (posicionInicial <= 0) {
 
@@ -154,6 +239,7 @@ onReintentarDetalle,
       return;
 
     }
+
 
     frameRestauracion.current =
       requestAnimationFrame(() => {
@@ -200,6 +286,7 @@ onReintentarDetalle,
 
     posicionRestaurada.current = true;
 
+
     if (frameRestauracion.current !== null) {
 
       cancelAnimationFrame(
@@ -210,6 +297,7 @@ onReintentarDetalle,
 
     }
 
+
     scrollRef?.current?.scrollToOffset({
 
       offset: 0,
@@ -218,75 +306,121 @@ onReintentarDetalle,
 
     });
 
+
     onCambiarEstado?.(nuevoEstado);
 
   };
 
 
   // ====================================================
-  // TARJETA
+  // TARJETA DE DONACIÓN
   // ====================================================
 
-const renderDonacion = ({ item }) => {
+  const renderDonacion = ({ item }) => {
 
-  const seleccionada =
+    const seleccionada =
 
-    detalleExpandido != null &&
+      detalleExpandido != null &&
 
-    String(
-      detalleExpandido.preview?.id_donacion
-    ) === String(item.id_donacion);
+      String(
+        detalleExpandido.preview?.id_donacion
+      ) === String(item.id_donacion);
 
 
-  return (
+    return (
 
-    <View style={styles.gridItem}>
+      <View style={styles.gridItem}>
 
-      <DonationCard
+        <DonationCard
 
-        donacion={item}
+          donacion={item}
 
-        variant="grid"
+          variant="grid"
 
-        counterpartName={
-          item.organizacion
-        }
+          counterpartName={
+            item.organizacion
+          }
 
-        disabled={
-          detalleExpandido != null
-        }
+          disabled={
+            detalleExpandido != null
+          }
 
-        style={
+          style={
 
-          seleccionada
+            seleccionada
 
-            ? styles.hiddenCard
+              ? styles.hiddenCard
 
-            : undefined
+              : undefined
 
-        }
+          }
 
-        onPress={(donacion, posicion) => {
+          onPress={(donacion, posicion) => {
 
-          onVerDetalle?.(
+            onVerDetalle?.(
 
-            donacion.id_donacion,
+              donacion.id_donacion,
 
-            donacion,
+              donacion,
 
-            posicion
+              posicion
 
-          );
+            );
 
-        }}
+          }}
 
-      />
+        />
+
+      </View>
+
+    );
+
+  };
+
+
+  // ====================================================
+  // TÍTULO DESPLAZABLE DE LA PANTALLA
+  // ====================================================
+
+  const renderPageHeading = () => (
+
+    <View style={styles.pageHeading}>
+
+      <AppText
+
+        variant="screenTitle"
+
+        color={colors.primaryDark}
+
+        accessibilityRole="header"
+
+        style={styles.pageTitle}
+
+      >
+
+        Mis donaciones
+
+      </AppText>
+
+
+      <AppText
+
+        variant="body"
+
+        color={colors.textSecondary}
+
+        style={styles.pageSubtitle}
+
+      >
+
+        Seguí el estado de tus aportes.
+
+      </AppText>
 
     </View>
 
   );
 
-};
 
   // ====================================================
   // ENCABEZADO INTERNO DEL LISTADO
@@ -310,9 +444,9 @@ const renderDonacion = ({ item }) => {
 
           {estadoFiltro
 
-  ? filtroActivo?.label || 'Donaciones'
+            ? filtroActivo?.label || 'Donaciones'
 
-  : 'Todas las donaciones'}
+            : 'Todas las donaciones'}
 
         </AppText>
 
@@ -332,7 +466,9 @@ const renderDonacion = ({ item }) => {
             {listado.length}{' '}
 
             {listado.length === 1
+
               ? 'donación'
+
               : 'donaciones'}
 
           </AppText>
@@ -341,6 +477,8 @@ const renderDonacion = ({ item }) => {
 
       </View>
 
+
+      {/* ERROR DE CONSULTA */}
 
       {!!errorConsulta && (
 
@@ -423,61 +561,66 @@ const renderDonacion = ({ item }) => {
 
   );
 
+
   // ====================================================
-// CUADRÍCULA DE CARGA
-// ====================================================
+  // CUADRÍCULA DE CARGA
+  // ====================================================
 
-const renderSkeletonGrid = () => (
+  const renderSkeletonGrid = () => (
 
-  <View
+    <View
 
-    style={styles.skeletonGrid}
+      style={styles.skeletonGrid}
 
-    accessible
+      accessible
 
-    accessibilityLabel="Cargando tus donaciones"
+      accessibilityLabel="Cargando tus donaciones"
 
-    accessibilityState={{
-      busy: true,
-    }}
+      accessibilityState={{
 
-  >
+        busy: true,
 
-    {[0, 1].map(fila => (
+      }}
 
-      <View
+    >
 
-        key={`skeleton-row-${fila}`}
+      {[0, 1].map(fila => (
 
-        style={styles.skeletonRow}
+        <View
 
-      >
+          key={`skeleton-row-${fila}`}
 
-        {[0, 1].map(columna => (
+          style={styles.skeletonRow}
 
-          <View
+        >
 
-            key={`skeleton-${fila}-${columna}`}
+          {[0, 1].map(columna => (
 
-            style={styles.skeletonCell}
+            <View
 
-          >
+              key={`skeleton-${fila}-${columna}`}
 
-            <DonationCardSkeleton
-              variant="grid"
-            />
+              style={styles.skeletonCell}
 
-          </View>
+            >
 
-        ))}
+              <DonationCardSkeleton
 
-      </View>
+                variant="grid"
 
-    ))}
+              />
 
-  </View>
+            </View>
 
-);
+          ))}
+
+        </View>
+
+      ))}
+
+    </View>
+
+  );
 
 
   // ====================================================
@@ -486,11 +629,12 @@ const renderSkeletonGrid = () => (
 
   const renderEmpty = () => {
 
-   if (loading && listado.length === 0) {
+    if (loading && listado.length === 0) {
 
-  return renderSkeletonGrid();
+      return renderSkeletonGrid();
 
-}
+    }
+
 
     if (errorConsulta || !cargadas) {
 
@@ -506,7 +650,9 @@ const renderSkeletonGrid = () => (
         icon={
 
           estadoFiltro
+
             ? 'filter-outline'
+
             : 'gift-outline'
 
         }
@@ -559,6 +705,143 @@ const renderSkeletonGrid = () => (
 
 
   // ====================================================
+  // RENDERIZAR FILAS DEL LISTADO
+  // ====================================================
+
+  const renderFilaListado = ({ item }) => {
+
+    switch (item.tipo) {
+
+
+      // =================================================
+      // TÍTULO DESPLAZABLE
+      // =================================================
+
+      case 'ENCABEZADO':
+
+        return renderPageHeading();
+
+
+      // =================================================
+      // FILTROS ADHERENTES
+      // =================================================
+
+      case 'FILTROS':
+
+        return (
+
+          <View style={styles.stickyFilters}>
+
+            <DonationFilters
+
+              value={estadoFiltro}
+
+              onChange={manejarCambioFiltro}
+
+              compact
+
+              showDivider
+
+            />
+
+          </View>
+
+        );
+
+
+      // =================================================
+      // RESUMEN DEL LISTADO
+      // =================================================
+
+      case 'RESUMEN':
+
+        return (
+
+          <View style={styles.summaryContent}>
+
+            {renderListHeader()}
+
+          </View>
+
+        );
+
+
+      // =================================================
+      // ESTADO VACÍO O CARGA
+      // =================================================
+
+      case 'ESTADO_VACIO':
+
+        return (
+
+          <View style={styles.emptyContent}>
+
+            {renderEmpty()}
+
+          </View>
+
+        );
+
+
+      // =================================================
+      // FILA DE DONACIONES
+      // =================================================
+
+      case 'DONACIONES':
+
+        return (
+
+          <View style={styles.gridRow}>
+
+            {item.elementos.map(donacion => (
+
+              <React.Fragment
+
+                key={String(donacion.id_donacion)}
+
+              >
+
+                {renderDonacion({
+
+                  item: donacion,
+
+                })}
+
+              </React.Fragment>
+
+            ))}
+
+
+            {/* Mantener el ancho de la última tarjeta
+                cuando existe una cantidad impar. */}
+
+            {item.elementos.length === 1 && (
+
+              <View
+
+                style={styles.gridItem}
+
+                importantForAccessibility="no-hide-descendants"
+
+              />
+
+            )}
+
+          </View>
+
+        );
+
+
+      default:
+
+        return null;
+
+    }
+
+  };
+
+
+  // ====================================================
   // PRESENTACIÓN
   // ====================================================
 
@@ -566,55 +849,44 @@ const renderSkeletonGrid = () => (
 
     <View style={styles.container}>
 
-<ScreenHeader
 
-  title="Mis donaciones"
+      {/* =================================================
+          ENCABEZADO PERMANENTE - VOLVER
+      ================================================= */}
 
-  eyebrow="TUS APORTES"
+      <View style={styles.fixedHeader}>
 
-  subtitle="Seguí el estado de tus aportes."
+        <View style={styles.backRow}>
 
-  variant="light"
+          <BackButton
 
-  layout="expanded"
+            onPress={onVolver}
 
-  onBack={onVolver}
+            accessibilityLabel="Volver a Donar"
 
-  backLabel="Volver a Donar"
+            variant="light"
 
-  showDivider
+            label="Volver"
 
-/>
+          />
 
+        </View>
 
-      <DonationFilters
-
-        value={estadoFiltro}
-
-        onChange={manejarCambioFiltro}
-
-      />
+      </View>
 
 
-      <FlatList
+      {/* =================================================
+          LISTADO CON FILTROS ADHERENTES
+      ================================================= */}
 
-        ref={scrollRef}
+     <FlatList
+  key="mis-donaciones-sticky"
+  ref={scrollRef}
+  data={filasListado}
+  numColumns={1}
+  renderItem={renderFilaListado}
+  keyExtractor={item => item.id}
 
-        data={listado}
-
-        numColumns={2}
-
-        renderItem={renderDonacion}
-
-        keyExtractor={item =>
-          String(item.id_donacion)
-        }
-
-        ListHeaderComponent={renderListHeader}
-
-        ListEmptyComponent={renderEmpty}
-
-        columnWrapperStyle={styles.gridRow}
 
         contentContainerStyle={styles.listContent}
 
@@ -630,9 +902,9 @@ const renderSkeletonGrid = () => (
 
         removeClippedSubviews={false}
 
-        refreshing={actualizando}
+        refreshing={actualizandoManualmente}
 
-        onRefresh={onReintentar}
+onRefresh={manejarActualizacionManual}
 
         scrollEventThrottle={32}
 
@@ -650,47 +922,50 @@ const renderSkeletonGrid = () => (
 
       />
 
-      {/* DETALLE EXPANDIBLE */}
 
-{detalleExpandido && (
+      {/* =================================================
+          DETALLE EXPANDIBLE DE DONACIÓN
+      ================================================= */}
 
-  <DonationDetailOverlay
+      {detalleExpandido && (
 
-    visible
+        <DonationDetailOverlay
 
-    preview={
-      detalleExpandido.preview
-    }
+          visible
 
-    origin={
-      detalleExpandido.origin
-    }
+          preview={
+            detalleExpandido.preview
+          }
 
-    donacion={
-      donacionDetalle
-    }
+          origin={
+            detalleExpandido.origin
+          }
 
-    loading={
-      loadingDetalle
-    }
+          donacion={
+            donacionDetalle
+          }
 
-    error={
-      errorDetalle
-    }
+          loading={
+            loadingDetalle
+          }
 
-    onClose={
-      onCerrarDetalle
-    }
+          error={
+            errorDetalle
+          }
 
-    onRetry={
-      onReintentarDetalle
-    }
+          onClose={
+            onCerrarDetalle
+          }
 
-    role="VOLUNTARIO"
+          onRetry={
+            onReintentarDetalle
+          }
 
-  />
+          role="VOLUNTARIO"
 
-)}
+        />
+
+      )}
 
     </View>
 
@@ -699,7 +974,16 @@ const renderSkeletonGrid = () => (
 }
 
 
+// ======================================================
+// ESTILOS
+// ======================================================
+
 const styles = StyleSheet.create({
+
+
+  // ====================================================
+  // CONTENEDOR PRINCIPAL
+  // ====================================================
 
   container: {
 
@@ -709,9 +993,101 @@ const styles = StyleSheet.create({
 
   },
 
+
+  // ====================================================
+  // ENCABEZADO FIJO
+  // ====================================================
+
+  fixedHeader: {
+
+    width: '100%',
+
+    flexShrink: 0,
+
+    backgroundColor: colors.white,
+
+    zIndex: 10,
+
+  },
+
+  backRow: {
+
+    width: '100%',
+
+    paddingHorizontal: 8,
+
+    paddingVertical: spacing.xxs,
+
+    alignItems: 'flex-start',
+
+  },
+
+
+  // ====================================================
+  // TÍTULO DESPLAZABLE
+  // ====================================================
+
+  pageHeading: {
+
+    width: '100%',
+
+    paddingHorizontal: 20,
+
+    paddingTop: spacing.xs,
+
+    paddingBottom: spacing.lg,
+
+    gap: 6,
+
+  },
+
+  pageTitle: {
+
+    fontSize: 28,
+
+    lineHeight: 35,
+
+    letterSpacing: -0.5,
+
+  },
+
+  pageSubtitle: {
+
+    fontSize: 15,
+
+    lineHeight: 21,
+
+  },
+
+
+  // ====================================================
+  // FILTROS ADHERENTES
+  // ====================================================
+
+  stickyFilters: {
+
+    width: '100%',
+
+    backgroundColor: colors.white,
+
+    borderTopWidth: 1,
+
+    borderTopColor: colors.divider,
+
+    zIndex: 10,
+
+  },
+
+
+  // ====================================================
+  // LISTADO DESPLAZABLE
+  // ====================================================
+
   list: {
 
     flex: 1,
+
+    minHeight: 0,
 
   },
 
@@ -719,28 +1095,38 @@ const styles = StyleSheet.create({
 
     flexGrow: 1,
 
+    paddingBottom: spacing.lg,
+
+  },
+
+
+  // ====================================================
+  // RESUMEN
+  // ====================================================
+
+  summaryContent: {
+
     paddingHorizontal: 12,
 
     paddingTop: spacing.md,
 
-    paddingBottom: spacing.lg,
+  },
+
+  listHeader: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'space-between',
+
+    gap: spacing.xs,
+
+    marginBottom: spacing.md,
+
+    paddingHorizontal: 8,
 
   },
-listHeader: {
-
-  flexDirection: 'row',
-
-  alignItems: 'center',
-
-  justifyContent: 'space-between',
-
-  gap: spacing.xs,
-
-  marginBottom: spacing.md,
-
-  paddingHorizontal: 8,
-
-},
 
   listTitle: {
 
@@ -748,9 +1134,20 @@ listHeader: {
 
     fontWeight: '600',
 
+    flexShrink: 1,
+
   },
 
+
+  // ====================================================
+  // CUADRÍCULA DE DONACIONES
+  // ====================================================
+
   gridRow: {
+
+    flexDirection: 'row',
+
+    paddingHorizontal: 12,
 
     gap: 10,
 
@@ -764,13 +1161,35 @@ listHeader: {
 
     flex: 1,
 
+    flexBasis: 0,
+
     maxWidth: '50%',
 
     minWidth: 0,
 
   },
 
+  hiddenCard: {
 
+    opacity: 0,
+
+  },
+
+
+  // ====================================================
+  // ESTADO VACÍO
+  // ====================================================
+
+  emptyContent: {
+
+    paddingHorizontal: 12,
+
+  },
+
+
+  // ====================================================
+  // AVISO DE ERROR
+  // ====================================================
 
   errorNotice: {
 
@@ -819,32 +1238,40 @@ listHeader: {
     fontWeight: '600',
 
   },
-  hiddenCard: {
 
-  opacity: 0,
 
-},
-// ======================================================
-// CUADRÍCULA DE SKELETONS
-// ======================================================
+  // ====================================================
+  // CUADRÍCULA DE SKELETONS
+  // ====================================================
 
-skeletonGrid: {
-  width: '100%',
-  alignSelf: 'stretch',
-},
+  skeletonGrid: {
 
-skeletonRow: {
-  width: '100%',
-  flexDirection: 'row',
-  alignItems: 'stretch',
-  gap: 10,
-  marginBottom: 10,
-},
+    width: '100%',
 
-skeletonCell: {
-  flex: 1,
-  flexBasis: 0,
-  minWidth: 0,
-},
+    alignSelf: 'stretch',
+
+  },
+
+  skeletonRow: {
+
+    width: '100%',
+
+    flexDirection: 'row',
+
+    gap: 10,
+
+    marginBottom: 10,
+
+  },
+
+  skeletonCell: {
+
+    flex: 1,
+
+    flexBasis: 0,
+
+    minWidth: 0,
+
+  },
 
 });

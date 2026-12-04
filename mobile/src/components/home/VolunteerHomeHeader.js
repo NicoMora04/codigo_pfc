@@ -29,6 +29,9 @@ export default function VolunteerHomeHeader({
   cantidadNoLeidas = 0,
 
   onNotificaciones,
+  mostrarBarra = true,
+
+mostrarSaludo = true,
 
 }) {
 
@@ -44,11 +47,18 @@ export default function VolunteerHomeHeader({
 
   return (
 
-    <View style={styles.container}>
+    <View
+  style={[
+    styles.container,
+    !mostrarSaludo && styles.containerBarra,
+  ]}
+>
 
       {/* IDENTIDAD Y NOTIFICACIONES */}
 
-      <View style={styles.topRow}>
+{mostrarBarra && (
+
+<View style={styles.topRow}>
 
         <View style={styles.brandContainer}>
 
@@ -133,10 +143,19 @@ export default function VolunteerHomeHeader({
         </AnimatedPressable>
 
       </View>
+    
+)}
 
-      {/* SALUDO PRINCIPAL */}
+  {/* SALUDO PRINCIPAL */}
 
-      <View style={styles.greetingContainer}>
+{mostrarSaludo && (
+
+<View
+  style={[
+    styles.greetingContainer,
+    !mostrarBarra && styles.greetingIndependent,
+  ]}
+>
 
         <AppText
 
@@ -172,6 +191,7 @@ export default function VolunteerHomeHeader({
 
 
       </View>
+      )}
 
     </View>
 
@@ -186,6 +206,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.lg,
 
   },
+  containerBarra: {
+
+  marginBottom: 0,
+
+},
+
+greetingIndependent: {
+
+  marginTop: 0,
+
+},
 
   topRow: {
 

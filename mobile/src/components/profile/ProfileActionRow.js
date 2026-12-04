@@ -38,8 +38,8 @@ export default function ProfileActionRow({
 
   destructive = false,
 
-  showChevron = true,
-expanded = false,
+showChevron = true,
+expanded,
 divider = true,
   iconColor,
 
@@ -97,16 +97,21 @@ divider = true,
         accessibilityLabel ||
 
         [title, value, description]
-          .filter(Boolean)
-          .join('. ')
+  .filter(item =>
+    item != null &&
+    String(item).trim() !== ''
+  )
+  .join('. ')
 
       }
 
       accessibilityState={{
+  disabled: bloqueado,
 
-        disabled: bloqueado,
-
-      }}
+  ...(typeof expanded === 'boolean'
+    ? { expanded }
+    : {}),
+}}
 
       style={({ pressed }) => [
 

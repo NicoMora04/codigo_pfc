@@ -1706,6 +1706,166 @@ function ProfileSkeleton() {
   );
 
 }
+// ======================================================
+// SKELETON REUTILIZABLE DE REPUTACIÓN
+// ======================================================
+
+function ReputationSkeleton() {
+
+  return (
+
+    <View style={styles.reputationSkeleton}>
+
+      {/* RESUMEN GENERAL */}
+
+      <View style={styles.reputationSummarySkeleton}>
+
+        <SkeletonBlock
+
+          width="55%"
+
+          height={14}
+
+        />
+
+
+        <SkeletonBlock
+
+          width={100}
+
+          height={44}
+
+        />
+
+
+        <View style={styles.reputationStarsSkeleton}>
+
+          {[1, 2, 3, 4, 5].map(numero => (
+
+            <SkeletonBlock
+
+              key={numero}
+
+              width={24}
+
+              height={24}
+
+              borderRadius={radius.sm}
+
+            />
+
+          ))}
+
+        </View>
+
+
+        <SkeletonBlock
+
+          width="65%"
+
+          height={14}
+
+        />
+
+      </View>
+
+
+      {/* TÍTULO DEL HISTORIAL */}
+
+      <SkeletonBlock
+
+        width="45%"
+
+        height={13}
+
+      />
+
+
+      {/* TARJETAS DE VALORACIONES */}
+
+      {[1, 2].map(numero => (
+
+        <View
+
+          key={numero}
+
+          style={styles.reputationReviewSkeleton}
+
+        >
+
+          <View style={styles.reputationReviewHeader}>
+
+            <SkeletonBlock
+
+              width={46}
+
+              height={46}
+
+              borderRadius={radius.full}
+
+            />
+
+
+            <View style={styles.reputationReviewContent}>
+
+              <SkeletonBlock
+
+                width="75%"
+
+                height={15}
+
+              />
+
+              <SkeletonBlock
+
+                width="55%"
+
+                height={12}
+
+              />
+
+            </View>
+
+          </View>
+
+
+          <SkeletonBlock
+
+            width="45%"
+
+            height={20}
+
+          />
+
+
+          <SkeletonBlock
+
+            width="90%"
+
+            height={14}
+
+          />
+
+
+          <SkeletonBlock
+
+            width="100%"
+
+            height={54}
+
+            borderRadius={radius.md}
+
+          />
+
+        </View>
+
+      ))}
+
+    </View>
+
+  );
+
+}
 
 // =====================================================
 // COMPONENTE PRINCIPAL
@@ -1818,6 +1978,10 @@ export default function SkeletonLoader({
   const renderContent = () => {
 
     switch (variant) {
+
+      case 'reputation':
+
+  return <ReputationSkeleton />;
 
       case 'profile':
 
@@ -2838,6 +3002,81 @@ profileSkeletonDivider: {
 },
 
 profileSkeletonRowContent: {
+
+  flex: 1,
+
+  minWidth: 0,
+
+  gap: spacing.xs,
+
+},
+// ======================================================
+// SKELETON DE REPUTACIÓN
+// ======================================================
+
+reputationSkeleton: {
+
+  width: '100%',
+
+  gap: spacing.md,
+
+},
+
+reputationSummarySkeleton: {
+
+  width: '100%',
+
+  backgroundColor: colors.surfaceSecondary,
+
+  borderRadius: radius.lg,
+
+  padding: spacing.lg,
+
+  alignItems: 'center',
+
+  gap: spacing.sm,
+
+},
+
+reputationStarsSkeleton: {
+
+  flexDirection: 'row',
+
+  justifyContent: 'center',
+
+  gap: spacing.xxs,
+
+},
+
+reputationReviewSkeleton: {
+
+  width: '100%',
+
+  backgroundColor: colors.surface,
+
+  borderWidth: 1,
+
+  borderColor: colors.border,
+
+  borderRadius: radius.lg,
+
+  padding: spacing.md,
+
+  gap: spacing.sm,
+
+},
+
+reputationReviewHeader: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.sm,
+
+},
+
+reputationReviewContent: {
 
   flex: 1,
 

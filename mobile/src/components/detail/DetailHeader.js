@@ -7,18 +7,15 @@ import {
 
 import {
   AppText,
-  AppIcon,
 } from '../ui';
 
-import AnimatedPressable
-  from '../motion/AnimatedPressable';
+
+  import BackButton
+  from '../ui/BackButton';
 
 import {
   colors,
   spacing,
-  radius,
-  dimensions,
-  animationScale,
 } from '../../theme';
 
 
@@ -35,6 +32,7 @@ export default function DetailHeader({
   onBack,
 
   backLabel = 'Volver',
+  mostrarTitulo=true,
 
   style,
     subtitleNumberOfLines,
@@ -54,77 +52,57 @@ export default function DetailHeader({
 
       {/* BOTÓN DE REGRESO */}
 
-      {typeof onBack === 'function' && (
-
-        <AnimatedPressable
-
-          style={styles.backButton}
-
-          scaleTo={animationScale.iconPressed}
-
-          onPress={onBack}
-
-          accessibilityRole="button"
-
-          accessibilityLabel={backLabel}
-
-        >
-
-          <AppIcon
-
-            name="arrow-back-outline"
-
-            size={24}
-
-            color={colors.primaryDark}
-
-          />
-
-        </AnimatedPressable>
-
-      )}
-
-
+<BackButton
+  onPress={onBack}
+  accessibilityLabel={backLabel}
+  variant="light"
+  label={!mostrarTitulo ? 'Volver' : null}
+  style={
+    !mostrarTitulo
+      ? styles.backButtonSimple
+      : undefined
+  }
+/>
       {/* INFORMACIÓN DEL ENCABEZADO */}
 
-      <View style={styles.content}>
+      {mostrarTitulo && (
 
-        <AppText
+  <View style={styles.content}>
 
-          variant="subtitle"
+    <AppText
 
-          color={colors.textStrong}
+      variant="subtitle"
 
-          accessibilityRole="header"
+      color={colors.textStrong}
 
-        >
+      accessibilityRole="header"
 
-          {title}
+    >
 
-        </AppText>
+      {title}
+
+    </AppText>
 
 
-        {!!subtitle && (
+    {!!subtitle && (
 
-          <AppText
+      <AppText
 
-  variant="secondary"
+        variant="secondary"
 
-  color={colors.textSecondary}
+        color={colors.textSecondary}
 
-  numberOfLines={subtitleNumberOfLines}
+      >
 
-  ellipsizeMode="tail"
+        {subtitle}
 
->
+      </AppText>
 
-  {subtitle}
+    )}
 
-</AppText>
+  </View>
 
-        )}
-
-      </View>
+)}
 
     </View>
 
@@ -159,21 +137,7 @@ const styles = StyleSheet.create({
 
   },
 
-  backButton: {
 
-    width: dimensions.minTouchTarget,
-
-    height: dimensions.minTouchTarget,
-
-    borderRadius: radius.md,
-
-    backgroundColor: colors.primarySoft,
-
-    alignItems: 'center',
-
-    justifyContent: 'center',
-
-  },
 
   content: {
 
@@ -184,5 +148,8 @@ const styles = StyleSheet.create({
     gap: spacing.xxs,
 
   },
+  backButtonSimple: {
+  marginLeft: -12,
+},
 
 });

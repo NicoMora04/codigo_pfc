@@ -108,23 +108,25 @@ const listarPorUsuario = async (
 
       END AS oportunidad_disponible
 
-    FROM (
+ FROM (
 
-      SELECT *
+  SELECT *
 
-      FROM notificacion
+  FROM notificacion
 
-      WHERE id_usuario = $1
+  WHERE id_usuario = $1
 
-      ORDER BY
-        creada_en DESC,
-        id_notificacion DESC
+    AND ocultada_en IS NULL
 
-      LIMIT $2
+  ORDER BY
+    creada_en DESC,
+    id_notificacion DESC
 
-      OFFSET $3
+  LIMIT $2
 
-    ) n
+  OFFSET $3
+
+) n
 
     LEFT JOIN inscripcion i
 
@@ -176,9 +178,10 @@ const marcarComoLeida = async (
     )
 
     WHERE id_notificacion = $1
-      AND id_usuario = $2
+  AND id_usuario = $2
+  AND ocultada_en IS NULL
 
-    RETURNING *;
+RETURNING *;
   `;
 
   const { rows } = await pool.query(
@@ -209,7 +212,8 @@ const contarNoLeidas = async (
     FROM notificacion
 
     WHERE id_usuario = $1
-      AND leida_en IS NULL;
+  AND leida_en IS NULL
+  AND ocultada_en IS NULL;
   `;
 
   const { rows } = await pool.query(
@@ -749,19 +753,212 @@ const crearPorOportunidadCancelada = async (
 
 };
 // ======================================================
+// OCULTAR NOTIFICACIÓN INDIVIDUAL
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const ocultarNotificacion = async (
+  idNotificacion,
+  idUsuario
+) => {
+
+  const query = `
+
+    UPDATE notificacion
+
+    SET ocultada_en = COALESCE(
+      ocultada_en,
+      NOW()
+    )
+
+    WHERE id_notificacion = $1
+
+      AND id_usuario = $2
+
+    RETURNING
+      id_notificacion,
+      leida_en,
+      ocultada_en;
+
+  `;
+
+  const { rows } = await pool.query(
+    query,
+    [
+      idNotificacion,
+      idUsuario
+    ]
+  );
+
+  return rows[0] || null;
+
+};
+// ======================================================
+// RESTAURAR NOTIFICACIÓN OCULTADA
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const restaurarNotificacion = async (
+  idNotificacion,
+  idUsuario
+) => {
+
+  const query = `
+
+    UPDATE notificacion
+
+    SET ocultada_en = NULL
+
+    WHERE id_notificacion = $1
+
+      AND id_usuario = $2
+
+    RETURNING
+      id_notificacion,
+      leida_en,
+      ocultada_en;
+
+  `;
+
+  const { rows } = await pool.query(
+    query,
+    [
+      idNotificacion,
+      idUsuario
+    ]
+  );
+
+  return rows[0] || null;
+
+};
+
+// ======================================================
+// MARCAR TODAS LAS NOTIFICACIONES VISIBLES COMO LEÍDAS
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const marcarTodasComoLeidas = async (
+  idUsuario
+) => {
+
+  const query = `
+
+    UPDATE notificacion
+
+    SET leida_en = NOW()
+
+    WHERE id_usuario = $1
+
+      AND leida_en IS NULL
+
+      AND ocultada_en IS NULL;
+
+  `;
+
+  const resultado = await pool.query(
+    query,
+    [idUsuario]
+  );
+
+  return resultado.rowCount;
+
+};
+// ======================================================
+// OCULTAR TODAS LAS NOTIFICACIONES LEÍDAS
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const ocultarNotificacionesLeidas = async (
+  idUsuario
+) => {
+
+  const query = `
+
+    UPDATE notificacion
+
+    SET ocultada_en = NOW()
+
+    WHERE id_usuario = $1
+
+      AND leida_en IS NOT NULL
+
+      AND ocultada_en IS NULL;
+
+  `;
+
+  const resultado = await pool.query(
+    query,
+    [idUsuario]
+  );
+
+  return resultado.rowCount;
+
+};
+// ======================================================
+// OCULTAR TODAS LAS NOTIFICACIONES VISIBLES
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const ocultarTodasLasNotificaciones = async (
+  idUsuario
+) => {
+
+  const query = `
+
+    UPDATE notificacion
+
+    SET ocultada_en = NOW()
+
+    WHERE id_usuario = $1
+
+      AND ocultada_en IS NULL;
+
+  `;
+
+  const resultado = await pool.query(
+    query,
+    [idUsuario]
+  );
+
+  return resultado.rowCount;
+
+};
+// ======================================================
 // EXPORTACIONES
 // ======================================================
 
 module.exports = {
+
   crear,
+
   listarPorUsuario,
+
   marcarComoLeida,
+
   contarNoLeidas,
+
+  ocultarNotificacion,
+
+  restaurarNotificacion,
+
+  marcarTodasComoLeidas,
+
+  ocultarNotificacionesLeidas,
+
+  ocultarTodasLasNotificaciones,
+
   buscarDestinatariosPorTipoActividad,
+
   crearPorOportunidadPublicada,
+
   crearPorInscripcionAceptada,
+
   crearPorDonacionCoordinada,
+
   crearPorCancelacionInscripcionAceptada,
+
   crearPorNuevaDonacionOrganizacion,
+
   crearPorOportunidadCancelada
+
 };

@@ -51,6 +51,15 @@ import ErrorState
 
 import ScreenTransition
   from '../components/motion/ScreenTransition';  
+  import ReputationSection
+  from '../components/reputation/ReputationSection';
+
+  import FormInput
+  from '../components/forms/FormInput';
+
+import {
+  normalizarResumenReputacion,
+} from '../components/reputation/ReputationSummary';
 
 import {
   colors,
@@ -73,7 +82,13 @@ export default function MiPerfilVoluntarioScreen({
 
   loading = false,
 
-  onVerReputacion,
+  reputacion,
+
+loadingReputacion = false,
+
+errorReputacion = null,
+
+onCargarReputacion,
 
   onLogout,
 
@@ -83,10 +98,15 @@ export default function MiPerfilVoluntarioScreen({
 
   intereses,
 
-  loadingIntereses = false,
+loadingIntereses = false,
 
-  onGuardarIntereses,
+errorIntereses = null,
 
+interesesCargados = false,
+
+onReintentarIntereses,
+
+onGuardarIntereses,
   onGuardarDatosPersonales,
 
   guardandoDatosPersonales = false,
@@ -98,14 +118,14 @@ export default function MiPerfilVoluntarioScreen({
   // ESTADOS DEL PERFIL
   // ====================================================
 
-  const [edicionVisible, setEdicionVisible] =
-    useState(false);
-
-  const [confirmarDescarte, setConfirmarDescarte] =
-    useState(false);
+const [editandoTelefono, setEditandoTelefono] =
+  useState(false);
 
   const [interesesVisibles, setInteresesVisibles] =
     useState(false);
+
+    const [reputacionVisible, setReputacionVisible] =
+  useState(false);
 
   const [interesesSeleccionados, setInteresesSeleccionados] =
     useState([]);
@@ -117,83 +137,65 @@ export default function MiPerfilVoluntarioScreen({
     useState(false);
 
 
-  // ====================================================
-  // FORMULARIO DE DATOS PERSONALES
-  // ====================================================
+// ====================================================
+// EDICIÓN EN LÍNEA DEL TELÉFONO
+// ====================================================
 
-  const formulario = usePersonalDataForm({
+const formulario = usePersonalDataForm({
 
-    onGuardar: onGuardarDatosPersonales,
+  onGuardar: onGuardarDatosPersonales,
 
-    guardando: guardandoDatosPersonales,
+  guardando: guardandoDatosPersonales,
 
-  });
+  phoneOnly: true,
 
+});
 
-  const iniciarEdicion = () => {
+const iniciarEdicionTelefono = () => {
 
-    if (!voluntario || formulario.estaGuardando) {
+  if (
+    !voluntario ||
+    formulario.estaGuardando
+  ) {
 
-      return;
+    return;
 
-    }
+  }
 
-    formulario.iniciar(voluntario);
+  formulario.iniciar(voluntario);
 
-    setConfirmarDescarte(false);
+  setEditandoTelefono(true);
 
-    setEdicionVisible(true);
-
-  };
-
-
-  const solicitarCerrarEdicion = () => {
-
-    if (formulario.estaGuardando) {
-
-      return;
-
-    }
+};
 
 
-    if (formulario.hayCambios) {
+const cancelarEdicionTelefono = () => {
 
-      setConfirmarDescarte(true);
+  if (formulario.estaGuardando) {
 
-      return;
+    return;
 
-    }
+  }
 
+  formulario.restablecer();
 
-    setEdicionVisible(false);
+  setEditandoTelefono(false);
 
-  };
-
-
-  const descartarCambios = () => {
-
-    setConfirmarDescarte(false);
-
-    formulario.restablecer();
-
-    setEdicionVisible(false);
-
-  };
+};
 
 
-  const guardarEdicion = async () => {
+const guardarTelefono = async () => {
 
-    const actualizado =
-      await formulario.guardar();
+  const actualizado =
+    await formulario.guardar();
 
-    if (actualizado) {
+  if (actualizado) {
 
-      setEdicionVisible(false);
+    setEditandoTelefono(false);
 
-    }
+  }
 
-  };
-
+};
 
   // ====================================================
   // INTERESES DEL VOLUNTARIO
@@ -297,7 +299,9 @@ export default function MiPerfilVoluntarioScreen({
 
       guardandoInteresesRef.current ||
 
-      guardandoIntereses ||
+      guardandoIntereses || 
+      
+      !interesesCargados ||
 
       !hayCambiosIntereses ||
 
@@ -335,6 +339,100 @@ export default function MiPerfilVoluntarioScreen({
 
   };
 
+  // ====================================================
+// REPUTACIÓN DEL VOLUNTARIO
+// ====================================================
+
+const resumenReputacion =
+  reputacion?.resumen;
+
+
+const {
+
+  promedio,
+
+  tieneValoraciones,
+
+} = normalizarResumenReputacion(
+  resumenReputacion
+);
+
+
+const promedioReputacion =
+
+  tieneValoraciones
+
+    ? promedio.toFixed(1).replace('.', ',')
+
+    : '—';
+
+
+// Adaptar los datos del backend al componente genérico.
+
+const valoracionesReputacion =
+
+  Array.isArray(reputacion?.calificaciones)
+
+    ? reputacion.calificaciones.map(
+        calificacion => ({
+
+          id:
+            calificacion.id_calificacion,
+
+          authorName:
+            calificacion.organizacion_nombre,
+
+          activityName:
+            calificacion.oportunidad_titulo,
+
+          rating:
+            calificacion.puntuacion,
+
+          comment:
+            calificacion.comentario,
+
+          date:
+            calificacion.creada_en,
+
+        })
+      )
+
+    : [];
+
+    const alternarSeccionIntereses = () => {
+
+  if (!interesesVisibles) {
+
+    setReputacionVisible(false);
+
+  }
+
+  setInteresesVisibles(!interesesVisibles);
+
+};
+
+
+const alternarSeccionReputacion = () => {
+
+  if (!reputacionVisible) {
+
+    setInteresesVisibles(false);
+
+    if (
+      !reputacion &&
+      !loadingReputacion &&
+      !errorReputacion
+    ) {
+
+      onCargarReputacion?.();
+
+    }
+
+  }
+
+  setReputacionVisible(!reputacionVisible);
+
+};
 
   // ====================================================
   // IDENTIDAD DEL VOLUNTARIO
@@ -483,36 +581,17 @@ if (!voluntario) {
 
     {/* IDENTIDAD */}
 
-      <ProfileIdentity
+   <ProfileIdentity
 
-        name={nombreCompleto || 'Voluntario'}
+  name={nombreCompleto || 'Voluntario'}
 
-        badgeLabel="Voluntario"
+  badgeLabel="Voluntario"
 
-        badgeIcon="person-outline"
-        variant="green"
+  badgeIcon="person-outline"
 
-        action={
+  variant="green"
 
-          <AppButton
-
-            title="Editar perfil"
-
-            iconLeft="create-outline"
-
-            variant="outline"
-
-            fullWidth
-
-            onPress={iniciarEdicion}
-
-            disabled={formulario.estaGuardando}
-
-          />
-
-        }
-
-      />
+/>
 
 
       {/* INFORMACIÓN PERSONAL */}
@@ -547,19 +626,243 @@ if (!voluntario) {
           fallback="No disponible"
 
         />
+{editandoTelefono ? (
+
+  <ScreenTransition
+
+    transitionKey="editar-telefono"
+
+    duration={180}
+
+    direction="up"
+
+    offset={4}
+
+  >
+
+    <View style={styles.phoneEditContainer}>
+
+      <FormInput
+
+        label="Teléfono"
+
+        icon="call-outline"
+
+        value={formulario.datos.telefono}
+
+        onChangeText={texto =>
+          formulario.actualizarCampo(
+            'telefono',
+            texto
+          )
+        }
+
+        keyboardType="phone-pad"
+
+        maxLength={15}
+
+        optional
+
+        autoFocus
+
+        error={formulario.errores.telefono}
+
+       helperText={
+          'Entre 7 y 15 dígitos, sin espacios ni símbolos.' 
+        }
+
+        disabled={formulario.estaGuardando}
+
+      />
+      <View style={styles.phonePrivacyInfo}>
+
+  <AppIcon
+    name="information-circle-outline"
+    size={18}
+    color={colors.textSecondary}
+  />
+
+  <AppText
+    variant="caption"
+    color={colors.textSecondary}
+    style={styles.phonePrivacyText}
+  >
+    Las organizaciones podrán consultar tu teléfono
+    para gestionar tus inscripciones y coordinar las actividades.
+  </AppText>
+
+</View>
 
 
-        <ProfileInfoRow
+      {/* ERROR DE ACTUALIZACIÓN */}
 
-          icon="call-outline"
+      {!!formulario.errorGeneral && (
 
-          label="Teléfono"
+        <AppText
 
-          value={voluntario.telefono}
+          variant="caption"
 
-          divider={false}
+          color={colors.error}
+
+          accessibilityLiveRegion="polite"
+
+        >
+
+          {formulario.errorGeneral}
+
+        </AppText>
+
+      )}
+
+
+      {/* ACCIONES */}
+
+      <View style={styles.phoneEditActions}>
+
+        {/* CANCELAR */}
+
+        <AnimatedPressable
+
+          onPress={cancelarEdicionTelefono}
+
+          disabled={formulario.estaGuardando}
+
+          accessibilityRole="button"
+
+          accessibilityLabel="Cancelar edición del teléfono"
+
+          style={[
+            styles.phoneActionButton,
+            styles.phoneCancelButton,
+          ]}
+
+        >
+
+          <AppIcon
+
+            name="close-outline"
+
+            size={23}
+
+            color={colors.textSecondary}
+
+          />
+
+        </AnimatedPressable>
+
+
+        {/* GUARDAR */}
+
+        <AnimatedPressable
+
+          onPress={guardarTelefono}
+
+          disabled={
+            formulario.estaGuardando ||
+            !formulario.hayCambios
+          }
+
+          accessibilityRole="button"
+
+          accessibilityLabel="Guardar teléfono"
+
+          accessibilityState={{
+            disabled:
+              formulario.estaGuardando ||
+              !formulario.hayCambios,
+            busy: formulario.estaGuardando,
+          }}
+
+          style={[
+
+            styles.phoneActionButton,
+
+            styles.phoneSaveButton,
+
+            (
+              !formulario.hayCambios ||
+              formulario.estaGuardando
+            ) && styles.phoneActionDisabled,
+
+          ]}
+
+        >
+
+          {formulario.estaGuardando ? (
+
+            <ActivityIndicator
+
+              size="small"
+
+              color={colors.white}
+
+            />
+
+          ) : (
+
+            <AppIcon
+
+              name="checkmark-outline"
+
+              size={23}
+
+              color={colors.white}
+
+            />
+
+          )}
+
+        </AnimatedPressable>
+
+      </View>
+
+    </View>
+
+  </ScreenTransition>
+
+) : (
+
+  <ProfileInfoRow
+
+    icon="call-outline"
+
+    label="Teléfono"
+
+    value={voluntario.telefono}
+
+    divider={false}
+
+    rightContent={
+
+      <AnimatedPressable
+
+        onPress={iniciarEdicionTelefono}
+
+        accessibilityRole="button"
+
+        accessibilityLabel="Editar teléfono"
+
+        style={styles.editPhoneButton}
+
+      >
+
+        <AppIcon
+
+          name="create-outline"
+
+          size={20}
+
+          color={colors.primary}
 
         />
+
+      </AnimatedPressable>
+
+    }
+
+  />
+
+)}
 
       </View>
 
@@ -593,11 +896,13 @@ if (!voluntario) {
 
           description="Personalizá tus recomendaciones"
 
-          value={interesesGuardados.length}
+         value={
+  interesesCargados
+    ? interesesGuardados.length
+    : '—'
+}
 
-          onPress={() =>
-            setInteresesVisibles(actual => !actual)
-          }
+          onPress={alternarSeccionIntereses}
 
           showChevron
           expanded={interesesVisibles}
@@ -607,7 +912,7 @@ if (!voluntario) {
         />
 
 
-        {/* INTERESES - INTEGRACIÓN TEMPORAL */}
+      {/* SELECCIÓN DE INTERESES DEL VOLUNTARIO */}
 
         {interesesVisibles && (
 
@@ -625,15 +930,42 @@ if (!voluntario) {
               que más te interesan.
 
             </AppText>
+            {!!errorIntereses && (
+
+  <ErrorState
+
+    compact
+
+    title="No pudimos cargar tus intereses"
+
+    description={
+      interesesCargados
+        ? 'Se muestran tus últimas preferencias disponibles.'
+        : errorIntereses
+    }
+
+    actionLabel="Reintentar"
+
+    onRetry={onReintentarIntereses}
+
+    loading={loadingIntereses}
+
+  />
+
+)}
 
 
-            {loadingIntereses && !tiposActividad.length ? (
+            {loadingIntereses && !interesesCargados ? (
 
               <ActivityIndicator
                 color={colors.primary}
               />
 
-            ) : !tiposActividad.length ? (
+            ) : !interesesCargados ? (
+
+  null
+
+) : !tiposActividad.length ? (
 
               <AppText
 
@@ -657,19 +989,20 @@ if (!voluntario) {
                     Number(tipo.id_tipo_actividad);
 
                   const seleccionado =
-                    interesesSeleccionados.includes(id);const visual =
+                    interesesSeleccionados.includes(id);
+                    const visual =
   getCategoryVisual(tipo.nombre);
 
 
                   return (
 
-                    <AnimatedPressable
+                   <AnimatedPressable
 
-                      key={String(id)}
+  key={String(id)}
 
-                      disabled={guardandoIntereses}
+  disabled={guardandoIntereses}
 
-                      onPress={() => alternarInteres(id)}
+  onPress={() => alternarInteres(id)}
 
                       accessibilityRole="checkbox"
 
@@ -780,56 +1113,100 @@ if (!voluntario) {
             )}
 
 
-            <AppButton
+           <AppButton
 
-              title="Guardar intereses"
+  title="Guardar intereses"
 
-              fullWidth
+  fullWidth
 
-              loading={guardandoIntereses}
+  loading={guardandoIntereses}
 
-              loadingTitle="Actualizando..."
+  loadingTitle="Actualizando..."
 
-              disabled={
+  disabled={
+    guardandoIntereses ||
+    !interesesCargados ||
+    !hayCambiosIntereses ||
+    !tiposActividad.length
+  }
 
-                !guardandoIntereses &&
+  onPress={guardarIntereses}
 
-                (
-
-                  !hayCambiosIntereses ||
-
-                  !tiposActividad.length
-
-                )
-
-              }
-
-              onPress={guardarIntereses}
-
-            />
+/>
 
           </View>
 
         )}
 
 
-        <ProfileActionRow
+      <ProfileActionRow
 
-          icon="star-outline"
+  icon="star-outline"
 
-          title="Mi reputación"
+  title="Mi reputación"
 
-          description="Consultá tus valoraciones"
+  description="Consultá tus valoraciones"
 
-          iconColor={colors.warning}
+  iconColor={colors.warning}
 
-          iconBackground={colors.warningSoft}
+  iconBackground={colors.warningSoft}
 
-          onPress={onVerReputacion}
+  value={promedioReputacion}
 
-          divider={false}
+  onPress={alternarSeccionReputacion}
 
-        />
+  showChevron
+
+  expanded={reputacionVisible}
+
+  divider={false}
+
+/>
+
+
+{/* SECCIÓN DESPLEGABLE DE REPUTACIÓN */}
+
+{reputacionVisible && (
+
+  <ScreenTransition
+
+    transitionKey="reputacion-expandida"
+
+    direction="up"
+
+    duration={220}
+
+    offset={5}
+
+  >
+
+    <ReputationSection
+
+      resumen={resumenReputacion}
+
+      valoraciones={valoracionesReputacion}
+
+      loading={loadingReputacion}
+
+      error={errorReputacion}
+
+      onRetry={onCargarReputacion}
+
+      summaryTitle="Reputación general"
+
+      reviewsTitle="Mis valoraciones"
+
+      emptyTitle="Todavía no recibiste valoraciones"
+
+      emptyDescription="Cuando las organizaciones califiquen tu participación, podrás consultar tus valoraciones en esta sección."
+
+      style={styles.reputationContainer}
+
+    />
+
+  </ScreenTransition>
+
+)}
 
       </View>
 
@@ -872,60 +1249,9 @@ if (!voluntario) {
         />
 
       </View>
-
-
-      {/* VENTANA DE EDICIÓN */}
-
-      <EditPersonalDataSheet
-
-        visible={edicionVisible}
-
-        email={voluntario.email}
-
-        datos={formulario.datos}
-
-        errores={formulario.errores}
-
-        errorGeneral={formulario.errorGeneral}
-
-        hayCambios={formulario.hayCambios}
-
-        guardando={formulario.estaGuardando}
-
-        onCambiarCampo={formulario.actualizarCampo}
-
-        onGuardar={guardarEdicion}
-
-        onCerrar={solicitarCerrarEdicion}
-
-      />
       </ScreenTransition>
-
-
-      {/* CONFIRMACIÓN DE CAMBIOS PENDIENTES */}
-
-      <ConfirmModal
-
-        visible={confirmarDescarte}
-
-        title="¿Descartar los cambios?"
-
-        message="Tenés modificaciones sin guardar. Podés continuar editando o descartar los cambios."
-
-        confirmText="Descartar"
-
-        cancelText="Cancelar"
-
-        destructive
-
-        onConfirm={descartarCambios}
-
-        onCancel={() =>
-          setConfirmarDescarte(false)
-        }
-
-      />
-
+      
+     
     </View>
 
   );
@@ -1063,6 +1389,100 @@ interestIconContainer: {
   fontWeight: '500',
 
   lineHeight: 20,
+
+},
+reputationContainer: {
+
+  paddingVertical: spacing.md,
+
+},
+editPhoneButton: {
+
+  width: 44,
+
+  height: 44,
+
+  borderRadius: radius.md,
+
+  backgroundColor: colors.primarySoft,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+},
+phoneEditContainer: {
+
+  width: '100%',
+
+  paddingVertical: spacing.sm,
+
+  gap: spacing.sm,
+
+},
+
+phoneEditActions: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  justifyContent: 'flex-end',
+
+  gap: spacing.xs,
+
+},
+
+phoneActionButton: {
+
+  width: 44,
+
+  height: 44,
+
+  borderRadius: radius.md,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+},
+
+phoneCancelButton: {
+
+  backgroundColor: colors.surfaceSecondary,
+
+  borderWidth: 1,
+
+  borderColor: colors.border,
+
+},
+
+phoneSaveButton: {
+
+  backgroundColor: colors.primary,
+
+},
+
+phoneActionDisabled: {
+
+  opacity: 0.45,
+
+},
+phonePrivacyInfo: {
+
+  flexDirection: 'row',
+
+  alignItems: 'flex-start',
+
+  gap: spacing.xs,
+
+},
+
+phonePrivacyText: {
+
+  flex: 1,
+
+  lineHeight: 18,
 
 },
 

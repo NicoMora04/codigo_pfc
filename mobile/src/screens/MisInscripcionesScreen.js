@@ -899,7 +899,7 @@ const [
 
   pregunta="¿Cómo fue tu experiencia con esta organización?"
 
-  mensajeAyuda="Tu opinión ayuda a otros voluntarios a conocer mejor esta organización."
+ mensajeAyuda="Tu opinión es anónima y ayudará a otros voluntarios a conocer mejor esta organización."
 
   onCancelar={
     cerrarCalificacion

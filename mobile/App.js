@@ -1,6 +1,7 @@
 import React, {
   useState,
-  useEffect
+  useEffect,
+  useRef,
 } from 'react';
 
 // ======================================================
@@ -30,6 +31,10 @@ import {
 } from './src/services/notificacionesPush';
 
 import { SafeAreaProvider,SafeAreaView, } from 'react-native-safe-area-context';
+
+import VolunteerHomeHeader
+  from './src/components/home/VolunteerHomeHeader';
+
 import { StatusBar } from 'expo-status-bar';
 
 import {
@@ -138,8 +143,7 @@ import MiReputacionOrganizacionScreen
 import MiPerfilVoluntarioScreen
   from './src/screens/MiPerfilVoluntarioScreen';
 
-import MiReputacionScreen
-  from './src/screens/MiReputacionScreen';
+
 
 import {
   inscribirseOportunidad,
@@ -268,9 +272,22 @@ import NotificacionesVoluntarioScreen
   from './src/screens/NotificacionesVoluntarioScreen';
 
 import {
+
   obtenerMisNotificaciones,
+
   obtenerCantidadNoLeidas,
-  marcarNotificacionLeida
+
+  marcarNotificacionLeida,
+
+  ocultarNotificacion,
+
+
+  marcarTodasNotificacionesLeidas,
+
+  ocultarNotificacionesLeidas,
+
+  ocultarTodasLasNotificaciones,
+
 } from './src/services/notificacionService';
 
 import {
@@ -647,6 +664,16 @@ const solicitudUbicacionEnCurso =
     loadingInteresesVoluntario,
     setLoadingInteresesVoluntario
   ] = useState(false);
+
+  const [
+  errorInteresesVoluntario,
+  setErrorInteresesVoluntario,
+] = useState(null);
+
+const [
+  interesesVoluntarioCargados,
+  setInteresesVoluntarioCargados,
+] = useState(false);
 
   const [
   inscripcionesVoluntario,
@@ -1072,6 +1099,39 @@ const [
   setLoadingNotificaciones
 ] = useState(false);  
 
+// ======================================================
+// ESTADOS ADICIONALES DE NOTIFICACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const [
+  errorNotificaciones,
+  setErrorNotificaciones,
+] = useState(null);
+
+
+const [
+  hayMasNotificaciones,
+  setHayMasNotificaciones,
+] = useState(false);
+
+
+const [
+  cargandoMasNotificaciones,
+  setCargandoMasNotificaciones,
+] = useState(false);
+
+
+const consultaNotificacionesRef = useRef(0);
+
+const consultaContadorNotificacionesRef = useRef(0);
+
+const operacionNotificacionesRef = useRef(null);
+
+const offsetNotificacionesRef = useRef(0);
+
+const LIMITE_NOTIFICACIONES = 30;
+
   const [
     estadoUbicacionVoluntario,
     setEstadoUbicacionVoluntario
@@ -1181,6 +1241,17 @@ const [
   setLoadingReputacionVoluntario
 ] = useState(false);
 
+const [
+  errorReputacionVoluntario,
+  setErrorReputacionVoluntario,
+] = useState(null);
+
+const consultaReputacionVoluntarioRef =
+  useRef({
+    id: 0,
+    activa: false,
+  });
+  const versionSesionRef = useRef(0);
 const [
   loadingDatosOrganizacion,
   setLoadingDatosOrganizacion
@@ -4874,6 +4945,22 @@ const handleRechazarOrganizacion =
 
   const confirmarLogout =
     async () => {
+
+      // ==================================================
+// INVALIDAR SOLICITUDES DE LA SESIÓN ANTERIOR
+// ==================================================
+
+versionSesionRef.current += 1;
+
+
+consultaReputacionVoluntarioRef.current = {
+
+  id:
+    consultaReputacionVoluntarioRef.current.id + 1,
+
+  activa: false,
+
+};
       
        // ==================================================
     // DESACTIVAR NOTIFICACIONES PUSH
@@ -4911,6 +4998,10 @@ const handleRechazarOrganizacion =
       }
 
     }
+
+    setErrorInteresesVoluntario(null);
+
+setInteresesVoluntarioCargados(false);
     // Invalidar las consultas pendientes de inscripciones.
 
 solicitudMisInscripciones.current += 1;
@@ -4937,6 +5028,20 @@ setAccionInscripcion(null);
         setCantidadNoLeidas(0);
 
         setLoadingNotificaciones(false);
+
+        setErrorNotificaciones(null);
+
+setHayMasNotificaciones(false);
+
+setCargandoMasNotificaciones(false);
+
+offsetNotificacionesRef.current = 0;
+
+consultaNotificacionesRef.current += 1;
+
+consultaContadorNotificacionesRef.current += 1;
+
+operacionNotificacionesRef.current = null;
 
       setOportunidades(
         []
@@ -5030,6 +5135,7 @@ setLoadingReputacionVoluntario(false);
 setReputacionOrganizacion(null);
 
 setLoadingReputacionOrganizacion(false);
+setErrorReputacionVoluntario(null);
 
       setFiltrosVoluntario(
         {}
@@ -5688,182 +5794,303 @@ const cargarRecomendacionesVoluntario =
 
   };
     // ======================================================
-    // CARGAR INTERESES DEL VOLUNTARIO
-    // ACTIVIDAD 3.1.2
-    // ======================================================
+// CARGAR INTERESES DEL VOLUNTARIO
+// ACTIVIDAD 3.1.2
+// MEJORAS UI/UX - ACTIVIDAD 2.10
+// ======================================================
 
-    const cargarInteresesVoluntario =
-      async () => {
+const cargarInteresesVoluntario = async () => {
 
-        setLoadingInteresesVoluntario(
-          true
-        );
+  setLoadingInteresesVoluntario(true);
+  setErrorInteresesVoluntario(null);
 
-        try {
+  try {
 
-          const token =
-            await obtenerToken();
+    const token = await obtenerToken();
 
-          if (!token) {
+    // ==================================================
+    // 1. VALIDAR SESIÓN
+    // ==================================================
 
-            await eliminarToken();
+    if (!token) {
 
-            setInteresesVoluntario(
-              []
-            );
+      await eliminarToken();
 
-            setCurrentScreen(
-              'A01'
-            );
+      setInteresesVoluntario([]);
 
-            return false;
+      setCurrentScreen('A01');
 
-          }
-
-
-          const data =
-            await obtenerInteresesVoluntario(
-              token
-            );
-
-
-          setInteresesVoluntario(
-
-            Array.isArray(
-              data?.intereses
-            )
-
-              ? data.intereses
-
-              : []
-
-          );
-
-
-          return true;
-
-        }
-        catch (error) {
-
-          console.error(
-            'ERROR AL CARGAR INTERESES:',
-            error
-          );
-
-
-          setInteresesVoluntario(
-            []
-          );
-
-
-          return false;
-
-        }
-        finally {
-
-          setLoadingInteresesVoluntario(
-            false
-          );
-
-        }
-
-      };
-
-  // ======================================================
-  // ACTUALIZAR INTERESES DEL VOLUNTARIO
-  // ACTIVIDAD 3.1.2
-  // ======================================================
-
-  const guardarInteresesVoluntario =
-    async (
-      idsIntereses
-    ) => {
-
-      setLoadingInteresesVoluntario(
-        true
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
       );
 
-      try {
+      return false;
 
-        const token =
-          await obtenerToken();
-
-
-        if (!token) {
-
-          await eliminarToken();
-
-          setCurrentScreen(
-            'A01'
-          );
-
-          return false;
-
-        }
+    }
 
 
-        const data =
-          await actualizarInteresesVoluntario(
-            token,
-            idsIntereses
-          );
+    // ==================================================
+    // 2. CONSULTAR INTERESES
+    // ==================================================
+
+    const data =
+      await obtenerInteresesVoluntario(token);
 
 
-        setInteresesVoluntario(
+    // ==================================================
+    // 3. VALIDAR RESPUESTA
+    // ==================================================
 
-          Array.isArray(
-            data?.intereses
-          )
+    if (!Array.isArray(data?.intereses)) {
 
-            ? data.intereses
+      throw new Error(
+        'La respuesta de intereses no es válida.'
+      );
 
-            : []
-
-        );
-
-
-        // Los intereses modifican el puntaje,
-        // por lo que recalculamos inmediatamente.
-
-        await cargarRecomendacionesVoluntario(
-          ubicacionRecomendaciones
-        );
+    }
 
 
-        return true;
+    // ==================================================
+    // 4. ACTUALIZAR ESTADO LOCAL
+    // ==================================================
 
-      }
-      catch (error) {
+    setInteresesVoluntario(
+      data.intereses
+    );
+    setInteresesVoluntarioCargados(true);
 
-        console.error(
-          'ERROR AL ACTUALIZAR INTERESES:',
-          error
-        );
+    return true;
+
+  }
+
+  catch (error) {
+
+    // ==================================================
+    // 5. SESIÓN VENCIDA
+    // ==================================================
+
+    if (error.response?.status === 401) {
+
+      await eliminarToken();
+
+      setInteresesVoluntario([]);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+      );
+
+      return false;
+
+    }
 
 
-        showAlert(
-          'error',
-          'No se pudieron guardar los intereses',
-          error.response
-            ?.data
-            ?.error ||
-          'Ocurrió un error al actualizar tus intereses.'
-        );
+    // ==================================================
+    // 6. OTROS ERRORES
+    // ==================================================
+
+    console.warn(
+      'ERROR AL CARGAR INTERESES:',
+      error.response?.status || error.message
+    );
+
+// Conservamos los últimos intereses disponibles.
+
+setErrorInteresesVoluntario(
+  'No pudimos cargar tus intereses. Verificá tu conexión e intentá nuevamente.'
+);
+
+return false;
+
+  }
+
+  finally {
+
+    setLoadingInteresesVoluntario(false);
+
+  }
+
+};
+
+ // ======================================================
+// ACTUALIZAR INTERESES DEL VOLUNTARIO
+// ACTIVIDAD 3.1.2
+// MEJORAS UI/UX - ACTIVIDAD 2.10
+// ======================================================
+
+const guardarInteresesVoluntario = async (
+  idsIntereses
+) => {
+
+  if (
+    loadingInteresesVoluntario ||
+    !Array.isArray(idsIntereses)
+  ) {
+
+    return false;
+
+  }
+
+  setLoadingInteresesVoluntario(true);
+
+  try {
+
+    // ==================================================
+    // 1. VALIDAR SESIÓN
+    // ==================================================
+
+    const token = await obtenerToken();
+
+    if (!token) {
+
+      await eliminarToken();
+
+      setInteresesVoluntario([]);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+      );
+
+      return false;
+
+    }
 
 
-        return false;
+    // ==================================================
+    // 2. ACTUALIZAR PREFERENCIAS
+    // ==================================================
 
-      }
-      finally {
+    const data =
+      await actualizarInteresesVoluntario(
+        token,
+        idsIntereses
+      );
 
-        setLoadingInteresesVoluntario(
-          false
-        );
 
-      }
+    // ==================================================
+    // 3. VALIDAR RESPUESTA
+    // ==================================================
 
-    };
+    if (!Array.isArray(data?.intereses)) {
 
+      throw new Error(
+        'La respuesta de actualización no es válida.'
+      );
+
+    }
+
+
+    // ==================================================
+    // 4. ACTUALIZAR ESTADO LOCAL
+    // ==================================================
+
+    setInteresesVoluntario(
+      data.intereses
+    );
+    setInteresesVoluntarioCargados(true);
+
+setErrorInteresesVoluntario(null);
+
+
+    // ==================================================
+    // 5. RECALCULAR RECOMENDACIONES
+    // ==================================================
+
+    await cargarRecomendacionesVoluntario(
+      ubicacionRecomendaciones
+    );
+
+
+    // ==================================================
+    // 6. CONFIRMAR SESIÓN VIGENTE
+    // ==================================================
+
+    const tokenActual =
+      await obtenerToken();
+
+    if (tokenActual !== token) {
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 7. CONFIRMAR ACTUALIZACIÓN
+    // ==================================================
+
+    showAlert(
+      'success',
+      'Intereses actualizados',
+      'Tus preferencias se guardaron correctamente.'
+    );
+
+    return true;
+
+  }
+
+  catch (error) {
+
+    // ==================================================
+    // 8. SESIÓN VENCIDA
+    // ==================================================
+
+    if (error.response?.status === 401) {
+
+      await eliminarToken();
+
+      setInteresesVoluntario([]);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 9. TRATAMIENTO DE ERRORES
+    // ==================================================
+
+    console.warn(
+      'ERROR AL ACTUALIZAR INTERESES:',
+      error.response?.status || error.message
+    );
+
+    showAlert(
+      'error',
+      'No se pudieron confirmar los intereses',
+      error.response?.data?.mensaje ||
+      error.response?.data?.error ||
+      'Verificá tu conexión e intentá nuevamente.'
+    );
+
+    return false;
+
+  }
+
+  finally {
+
+    setLoadingInteresesVoluntario(false);
+
+  }
+
+};
   // ======================================================
   // USAR UBICACIÓN PARA RECOMENDACIONES
   // ======================================================
@@ -6250,7 +6477,19 @@ useEffect(() => {
 // ======================================================
 // LIMPIAR CONTEXTO DE MIS DONACIONES
 // ======================================================
+setErrorNotificaciones(null);
 
+setHayMasNotificaciones(false);
+
+setCargandoMasNotificaciones(false);
+
+offsetNotificacionesRef.current = 0;
+
+consultaNotificacionesRef.current += 1;
+
+consultaContadorNotificacionesRef.current += 1;
+
+operacionNotificacionesRef.current = null;
 solicitudMisDonaciones.current += 1;
 
 ultimoFiltroDonacionesCargado.current =
@@ -9267,21 +9506,19 @@ const cargarDatosVoluntario = async () => {
     }
 
 
-    // ==================================================
-    // 5. MANEJAR OTROS ERRORES
-    // ==================================================
+    /// ==================================================
+// 5. MANEJAR OTROS ERRORES
+// ==================================================
 
-    setDatosVoluntario(null);
+showAlert(
+  'error',
+  'No se pudo actualizar el perfil',
+  error.response?.data?.mensaje ||
+  error.response?.data?.error ||
+  'Verificá tu conexión e intentá nuevamente.'
+);
 
-    showAlert(
-      'error',
-      'No se pudo cargar el perfil',
-      error.response?.data?.mensaje ||
-      error.response?.data?.error ||
-      'Ocurrió un error al consultar los datos del voluntario.'
-    );
-
-    return false;
+return false;
 
   }
   finally {
@@ -9359,11 +9596,11 @@ const guardarDatosPersonalesVoluntario = async (
     // 4. MOSTRAR CONFIRMACIÓN
     // ==================================================
 
-    showAlert(
-      'success',
-      'Perfil actualizado',
-      'Tus datos personales se actualizaron correctamente.'
-    );
+  showAlert(
+  'success',
+  'Teléfono actualizado',
+  'Tu número de teléfono se actualizó correctamente.'
+);
 
     return true;
 
@@ -9396,13 +9633,13 @@ const guardarDatosPersonalesVoluntario = async (
     // 6. MANEJAR OTROS ERRORES
     // ==================================================
 
-    showAlert(
-      'error',
-      'No se pudo actualizar el perfil',
-      error.response?.data?.error ||
-      error.response?.data?.mensaje ||
-      'Ocurrió un error al actualizar tus datos personales.'
-    );
+  showAlert(
+  'error',
+  'No se pudo actualizar el teléfono',
+  error.response?.data?.error ||
+  error.response?.data?.mensaje ||
+  'Ocurrió un error al actualizar tu número de teléfono.'
+);
 
     return false;
 
@@ -9422,22 +9659,72 @@ const guardarDatosPersonalesVoluntario = async (
 
 const cargarReputacionVoluntario = async () => {
 
+  // ==================================================
+  // 1. EVITAR CONSULTAS SIMULTÁNEAS
+  // ==================================================
+
+  if (consultaReputacionVoluntarioRef.current.activa) {
+
+    return false;
+
+  }
+
+
+  // ==================================================
+  // 2. IDENTIFICAR SOLICITUD Y SESIÓN
+  // ==================================================
+
+  const idConsulta =
+    consultaReputacionVoluntarioRef.current.id + 1;
+
+  const versionSesion =
+    versionSesionRef.current;
+
+
+  consultaReputacionVoluntarioRef.current = {
+
+    id: idConsulta,
+
+    activa: true,
+
+  };
+
+
+  const consultaVigente = () => (
+
+    versionSesionRef.current === versionSesion &&
+
+    consultaReputacionVoluntarioRef.current.id ===
+      idConsulta
+
+  );
+
+
   setLoadingReputacionVoluntario(true);
 
-  setReputacionVoluntario(null);
+  setErrorReputacionVoluntario(null);
+
+
+  let token = null;
+
 
   try {
 
     // ==================================================
-    // 1. OBTENER TOKEN
+    // 3. OBTENER TOKEN
     // ==================================================
 
-    const token =
-      await obtenerToken();
+    token = await obtenerToken();
+
+
+    if (!consultaVigente()) {
+
+      return false;
+
+    }
+
 
     if (!token) {
-
-      await eliminarToken();
 
       setDatosVoluntario(null);
 
@@ -9457,47 +9744,21 @@ const cargarReputacionVoluntario = async () => {
 
 
     // ==================================================
-    // 2. CONSULTAR REPUTACIÓN
+    // 4. CONSULTAR REPUTACIÓN
     // ==================================================
 
     const data =
-      await obtenerMiReputacionVoluntario(
-        token
-      );
+      await obtenerMiReputacionVoluntario(token);
 
 
-    // ==================================================
-    // 3. ALMACENAR RESULTADOS
-    // ==================================================
+    const tokenActual =
+      await obtenerToken();
 
-    setReputacionVoluntario(data);
-
-    return true;
-
-  }
-  catch (error) {
-
-    // ==================================================
-    // 4. MANEJAR SESIÓN VENCIDA
-    // ==================================================
 
     if (
-      error.response?.status === 401
+      !consultaVigente() ||
+      tokenActual !== token
     ) {
-
-      await eliminarToken();
-
-      setDatosVoluntario(null);
-
-      setReputacionVoluntario(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
 
       return false;
 
@@ -9505,32 +9766,129 @@ const cargarReputacionVoluntario = async () => {
 
 
     // ==================================================
-    // 5. MANEJAR ERRORES DE CONSULTA
+    // 5. VALIDAR RESPUESTA
     // ==================================================
 
-    setReputacionVoluntario(null);
+    if (
+      !data?.resumen ||
+      !Array.isArray(data.calificaciones)
+    ) {
 
-    setCurrentScreen('VOLUNTARIO_PERFIL');
+      throw new Error(
+        'La respuesta de reputación no es válida'
+      );
 
-    showAlert(
-      'error',
-      'No se pudo cargar la reputación',
-      error.response?.data?.mensaje ||
-      error.response?.data?.error ||
-      'Ocurrió un error al consultar tus valoraciones.'
+    }
+
+
+    // ==================================================
+    // 6. ACTUALIZAR ESTADO
+    // ==================================================
+
+    setReputacionVoluntario(data);
+
+    setErrorReputacionVoluntario(null);
+
+    return true;
+
+  }
+
+  catch (error) {
+
+    if (!consultaVigente()) {
+
+      return false;
+
+    }
+
+
+    const tokenActual =
+      await obtenerToken().catch(() => null);
+
+
+    if (
+      !consultaVigente() ||
+      tokenActual !== token
+    ) {
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 7. MANEJAR SESIÓN VENCIDA
+    // ==================================================
+
+    if (error.response?.status === 401) {
+
+      await eliminarToken();
+
+
+      if (!consultaVigente()) {
+
+        return false;
+
+      }
+
+
+      setDatosVoluntario(null);
+
+      setReputacionVoluntario(null);
+
+      setCurrentScreen('A01');
+
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+      );
+
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // 8. CONSERVAR INFORMACIÓN ANTERIOR
+    // ==================================================
+
+    setErrorReputacionVoluntario(
+      'No se pudieron consultar tus valoraciones. ' +
+      'Verificá tu conexión e intentá nuevamente.'
     );
+
 
     return false;
 
   }
+
   finally {
 
-    setLoadingReputacionVoluntario(false);
+    // ==================================================
+    // 9. FINALIZAR ÚNICAMENTE LA CONSULTA VIGENTE
+    // ==================================================
+
+    if (consultaVigente()) {
+
+      consultaReputacionVoluntarioRef.current = {
+
+        id: idConsulta,
+
+        activa: false,
+
+      };
+
+
+      setLoadingReputacionVoluntario(false);
+
+    }
 
   }
 
 };
-
 // ======================================================
 // GUARDAR TIPOS DE ACTIVIDAD INSTITUCIONALES
 // ACTIVIDAD 3.5.1
@@ -13098,12 +13456,21 @@ useEffect(() => {
 
 const cargarCantidadNoLeidas = async () => {
 
+  const idConsulta =
+    ++consultaContadorNotificacionesRef.current;
+
+  const versionSesion =
+    versionSesionRef.current;
+
+
   try {
 
     const token = await obtenerToken();
 
     if (!token) {
-      return;
+
+      return false;
+
     }
 
 
@@ -13111,17 +13478,58 @@ const cargarCantidadNoLeidas = async () => {
       await obtenerCantidadNoLeidas(token);
 
 
-    setCantidadNoLeidas(
-      Number(data.cantidad) || 0
-    );
+    const tokenActual =
+      await obtenerToken();
+
+
+    if (
+
+      idConsulta !==
+        consultaContadorNotificacionesRef.current ||
+
+      versionSesion !== versionSesionRef.current ||
+
+      token !== tokenActual
+
+    ) {
+
+      return false;
+
+    }
+
+
+    const cantidad = Number(data?.cantidad);
+
+
+    if (
+
+      !Number.isInteger(cantidad) ||
+
+      cantidad < 0
+
+    ) {
+
+      throw new Error(
+        'El contador de notificaciones no es válido.'
+      );
+
+    }
+
+
+    setCantidadNoLeidas(cantidad);
+
+    return true;
 
   }
+
   catch (error) {
 
     console.warn(
       'No se pudo consultar el contador de notificaciones:',
       error.message
     );
+
+    return false;
 
   }
 
@@ -13131,123 +13539,794 @@ const cargarCantidadNoLeidas = async () => {
 // CARGAR HISTORIAL DE NOTIFICACIONES
 // ======================================================
 
-const cargarNotificacionesVoluntario = async () => {
+const cargarNotificacionesVoluntario = async (
 
-  setLoadingNotificaciones(true);
+  cargarMas = false
 
-  try {
-
-    const token = await obtenerToken();
-
-    if (!token) {
-      return;
-    }
-
-
-    const data =
-      await obtenerMisNotificaciones(token);
-
-
-    setNotificacionesVoluntario(
-      data.notificaciones || []
-    );
-
-
-    await cargarCantidadNoLeidas();
-
-  }
-  catch (error) {
-
-    console.error(
-      'Error al obtener notificaciones:',
-      error.message
-    );
-
-
-    showAlert(
-      'error',
-      'Notificaciones',
-      'No se pudieron cargar las notificaciones.'
-    );
-
-  }
-  finally {
-
-    setLoadingNotificaciones(false);
-
-  }
-
-};
-
-// ======================================================
-// MARCAR NOTIFICACIÓN COMO LEÍDA
-// ======================================================
-
-const handleMarcarNotificacionLeida = async (
-  notificacion
 ) => {
 
-  try {
-
-    const token = await obtenerToken();
-
-    if (!token) {
-      return false;
-    }
+  const agregar = cargarMas === true;
 
 
-    await marcarNotificacionLeida(
-      token,
-      notificacion.id_notificacion
-    );
+  if (
 
+    agregar &&
 
-    // Actualizar estado local
+    (
 
-    setNotificacionesVoluntario(
-      anteriores =>
-        anteriores.map(item =>
+      cargandoMasNotificaciones ||
 
-          item.id_notificacion ===
-          notificacion.id_notificacion
+      loadingNotificaciones ||
 
-            ? {
-                ...item,
-                leida_en:
-                  item.leida_en ||
-                  new Date().toISOString()
-              }
+      !hayMasNotificaciones ||
 
-            : item
+      operacionNotificacionesRef.current
 
-        )
-    );
+    )
 
-
-    await cargarCantidadNoLeidas();
-
-    return true;
-
-  }
-  catch (error) {
-
-    console.error(
-      'Error al marcar notificación:',
-      error.message
-    );
-
-
-    showAlert(
-      'error',
-      'Notificaciones',
-      'No se pudo marcar la notificación como leída.'
-    );
+  ) {
 
     return false;
 
   }
 
+
+  const idConsulta =
+    ++consultaNotificacionesRef.current;
+
+  const versionSesion =
+    versionSesionRef.current;
+
+
+  const consultaVigente = () => (
+
+    idConsulta === consultaNotificacionesRef.current &&
+
+    versionSesion === versionSesionRef.current
+
+  );
+
+
+  if (agregar) {
+
+    setCargandoMasNotificaciones(true);
+
+  } else {
+
+    setLoadingNotificaciones(true);
+
+    setCargandoMasNotificaciones(false);
+
+  }
+
+
+  setErrorNotificaciones(null);
+
+
+  let token = null;
+
+
+  try {
+
+    token = await obtenerToken();
+
+
+    if (!consultaVigente()) {
+
+      return false;
+
+    }
+
+
+    if (!token) {
+
+      throw new Error(
+        'Tu sesión no está disponible.'
+      );
+
+    }
+
+
+    const limite = agregar
+
+      ? LIMITE_NOTIFICACIONES
+
+      : Math.max(
+          LIMITE_NOTIFICACIONES,
+          offsetNotificacionesRef.current
+        );
+
+
+    const offset = agregar
+
+      ? offsetNotificacionesRef.current
+
+      : 0;
+
+
+    // Consultar en páginas de hasta 100 elementos,
+    // respetando el límite admitido por el backend.
+
+    const recibidas = [];
+
+    let quedanMas = true;
+
+
+    while (
+
+      recibidas.length < limite &&
+
+      quedanMas
+
+    ) {
+
+      const cantidadSolicitada = Math.min(
+
+        100,
+
+        limite - recibidas.length
+
+      );
+
+
+      const data =
+        await obtenerMisNotificaciones(token, {
+
+          limite: cantidadSolicitada,
+
+          offset: offset + recibidas.length,
+
+        });
+
+
+      if (!consultaVigente()) {
+
+        return false;
+
+      }
+
+
+      if (!Array.isArray(data?.notificaciones)) {
+
+        throw new Error(
+          'La respuesta de notificaciones no es válida.'
+        );
+
+      }
+
+
+      recibidas.push(...data.notificaciones);
+
+
+      quedanMas =
+
+        data.notificaciones.length === cantidadSolicitada;
+
+    }
+
+
+    const tokenActual = await obtenerToken();
+
+
+    if (
+
+      !consultaVigente() ||
+
+      tokenActual !== token
+
+    ) {
+
+      return false;
+
+    }
+
+
+    setNotificacionesVoluntario(anteriores => {
+
+      const combinadas = agregar
+
+        ? [...anteriores, ...recibidas]
+
+        : recibidas;
+
+
+      const unicas = new Map();
+
+
+      combinadas.forEach(item => {
+
+        if (item?.id_notificacion) {
+
+          unicas.set(
+            item.id_notificacion,
+            item
+          );
+
+        }
+
+      });
+
+
+      return Array.from(unicas.values());
+
+    });
+
+
+    offsetNotificacionesRef.current =
+
+      offset + recibidas.length;
+
+
+    setHayMasNotificaciones(quedanMas);
+
+
+    await cargarCantidadNoLeidas();
+
+
+    return consultaVigente();
+
+  }
+
+  catch (error) {
+
+    if (!consultaVigente()) {
+
+      return false;
+
+    }
+
+
+    const tokenActual = await obtenerToken();
+
+
+    if (
+
+      !consultaVigente() ||
+
+      (token && tokenActual !== token)
+
+    ) {
+
+      return false;
+
+    }
+
+
+    if (error.response?.status === 401) {
+
+      await eliminarToken();
+
+      if (!consultaVigente()) {
+        return false;
+      }
+
+      setNotificacionesVoluntario([]);
+
+      setCantidadNoLeidas(0);
+
+      setHayMasNotificaciones(false);
+
+      offsetNotificacionesRef.current = 0;
+
+      setCurrentScreen('A01');
+
+      return false;
+
+    }
+
+
+    setErrorNotificaciones(
+
+      'No pudimos cargar las notificaciones. ' +
+
+      'Verificá tu conexión e intentá nuevamente.'
+
+    );
+
+
+    return false;
+
+  }
+
+  finally {
+
+    if (consultaVigente()) {
+
+      setLoadingNotificaciones(false);
+
+      setCargandoMasNotificaciones(false);
+
+    }
+
+  }
+
 };
+// ======================================================
+// MARCAR NOTIFICACIÓN COMO LEÍDA
+// ======================================================
+
+// ======================================================
+// OPERACIONES SOBRE NOTIFICACIONES
+// MEJORAS UI/UX - ACTIVIDAD 2.13
+// ======================================================
+
+const ejecutarOperacionNotificaciones = async (
+
+  operacion,
+
+  notificacion = null
+
+) => {
+
+  if (operacionNotificacionesRef.current) {
+
+    return false;
+
+  }
+
+
+  const identificador = Symbol('notificacion');
+
+  const versionSesion =
+    versionSesionRef.current;
+
+
+  operacionNotificacionesRef.current =
+    identificador;
+
+
+  const operacionVigente = () => (
+
+    versionSesion === versionSesionRef.current &&
+
+    operacionNotificacionesRef.current === identificador
+
+  );
+
+
+  let token = null;
+
+
+  try {
+
+    token = await obtenerToken();
+
+
+    if (!operacionVigente()) {
+
+      return false;
+
+    }
+
+
+    if (!token) {
+
+      throw new Error(
+        'Tu sesión no está disponible.'
+      );
+
+    }
+
+
+    const id = notificacion?.id_notificacion;
+
+
+    // ==================================================
+    // EJECUTAR OPERACIÓN
+    // ==================================================
+
+    let resultado;
+
+
+    switch (operacion) {
+
+      case 'MARK_READ':
+
+        if (!id) {
+          throw new Error('Notificación no identificada.');
+        }
+
+        resultado = await marcarNotificacionLeida(
+          token,
+          id
+        );
+
+        break;
+
+
+      case 'HIDE':
+
+        if (!id) {
+          throw new Error('Notificación no identificada.');
+        }
+
+        resultado = await ocultarNotificacion(
+          token,
+          id
+        );
+
+        break;
+
+
+      case 'RESTORE':
+
+        if (!id) {
+          throw new Error('Notificación no identificada.');
+        }
+
+        resultado = await restaurarNotificacion(
+          token,
+          id
+        );
+
+        break;
+
+
+      case 'MARK_ALL_READ':
+
+        resultado = await marcarTodasNotificacionesLeidas(
+          token
+        );
+
+        break;
+
+
+      case 'HIDE_READ':
+
+        resultado = await ocultarNotificacionesLeidas(
+          token
+        );
+
+        break;
+
+
+      case 'HIDE_ALL':
+
+        resultado = await ocultarTodasLasNotificaciones(
+          token
+        );
+
+        break;
+
+
+      default:
+
+        throw new Error(
+          'Operación de notificación desconocida.'
+        );
+
+    }
+
+
+    // ==================================================
+    // VALIDAR SESIÓN Y RESPUESTA
+    // ==================================================
+
+    const tokenActual =
+      await obtenerToken();
+
+
+    if (
+
+      !operacionVigente() ||
+
+      tokenActual !== token
+
+    ) {
+
+      return false;
+
+    }
+
+
+const individual =
+
+  operacion === 'MARK_READ' ||
+
+  operacion === 'HIDE';
+
+    if (individual) {
+
+      if (
+
+        resultado?.notificacion?.id_notificacion !== id
+
+      ) {
+
+        throw new Error(
+          'La respuesta no corresponde a la notificación solicitada.'
+        );
+
+      }
+
+    } else {
+
+      if (
+
+        !Number.isInteger(resultado?.cantidad) ||
+
+        resultado.cantidad < 0
+
+      ) {
+
+        throw new Error(
+          'La respuesta de actualización no es válida.'
+        );
+
+      }
+
+    }
+
+
+    // Invalidar consultas anteriores a la modificación.
+
+    consultaNotificacionesRef.current += 1;
+
+    consultaContadorNotificacionesRef.current += 1;
+
+    setLoadingNotificaciones(false);
+
+    setCargandoMasNotificaciones(false);
+
+
+    // ==================================================
+    // ACTUALIZACIÓN LOCAL
+    // ==================================================
+
+    if (operacion === 'MARK_READ') {
+
+      const actualizada =
+        resultado.notificacion;
+
+
+      setNotificacionesVoluntario(anteriores =>
+
+        anteriores.map(item =>
+
+          item.id_notificacion === id
+
+            ? {
+
+                ...item,
+
+                leida_en: actualizada.leida_en,
+
+              }
+
+            : item
+
+        )
+
+      );
+
+    }
+
+
+    if (operacion === 'HIDE') {
+
+      setNotificacionesVoluntario(anteriores =>
+
+        anteriores.filter(item =>
+
+          item.id_notificacion !== id
+
+        )
+
+      );
+
+    }
+
+
+    if (operacion === 'MARK_ALL_READ') {
+
+      const fecha = new Date().toISOString();
+
+
+      setNotificacionesVoluntario(anteriores =>
+
+        anteriores.map(item => ({
+
+          ...item,
+
+          leida_en: item.leida_en || fecha,
+
+        }))
+
+      );
+
+    }
+
+
+    if (operacion === 'HIDE_READ') {
+
+      setNotificacionesVoluntario(anteriores =>
+
+        anteriores.filter(item => !item.leida_en)
+
+      );
+
+    }
+
+
+    if (operacion === 'HIDE_ALL') {
+
+      setNotificacionesVoluntario([]);
+
+    }
+
+
+    // ==================================================
+    // SINCRONIZAR CON EL SERVIDOR
+    // ==================================================
+
+    // Al restaurar, recuperamos desde el servidor la
+    // posición cronológica original de la notificación.
+    // También reajustamos la paginación después de ocultar.
+
+    await cargarNotificacionesVoluntario(false);
+
+
+    return operacionVigente();
+
+  }
+
+  catch (error) {
+
+    if (!operacionVigente()) {
+
+      return false;
+
+    }
+
+
+    const tokenActual =
+      await obtenerToken();
+
+
+    if (
+
+      !operacionVigente() ||
+
+      (token && token !== tokenActual)
+
+    ) {
+
+      return false;
+
+    }
+
+
+    if (error.response?.status === 401) {
+
+      await eliminarToken();
+
+      if (!operacionVigente()) {
+        return false;
+      }
+
+      setNotificacionesVoluntario([]);
+
+      setCantidadNoLeidas(0);
+
+      setHayMasNotificaciones(false);
+
+      offsetNotificacionesRef.current = 0;
+
+      setCurrentScreen('A01');
+
+      return false;
+
+    }
+
+
+    const mensajesError = {
+
+  MARK_READ:
+    'No se pudo marcar la notificación como leída.',
+
+  HIDE:
+    'No se pudo eliminar la notificación.',
+
+  RESTORE:
+    'No se pudo recuperar la notificación.',
+
+  MARK_ALL_READ:
+    'No se pudieron marcar todas las notificaciones como leídas.',
+
+  HIDE_READ:
+    'No se pudieron eliminar las notificaciones leídas.',
+
+  HIDE_ALL:
+    'No se pudieron eliminar todas las notificaciones.',
+
+};
+
+
+showAlert(
+
+  'error',
+
+  'Notificaciones',
+
+  mensajesError[operacion] ||
+    'No se pudo completar la operación.'
+
+);
+
+
+    return false;
+
+  }
+
+  finally {
+
+    if (operacionVigente()) {
+
+      operacionNotificacionesRef.current = null;
+
+    }
+
+  }
+
+};
+
+
+// ======================================================
+// CONTROLADORES INDIVIDUALES
+// ======================================================
+
+const handleMarcarNotificacionLeida = notificacion => (
+
+  ejecutarOperacionNotificaciones(
+    'MARK_READ',
+    notificacion
+  )
+
+);
+
+
+const handleOcultarNotificacion = notificacion => (
+
+  ejecutarOperacionNotificaciones(
+    'HIDE',
+    notificacion
+  )
+
+);
+
+
+
+
+
+// ======================================================
+// CONTROLADORES MASIVOS
+// ======================================================
+
+const handleMarcarTodasNotificacionesLeidas = () => (
+
+  ejecutarOperacionNotificaciones(
+    'MARK_ALL_READ'
+  )
+
+);
+
+
+const handleOcultarNotificacionesLeidas = () => (
+
+  ejecutarOperacionNotificaciones(
+    'HIDE_READ'
+  )
+
+);
+
+
+const handleOcultarTodasLasNotificaciones = () => (
+
+  ejecutarOperacionNotificaciones(
+    'HIDE_ALL'
+  )
+
+);
 
 // ======================================================
 // ACTUALIZAR CONTADOR DE NOTIFICACIONES
@@ -13319,8 +14398,19 @@ useEffect(() => {
 // ======================================================
 
 const pantallasConEncabezadoVerde = [
+
   'REGISTRAR_DONACION',
+
+  'VOLUNTARIO_NOTIFICACIONES',
+
+  'ORGANIZACION_NOTIFICACIONES',
+
 ];
+const pantallaNotificacionesActiva =
+
+  currentScreen === 'VOLUNTARIO_NOTIFICACIONES' ||
+
+  currentScreen === 'ORGANIZACION_NOTIFICACIONES';
 
 const encabezadoVerdeActivo =
 
@@ -13415,15 +14505,29 @@ if (!fontsLoaded && !fontError) {
 
    <SafeAreaView
 edges={
-  currentScreen === 'REGISTRAR_DONACION'
-    ? ['top', 'left', 'right']
-    : (
-        currentScreen === 'OPORTUNIDAD_DETALLE' ||
-        currentScreen === 'ORGANIZACION_PUBLICA_DETALLE' ||
-        currentScreen === 'DETALLE_ORGANIZACION_DONACION'
-      )
-      ? ['top', 'left', 'right', 'bottom']
-      : ['top', 'left', 'right']
+
+  pantallaNotificacionesActiva
+
+    ? ['top', 'left', 'right', 'bottom']
+
+    : currentScreen === 'REGISTRAR_DONACION'
+
+      ? ['top', 'left', 'right']
+
+      : (
+
+          currentScreen === 'OPORTUNIDAD_DETALLE' ||
+
+          currentScreen === 'ORGANIZACION_PUBLICA_DETALLE' ||
+
+          currentScreen === 'DETALLE_ORGANIZACION_DONACION'
+
+        )
+
+        ? ['top', 'left', 'right', 'bottom']
+
+        : ['top', 'left', 'right']
+
 }
 
   style={{
@@ -13473,6 +14577,46 @@ backgroundColor:
         }}
 
       >
+
+        {/* ================================================== */}
+{/* ENCABEZADO FIJO DEL INICIO DEL VOLUNTARIO */}
+{/* ================================================== */}
+
+{currentScreen === 'VOLUNTARIO_INICIO' && (
+
+  <View style={styles.stickyVolunteerHeader}>
+
+    <VolunteerHomeHeader
+
+      mostrarBarra={true}
+
+      mostrarSaludo={false}
+
+      cantidadNoLeidas={cantidadNoLeidas}
+
+      onNotificaciones={async () => {
+
+        const navegacionRealizada =
+          navegarPantallaPrincipalVoluntario(
+            'VOLUNTARIO_NOTIFICACIONES',
+            0
+          );
+
+        if (!navegacionRealizada) {
+
+          return;
+
+        }
+
+        await cargarNotificacionesVoluntario(false);
+
+      }}
+
+    />
+
+  </View>
+
+)}
         {(
 
           currentScreen !== 'OPORTUNIDAD_DETALLE' &&
@@ -13481,9 +14625,11 @@ backgroundColor:
 
           currentScreen !== 'DETALLE_ORGANIZACION_DONACION'&&
 
-          currentScreen !== 'REGISTRAR_DONACION' &&
+       currentScreen !== 'REGISTRAR_DONACION' &&
 
-           currentScreen !== 'MIS_DONACIONES'
+currentScreen !== 'MIS_DONACIONES' &&
+
+!pantallaNotificacionesActiva
 
         ) && (
 
@@ -13502,6 +14648,8 @@ backgroundColor:
           styles.scrollContainer,
 
           (
+            currentScreen === 'VOLUNTARIO_INICIO' &&
+  styles.scrollContainerInicioSticky,
             currentScreen ===
               'VOLUNTARIO_HOME' ||
 
@@ -13529,6 +14677,7 @@ backgroundColor:
 
             currentScreen === 'VOLUNTARIO_DONAR' &&
            styles.scrollContainerDonaciones,
+           
 
         ]}
           onScroll={(
@@ -13825,6 +14974,17 @@ backgroundColor:
   loadingIntereses={
     loadingInteresesVoluntario
   }
+  errorIntereses={
+  errorInteresesVoluntario
+}
+
+interesesCargados={
+  interesesVoluntarioCargados
+}
+
+onReintentarIntereses={
+  cargarInteresesVoluntario
+}
 
   onGuardarIntereses={
     guardarInteresesVoluntario
@@ -13837,230 +14997,31 @@ guardandoDatosPersonales={
   guardandoDatosPersonales
 }
 
-  onVerReputacion={async () => {
+reputacion={
+  reputacionVoluntario
+}
 
-    // Abrir pantalla de reputación
+loadingReputacion={
+  loadingReputacionVoluntario
+}
 
-    setCurrentScreen(
-      'VOLUNTARIO_REPUTACION'
-    );
+errorReputacion={
+  errorReputacionVoluntario
+}
 
-
-    // Volver al inicio del contenido
-
-    setTimeout(() => {
-
-      scrollRef.current?.scrollTo({
-        y: 0,
-        animated: false
-      });
-
-    }, 0);
-
-
-    // Consultar calificaciones recibidas
-
-    await cargarReputacionVoluntario();
-
-  }}
+onCargarReputacion={
+  cargarReputacionVoluntario
+}
 
 />
 )}
 
-{/* ==================================================
-    MI REPUTACIÓN - VOLUNTARIO
-    ACTIVIDAD 3.2.1
-================================================== */}
 
-{currentScreen === 'VOLUNTARIO_REPUTACION' && (
 
-  <MiReputacionScreen
 
-    reputacion={
-      reputacionVoluntario
-    }
+          
 
-    loading={
-      loadingReputacionVoluntario
-    }
-
-    onVolver={() => {
-
-      setCurrentScreen(
-        'VOLUNTARIO_PERFIL'
-      );
-
-
-      setTimeout(() => {
-
-        scrollRef.current?.scrollTo({
-          y: 0,
-          animated: false
-        });
-
-      }, 0);
-
-    }}
-
-  />
-
-)}
-
-
-          {/* ==================================================
-              VOLUNTARIO
-          ================================================== */}
-
-          {/* ================================================== */}
-          {/* NOTIFICACIONES DEL VOLUNTARIO - ACTIVIDAD 3.3.1 */}
-          {/* ================================================== */}
-
-          {currentScreen ===
-            'VOLUNTARIO_NOTIFICACIONES' && (
-
-            <NotificacionesVoluntarioScreen
-
-              notificaciones={
-                notificacionesVoluntario
-              }
-
-              loading={
-                loadingNotificaciones
-              }
-
-              onRecargar={
-                cargarNotificacionesVoluntario
-              }
-
-              onMarcarLeida={
-                handleMarcarNotificacionLeida
-              }
-
-              onVolver={async () => {
-
-                setCurrentScreen(
-                  'VOLUNTARIO_INICIO'
-                );
-
-                await cargarCantidadNoLeidas();
-
-              }}
-
-              onVerDonaciones={async (notificacion) => {
-
-                
-                // Cargar donaciones actualizadas.
-                const cargadas = await cargarMisDonaciones(null);
-
-                if (!cargadas) {
-                  return;
-                }
-
-                // Restablecer filtro.
-                setFiltroEstadoDonaciones(null);
-
-                // Abrir pantalla.
-                setCurrentScreen('MIS_DONACIONES');
-
-                // Marcar como leída.
-                if (!notificacion.leida_en) {
-                  await handleMarcarNotificacionLeida(
-                    notificacion
-                  );
-                }
-
-              }}
-
-              onVerInscripciones={async (notificacion) => {
-
-              
-                // Cargar inscripciones actualizadas.
-                const cargadas = await cargarMisInscripciones();
-
-                if (!cargadas) {
-                  return;
-                }
-
-                // Abrir pantalla.
-                setCurrentScreen('MIS_INSCRIPCIONES');
-
-                // Marcar como leída.
-                if (!notificacion.leida_en) {
-                  await handleMarcarNotificacionLeida(
-                    notificacion
-                  );
-                }
-
-              }}
-
-              onVerOportunidad={async (notificacion) => {
-
-                // Actualizar estado de lectura
-
-                if (!notificacion.leida_en) {
-
-                  await handleMarcarNotificacionLeida(
-                    notificacion
-                  );
-
-                }
-
-
-                // Comprobar disponibilidad
-
-                if (
-                  !notificacion.oportunidad_disponible ||
-                  !notificacion.id_oportunidad
-                ) {
-
-                  showAlert(
-                    'error',
-                    'Oportunidad no disponible',
-                    'Esta oportunidad ya no se encuentra disponible.'
-                  );
-
-                  return;
-
-                }
-
-
-                // Recuperar inscripción existente
-
-                const inscripcionExistente =
-                  inscripcionesParaOportunidades.find(
-                    inscripcion =>
-                      String(inscripcion.id_oportunidad) ===
-                      String(notificacion.id_oportunidad)
-                  );
-
-
-                setEstadoInscripcionDetalle(
-
-                  inscripcionExistente
-                    ? inscripcionExistente.estado
-                    : null
-
-                );
-
-
-                // Registrar origen de navegación
-
-                setOrigenDetalleVoluntario(
-                  'NOTIFICACIONES'
-                );
-
-
-                // Abrir detalle actual de la oportunidad
-
-                await cargarDetalleOportunidadVoluntario(
-                  notificacion.id_oportunidad
-                );
-
-              }}
-
-            />
-
-          )}
+      
 
           {/* ==================================================
                 INICIO VOLUNTARIO
@@ -14144,20 +15105,21 @@ guardandoDatosPersonales={
                 cantidadNoLeidas
                 }
 
-                onNotificaciones={async () => {
+               onNotificaciones={async () => {
 
-                  setCurrentScreen(
-                   'VOLUNTARIO_NOTIFICACIONES'
-                  );
+              const navegacionRealizada =
+                navegarPantallaPrincipalVoluntario(
+                  'VOLUNTARIO_NOTIFICACIONES',
+                  0
+                );
 
-                  scrollRef.current?.scrollTo({
-                  y: 0,
-                  animated: false
-                  });
+              if (!navegacionRealizada) {
+                return;
+              }
 
-                  await cargarNotificacionesVoluntario();
+              await cargarNotificacionesVoluntario(false);
 
-                }}
+            }}
 
                onBuscar={async () => {
 
@@ -14810,171 +15772,7 @@ guardandoDatosPersonales={
 )}
 
 
-    {/* ==================================================
-    NOTIFICACIONES DE ORGANIZACIÓN
-    ACTIVIDAD 3.3.2
-================================================== */}
-
-{currentScreen ===
-  'ORGANIZACION_NOTIFICACIONES' && (
-
-  <NotificacionesVoluntarioScreen
-
-    modoOrganizacion={true}
-
-    notificaciones={
-      notificacionesVoluntario
-    }
-
-    loading={
-      loadingNotificaciones
-    }
-
-    onRecargar={
-      cargarNotificacionesVoluntario
-    }
-
-    onMarcarLeida={
-      handleMarcarNotificacionLeida
-    }
-
-    onVolver={async () => {
-
-      setCurrentScreen(
-        'ORGANIZACION_INICIO'
-      );
-
-      await cargarCantidadNoLeidas();
-
-      scrollRef.current?.scrollTo({
-        y: 0,
-        animated: false
-      });
-
-    }}
-
-    onVerDonacion={async (notificacion) => {
-
-       
-
-        if (!notificacion.id_donacion) {
-          showAlert(
-            'error',
-            'Donación no disponible',
-            'No se pudo identificar la donación.'
-          );
-          return;
-        }
-
-        // Preparar listado para el regreso.
-        await cargarDonacionesRecibidas('TODAS');
-
-        // Abrir detalle.
-       const detalleAbierto =
-          await cargarDetalleDonacionRecibida(
-            notificacion.id_donacion
-          );
-
-        if (!detalleAbierto) {
-          return;
-        }
-
-        // Marcar notificación como leída.
-        if (!notificacion.leida_en) {
-          await handleMarcarNotificacionLeida(
-            notificacion
-          );
-        }
-
-      }}
-
-      onGestionarInscripciones={async (notificacion) => {
-
-        
-
-        if (!notificacion.id_oportunidad) {
-          showAlert(
-            'error',
-            'Oportunidad no disponible',
-            'No se pudo identificar la oportunidad.'
-          );
-          return;
-        }
-
-        try {
-
-          const token = await obtenerToken();
-
-          if (!token) {
-            showAlert(
-              'error',
-              'Sesión finalizada',
-              'Iniciá sesión nuevamente.'
-            );
-            return;
-          }
-
-          // Obtener las oportunidades de la organización.
-          const data = await obtenerMisOportunidades(token);
-
-          const listaOportunidades =
-            data.oportunidades || [];
-
-          const oportunidad = listaOportunidades.find(
-            item =>
-              String(item.id_oportunidad) ===
-              String(notificacion.id_oportunidad)
-          );
-
-          if (!oportunidad) {
-            showAlert(
-              'error',
-              'Oportunidad no disponible',
-              'No se encontró la oportunidad asociada.'
-            );
-            return;
-          }
-
-          setOportunidades(listaOportunidades);
-
-          // Abrir gestión de inscripciones.
-          const gestionAbierta =
-            await abrirGestionInscripciones(
-              oportunidad
-            );
-
-          if (!gestionAbierta) {
-            return;
-          }
-
-          // Marcar como leída.
-          if (!notificacion.leida_en) {
-            await handleMarcarNotificacionLeida(
-              notificacion
-            );
-          }
-
-        } catch (error) {
-
-          console.error(
-            'Error al abrir inscripciones:',
-            error
-          );
-
-          showAlert(
-            'error',
-            'Error',
-            'No se pudo acceder a las inscripciones.'
-          );
-
-        }
-
-      }}
-
-  />
-
-)}
-
+   
           {/* ==================================================
               INICIO ORGANIZACIÓN
           ================================================== */}
@@ -16741,7 +17539,417 @@ guardandoDatosPersonales={
 )}
     </ScrollView>
 
+    
+
 )}
+ {/* ==================================================
+    NOTIFICACIONES DE ORGANIZACIÓN
+    ACTIVIDAD 3.3.2
+================================================== */}
+
+{currentScreen ===
+  'ORGANIZACION_NOTIFICACIONES' && (
+
+   <ScreenTransition
+
+    transitionKey="notificaciones-organizacion"
+
+    direction="up"
+
+    duration={260}
+
+    offset={8}
+    style={{ flex: 1 }}
+
+  >
+  <NotificacionesVoluntarioScreen
+
+    modoOrganizacion={true}
+
+    notificaciones={
+      notificacionesVoluntario
+    }
+
+    loading={
+      loadingNotificaciones
+    }
+
+ onRecargar={() =>
+  cargarNotificacionesVoluntario(false)
+}
+    onMarcarLeida={
+      handleMarcarNotificacionLeida
+    }
+    error={errorNotificaciones}
+
+unreadCount={cantidadNoLeidas}
+
+onOcultar={
+  handleOcultarNotificacion
+}
+
+
+onMarcarTodasLeidas={
+  handleMarcarTodasNotificacionesLeidas
+}
+
+onOcultarLeidas={
+  handleOcultarNotificacionesLeidas
+}
+
+onOcultarTodas={
+  handleOcultarTodasLasNotificaciones
+}
+
+hayMasNotificaciones={
+  hayMasNotificaciones
+}
+
+cargandoMas={
+  cargandoMasNotificaciones
+}
+
+onCargarMas={() =>
+  cargarNotificacionesVoluntario(true)
+}
+
+    onVolver={async () => {
+
+      setCurrentScreen(
+        'ORGANIZACION_INICIO'
+      );
+
+      await cargarCantidadNoLeidas();
+
+      scrollRef.current?.scrollTo({
+        y: 0,
+        animated: false
+      });
+
+    }}
+
+    onVerDonacion={async (notificacion) => {
+
+       
+
+        if (!notificacion.id_donacion) {
+          showAlert(
+            'error',
+            'Donación no disponible',
+            'No se pudo identificar la donación.'
+          );
+          return;
+        }
+
+        // Preparar listado para el regreso.
+        await cargarDonacionesRecibidas('TODAS');
+
+        // Abrir detalle.
+       const detalleAbierto =
+          await cargarDetalleDonacionRecibida(
+            notificacion.id_donacion
+          );
+
+        if (!detalleAbierto) {
+          return;
+        }
+
+        // Marcar notificación como leída.
+        if (!notificacion.leida_en) {
+          await handleMarcarNotificacionLeida(
+            notificacion
+          );
+        }
+
+      }}
+
+      onGestionarInscripciones={async (notificacion) => {
+
+        
+
+        if (!notificacion.id_oportunidad) {
+          showAlert(
+            'error',
+            'Oportunidad no disponible',
+            'No se pudo identificar la oportunidad.'
+          );
+          return;
+        }
+
+        try {
+
+          const token = await obtenerToken();
+
+          if (!token) {
+            showAlert(
+              'error',
+              'Sesión finalizada',
+              'Iniciá sesión nuevamente.'
+            );
+            return;
+          }
+
+          // Obtener las oportunidades de la organización.
+          const data = await obtenerMisOportunidades(token);
+
+          const listaOportunidades =
+            data.oportunidades || [];
+
+          const oportunidad = listaOportunidades.find(
+            item =>
+              String(item.id_oportunidad) ===
+              String(notificacion.id_oportunidad)
+          );
+
+          if (!oportunidad) {
+            showAlert(
+              'error',
+              'Oportunidad no disponible',
+              'No se encontró la oportunidad asociada.'
+            );
+            return;
+          }
+
+          setOportunidades(listaOportunidades);
+
+          // Abrir gestión de inscripciones.
+          const gestionAbierta =
+            await abrirGestionInscripciones(
+              oportunidad
+            );
+
+          if (!gestionAbierta) {
+            return;
+          }
+
+          // Marcar como leída.
+          if (!notificacion.leida_en) {
+            await handleMarcarNotificacionLeida(
+              notificacion
+            );
+          }
+
+        } catch (error) {
+
+          console.error(
+            'Error al abrir inscripciones:',
+            error
+          );
+
+          showAlert(
+            'error',
+            'Error',
+            'No se pudo acceder a las inscripciones.'
+          );
+
+        }
+
+      }}
+
+  />
+    </ScreenTransition>
+
+)}
+
+    {/* ================================================== */}
+          {/* NOTIFICACIONES DEL VOLUNTARIO - ACTIVIDAD 3.3.1 */}
+          {/* ================================================== */}
+
+          {currentScreen ===
+            'VOLUNTARIO_NOTIFICACIONES' && (
+
+            
+            <ScreenTransition
+
+    transitionKey="notificaciones-voluntario"
+
+    direction="up"
+
+    duration={260}
+
+    offset={8}
+    style={{ flex: 1 }}
+
+  >
+<NotificacionesVoluntarioScreen
+
+              notificaciones={
+                notificacionesVoluntario
+              }
+
+              loading={
+                loadingNotificaciones
+              }
+
+             onRecargar={() =>
+  cargarNotificacionesVoluntario(false)
+}
+
+              onMarcarLeida={
+                handleMarcarNotificacionLeida
+              }
+              error={errorNotificaciones}
+
+unreadCount={cantidadNoLeidas}
+
+onOcultar={
+  handleOcultarNotificacion
+}
+
+
+
+onMarcarTodasLeidas={
+  handleMarcarTodasNotificacionesLeidas
+}
+
+onOcultarLeidas={
+  handleOcultarNotificacionesLeidas
+}
+
+onOcultarTodas={
+  handleOcultarTodasLasNotificaciones
+}
+
+hayMasNotificaciones={
+  hayMasNotificaciones
+}
+
+cargandoMas={
+  cargandoMasNotificaciones
+}
+
+onCargarMas={() =>
+  cargarNotificacionesVoluntario(true)
+}
+
+            onVolver={() => {
+
+  setScrollYInicioVoluntario(0);
+
+  navegarPantallaPrincipalVoluntario(
+    'VOLUNTARIO_INICIO',
+    0
+  );
+
+}}
+
+              onVerDonaciones={async (notificacion) => {
+
+                
+                // Cargar donaciones actualizadas.
+                const cargadas = await cargarMisDonaciones(null);
+
+                if (!cargadas) {
+                  return;
+                }
+
+                // Restablecer filtro.
+                setFiltroEstadoDonaciones(null);
+
+                // Abrir pantalla.
+                setCurrentScreen('MIS_DONACIONES');
+
+                // Marcar como leída.
+                if (!notificacion.leida_en) {
+                  await handleMarcarNotificacionLeida(
+                    notificacion
+                  );
+                }
+
+              }}
+
+              onVerInscripciones={async (notificacion) => {
+
+              
+                // Cargar inscripciones actualizadas.
+                const cargadas = await cargarMisInscripciones();
+
+                if (!cargadas) {
+                  return;
+                }
+
+                // Abrir pantalla.
+                setCurrentScreen('MIS_INSCRIPCIONES');
+
+                // Marcar como leída.
+                if (!notificacion.leida_en) {
+                  await handleMarcarNotificacionLeida(
+                    notificacion
+                  );
+                }
+
+              }}
+
+              onVerOportunidad={async (notificacion) => {
+
+                // Actualizar estado de lectura
+
+                if (!notificacion.leida_en) {
+
+                  await handleMarcarNotificacionLeida(
+                    notificacion
+                  );
+
+                }
+
+
+                // Comprobar disponibilidad
+
+                if (
+                  !notificacion.oportunidad_disponible ||
+                  !notificacion.id_oportunidad
+                ) {
+
+                  showAlert(
+                    'error',
+                    'Oportunidad no disponible',
+                    'Esta oportunidad ya no se encuentra disponible.'
+                  );
+
+                  return;
+
+                }
+
+
+                // Recuperar inscripción existente
+
+                const inscripcionExistente =
+                  inscripcionesParaOportunidades.find(
+                    inscripcion =>
+                      String(inscripcion.id_oportunidad) ===
+                      String(notificacion.id_oportunidad)
+                  );
+
+
+                setEstadoInscripcionDetalle(
+
+                  inscripcionExistente
+                    ? inscripcionExistente.estado
+                    : null
+
+                );
+
+
+                // Registrar origen de navegación
+
+                setOrigenDetalleVoluntario(
+                  'NOTIFICACIONES'
+                );
+
+
+                // Abrir detalle actual de la oportunidad
+
+                await cargarDetalleOportunidadVoluntario(
+                  notificacion.id_oportunidad
+                );
+
+              }}
+
+            />
+              </ScreenTransition>
+
+
+          )}
 
 
 {/* ======================================================
@@ -17581,8 +18789,7 @@ onReintentarDetalle={
         currentScreen === 'VOLUNTARIO_DONAR' ||
         currentScreen === 'MIS_DONACIONES'||
         currentScreen === 'MIS_INSCRIPCIONES'||
-        currentScreen === 'VOLUNTARIO_PERFIL' ||
-        currentScreen === 'VOLUNTARIO_REPUTACION'
+        currentScreen === 'VOLUNTARIO_PERFIL' 
       ) && (
 
             <VoluntarioBottomNav
@@ -17602,8 +18809,7 @@ onReintentarDetalle={
                     ? 'DONAR'
 
                     : (
-                          currentScreen === 'VOLUNTARIO_PERFIL' ||
-                          currentScreen === 'VOLUNTARIO_REPUTACION'
+                          currentScreen === 'VOLUNTARIO_PERFIL'
                         )
                           ? 'PERFIL'
 
@@ -17773,8 +18979,13 @@ onReintentarDetalle={
 
 
               // Recuperar datos del voluntario
+              await Promise.all([
 
-              await cargarDatosVoluntario();
+                cargarDatosVoluntario(),
+
+                cargarReputacionVoluntario(),
+
+              ]);
 
             }}
 
@@ -18578,5 +19789,26 @@ scrollContainerDonaciones: {
 
   backgroundColor: colors.white,
 
+},
+// ======================================================
+// ENCABEZADO FIJO DEL INICIO DEL VOLUNTARIO
+// ======================================================
+
+stickyVolunteerHeader: {
+  width: '100%',
+  flexShrink: 0,
+  paddingHorizontal: 16,
+  paddingTop: 12,
+  paddingBottom: 12,
+  backgroundColor: colors.background,
+  borderBottomWidth: 1,
+  borderBottomColor: colors.divider,
+},
+
+scrollContainerInicioSticky: {
+  justifyContent: 'flex-start',
+  paddingHorizontal: 16,
+  paddingTop: 16,
+  paddingBottom: 24,
 },
   });

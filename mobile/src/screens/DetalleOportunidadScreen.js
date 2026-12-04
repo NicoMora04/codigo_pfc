@@ -277,19 +277,17 @@ if (loading) {
 
       <View style={styles.fixedHeader}>
 
-        <DetailHeader
+       <DetailHeader
 
-          title="Detalle de oportunidad"
+  onBack={onVolver}
 
-          subtitle="Cargando información..."
+  backLabel="Volver a la pantalla anterior"
 
-          onBack={onVolver}
+  mostrarTitulo={false}
 
-          backLabel="Volver a la pantalla anterior"
+  style={styles.detailHeader}
 
-          style={styles.detailHeader}
-
-        />
+/>
 
       </View>
 
@@ -369,19 +367,17 @@ if (errorDetalle || !oportunidad) {
 
       <View style={styles.fixedHeader}>
 
-        <DetailHeader
+       <DetailHeader
 
-          title="Detalle de oportunidad"
+  onBack={onVolver}
 
-          subtitle="Información no disponible"
+  backLabel="Volver a la pantalla anterior"
 
-          onBack={onVolver}
+  mostrarTitulo={false}
 
-          backLabel="Volver a la pantalla anterior"
+  style={styles.detailHeader}
 
-          style={styles.detailHeader}
-
-        />
+/>
 
       </View>
 
@@ -825,24 +821,17 @@ if (!tieneCoordenadasValidas(origenRuta)) {
 
     <View style={styles.fixedHeader}>
 
-      <DetailHeader
+    <DetailHeader
 
-        title="Detalle de oportunidad"
+  onBack={onVolver}
 
-        subtitle={
-          oportunidad.titulo ||
-          'Voluntariado'
-        }
+  backLabel="Volver a la pantalla anterior"
 
-        subtitleNumberOfLines={1}
+  mostrarTitulo={false}
 
-        onBack={onVolver}
+  style={styles.detailHeader}
 
-        backLabel="Volver a la pantalla anterior"
-
-        style={styles.detailHeader}
-
-      />
+/>
 
 
       <OpportunityDetailTabs
@@ -1162,17 +1151,17 @@ const styles = StyleSheet.create({
 
   },
 
+detailHeader: {
 
-  detailHeader: {
+  marginBottom: 0,
 
-    marginBottom: 0,
+  paddingVertical: 0,
 
-    paddingVertical: spacing.xs,
+  minHeight: 48,
 
-    borderBottomWidth: 0,
+  borderBottomWidth: 0,
 
-  },
-
+},
 
   // ====================================================
   // CONTENIDO DESPLAZABLE

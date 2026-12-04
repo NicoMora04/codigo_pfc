@@ -408,21 +408,50 @@ const ubicacionInstitucional =
 
     : null;
     
-  const reputacion = {
+const reputacion = {
 
-    promedio:
-      ficha.reputacion_promedio == null
-        ? null
-        : Number(
-            ficha.reputacion_promedio
-          ),
+  promedio:
+    ficha.reputacion_promedio == null
+      ? null
+      : Number(
+          ficha.reputacion_promedio
+        ),
 
-    cantidad:
-      Number(
-        ficha.reputacion_cantidad || 0
-      )
+  cantidad:
+    Number(
+      ficha.reputacion_cantidad || 0
+    ),
 
-  };
+  calificaciones:
+
+    Array.isArray(
+      ficha.reputacion_calificaciones
+    )
+
+      ? ficha.reputacion_calificaciones.map(
+          calificacion => ({
+
+            id_calificacion:
+              calificacion.id_calificacion,
+
+            puntuacion:
+              Number(calificacion.puntuacion),
+
+            comentario:
+              calificacion.comentario || null,
+
+            creada_en:
+              calificacion.creada_en,
+
+            oportunidad_titulo:
+              calificacion.oportunidad_titulo,
+
+          })
+        )
+
+      : [],
+
+};
 
 
   // ====================================================
