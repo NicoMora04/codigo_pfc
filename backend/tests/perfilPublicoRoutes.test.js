@@ -23,14 +23,27 @@ jest.mock(
 jest.mock(
   '../src/repositories/perfilPublicoRepository',
   () => ({
+
     listarOrganizacionesPublicas:
       jest.fn(),
 
     obtenerPerfilPropio:
       jest.fn(),
+
+    obtenerPerfilPublicoPorSlug:
+      jest.fn(),
+
+    publicarPerfilPropio:
+      jest.fn(),
+
+    retirarPerfilPropio:
+      jest.fn(),
+
+    actualizarPerfilPropio:
+      jest.fn(),
+
   })
 );
-
 
 const pool =
   require('../src/config/db');
@@ -78,11 +91,9 @@ const tokenVoluntario =
 
 beforeEach(() => {
 
-  jest.clearAllMocks();
+  jest.resetAllMocks();
 
 });
-
-
 // ======================================================
 // GET /api/public/organizaciones
 // ======================================================
@@ -346,3 +357,627 @@ describe(
 
   }
 );
+
+// ======================================================
+// MODERACIÓN DESDE LA PERSPECTIVA DEL PROPIETARIO
+// MEJORAS UI/UX - ACTIVIDAD 4.10
+// ======================================================
+
+describe('Actividad 4.10 - Consulta privada de perfiles moderados', () => {
+
+  const ID_ORGANIZACION =
+    '11111111-1111-4111-8111-111111111111';
+
+  const ID_PERFIL =
+    '33333333-3333-4333-8333-333333333333';
+
+  const MOTIVO =
+    'Información institucional incorrecta';
+
+  const FECHA_OCULTAMIENTO =
+    '2026-12-04T12:00:00.000Z';
+
+  const perfilOculto = {
+    id_perfil_publico: ID_PERFIL,
+    nombre_visible: 'Organización de prueba',
+    slug: 'organizacion-prueba',
+    estado_publicacion: 'OCULTO',
+    motivo_ocultamiento: MOTIVO,
+    ocultado_en: FECHA_OCULTAMIENTO,
+  };
+
+
+  const simularOrganizacionAutenticada = () => {
+
+    pool.query
+
+      // Verificación del estado de la cuenta.
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            estado_cuenta: 'ACTIVA',
+          },
+        ],
+      })
+
+      // Organización asociada al usuario.
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id_organizacion: ID_ORGANIZACION,
+            estado_verificacion: 'VERIFICADA',
+          },
+        ],
+      });
+
+  };
+
+
+  const simularPerfil = perfil => {
+
+    perfilPublicoRepository.obtenerPerfilPropio
+      .mockResolvedValue({
+
+        organizacion: {
+          razon_social: 'Organización de prueba',
+          estado_verificacion: 'VERIFICADA',
+        },
+
+        perfil,
+
+      });
+
+  };
+
+
+  const consultarPerfilPropio = () =>
+
+    request(app)
+
+      .get('/api/organizaciones/mi-perfil')
+
+      .set(
+        'Authorization',
+        `Bearer ${tokenOrganizacion}`
+      );
+
+
+  // ====================================================
+  // CONSULTAR MOTIVO DE OCULTAMIENTO
+  // ====================================================
+
+  test('devuelve el motivo de ocultamiento al propietario autenticado', async () => {
+
+    simularOrganizacionAutenticada();
+
+    simularPerfil(perfilOculto);
+
+    const response =
+      await consultarPerfilPropio();
+
+    expect(response.status).toBe(200);
+
+    expect(response.body.perfil)
+      .toMatchObject({
+        id_perfil_publico: ID_PERFIL,
+        estado_publicacion: 'OCULTO',
+        motivo_ocultamiento: MOTIVO,
+        ocultado_en: FECHA_OCULTAMIENTO,
+      });
+
+    expect(
+      perfilPublicoRepository.obtenerPerfilPropio
+    ).toHaveBeenCalledWith(
+      ID_ORGANIZACION
+    );
+
+  });
+
+
+  test.each([
+    'PUBLICADO',
+    'NO_PUBLICADO',
+  ])(
+    'devuelve el perfil rehabilitado en estado %s sin motivo activo',
+    async estado => {
+
+      simularOrganizacionAutenticada();
+
+      simularPerfil({
+        ...perfilOculto,
+        estado_publicacion: estado,
+        motivo_ocultamiento: null,
+        ocultado_en: null,
+      });
+
+      const response =
+        await consultarPerfilPropio();
+
+      expect(response.status).toBe(200);
+
+      expect(
+        response.body.perfil.estado_publicacion
+      ).toBe(estado);
+
+      expect(
+        response.body.perfil.motivo_ocultamiento
+      ).toBeNull();
+
+      expect(
+        response.body.perfil.ocultado_en
+      ).toBeNull();
+
+    }
+  );
+
+
+  // ====================================================
+  // SEGURIDAD DE LA CONSULTA PRIVADA
+  // ====================================================
+
+  test('no permite consultar motivos privados sin autenticación', async () => {
+
+    const response = await request(app)
+
+      .get('/api/organizaciones/mi-perfil');
+
+    expect(response.status).toBe(401);
+
+    expect(
+      response.body.perfil
+    ).toBeUndefined();
+
+    expect(
+      perfilPublicoRepository.obtenerPerfilPropio
+    ).not.toHaveBeenCalled();
+
+  });
+
+
+  test('una cuenta bloqueada no puede consultar su perfil privado', async () => {
+
+    pool.query.mockResolvedValueOnce({
+      rows: [
+        {
+          estado_cuenta: 'BLOQUEADA',
+        },
+      ],
+    });
+
+    const response =
+      await consultarPerfilPropio();
+
+    expect(response.status).toBe(403);
+
+    expect(
+      perfilPublicoRepository.obtenerPerfilPropio
+    ).not.toHaveBeenCalled();
+
+  });
+
+
+  test('utiliza la organización autenticada e ignora identificadores externos', async () => {
+
+    simularOrganizacionAutenticada();
+
+    simularPerfil(perfilOculto);
+
+    const response = await request(app)
+
+      .get(
+        '/api/organizaciones/mi-perfil?id_organizacion=otra-organizacion'
+      )
+
+      .set(
+        'Authorization',
+        `Bearer ${tokenOrganizacion}`
+      );
+
+    expect(response.status).toBe(200);
+
+    expect(
+      perfilPublicoRepository.obtenerPerfilPropio
+    ).toHaveBeenCalledWith(
+      ID_ORGANIZACION
+    );
+
+  });
+
+});
+// ======================================================
+// RESTRICCIONES HTTP DE PERFILES MODERADOS
+// MEJORAS UI/UX - ACTIVIDAD 4.10
+// ======================================================
+
+describe('Actividad 4.10 - Restricciones HTTP de perfiles moderados', () => {
+
+  const ID_ORGANIZACION =
+    '11111111-1111-4111-8111-111111111111';
+
+  const ID_PERFIL =
+    '33333333-3333-4333-8333-333333333333';
+
+  const SLUG =
+    'organizacion-prueba';
+
+  const MOTIVO =
+    'Información institucional incorrecta';
+
+  const perfilOculto = {
+    id_perfil_publico: ID_PERFIL,
+    nombre_visible: 'Organización de prueba',
+    descripcion_publica: 'Descripción institucional',
+    slug: SLUG,
+    estado_publicacion: 'OCULTO',
+    motivo_ocultamiento: MOTIVO,
+    ocultado_en: '2026-12-04T12:00:00.000Z',
+  };
+
+
+  // ====================================================
+  // SIMULAR ORGANIZACIÓN AUTENTICADA
+  // ====================================================
+
+  const simularOrganizacionAutenticada = () => {
+
+    pool.query
+
+      // Estado de la cuenta.
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            estado_cuenta: 'ACTIVA',
+          },
+        ],
+      })
+
+      // Organización asociada al usuario.
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            id_organizacion: ID_ORGANIZACION,
+            estado_verificacion: 'VERIFICADA',
+          },
+        ],
+      });
+
+  };
+
+
+  // ====================================================
+  // SIMULAR PERFIL OCULTO
+  // ====================================================
+
+  const simularPerfilOculto = () => {
+
+    perfilPublicoRepository.obtenerPerfilPropio
+      .mockResolvedValue({
+
+        organizacion: {
+          razon_social: 'Organización de prueba',
+          estado_verificacion: 'VERIFICADA',
+        },
+
+        perfil: perfilOculto,
+
+      });
+
+  };
+
+
+  // ====================================================
+  // HTTP-01
+  // IMPEDIR LA AUTOPUBLICACIÓN
+  // ====================================================
+
+  test('HTTP-01 - impide publicar un perfil ocultado administrativamente', async () => {
+
+    simularOrganizacionAutenticada();
+
+    simularPerfilOculto();
+
+    const response = await request(app)
+
+      .patch(
+        '/api/organizaciones/mi-perfil/publicar'
+      )
+
+      .set(
+        'Authorization',
+        `Bearer ${tokenOrganizacion}`
+      )
+
+      .send({});
+
+    expect(response.status).toBe(409);
+
+    expect(response.body.error)
+      .toBeDefined();
+
+    expect(
+      perfilPublicoRepository.obtenerPerfilPropio
+    ).toHaveBeenCalledWith(
+      ID_ORGANIZACION
+    );
+
+    expect(
+      perfilPublicoRepository.publicarPerfilPropio
+    ).not.toHaveBeenCalled();
+
+  });
+
+
+  // ====================================================
+  // HTTP-02
+  // IMPEDIR LA RETIRADA DE UN PERFIL OCULTO
+  // ====================================================
+
+  test('HTTP-02 - impide retirar un perfil ocultado administrativamente', async () => {
+
+    simularOrganizacionAutenticada();
+
+    simularPerfilOculto();
+
+    const response = await request(app)
+
+      .patch(
+        '/api/organizaciones/mi-perfil/retirar'
+      )
+
+      .set(
+        'Authorization',
+        `Bearer ${tokenOrganizacion}`
+      )
+
+      .send({});
+
+    expect(response.status).toBe(409);
+
+    expect(response.body.error)
+      .toBeDefined();
+
+    expect(
+      perfilPublicoRepository.retirarPerfilPropio
+    ).not.toHaveBeenCalled();
+
+  });
+
+
+  // ====================================================
+  // HTTP-03
+  // PERMITIR LA EDICIÓN DEL PERFIL OCULTO
+  // ====================================================
+
+  test('HTTP-03 - permite editar un perfil oculto sin cambiar su estado', async () => {
+
+    simularOrganizacionAutenticada();
+
+    simularPerfilOculto();
+
+    const perfilActualizado = {
+
+      ...perfilOculto,
+
+      nombre_visible:
+        'Organización corregida',
+
+      descripcion_publica:
+        'Descripción institucional corregida',
+
+    };
+
+    perfilPublicoRepository.actualizarPerfilPropio
+      .mockResolvedValue(
+        perfilActualizado
+      );
+
+    const response = await request(app)
+
+      .patch(
+        '/api/organizaciones/mi-perfil'
+      )
+
+      .set(
+        'Authorization',
+        `Bearer ${tokenOrganizacion}`
+      )
+
+      .send({
+
+        nombreVisible:
+          'Organización corregida',
+
+        descripcionPublica:
+          'Descripción institucional corregida',
+
+        emailContactoPublico:
+          'organizacion@example.com',
+
+        telefonoContactoPublico:
+          '',
+
+        sitioWebUrl:
+          '',
+
+        redesSociales: {},
+
+        horarioAtencion: {},
+
+      });
+
+    expect(response.status).toBe(200);
+
+    expect(response.body.perfil)
+      .toMatchObject({
+
+        id_perfil_publico: ID_PERFIL,
+
+        nombre_visible:
+          'Organización corregida',
+
+        estado_publicacion:
+          'OCULTO',
+
+      });
+
+    expect(
+      perfilPublicoRepository.actualizarPerfilPropio
+    ).toHaveBeenCalledWith(
+
+      ID_ORGANIZACION,
+
+      expect.objectContaining({
+
+        nombreVisible:
+          'Organización corregida',
+
+        descripcionPublica:
+          'Descripción institucional corregida',
+
+      })
+
+    );
+
+    expect(
+      perfilPublicoRepository.publicarPerfilPropio
+    ).not.toHaveBeenCalled();
+
+    expect(
+      perfilPublicoRepository.retirarPerfilPropio
+    ).not.toHaveBeenCalled();
+
+  });
+
+
+  // ====================================================
+  // HTTP-04
+  // IMPEDIR EL ACCESO PÚBLICO A UN PERFIL OCULTO
+  // ====================================================
+
+  test('HTTP-04 - devuelve 404 al consultar un perfil oculto mediante su slug', async () => {
+
+    // El repositorio público no devuelve perfiles
+    // cuyo estado sea diferente de PUBLICADO.
+
+    perfilPublicoRepository.obtenerPerfilPublicoPorSlug
+      .mockResolvedValue(null);
+
+    const response = await request(app)
+
+      .get(
+        `/api/public/organizaciones/${SLUG}`
+      );
+
+    expect(response.status).toBe(404);
+
+    expect(
+      perfilPublicoRepository.obtenerPerfilPublicoPorSlug
+    ).toHaveBeenCalledWith(SLUG);
+
+    expect(
+      JSON.stringify(response.body)
+    ).not.toContain(MOTIVO);
+
+    expect(response.body)
+      .not.toHaveProperty('motivo_ocultamiento');
+
+    expect(response.body)
+      .not.toHaveProperty('ocultado_en');
+
+  });
+
+
+  // ====================================================
+  // HTTP-05
+  // CONSERVAR EL ACCESO A PERFILES PUBLICADOS
+  // ====================================================
+
+  test('HTTP-05 - permite consultar un perfil publicado sin exponer datos administrativos', async () => {
+
+    const perfilPublicado = {
+
+      nombre_visible:
+        'Organización de prueba',
+
+      descripcion_publica:
+        'Descripción institucional',
+
+      slug: SLUG,
+
+      email_contacto_publico:
+        'organizacion@example.com',
+
+      telefono_contacto_publico:
+        null,
+
+      sitio_web_url:
+        null,
+
+      redes_sociales: {},
+
+      horario_atencion: {},
+
+      ubicacion_aproximada:
+        null,
+
+      plantilla: {
+        codigo: 'clasica',
+        nombre: 'Clásica',
+        version: 1,
+      },
+
+      tipos_actividad: [],
+
+      imagenes: [],
+
+      secciones: [],
+
+      oportunidades: [],
+
+      publicado_en:
+        '2026-12-01T12:00:00.000Z',
+
+    };
+
+    perfilPublicoRepository.obtenerPerfilPublicoPorSlug
+      .mockResolvedValue(
+        perfilPublicado
+      );
+
+    const response = await request(app)
+
+      .get(
+        `/api/public/organizaciones/${SLUG}`
+      );
+
+    expect(response.status).toBe(200);
+
+    expect(
+      perfilPublicoRepository.obtenerPerfilPublicoPorSlug
+    ).toHaveBeenCalledWith(SLUG);
+
+    expect(
+      JSON.stringify(response.body)
+    ).toContain(SLUG);
+
+    const contenido =
+      JSON.stringify(response.body);
+
+    expect(contenido)
+      .not.toContain('motivo_ocultamiento');
+
+    expect(contenido)
+      .not.toContain('ocultado_en');
+
+    expect(contenido)
+      .not.toContain('ocultado_por');
+
+    expect(contenido)
+      .not.toContain('estado_publicacion_anterior');
+
+    expect(contenido)
+      .not.toContain(MOTIVO);
+
+  });
+
+});

@@ -1,17 +1,15 @@
-import React, { useState } from 'react';
+import React from 'react';
 
 import {
   View,
   TextInput,
   StyleSheet,
   Keyboard,
-  ActivityIndicator
 } from 'react-native';
 
 import {
   AppText,
   AppIcon,
-  
 } from '../ui';
 
 import AnimatedPressable
@@ -21,79 +19,66 @@ import {
   colors,
   spacing,
   radius,
-  typography,
-  dimensions,
   animationScale,
 } from '../../theme';
 
 
+// ======================================================
+// BUSCADOR PRINCIPAL
+// SISTEMA DE DISEÑO UI/UX
+// ======================================================
+
 export default function OpportunitySearchBar({
 
   value = '',
+
   onChangeText,
+
   onSearch,
+
   onClear,
+
   onOpenFilters,
 
   activeFiltersCount = 0,
+
   filtersVisible = false,
+
   loading = false,
+
   showFiltersButton = true,
 
-  placeholder = 'Buscar por título',
+  placeholder = 'Buscar oportunidad',
 
   inputAccessibilityLabel =
     'Buscar oportunidades por título',
 
-  searchAccessibilityLabel =
-    'Buscar por título',
-
 }) {
-
-  const [focused, setFocused] =
-    useState(false);
-
-
-  const ejecutarBusqueda = () => {
-
-    if (loading) {
-      return;
-    }
-
-    Keyboard.dismiss();
-
-    onSearch?.();
-
-  };
-
 
   return (
 
     <View style={styles.container}>
 
-      {/* BUSCADOR Y FILTROS */}
-
       <View style={styles.searchRow}>
 
-        <View
+        {/* =============================================
+            CAMPO DE BÚSQUEDA
+        ============================================= */}
 
-          style={[
+        <View style={styles.inputContainer}>
 
-            styles.inputContainer,
+          <AppIcon
 
-            focused &&
-              styles.inputFocused,
+            name="search-outline"
 
-          ]}
+            size={21}
 
-        >
+            color={colors.textSecondary}
 
-        
+          />
 
 
           <TextInput
-
-            style={styles.input}
 
             value={value}
 
@@ -105,36 +90,46 @@ export default function OpportunitySearchBar({
               colors.textSecondary
             }
 
-            accessibilityLabel={inputAccessibilityLabel}
-
-            returnKeyType="search"
-
-            onSubmitEditing={ejecutarBusqueda}
-
-            onFocus={() => setFocused(true)}
-
-            onBlur={() => setFocused(false)}
+            accessibilityLabel={
+              inputAccessibilityLabel
+            }
 
             autoCorrect={false}
 
-            editable={!loading}
+            autoCapitalize="none"
+
+            returnKeyType="search"
+
+            onSubmitEditing={onSearch}
+
+            submitBehavior="submit"
+
+            style={styles.input}
 
           />
 
 
-          {value.length > 0 && (
+          {!!value && (
 
             <AnimatedPressable
 
+              onPress={() => {
+
+                if (typeof onClear === 'function') {
+
+                  onClear();
+
+                } else {
+
+                  onChangeText?.('');
+
+                }
+
+              }}
+
               accessibilityRole="button"
 
-              accessibilityLabel="Borrar búsqueda"
-
-              disabled={loading}
-
-              onPress={onClear}
-
-              scaleTo={animationScale.iconPressed}
+              accessibilityLabel="Limpiar búsqueda"
 
               style={styles.clearButton}
 
@@ -154,55 +149,12 @@ export default function OpportunitySearchBar({
 
           )}
 
-          {/* EJECUTAR BÚSQUEDA POR TÍTULO */}
-
-<AnimatedPressable
-
-  accessibilityRole="button"
-
-  accessibilityLabel={searchAccessibilityLabel}
-
-  accessibilityState={{
-    disabled: loading,
-    busy: loading,
-  }}
-
-  disabled={loading}
-
-  onPress={ejecutarBusqueda}
-
-  scaleTo={animationScale.iconPressed}
-
-  style={[
-    styles.searchAction,
-    loading && styles.searchActionLoading,
-  ]}
-
->
-
-  {loading ? (
-
-    <ActivityIndicator
-      size="small"
-      color={colors.white}
-    />
-
-  ) : (
-
-    <AppIcon
-      name="search-outline"
-      size={23}
-      color={colors.white}
-    />
-
-  )}
-
-</AnimatedPressable>
-
         </View>
 
 
-        {/* ACCESO A FILTROS */}
+        {/* =============================================
+            ACCESO A FILTROS AVANZADOS
+        ============================================= */}
 
         {showFiltersButton && (
 
@@ -211,12 +163,17 @@ export default function OpportunitySearchBar({
             accessibilityRole="button"
 
             accessibilityLabel={
+
               `Filtros avanzados. ${activeFiltersCount} filtros activos`
+
             }
 
             accessibilityState={{
+
               expanded: filtersVisible,
+
               disabled: loading,
+
             }}
 
             disabled={loading}
@@ -232,11 +189,14 @@ export default function OpportunitySearchBar({
             scaleTo={animationScale.buttonPressed}
 
             style={[
+
               styles.filterButton,
 
               (filtersVisible ||
                 activeFiltersCount > 0) &&
-                  styles.filterButtonActive,
+
+                styles.filterButtonActive,
+
             ]}
 
           >
@@ -248,13 +208,18 @@ export default function OpportunitySearchBar({
               size={24}
 
               color={
+
                 filtersVisible ||
                 activeFiltersCount > 0
+
                   ? colors.white
+
                   : colors.primary
+
               }
 
             />
+
 
             {activeFiltersCount > 0 && (
 
@@ -284,11 +249,6 @@ export default function OpportunitySearchBar({
 
       </View>
 
-
-      {/* EJECUTAR BÚSQUEDA */}
-
-     
-
     </View>
 
   );
@@ -296,17 +256,20 @@ export default function OpportunitySearchBar({
 }
 
 
+// ======================================================
+// ESTILOS
+// ======================================================
+
 const styles = StyleSheet.create({
 
- container: {
+  container: {
 
-  width: '100%',
+    width: '100%',
 
-  gap: spacing.sm,
+    marginBottom: spacing.md,
 
-  marginBottom: spacing.md,
+  },
 
-},
 
   searchRow: {
 
@@ -318,41 +281,33 @@ const styles = StyleSheet.create({
 
   },
 
- inputContainer: {
 
-  flex: 1,
+  inputContainer: {
 
-  minWidth: 0,
+    flex: 1,
 
-  minHeight: dimensions.searchBarHeight,
+    minWidth: 0,
 
-  flexDirection: 'row',
+    flexDirection: 'row',
 
-  alignItems: 'center',
+    alignItems: 'center',
 
-  gap: spacing.xxs,
+    minHeight: 50,
 
-  borderWidth: 1,
+    paddingHorizontal: spacing.md,
 
-  borderColor: colors.border,
+    gap: spacing.sm,
 
-  borderRadius: radius.button,
+    borderWidth: 1,
 
-  backgroundColor: colors.white,
+    borderColor: colors.border,
 
-  paddingLeft: spacing.sm,
+    borderRadius: radius.lg,
 
-  paddingRight: spacing.xxs,
-
-},
-
-  inputFocused: {
-
-    borderColor: colors.primary,
-
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
 
   },
+
 
   input: {
 
@@ -360,49 +315,50 @@ const styles = StyleSheet.create({
 
     minWidth: 0,
 
-    minHeight: dimensions.searchBarHeight,
+    paddingVertical: 10,
 
     fontSize: 14,
 
-    color: colors.text,
+    fontFamily: 'Inter_400Regular',
 
-    paddingVertical: spacing.xs,
-
-    paddingRight: spacing.xs,
+    color: colors.textStrong,
 
   },
 
- clearButton: {
 
-  width: 48,
+  clearButton: {
 
-  minHeight: 48,
+    width: 32,
 
-  alignItems: 'center',
-
-  justifyContent: 'center',
-
-},
-
-  filterButton: {
-
-    width: dimensions.searchBarHeight,
-
-    height: dimensions.searchBarHeight,
-
-    borderWidth: 1,
-
-    borderColor: colors.border,
-
-    borderRadius: radius.button,
-
-    backgroundColor: colors.primarySoft,
+    height: 36,
 
     alignItems: 'center',
 
     justifyContent: 'center',
 
   },
+
+
+  filterButton: {
+
+    width: 50,
+
+    height: 50,
+
+    borderWidth: 1,
+
+    borderColor: colors.border,
+
+    borderRadius: radius.lg,
+
+    backgroundColor: colors.surface,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+  },
+
 
   filterButtonActive: {
 
@@ -411,6 +367,7 @@ const styles = StyleSheet.create({
     borderColor: colors.primary,
 
   },
+
 
   filterBadge: {
 
@@ -440,31 +397,11 @@ const styles = StyleSheet.create({
 
   },
 
+
   filterBadgeText: {
 
     fontSize: 10,
 
   },
-  searchAction: {
-
-  width: 40,
-
-  minHeight: 40,
-
-  borderRadius: radius.sm,
-
-  backgroundColor: colors.primaryDark,
-
-  alignItems: 'center',
-
-  justifyContent: 'center',
-
-},
-
-searchActionLoading: {
-
-  opacity: 0.7,
-
-},
 
 });

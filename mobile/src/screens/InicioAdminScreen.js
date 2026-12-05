@@ -1,181 +1,722 @@
 import React from 'react';
 
 import {
+
   View,
-  Text,
-  TouchableOpacity,
-  StyleSheet
+
+  Pressable,
+
+  StyleSheet,
+
 } from 'react-native';
 
+import DashboardProgressMetric
+  from '../components/dashboard/DashboardProgressMetric';
+
+// ======================================================
+// SISTEMA DE DISEÑO
+// ======================================================
+
+import AppText from '../components/ui/AppText';
+
+import AppIcon from '../components/ui/AppIcon';
+
+import ScreenHeader
+  from '../components/ui/ScreenHeader';
+
+import SectionHeader
+  from '../components/ui/SectionHeader';
+
+import AnimatedEntrance
+  from '../components/motion/AnimatedEntrance';
+
+import ErrorState
+  from '../components/feedback/ErrorState';
+
+import {
+  SkeletonBlock,
+} from '../components/feedback/SkeletonLoader';
+
+
+// ======================================================
+// COMPONENTES DASHBOARD
+// ======================================================
+
+import DashboardAccordion
+  from '../components/dashboard/DashboardAccordion';
+
+import DashboardAlert
+  from '../components/dashboard/DashboardAlert';
+
+
+// ======================================================
+// TEMA
+// ======================================================
+
+import {
+
+  colors,
+
+  spacing,
+
+  radius,
+
+  dimensions,
+
+} from '../theme';
+
+
+// ======================================================
+// FUNCIONES AUXILIARES
+// ======================================================
+
+
+// ======================================================
+// SKELETON DEL DASHBOARD
+// ======================================================
+
+function DashboardLoading() {
+
+  return (
+
+    <View
+
+      style={styles.loadingContainer}
+
+      accessibilityLabel="Cargando panel de administración"
+
+      accessibilityState={{ busy: true }}
+
+    >
+
+      <SkeletonBlock
+
+        width="65%"
+
+        height={22}
+
+      />
+
+      <SkeletonBlock
+
+        height={82}
+
+        borderRadius={radius.lg}
+
+      />
+
+      <SkeletonBlock
+
+        width="55%"
+
+        height={22}
+
+      />
+
+
+      {[0, 1, 2].map(index => (
+
+        <View
+
+          key={index}
+
+          style={styles.skeletonRow}
+
+        >
+
+          <SkeletonBlock
+
+            width="48%"
+
+            height={132}
+
+            borderRadius={radius.lg}
+
+          />
+
+          <SkeletonBlock
+
+            width="48%"
+
+            height={132}
+
+            borderRadius={radius.lg}
+
+          />
+
+        </View>
+
+      ))}
+
+    </View>
+
+  );
+
+}
+
+
+
+// ======================================================
+// INICIO DEL ADMINISTRADOR
+// MEJORAS UI/UX - ACTIVIDAD 4.1
+// ======================================================
 
 export default function InicioAdminScreen({
+
+  estadisticas = null,
+
+  loading = true,
+
+  error = null,
+
+  onRefresh,
+
   onOrganizaciones,
+
   onUsuarios,
-  onPerfiles,
+
   onTiposActividad,
+
   onEstadisticas,
-  onLogout
+
+  onLogout,
+
 }) {
 
-  // ======================================================
-  // ACCESOS DIRECTOS DEL ADMINISTRADOR
-  // ACTIVIDAD 3.5.1
-  // ======================================================
+  // ====================================================
+  // PREPARAR INFORMACIÓN DEL DASHBOARD
+  // ====================================================
 
-  const accesos = [
+  const resumen =
+    estadisticas?.resumen || {};
 
-    {
-      id: 'organizaciones',
-      icono: '🏢',
-      titulo: 'Organizaciones',
-      descripcion:
-        'Revisar solicitudes y gestionar verificaciones.',
-      accion: onOrganizaciones
-    },
 
-    {
-      id: 'usuarios',
-      icono: '👥',
-      titulo: 'Usuarios',
-      descripcion:
-        'Consultar cuentas y administrar su estado.',
-      accion: onUsuarios
-    },
+  const usuarios =
+    estadisticas?.usuarios || {};
 
-    {
-      id: 'perfiles',
-      icono: '🪪',
-      titulo: 'Perfiles públicos',
-      descripcion:
-        'Supervisar los perfiles institucionales.',
-      accion: onPerfiles
-    },
 
-    {
-      id: 'tipos',
-      icono: '🏷️',
-      titulo: 'Tipos de actividad',
-      descripcion:
-        'Administrar las categorías de voluntariado.',
-      accion: onTiposActividad
-    },
+  const organizaciones =
+    estadisticas?.organizaciones || {};
 
-    {
-      id: 'estadisticas',
-      icono: '📊',
-      titulo: 'Estadísticas',
-      descripcion:
-        'Consultar los indicadores generales.',
-      accion: onEstadisticas
-    }
 
-  ];
+  const oportunidades =
+    estadisticas?.oportunidades || {};
 
+
+  const inscripciones =
+    estadisticas?.inscripciones || {};
+
+
+  const donaciones =
+    estadisticas?.donaciones || {};
+
+    // ======================================================
+// BASE DE CÁLCULO DE INDICADORES PORCENTUALES
+// ======================================================
+
+const inscripcionesPorEstado =
+  inscripciones.porEstado || {};
+
+
+const totalAceptadas =
+  inscripciones.totalAceptadas ?? null;
+
+
+const totalRechazadas =
+  inscripcionesPorEstado.RECHAZADA ?? null;
+
+
+const totalCompletadas =
+  inscripciones.totalCompletadas ?? null;
+
+
+const totalAusentes =
+  inscripciones.totalAusentes ?? null;
+
+
+const totalEvaluadas =
+
+  totalAceptadas !== null &&
+  totalRechazadas !== null
+
+    ? Number(totalAceptadas) +
+      Number(totalRechazadas)
+
+    : null;
+
+
+const totalAsistenciaEvaluada =
+
+  totalCompletadas !== null &&
+  totalAusentes !== null
+
+    ? Number(totalCompletadas) +
+      Number(totalAusentes)
+
+    : null;
+
+
+const totalOfertasDonacion =
+  donaciones.totalOfertas ?? null;
+
+
+const totalDonacionesRecibidas =
+  donaciones.totalRecibidas ?? null;
+
+
+  const organizacionesPendientes =
+    organizaciones?.porEstado?.PENDIENTE ?? null;
+
+
+  const cantidadPendientes =
+    organizacionesPendientes !== null
+      ? Number(organizacionesPendientes)
+      : null;
+
+
+  // ====================================================
+  // INDICADORES GENERALES
+  // ====================================================
+
+// ======================================================
+// DIMENSIONES DEL RESUMEN GENERAL
+// ======================================================
+
+const dashboardSections = [
+
+  {
+
+    id: 'comunidad',
+
+    title: 'Comunidad',
+
+    icon: 'people-outline',
+
+    metrics: [
+
+      {
+
+        id: 'voluntarios',
+
+        title: 'Voluntarios registrados',
+
+        value: usuarios?.porRol?.VOLUNTARIO,
+
+        description:
+
+          'Total de cuentas registradas como voluntarios.',
+
+      },
+
+      {
+
+        id: 'organizaciones',
+
+        title: 'Organizaciones verificadas',
+
+        value:
+          organizaciones?.porEstado?.VERIFICADA,
+
+        description:
+
+          'Organizaciones aprobadas por un administrador.',
+
+      },
+
+    ],
+
+  },
+
+  {
+
+    id: 'actividad',
+
+    title: 'Actividad',
+
+    icon: 'calendar-outline',
+
+    metrics: [
+
+      {
+
+        id: 'oportunidades',
+
+        title: 'Oportunidades publicadas',
+
+        value: resumen.totalOportunidadesActivas,
+
+        description:
+
+          'Oportunidades publicadas que todavía están vigentes. No incluye oportunidades con inscripciones cerradas.',
+
+      },
+
+      {
+
+        id: 'actividades',
+
+        title: 'Actividades finalizadas',
+
+        value:
+          oportunidades?.porEstado?.FINALIZADA,
+
+        description:
+
+          'Actividades marcadas como finalizadas.',
+
+      },
+
+    ],
+
+  },
+
+ 
+];
+  // ====================================================
+  // RENDER PRINCIPAL
+  // ====================================================
 
   return (
 
     <View style={styles.container}>
 
-      {/* ================================================ */}
-      {/* ENCABEZADO */}
-      {/* ================================================ */}
+      {/* ============================================== */}
+      {/* ENCABEZADO PRINCIPAL */}
+      {/* ============================================== */}
+<ScreenHeader
 
-      <View style={styles.header}>
+  title="Panel de control"
 
-      <View style={styles.headerTop}>
+  subtitle="Supervisá la actividad de la plataforma."
 
-            <Text style={styles.headerLabel}>
-                PANEL DE ADMINISTRACIÓN
-            </Text>
+  variant="light"
 
-            <TouchableOpacity
-                onPress={onLogout}
-                style={styles.logoutHeaderButton}
+  layout="expanded"
+
+  showDivider={true}
+
+  style={styles.dashboardHeader}
+
+/>
+
+      <View style={styles.content}>
+
+        {/* ============================================ */}
+        {/* ESTADO DE CARGA */}
+        {/* ============================================ */}
+
+        {loading ? (
+
+          <DashboardLoading />
+
+        ) : !estadisticas ? (
+
+          <ErrorState
+
+            icon="stats-chart-outline"
+
+            title="No pudimos cargar el panel"
+
+            description={
+              error ||
+              'No fue posible obtener las estadísticas de la plataforma.'
+            }
+
+            onRetry={onRefresh}
+
+          />
+
+        ) : (
+
+          <>
+
+            {/* ======================================== */}
+            {/* ATENCIÓN PRIORITARIA */}
+            {/* ======================================== */}
+
+            <AnimatedEntrance index={0}>
+
+              <View style={styles.section}>
+
+<SectionHeader
+
+  title="Requieren tu atención"
+
+  subtitle="Solicitudes y gestiones administrativas pendientes."
+
+/>
+
+
+                {cantidadPendientes === null ||
+                 !Number.isFinite(cantidadPendientes) ? (
+
+                  <DashboardAlert
+
+                    title="Solicitudes de verificación"
+
+                    description="Consultá las solicitudes de las organizaciones."
+
+                    icon="business-outline"
+
+                    variant="neutral"
+
+                    onPress={onOrganizaciones}
+
+                  />
+
+                ) : cantidadPendientes > 0 ? (
+
+                  <DashboardAlert
+
+  layout="featured"
+
+  eyebrow="ACCIÓN PENDIENTE"
+
+  title="Organizaciones por verificar"
+
+  description="Revisá las solicitudes de registro."
+
+  value={cantidadPendientes}
+
+  icon="time-outline"
+
+  variant="warning"
+
+  actionLabel="Revisar solicitudes"
+
+  onPress={onOrganizaciones}
+
+/>
+
+                ) : (
+
+                  <DashboardAlert
+
+                    title="Estás al día"
+
+                    description="No hay organizaciones pendientes de verificación."
+
+                    icon="checkmark-circle-outline"
+
+                    variant="success"
+
+                  />
+
+                )}
+
+              </View>
+
+            </AnimatedEntrance>
+
+                  <View style={styles.sectionDivider} />
+            {/* ======================================== */}
+            {/* RESUMEN GENERAL */}
+            {/* ======================================== */}
+
+            <AnimatedEntrance index={1}>
+
+              <View style={styles.section}>
+
+                <SectionHeader
+
+                  title="Resumen general"
+
+                  subtitle="Estado actual de la plataforma."
+
+                  actionLabel="Actualizar"
+
+                  actionIcon="refresh-outline"
+
+                  onAction={onRefresh}
+
+                />
+
+
+     <DashboardAccordion
+
+  sections={dashboardSections}
+
+  initialExpandedId={null}
+
+/>
+
+              </View>
+
+            </AnimatedEntrance>
+
+
+       {/* ======================================== */}
+{/* SEPARADOR DE SECCIÓN */}
+{/* ======================================== */}
+
+<View style={styles.sectionDivider} />
+
+
+{/* ======================================== */}
+{/* PARTICIPACIÓN Y ACTIVIDAD */}
+{/* ======================================== */}
+
+<AnimatedEntrance index={2}>
+
+  <View style={styles.section}>
+
+    <SectionHeader
+
+      title="Actividad solidaria"
+
+      subtitle="Indicadores generales de participación."
+
+    />
+
+
+    <View style={styles.percentageContainer}>
+
+      <DashboardProgressMetric
+
+        title="Aceptación de inscripciones"
+
+       description="Porcentaje de solicitudes aceptadas sobre las aceptadas y rechazadas."
+
+        value={inscripciones.tasaAceptacion}
+
+        numerator={totalAceptadas}
+
+        denominator={totalEvaluadas}
+
+        icon="person-add-outline"
+
+      />
+
+
+      <View style={styles.separator} />
+
+
+      <DashboardProgressMetric
+
+        title="Participación efectiva"
+
+        description="Porcentaje de participaciones completadas sobre las completadas y ausentes."
+
+        value={inscripciones.tasaParticipacion}
+
+        numerator={totalCompletadas}
+
+        denominator={totalAsistenciaEvaluada}
+
+        icon="people-circle-outline"
+
+      />
+
+
+      <View style={styles.separator} />
+
+
+      <DashboardProgressMetric
+
+        title="Concreción de donaciones"
+
+    description="Porcentaje de donaciones recibidas sobre el total de donaciones ofrecidas."
+        value={donaciones.tasaConcrecion}
+
+        numerator={totalDonacionesRecibidas}
+
+        denominator={totalOfertasDonacion}
+
+        icon="heart-outline"
+
+      />
+      <View style={styles.separator} />
+
+    </View>
+
+  </View>
+
+</AnimatedEntrance>
+
+
+
+            <AnimatedEntrance index={3}>
+
+              <Pressable
+
+                onPress={onEstadisticas}
+
                 accessibilityRole="button"
-                accessibilityLabel="Cerrar sesión"
-            >
-                <Text style={styles.logoutHeaderText}>
-                Cerrar sesión
-                </Text>
-            </TouchableOpacity>
 
-            </View>
+                style={({ pressed }) => [
 
-        <Text style={styles.title}>
-          Bienvenido
-        </Text>
+                  styles.statisticsLink,
 
-        <Text style={styles.subtitle}>
-          Gestioná y supervisá las principales
-          funcionalidades de la plataforma.
-        </Text>
+                  pressed && styles.pressed,
 
-      </View>
+                ]}
 
+              >
 
-      {/* ================================================ */}
-      {/* ACCESOS RÁPIDOS */}
-      {/* ================================================ */}
+                <View style={styles.statisticsIcon}>
 
-      <View style={styles.sectionHeader}>
+                  <AppIcon
 
-        <Text style={styles.sectionTitle}>
-          Gestión de la plataforma
-        </Text>
+                    name="stats-chart-outline"
 
-        <Text style={styles.sectionSubtitle}>
-          Seleccioná una sección para comenzar.
-        </Text>
+                    size={24}
 
-      </View>
+                    color={colors.primary}
+
+                  />
+
+                </View>
 
 
-      {/* ================================================ */}
-      {/* TARJETAS DE NAVEGACIÓN */}
-      {/* ================================================ */}
+                <View style={styles.statisticsContent}>
 
-      <View style={styles.cardsContainer}>
+                  <AppText
 
-        {accesos.map(acceso => (
+                    variant="body"
 
-          <TouchableOpacity
-            key={acceso.id}
-            style={styles.card}
-            onPress={acceso.accion}
-            activeOpacity={0.8}
-            accessibilityRole="button"
-            accessibilityLabel={acceso.titulo}
-          >
+                    color={colors.primaryDark}
 
-            <View style={styles.cardIconContainer}>
+                    style={styles.linkTitle}
 
-              <Text style={styles.cardIcon}>
-                {acceso.icono}
-              </Text>
+                  >
 
-            </View>
+                    Estadísticas completas
+
+                  </AppText>
 
 
-            <View style={styles.cardContent}>
+                  <AppText
 
-              <Text style={styles.cardTitle}>
-                {acceso.titulo}
-              </Text>
+                    variant="secondary"
 
-              <Text style={styles.cardDescription}>
-                {acceso.descripcion}
-              </Text>
+                    color={colors.textSecondary}
 
-            </View>
+                  >
+
+                    Explorá todos los indicadores del sistema.
+
+                  </AppText>
+
+                </View>
 
 
-            <Text style={styles.cardArrow}>
-              ›
-            </Text>
+                <AppIcon
 
-          </TouchableOpacity>
+                  name="chevron-forward"
 
-        ))}
+                  size={20}
+
+                  color={colors.primary}
+
+                />
+
+              </Pressable>
+
+            </AnimatedEntrance>
+
+          </>
+
+        )}
 
       </View>
 
@@ -193,160 +734,152 @@ export default function InicioAdminScreen({
 const styles = StyleSheet.create({
 
   container: {
+
     width: '100%',
-    maxWidth: 550,
-    paddingBottom: 20
+
+    maxWidth: dimensions.contentMaxWidth,
+
+    backgroundColor: colors.background,
+
+    paddingBottom: spacing.xl,
+
   },
 
-  header: {
-    backgroundColor: '#164C40',
-    borderRadius: 20,
-    padding: 24,
-    marginBottom: 28
+
+  content: {
+
+    paddingHorizontal: 20,
+
+    paddingTop: spacing.md,
+
   },
 
-  headerTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 18
-  },
 
-  headerLabel: {
-    color: '#B8E4D5',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1
-  },
+section: {
 
-  roleBadge: {
-    backgroundColor: '#2D755F',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 20
-  },
+  marginBottom: spacing.md,
 
-  roleText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '700'
-  },
+},
 
-  title: {
-    color: '#FFFFFF',
-    fontSize: 28,
-    fontWeight: '700',
-    marginBottom: 10
-  },
 
-  subtitle: {
-    color: '#E0F2EA',
-    fontSize: 14,
-    lineHeight: 21
-  },
+sectionDivider: {
 
-  sectionHeader: {
-    marginBottom: 16
-  },
+  width: '100%',
 
-  sectionTitle: {
-    fontSize: 21,
-    fontWeight: '700',
-    color: '#164C40',
-    marginBottom: 5
-  },
+  height: 1,
 
-  sectionSubtitle: {
-    fontSize: 14,
-    color: '#6B7280'
-  },
+  backgroundColor: colors.divider,
 
-  cardsContainer: {
-    gap: 12
-  },
+  marginBottom: spacing.lg,
 
-  card: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 16,
-    padding: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#E0E8E4',
-    elevation: 2,
-    shadowColor: '#000000',
-    shadowOpacity: 0.05,
-    shadowOffset: {
-      width: 0,
-      height: 2
-    },
-    shadowRadius: 4
-  },
-
-  cardIconContainer: {
-    width: 52,
-    height: 52,
-    borderRadius: 14,
-    backgroundColor: '#EAF5F2',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 14
-  },
-
-  cardIcon: {
-    fontSize: 25
-  },
-
-  cardContent: {
-    flex: 1
-  },
-
-  cardTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: '#164C40',
-    marginBottom: 4
-  },
-
-  cardDescription: {
-    fontSize: 12,
-    color: '#6B7280',
-    lineHeight: 18
-  },
-
-  cardArrow: {
-    fontSize: 28,
-    color: '#1F6F5C',
-    marginLeft: 8
-  },
+},
 
   logoutButton: {
-    marginTop: 28,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#E3B4B4',
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center'
+
+    width: 44,
+
+    height: 44,
+
+    borderRadius: radius.md,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
   },
 
-  logoutText: {
-    color: '#B42318',
-    fontSize: 14,
-    fontWeight: '700'
+
+  pressed: {
+
+    opacity: 0.65,
+
   },
 
-  logoutHeaderButton: {
-  paddingHorizontal: 12,
-  paddingVertical: 8,
-  backgroundColor: 'rgba(255,255,255,0.12)',
-  borderRadius: 10,
+
+  loadingContainer: {
+
+    gap: spacing.md,
+
+  },
+
+
+  skeletonRow: {
+
+    flexDirection: 'row',
+
+    justifyContent: 'space-between',
+
+    gap: spacing.sm,
+
+  },
+
+percentageContainer: {
+
+  width: '100%',
+
 },
 
-logoutHeaderText: {
-  color: '#FFFFFF',
-  fontSize: 12,
-  fontWeight: '600',
+
+  separator: {
+
+    height: 1,
+
+    backgroundColor: colors.divider,
+
+  },
+
+
+statisticsLink: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  paddingVertical: spacing.sm,
+
+  gap: spacing.sm,
+
 },
+
+
+  statisticsIcon: {
+
+    width: 44,
+
+    height: 44,
+
+    backgroundColor: colors.primarySoft,
+
+    borderRadius: radius.md,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+  },
+
+
+  statisticsContent: {
+
+    flex: 1,
+
+    gap: 4,
+
+  },
+
+
+  linkTitle: {
+
+    fontWeight: '600',
+
+  },
+  dashboardHeader: {
+
+  paddingTop: 0,
+
+  paddingBottom: spacing.sm,
+
+},
+
 
 });

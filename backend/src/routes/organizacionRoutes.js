@@ -86,12 +86,7 @@ router.get(
 );
 
 
-router.patch(
-  '/solicitar-verificacion',
-  verificarToken,
-  verificarRol('ORGANIZACION'),
-  organizacionController.solicitarNuevaVerificacion
-);
+
 
 // ======================================================
 // ACTUALIZAR DESCRIPCIÓN INSTITUCIONAL

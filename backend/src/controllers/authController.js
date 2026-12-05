@@ -652,23 +652,48 @@ exports.login = async (req, res) => {
       user.password_hash
     );
 
-    // Verificar que la cuenta se encuentre activa
-    if (user.estado_cuenta !== 'ACTIVA') {
+   // ======================================================
+// VALIDAR CREDENCIALES
+// ======================================================
 
-      return res.status(403).json({
-        error: 'La cuenta no se encuentra activa'
-      });
+if (!validPassword) {
 
-    }
+  return res.status(401).json({
+    error: 'Credenciales inválidas'
+  });
+
+}
 
 
-    if (!validPassword) {
+// ======================================================
+// VERIFICAR ESTADO DE CUENTA
+// MEJORAS UI/UX - ACTIVIDAD 4.8
+// ======================================================
 
-      return res.status(401).json({
-        error: 'Credenciales inválidas'
-      });
+if (user.estado_cuenta === 'BLOQUEADA') {
 
-    }
+  const motivo = user.motivo_bloqueo?.trim() || null;
+
+  return res.status(403).json({
+
+    codigo: 'CUENTA_BLOQUEADA',
+
+    error: 'Tu cuenta fue bloqueada por la administración de la plataforma.',
+
+    motivo_bloqueo: motivo,
+
+  });
+
+}
+
+
+if (user.estado_cuenta !== 'ACTIVA') {
+
+  return res.status(403).json({
+    error: 'La cuenta no se encuentra activa'
+  });
+
+}
 
 
     // Generar JWT

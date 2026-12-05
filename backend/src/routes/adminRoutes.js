@@ -21,6 +21,23 @@ router.get(
 );
 
 // ======================================================
+// LISTAR TODAS LAS ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
+
+router.get(
+
+  '/organizaciones',
+
+  verificarToken,
+
+  verificarRol('ADMIN'),
+
+  adminController.listarOrganizaciones
+
+);
+
+// ======================================================
 // LISTAR USUARIOS
 // ======================================================
 
@@ -29,6 +46,23 @@ router.get(
   verificarToken,
   verificarRol('ADMIN'),
   adminController.listarUsuarios
+);
+
+// ======================================================
+// LISTAR VOLUNTARIOS - ADMIN
+// MEJORAS UI/UX - ACTIVIDAD 4.7
+// ======================================================
+
+router.get(
+
+  '/voluntarios',
+
+  verificarToken,
+
+  verificarRol('ADMIN'),
+
+  adminController.listarVoluntarios
+
 );
 
 router.patch(
@@ -59,16 +93,6 @@ router.patch(
   adminController.rehabilitarUsuario
 );
 
-// ======================================================
-// ANULAR REGISTRO INVÁLIDO DE ORGANIZACIÓN
-// ======================================================
-
-router.delete(
-  '/organizaciones/:idOrganizacion/anular',
-  verificarToken,
-  verificarRol('ADMIN'),
-  adminController.anularRegistroOrganizacion
-);
 
 // ======================================================
 // MODERACIÓN DE PERFILES PÚBLICOS

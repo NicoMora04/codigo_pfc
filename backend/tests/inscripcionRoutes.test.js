@@ -2975,3 +2975,59 @@ describe(
 
   }
 );
+
+// ======================================================
+// DISPONIBILIDAD DE INSCRIPCIONES
+// MEJORAS UI/UX - ACTIVIDAD 4.8
+// ======================================================
+
+describe('Actividad 4.8 - Disponibilidad de inscripciones', () => {
+
+  test(
+    'devuelve 409 cuando la oportunidad deja de estar disponible',
+    async () => {
+
+      oportunidadRepository
+        .buscarOportunidadPorId
+        .mockResolvedValue({
+          ...oportunidadPublicada,
+          cupo_total: 10,
+        });
+
+      const error = new Error(
+        'La oportunidad ya no se encuentra disponible para recibir inscripciones'
+      );
+
+      error.status = 409;
+
+      inscripcionRepository.crear
+        .mockRejectedValueOnce(error);
+
+      const response = await request(app)
+        .post('/api/inscripciones')
+        .set(
+          'Authorization',
+          `Bearer ${tokenVoluntario}`
+        )
+        .send({
+          id_oportunidad: 'oportunidad-test',
+        });
+
+      expect(response.status).toBe(409);
+
+      expect(response.body.mensaje).toBe(
+        error.message
+      );
+
+      expect(
+        response.body.inscripcion
+      ).toBeUndefined();
+
+      expect(
+        inscripcionRepository.crear
+      ).toHaveBeenCalledTimes(1);
+
+    }
+  );
+
+});

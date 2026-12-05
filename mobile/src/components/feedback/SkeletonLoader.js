@@ -1866,7 +1866,221 @@ function ReputationSkeleton() {
   );
 
 }
+// ======================================================
+// SKELETON DEL DETALLE ADMINISTRATIVO
+// MEJORAS UI/UX - ACTIVIDAD 4.4
+// ======================================================
 
+function AdminDetailFieldSkeleton({
+
+  labelWidth = '35%',
+
+  valueWidth = '75%',
+
+}) {
+
+  return (
+
+    <View style={styles.adminDetailSkeletonField}>
+
+      <SkeletonBlock
+        width={labelWidth}
+        height={12}
+      />
+
+      <SkeletonBlock
+        width={valueWidth}
+        height={17}
+      />
+
+    </View>
+
+  );
+
+}
+
+
+function AdminOrganizationDetailSkeleton() {
+
+  return (
+
+    <View style={styles.adminDetailSkeletonContainer}>
+
+      {/* INFORMACIÓN INSTITUCIONAL */}
+
+      <View style={styles.adminDetailSkeletonSection}>
+
+        <SkeletonBlock
+          width="72%"
+          height={20}
+          style={styles.adminDetailSkeletonTitle}
+        />
+
+        {/* Razón social */}
+
+        <AdminDetailFieldSkeleton
+          labelWidth="30%"
+          valueWidth="76%"
+        />
+
+        {/* CUIT */}
+
+        <AdminDetailFieldSkeleton
+          labelWidth="15%"
+          valueWidth="46%"
+        />
+
+        {/* Tipos de actividad */}
+
+        <AdminDetailFieldSkeleton
+          labelWidth="43%"
+          valueWidth="68%"
+        />
+
+        {/* Descripción institucional */}
+
+        <View style={styles.adminDetailSkeletonField}>
+
+          <SkeletonBlock
+            width="58%"
+            height={12}
+          />
+
+          <SkeletonBlock
+            width="100%"
+            height={16}
+          />
+
+          <SkeletonBlock
+            width="93%"
+            height={16}
+          />
+
+          <SkeletonBlock
+            width="65%"
+            height={16}
+          />
+
+        </View>
+
+      </View>
+
+
+      {/* INFORMACIÓN DE CONTACTO */}
+
+      <View style={styles.adminDetailSkeletonSection}>
+
+        <SkeletonBlock
+          width="64%"
+          height={20}
+          style={styles.adminDetailSkeletonTitle}
+        />
+
+        {/* Correo electrónico */}
+
+        <AdminDetailFieldSkeleton
+          labelWidth="47%"
+          valueWidth="84%"
+        />
+
+        {/* Dirección */}
+
+        <AdminDetailFieldSkeleton
+          labelWidth="27%"
+          valueWidth="72%"
+        />
+
+        {/* Localidad */}
+
+        <AdminDetailFieldSkeleton
+          labelWidth="26%"
+          valueWidth="43%"
+        />
+
+        {/* Provincia */}
+
+        <AdminDetailFieldSkeleton
+          labelWidth="25%"
+          valueWidth="45%"
+        />
+
+      </View>
+
+
+      {/* INFORMACIÓN DE REGISTRO */}
+
+      <View style={styles.adminDetailSkeletonSection}>
+
+        <SkeletonBlock
+          width="66%"
+          height={20}
+          style={styles.adminDetailSkeletonTitle}
+        />
+
+        <AdminDetailFieldSkeleton
+          labelWidth="40%"
+          valueWidth="34%"
+        />
+
+        <AdminDetailFieldSkeleton
+          labelWidth="76%"
+          valueWidth="34%"
+        />
+
+      </View>
+
+
+      {/* ESTADOS ADMINISTRATIVOS */}
+
+      <View style={styles.adminDetailSkeletonSection}>
+
+        <SkeletonBlock
+          width="65%"
+          height={20}
+          style={styles.adminDetailSkeletonTitle}
+        />
+
+        {[0, 1, 2].map(index => (
+
+          <View
+
+            key={index}
+
+            style={styles.adminDetailSkeletonStatusRow}
+
+          >
+
+            <SkeletonBlock
+              width="35%"
+              height={15}
+            />
+
+            <View style={styles.adminDetailSkeletonStatusValue}>
+
+              <SkeletonBlock
+                width={17}
+                height={17}
+                borderRadius={radius.full}
+              />
+
+              <SkeletonBlock
+                height={15}
+                style={{ flex: 1, width: undefined }}
+              />
+
+            </View>
+
+          </View>
+
+        ))}
+
+      </View>
+
+    </View>
+
+  );
+
+}
 // =====================================================
 // COMPONENTE PRINCIPAL
 // =====================================================
@@ -1978,6 +2192,9 @@ export default function SkeletonLoader({
   const renderContent = () => {
 
     switch (variant) {
+      case 'adminOrganizationDetail':
+
+  return <AdminOrganizationDetailSkeleton />;
 
       case 'reputation':
 
@@ -3081,6 +3298,71 @@ reputationReviewContent: {
   flex: 1,
 
   minWidth: 0,
+
+  gap: spacing.xs,
+
+},
+// ======================================================
+// SKELETON DEL DETALLE ADMINISTRATIVO
+// ======================================================
+
+adminDetailSkeletonContainer: {
+
+  width: '100%',
+
+  backgroundColor: colors.surface,
+
+},
+
+adminDetailSkeletonSection: {
+
+  width: '100%',
+
+  paddingHorizontal: spacing.lg,
+
+  paddingVertical: spacing.lg,
+
+  borderBottomWidth: 1,
+
+  borderBottomColor: colors.divider,
+
+},
+
+adminDetailSkeletonTitle: {
+
+  marginBottom: spacing.md,
+
+},
+
+adminDetailSkeletonField: {
+
+  paddingVertical: spacing.sm,
+
+  gap: spacing.xxs,
+
+},
+
+adminDetailSkeletonStatusRow: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  justifyContent: 'space-between',
+
+  gap: spacing.sm,
+
+  paddingVertical: spacing.sm,
+
+},
+
+adminDetailSkeletonStatusValue: {
+
+  width: '40%',
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
 
   gap: spacing.xs,
 

@@ -1,65 +1,773 @@
-import React from 'react';
+import React, {
+  useState,
+  useRef,
+  useEffect,
+} from 'react';
 
 import {
   View,
-  Text,
+  ScrollView,
   ActivityIndicator,
   StyleSheet,
 } from 'react-native';
 
+import adminHeaderStyles
+  from '../theme/adminHeaderStyles';
+// ======================================================
+// SISTEMA DE DISEÑO
+// ======================================================
+
+import AppText
+  from '../components/ui/AppText';
+
+import AppIcon
+  from '../components/ui/AppIcon';
+
+import ScreenHeader
+  from '../components/ui/ScreenHeader';
+
+import AnimatedPressable
+  from '../components/motion/AnimatedPressable';
+
+import AnimatedEntrance
+  from '../components/motion/AnimatedEntrance';
+
+import ErrorState
+  from '../components/feedback/ErrorState';
+
 
 // ======================================================
-// BARRA HORIZONTAL SIMPLE
+// COMPONENTES DE ESTADÍSTICAS
 // ======================================================
 
-function Barra({
-  etiqueta,
-  valor,
-  maximo,
-  sufijo = '',
+import StatisticsSection
+  from '../components/statistics/StatisticsSection';
+
+import StatisticsDonutChart
+  from '../components/statistics/StatisticsDonutChart';
+
+import StatisticsBarChart
+  from '../components/statistics/StatisticsBarChart';
+
+import StatisticsRanking
+  from '../components/statistics/StatisticsRanking';
+
+import StatisticsTabs
+  from '../components/statistics/StatisticsTabs';
+
+import StatisticsSelector
+  from '../components/statistics/StatisticsSelector';
+
+import StatisticsDropdown
+  from '../components/statistics/StatisticsDropdown';
+
+import StatisticsSkeleton
+  from '../components/statistics/StatisticsSkeleton';
+
+// ======================================================
+// CONSULTA DE PERFILES ADMINISTRATIVOS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+
+import AdminOrganizationDetailOverlay
+  from '../components/admin/AdminOrganizationDetailOverlay';
+
+import AdminVolunteerDetailOverlay
+  from '../components/admin/AdminVolunteerDetailOverlay';
+// ======================================================
+// CONFIGURACIÓN DE ESTADÍSTICAS
+// ======================================================
+
+import {
+
+  STATISTICS_TABS,
+
+  ORGANIZATION_DIMENSIONS,
+
+  RANKING_TYPES,
+
+  ORGANIZATION_RANKING_METRICS,
+  VOLUNTEER_RANKING_METRICS,
+
+  getVolunteerStatistics,
+
+  getOrganizationStatistics,
+
+  getOpportunityStatistics,
+
+  getOpportunityCategoryStatistics,
+
+  getEnrollmentStatistics,
+
+  getDonationStatistics,
+
+  getRankingStatistics,
+
+} from './adminStatisticsConfig';
+
+
+// ======================================================
+// TEMA
+// ======================================================
+
+import {
+  colors,
+  spacing,
+  radius,
+  dimensions,
+} from '../theme';
+
+
+// ======================================================
+// ESTADO DE CARGA
+// ======================================================
+
+function StatisticsLoading({
+
+  activeTab,
+
 }) {
 
-  const porcentaje =
-    maximo > 0
-      ? Math.min(
-          (valor / maximo) * 100,
-          100
-        )
-      : 0;
+  switch (activeTab) {
+
+    case 'ACTIVIDAD':
+
+      return (
+
+        <>
+
+          <StatisticsSkeleton
+
+            variant="donut"
+
+            rows={4}
+
+          />
+
+          <StatisticsSkeleton
+
+            variant="bars"
+
+            rows={4}
+
+          />
+
+        </>
+
+      );
+
+
+  case 'RANKINGS':
+
+  return (
+
+    <StatisticsSkeleton
+
+      variant="ranking"
+
+      rows={5}
+
+    />
+
+  );
+    case 'COMUNIDAD':
+
+    default:
+
+      return (
+
+        <>
+
+          <StatisticsSkeleton
+
+            variant="donut"
+
+            rows={2}
+
+          />
+
+          <StatisticsSkeleton
+
+            variant="donut"
+
+            rows={2}
+
+          />
+
+        </>
+
+      );
+
+  }
+
+}
+
+
+// ======================================================
+// AVISO DE ERROR DURANTE ACTUALIZACIÓN
+// ======================================================
+
+function StatisticsRefreshWarning({
+
+  error,
+
+  onRetry,
+
+}) {
+
+  return (
+
+    <View style={styles.refreshWarning}>
+
+      <AppIcon
+
+        name="alert-circle-outline"
+
+        size={21}
+
+        color={colors.warning}
+
+      />
+
+      <View style={styles.warningContent}>
+
+        <AppText
+
+          variant="body"
+
+          color={colors.warning}
+
+          style={styles.warningTitle}
+
+        >
+
+          No se pudieron actualizar los datos
+
+        </AppText>
+
+        <AppText
+
+          variant="secondary"
+
+          color={colors.textSecondary}
+
+          style={styles.warningDescription}
+
+        >
+
+          Se muestran las últimas estadísticas obtenidas correctamente.
+
+        </AppText>
+
+        {!!error && (
+
+          <AppText
+
+            variant="secondary"
+
+            color={colors.textSecondary}
+
+            style={styles.warningDescription}
+
+          >
+
+            {error}
+
+          </AppText>
+
+        )}
+
+        {typeof onRetry === 'function' && (
+
+          <AnimatedPressable
+
+            onPress={onRetry}
+
+            accessibilityRole="button"
+
+            accessibilityLabel="Reintentar actualización"
+
+            style={styles.warningAction}
+
+          >
+
+            <AppText
+
+              variant="buttonSmall"
+
+              color={colors.primary}
+
+            >
+
+              Reintentar
+
+            </AppText>
+
+            <AppIcon
+
+              name="refresh-outline"
+
+              size={16}
+
+              color={colors.primary}
+
+            />
+
+          </AnimatedPressable>
+
+        )}
+
+      </View>
+
+    </View>
+
+  );
+
+}
+
+
+// ======================================================
+// PESTAÑA COMUNIDAD
+// ======================================================
+
+function CommunityStatistics({
+
+  estadisticas,
+
+  organizationDimension,
+
+  onChangeOrganizationDimension,
+
+}) {
+
+  const volunteerData =
+    getVolunteerStatistics(estadisticas);
+
+  const organizationData =
+    getOrganizationStatistics(
+
+      estadisticas,
+
+      organizationDimension
+
+    );
 
 
   return (
 
-    <View style={styles.barItem}>
+    <>
 
-      <View style={styles.barHeader}>
+      {/* VOLUNTARIOS */}
 
-        <Text style={styles.barLabel}>
-          {etiqueta}
-        </Text>
+      <AnimatedEntrance index={0}>
 
-        <Text style={styles.barValue}>
-          {valor}{sufijo}
-        </Text>
+        <StatisticsSection
 
-      </View>
+          title="Voluntarios"
+
+          description="Estado de las cuentas registradas."
+
+          information="Distribución de las cuentas de voluntarios según su estado: activas o bloqueadas."
+
+          icon="people-outline"
+
+          showDivider
+
+        >
+
+          <StatisticsDonutChart
+
+            data={volunteerData}
+
+            totalLabel="Voluntarios"
+
+            emptyTitle="Sin voluntarios registrados"
+
+            emptyDescription="La distribución aparecerá cuando existan cuentas de voluntarios."
+
+          />
+
+        </StatisticsSection>
+
+      </AnimatedEntrance>
 
 
-      <View style={styles.barTrack}>
+      {/* ORGANIZACIONES */}
 
-        <View
-          style={[
-            styles.barFill,
-            {
-              width:
-                `${porcentaje}%`
-            }
-          ]}
+      <AnimatedEntrance index={1}>
+
+        <StatisticsSection
+
+          title="Organizaciones"
+
+          description={organizationData.description}
+
+          information={organizationData.information}
+
+          icon="business-outline"
+
+        >
+
+          <StatisticsSelector
+
+            options={ORGANIZATION_DIMENSIONS}
+
+            value={organizationDimension}
+
+            onChange={onChangeOrganizationDimension}
+
+            accessibilityLabel="Dimensión de organizaciones"
+
+          />
+
+          <StatisticsDonutChart
+
+            key={organizationDimension}
+
+            data={organizationData.data}
+
+            totalLabel="Organizaciones"
+
+            emptyTitle="Sin organizaciones registradas"
+
+            emptyDescription="La distribución aparecerá cuando existan organizaciones registradas."
+
+          />
+
+        </StatisticsSection>
+
+      </AnimatedEntrance>
+
+    </>
+
+  );
+
+}
+
+
+// ======================================================
+// PESTAÑA ACTIVIDAD
+// ======================================================
+
+function ActivityStatistics({
+
+  estadisticas,
+
+}) {
+
+  const opportunityData =
+    getOpportunityStatistics(estadisticas);
+
+  const categoryData =
+    getOpportunityCategoryStatistics(estadisticas);
+
+  const enrollmentData =
+    getEnrollmentStatistics(estadisticas);
+
+  const donationData =
+    getDonationStatistics(estadisticas);
+
+
+  return (
+
+    <>
+
+      {/* OPORTUNIDADES POR ESTADO */}
+
+      
+
+        <StatisticsSection
+
+          title="Oportunidades"
+
+          description="Distribución histórica por estado."
+
+          information="Distribución histórica por estado. Incluye canceladas y excluye borradores. Las publicadas pueden estar vencidas."
+
+          icon="calendar-outline"
+
+          showDivider
+
+        >
+
+          <StatisticsDonutChart
+
+            data={opportunityData}
+
+            totalLabel="Oportunidades"
+
+            emptyTitle="Sin oportunidades registradas"
+
+            emptyDescription="La distribución histórica aparecerá cuando se publiquen oportunidades."
+
+          />
+
+        </StatisticsSection>
+
+  
+
+
+      {/* OPORTUNIDADES POR CATEGORÍA */}
+
+      
+
+        <StatisticsSection
+
+          title="Oportunidades por categoría"
+
+          description="Distribución según el tipo de actividad."
+
+         information="Incluye oportunidades publicadas, cerradas y finalizadas que no fueron eliminadas."
+
+          icon="grid-outline"
+
+          showDivider
+
+        >
+
+          <StatisticsBarChart
+
+            data={categoryData}
+
+            totalLabel="oportunidades contabilizadas"
+
+            initialVisibleCount={4}
+
+            expandable
+
+            emptyTitle="Sin actividad por categoría"
+
+            emptyDescription="Todavía no existen oportunidades que cumplan los criterios de contabilización."
+
+          />
+
+        </StatisticsSection>
+
+   
+
+      {/* INSCRIPCIONES */}
+
+      
+
+        <StatisticsSection
+
+          title="Inscripciones"
+
+          description="Estado de las solicitudes de participación."
+
+       information="Distribución por estado de las inscripciones registradas, incluyendo aquellas ocultadas de los listados personales."
+          icon="people-circle-outline"
+
+          showDivider
+
+        >
+
+          <StatisticsDonutChart
+
+            data={enrollmentData}
+
+            totalLabel="Inscripciones"
+
+            emptyTitle="Sin inscripciones registradas"
+
+            emptyDescription="La distribución aparecerá cuando los voluntarios se inscriban en oportunidades."
+
+          />
+
+        </StatisticsSection>
+
+      
+
+      {/* DONACIONES */}
+
+      
+        <StatisticsSection
+
+          title="Donaciones"
+
+          description="Estado de las ofertas de donación."
+
+          information="Distribución de las ofertas de donación según su estado. Las recibidas representan entregas efectivas."
+          icon="heart-outline"
+
+        >
+
+          <StatisticsDonutChart
+
+            data={donationData}
+
+            totalLabel="Donaciones"
+
+            emptyTitle="Sin donaciones registradas"
+
+            emptyDescription="La distribución aparecerá cuando existan ofertas de donación."
+
+          />
+
+        </StatisticsSection>
+
+     
+
+    </>
+
+  );
+
+}
+
+
+// ======================================================
+// PESTAÑA RANKINGS
+// ======================================================
+
+function RankingStatistics({
+
+  estadisticas,
+
+  rankingType,
+
+  rankingMetric,
+
+  onChangeRankingType,
+
+  onChangeRankingMetric,
+  onViewProfile,
+
+loadingProfileId,
+
+errorProfile,
+
+}) {
+
+  const ranking =
+    getRankingStatistics(
+
+      estadisticas,
+
+      rankingType,
+
+      rankingMetric
+
+    );
+
+
+  return (
+
+    <AnimatedEntrance index={0}>
+
+      <StatisticsSection
+
+        title="Comparación de actividad"
+
+        description={ranking.description}
+
+        information={ranking.information}
+
+        icon="stats-chart-outline"
+
+      >
+
+        {/* TIPO DE RANKING */}
+
+        <StatisticsSelector
+
+          options={RANKING_TYPES}
+
+          value={rankingType}
+
+          onChange={onChangeRankingType}
+
+          accessibilityLabel="Tipo de ranking"
+
         />
 
-      </View>
 
-    </View>
+      {/* INDICADOR DEL RANKING */}
+
+<StatisticsDropdown
+
+  label="Comparar por"
+
+  options={
+
+    rankingType === 'VOLUNTARIOS'
+
+      ? VOLUNTEER_RANKING_METRICS
+
+      : ORGANIZATION_RANKING_METRICS
+
+  }
+
+  value={rankingMetric}
+
+  onChange={onChangeRankingMetric}
+
+/>
+
+        {/* RESULTADOS */}
+
+        <StatisticsRanking
+
+         key={`${rankingType}-${rankingMetric}`}
+
+          data={ranking.data}
+
+          maxItems={5}
+
+          unitLabel={ranking.unitLabel}
+          onViewProfile={onViewProfile}
+
+loadingProfileId={loadingProfileId}
+
+          comparisonDescription="Las barras comparan cada cantidad con el mayor valor del ranking."
+
+          emptyTitle="Todavía no hay resultados"
+
+          emptyDescription="El ranking aparecerá cuando exista actividad registrada para este indicador."
+
+        />
+        {/* ERROR AL CONSULTAR UN PERFIL */}
+
+{!!errorProfile && (
+
+  <View
+
+    style={styles.profileError}
+
+    accessibilityLiveRegion="polite"
+
+  >
+
+    <AppIcon
+
+      name="alert-circle-outline"
+
+      size={19}
+
+      color={colors.error}
+
+    />
+
+    <AppText
+
+      variant="secondary"
+
+      color={colors.error}
+
+      style={styles.profileErrorText}
+
+    >
+
+      {errorProfile}
+
+    </AppText>
+
+  </View>
+
+)}
+
+      </StatisticsSection>
+
+    </AnimatedEntrance>
 
   );
 
@@ -67,916 +775,754 @@ function Barra({
 
 
 // ======================================================
-// TARJETA KPI
-// ======================================================
-
-function KpiCard({
-  titulo,
-  valor,
-}) {
-
-  return (
-
-    <View style={styles.kpiCard}>
-
-      <Text style={styles.kpiValue}>
-        {valor}
-      </Text>
-
-      <Text style={styles.kpiLabel}>
-        {titulo}
-      </Text>
-
-    </View>
-
-  );
-
-}
-
-
-// ======================================================
-// FILA DE RANKING
-// ======================================================
-
-function RankingItem({
-  posicion,
-  titulo,
-  valor,
-}) {
-
-  return (
-
-    <View style={styles.rankingItem}>
-
-      <View style={styles.rankingPosition}>
-
-        <Text style={styles.rankingPositionText}>
-          {posicion}
-        </Text>
-
-      </View>
-
-
-      <View style={styles.rankingInfo}>
-
-        <Text style={styles.rankingTitle}>
-          {titulo}
-        </Text>
-
-        <Text style={styles.rankingValue}>
-          {valor}
-        </Text>
-
-      </View>
-
-    </View>
-
-  );
-
-}
-
-
-// ======================================================
-// PANTALLA
+// DASHBOARD ADMINISTRATIVO
+// MEJORAS UI/UX - ACTIVIDAD 4.11
 // ======================================================
 
 export default function EstadisticasAdminScreen({
-  estadisticas,
-  loading,
+
+  estadisticas = null,
+
+  loading = false,
+
+  error = null,
+
+  onRefresh,
+  onConsultarPerfil,
+
 }) {
 
-  if (loading) {
+  // ====================================================
+  // NAVEGACIÓN INTERNA
+  // ====================================================
 
-    return (
+  const [activeTab, setActiveTab] =
+    useState('COMUNIDAD');
 
-      <View style={styles.loadingContainer}>
+  const [
 
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
+    organizationDimension,
+
+    setOrganizationDimension,
+
+  ] = useState('VERIFICACION');
+
+  const [
+
+    rankingType,
+
+    setRankingType,
+
+  ] = useState('ORGANIZACIONES');
+
+ // Indicador seleccionado para organizaciones.
+
+const [
+
+  organizationRankingMetric,
+
+  setOrganizationRankingMetric,
+
+] = useState('OPORTUNIDADES');
+
+
+// Indicador seleccionado para voluntarios.
+
+const [
+
+  volunteerRankingMetric,
+
+  setVolunteerRankingMetric,
+
+] = useState('PARTICIPACION');
+
+
+// ======================================================
+// CONSULTA DE PERFILES DESDE RANKINGS
+// ======================================================
+
+const [
+
+  perfilRanking,
+
+  setPerfilRanking,
+
+] = useState(null);
+
+
+const [
+
+  perfilRankingCargando,
+
+  setPerfilRankingCargando,
+
+] = useState(null);
+
+
+const [
+
+  errorPerfilRanking,
+
+  setErrorPerfilRanking,
+
+] = useState(null);
+
+
+// Control de solicitudes simultáneas.
+
+const solicitudPerfilRankingRef =
+  useRef(0);
+
+
+const consultaPerfilEnCursoRef =
+  useRef(false);
+
+
+// Invalidar solicitudes cuando se desmonta Estadísticas.
+
+useEffect(() => {
+
+  return () => {
+
+    solicitudPerfilRankingRef.current += 1;
+
+    consultaPerfilEnCursoRef.current = false;
+
+  };
+
+}, []);
+
+// ======================================================
+// INDICADOR ACTIVO SEGÚN EL TIPO DE RANKING
+// ======================================================
+
+const rankingMetric =
+
+  rankingType === 'VOLUNTARIOS'
+
+    ? volunteerRankingMetric
+
+    : organizationRankingMetric;
+
+
+const handleChangeRankingMetric = metric => {
+
+  if (metric === rankingMetric) {
+
+    return;
+
+  }
+
+  invalidarConsultaPerfilRanking();
+
+  if (rankingType === 'VOLUNTARIOS') {
+
+    setVolunteerRankingMetric(metric);
+
+  } else {
+
+    setOrganizationRankingMetric(metric);
+
+  }
+
+};
+// ======================================================
+// ABRIR PERFIL ADMINISTRATIVO DESDE RANKINGS
+// ======================================================
+
+const abrirPerfilRanking = async (
+  item,
+  origin = null
+) => {
+
+  // Evitar consultas simultáneas.
+
+  if (
+
+    consultaPerfilEnCursoRef.current ||
+
+    perfilRanking ||
+
+    !item?.id ||
+
+    typeof onConsultarPerfil !== 'function'
+
+  ) {
+
+    return;
+
+  }
+
+
+  const tipo = rankingType;
+
+  const idSolicitud =
+    ++solicitudPerfilRankingRef.current;
+
+
+  const solicitudVigente = () =>
+
+    solicitudPerfilRankingRef.current ===
+      idSolicitud;
+
+
+  consultaPerfilEnCursoRef.current = true;
+
+
+  setPerfilRankingCargando({
+
+    tipo,
+
+    id: item.id,
+
+  });
+
+
+  setErrorPerfilRanking(null);
+
+
+  try {
+
+    // Consultar información actualizada.
+
+    const perfil = await onConsultarPerfil(
+
+      tipo,
+
+      item.id
+
+    );
+
+
+    // Ignorar solicitudes invalidadas.
+
+    if (!solicitudVigente()) {
+
+      return;
+
+    }
+
+
+    // Una respuesta nula indica que la consulta
+    // fue interrumpida o la sesión dejó de ser válida.
+
+    if (!perfil) {
+
+      return;
+
+    }
+
+
+    // Abrir el detalle administrativo.
+
+    setPerfilRanking({
+
+      tipo,
+
+      perfil,
+
+      origin,
+
+    });
+
+  }
+
+  catch (error) {
+
+    if (!solicitudVigente()) {
+
+      return;
+
+    }
+
+    setErrorPerfilRanking(
+
+      error.message ||
+
+      'No se pudo consultar el perfil seleccionado.'
+
+    );
+
+  }
+
+  finally {
+
+    if (solicitudVigente()) {
+
+      consultaPerfilEnCursoRef.current = false;
+
+      setPerfilRankingCargando(null);
+
+    }
+
+  }
+
+};
+
+
+// ======================================================
+// CERRAR PERFIL
+// ======================================================
+
+const cerrarPerfilRanking = () => {
+
+  setPerfilRanking(null);
+
+  setErrorPerfilRanking(null);
+
+};
+
+
+// ======================================================
+// INVALIDAR CONSULTA PENDIENTE
+// ======================================================
+
+const invalidarConsultaPerfilRanking = () => {
+
+  solicitudPerfilRankingRef.current += 1;
+
+  consultaPerfilEnCursoRef.current = false;
+
+  setPerfilRankingCargando(null);
+
+  setErrorPerfilRanking(null);
+
+};
+// ======================================================
+// CAMBIAR TIPO DE RANKING
+// ======================================================
+
+const handleChangeRankingType = tipo => {
+
+  if (
+
+    tipo === rankingType ||
+
+    !['ORGANIZACIONES', 'VOLUNTARIOS'].includes(tipo)
+
+  ) {
+
+    return;
+
+  }
+
+  invalidarConsultaPerfilRanking();
+
+  setRankingType(tipo);
+
+};
+  // ====================================================
+  // ESTADOS DE INFORMACIÓN
+  // ====================================================
+
+  const hasStatistics =
+
+    estadisticas !== null &&
+
+    typeof estadisticas === 'object' &&
+
+    !Array.isArray(estadisticas);
+
+  const initialLoading =
+
+    loading &&
+    !hasStatistics;
+
+  const refreshing =
+
+    loading &&
+    hasStatistics;
+
+  const canRefresh =
+
+    !loading &&
+
+    typeof onRefresh === 'function';
+
+
+  // ====================================================
+  // CAMBIAR PESTAÑA
+  // ====================================================
+
+ const handleChangeTab = tab => {
+
+  if (tab !== activeTab) {
+
+    invalidarConsultaPerfilRanking();
+
+    setActiveTab(tab);
+
+  }
+
+};
+
+
+  // ====================================================
+  // CONTENIDO DE LA PESTAÑA
+  // ====================================================
+
+  const renderContent = () => {
+
+    if (initialLoading) {
+
+      return (
+
+        <StatisticsLoading
+
+          activeTab={activeTab}
+
         />
 
-        <Text style={styles.loadingText}>
-          Cargando estadísticas globales...
-        </Text>
+      );
 
-      </View>
-
-    );
-
-  }
+    }
 
 
-  if (!estadisticas) {
+    if (!hasStatistics) {
 
-    return (
+      return (
 
-      <View style={styles.emptyCard}>
+        <ErrorState
 
-        <Text style={styles.emptyTitle}>
-          No hay estadísticas disponibles
-        </Text>
+          title="No pudimos cargar las estadísticas"
 
-        <Text style={styles.emptyText}>
-          No fue posible obtener las métricas globales del sistema.
-        </Text>
+          description={
 
-      </View>
+            error ||
 
-    );
+            'No fue posible obtener la información estadística de la plataforma.'
 
-  }
+          }
 
+          icon="stats-chart-outline"
 
-  const {
-    resumen = {},
-    usuarios = {},
-    organizaciones = {},
-    oportunidades = {},
-    inscripciones = {},
-    donaciones = {},
-    rankings = {},
-  } = estadisticas;
+          loading={loading}
+
+          onRetry={onRefresh}
+
+        />
+
+      );
+
+    }
 
 
-  const usuariosPorRol =
-    usuarios.porRol || {};
+    switch (activeTab) {
+
+      case 'ACTIVIDAD':
+
+        return (
+
+          <ActivityStatistics
+
+            estadisticas={estadisticas}
+
+          />
+
+        );
 
 
-  const organizacionesPorEstado =
-    organizaciones.porEstado || {};
+      case 'RANKINGS':
+
+  return (
+
+    <RankingStatistics
+
+      estadisticas={estadisticas}
+
+      rankingType={rankingType}
+
+      rankingMetric={rankingMetric}
+
+      onChangeRankingType={handleChangeRankingType}
+
+      onChangeRankingMetric={handleChangeRankingMetric}
+
+      onViewProfile={
+
+        typeof onConsultarPerfil === 'function'
+
+          ? abrirPerfilRanking
+
+          : undefined
+
+      }
+
+      loadingProfileId={
+
+        perfilRankingCargando?.tipo === rankingType
+
+          ? perfilRankingCargando.id
+
+          : null
+
+      }
+
+      errorProfile={errorPerfilRanking}
+
+    />
+
+  );
 
 
-  const oportunidadesPorEstado =
-    oportunidades.porEstado || {};
+      case 'COMUNIDAD':
+
+      default:
+
+        return (
+
+          <CommunityStatistics
+
+            estadisticas={estadisticas}
+
+            organizationDimension={organizationDimension}
+
+            onChangeOrganizationDimension={
+              setOrganizationDimension
+            }
+
+          />
+
+        );
+
+    }
+
+  };
 
 
-  const inscripcionesPorEstado =
-    inscripciones.porEstado || {};
-
-
-  const donacionesPorEstado =
-    donaciones.porEstado || {};
-
-
-  const maxUsuarios =
-    Math.max(
-      ...Object.values(
-        usuariosPorRol
-      ),
-      1
-    );
-
-
-  const maxOrganizaciones =
-    Math.max(
-      ...Object.values(
-        organizacionesPorEstado
-      ),
-      1
-    );
-
-
-  const maxOportunidades =
-    Math.max(
-      ...Object.values(
-        oportunidadesPorEstado
-      ),
-      1
-    );
-
-
-  const maxInscripciones =
-    Math.max(
-      ...Object.values(
-        inscripcionesPorEstado
-      ),
-      1
-    );
-
-
-  const maxDonaciones =
-    Math.max(
-      ...Object.values(
-        donacionesPorEstado
-      ),
-      1
-    );
-
+  // ====================================================
+  // RENDER PRINCIPAL
+  // ====================================================
 
   return (
 
     <View style={styles.container}>
 
+      {/* ==============================================
+          ENCABEZADO FIJO
+      ============================================== */}
 
-      {/* ================================================= */}
-      {/* HEADER */}
-      {/* ================================================= */}
+     <ScreenHeader
 
-      <View style={styles.header}>
+  title="Estadísticas"
 
-        <Text style={styles.title}>
-          Estadísticas globales
-        </Text>
+  subtitle="Analizá la actividad de la plataforma."
 
-        <Text style={styles.subtitle}>
-          Métricas generales de uso y participación del sistema.
-        </Text>
+  variant="light"
 
-      </View>
+  layout="compact"
 
+  showDivider={false}
 
-      {/* ================================================= */}
-      {/* KPIs */}
-      {/* ================================================= */}
+  style={adminHeaderStyles.container}
 
-      <View style={styles.kpiGrid}>
+  contentStyle={adminHeaderStyles.content}
 
-        <KpiCard
-          titulo="Usuarios"
-          valor={
-            resumen.totalUsuarios || 0
-          }
-        />
+  titleStyle={adminHeaderStyles.title}
 
-        <KpiCard
-          titulo="Organizaciones"
-          valor={
-            resumen.totalOrganizaciones || 0
-          }
-        />
+  subtitleStyle={adminHeaderStyles.subtitle}
 
-        <KpiCard
-          titulo="Oportunidades"
-          valor={
-            resumen.totalOportunidades || 0
-          }
-        />
+        rightAction={(
 
-        <KpiCard
-          titulo="Inscripciones"
-          valor={
-            resumen.totalInscripciones || 0
-          }
-        />
+          <AnimatedPressable
 
-        <KpiCard
-          titulo="Donaciones"
-          valor={
-            resumen.totalDonaciones || 0
-          }
-        />
+            onPress={onRefresh}
 
-      </View>
+            disabled={!canRefresh}
 
+            accessibilityRole="button"
 
-      {/* ================================================= */}
-      {/* USUARIOS */}
-      {/* ================================================= */}
+            accessibilityLabel="Actualizar estadísticas"
 
-      <View style={styles.sectionCard}>
+            accessibilityState={{
 
-        <Text style={styles.sectionTitle}>
-          Usuarios
-        </Text>
+              disabled: !canRefresh,
 
-        <Text style={styles.sectionSubtitle}>
-          Distribución de usuarios por rol.
-        </Text>
+              busy: loading,
 
+            }}
 
-        <Barra
-          etiqueta="Voluntarios"
-          valor={
-            usuariosPorRol
-              .VOLUNTARIO || 0
-          }
-          maximo={
-            maxUsuarios
-          }
-        />
+            style={({ pressed }) => [
 
-        <Barra
-          etiqueta="Organizaciones"
-          valor={
-            usuariosPorRol
-              .ORGANIZACION || 0
-          }
-          maximo={
-            maxUsuarios
-          }
-        />
+              styles.refreshButton,
 
-      </View>
+              pressed &&
+                styles.refreshButtonPressed,
+
+            ]}
+
+          >
+
+            {loading ? (
+
+              <ActivityIndicator
+
+                size="small"
+
+                color={colors.primary}
+
+              />
+
+            ) : (
+
+              <AppIcon
+
+                name="refresh-outline"
+
+                size={23}
+
+                color={colors.primary}
+
+              />
+
+            )}
+
+          </AnimatedPressable>
+
+        )}
+
+      />
 
 
-      {/* ================================================= */}
-      {/* ORGANIZACIONES */}
-      {/* ================================================= */}
+      {/* ==============================================
+          PESTAÑAS FIJAS
+      ============================================== */}
 
-      <View style={styles.sectionCard}>
+      <StatisticsTabs
 
-        <Text style={styles.sectionTitle}>
-          Organizaciones
-        </Text>
+        tabs={STATISTICS_TABS}
 
-        <Text style={styles.sectionSubtitle}>
-          Estado actual de verificación.
-        </Text>
+        value={activeTab}
 
+        onChange={handleChangeTab}
 
-        <Barra
-          etiqueta="Verificadas"
-          valor={
-            organizacionesPorEstado
-              .VERIFICADA || 0
-          }
-          maximo={
-            maxOrganizaciones
-          }
-        />
-
-        <Barra
-          etiqueta="Pendientes"
-          valor={
-            organizacionesPorEstado
-              .PENDIENTE || 0
-          }
-          maximo={
-            maxOrganizaciones
-          }
-        />
-
-        <Barra
-          etiqueta="Rechazadas"
-          valor={
-            organizacionesPorEstado
-              .RECHAZADA || 0
-          }
-          maximo={
-            maxOrganizaciones
-          }
-        />
-
-      </View>
+      />
 
 
-      {/* ================================================= */}
-      {/* OPORTUNIDADES */}
-      {/* ================================================= */}
+      {/* ==============================================
+          AVISO DE ACTUALIZACIÓN
+      ============================================== */}
 
-      <View style={styles.sectionCard}>
+      {refreshing && (
 
-        <Text style={styles.sectionTitle}>
-          Oportunidades
-        </Text>
+        <View
 
-        <Text style={styles.sectionSubtitle}>
-          Distribución global por estado.
-        </Text>
+          style={styles.refreshStatus}
 
+          accessibilityLiveRegion="polite"
 
-        <Barra
-          etiqueta="Publicadas"
-          valor={
-            oportunidadesPorEstado
-              .PUBLICADA || 0
-          }
-          maximo={
-            maxOportunidades
-          }
-        />
+        >
 
-        <Barra
-          etiqueta="Cerradas"
-          valor={
-            oportunidadesPorEstado
-              .CERRADA || 0
-          }
-          maximo={
-            maxOportunidades
-          }
-        />
+          <AppText
 
-        <Barra
-          etiqueta="Finalizadas"
-          valor={
-            oportunidadesPorEstado
-              .FINALIZADA || 0
-          }
-          maximo={
-            maxOportunidades
-          }
-        />
+            variant="secondary"
 
-        <Barra
-          etiqueta="Canceladas"
-          valor={
-            oportunidadesPorEstado
-              .CANCELADA || 0
-          }
-          maximo={
-            maxOportunidades
-          }
-        />
+            color={colors.textSecondary}
 
-        <Barra
-          etiqueta="Borrador"
-          valor={
-            oportunidadesPorEstado
-              .BORRADOR || 0
-          }
-          maximo={
-            maxOportunidades
-          }
-        />
+            align="center"
 
-      </View>
+            style={styles.refreshStatusText}
 
+          >
 
-      {/* ================================================= */}
-      {/* PARTICIPACIÓN */}
-      {/* ================================================= */}
+            Actualizando estadísticas...
 
-      <View style={styles.sectionCard}>
-
-        <Text style={styles.sectionTitle}>
-          Participación
-        </Text>
-
-        <Text style={styles.sectionSubtitle}>
-          Indicadores globales de inscripciones.
-        </Text>
-
-
-        <View style={styles.metricRow}>
-
-          <Text style={styles.metricLabel}>
-            Tasa de aceptación
-          </Text>
-
-          <Text style={styles.metricValue}>
-            {
-              Number(
-                inscripciones
-                  .tasaAceptacion || 0
-              ).toFixed(2)
-            }%
-          </Text>
+          </AppText>
 
         </View>
 
-
-        <View style={styles.metricRow}>
-
-          <Text style={styles.metricLabel}>
-            Participación efectiva
-          </Text>
-
-          <Text style={styles.metricValue}>
-            {
-              Number(
-                inscripciones
-                  .tasaParticipacion || 0
-              ).toFixed(2)
-            }%
-          </Text>
-
-        </View>
+      )}
 
 
-        <View style={styles.separator} />
+      {/* ==============================================
+          CONTENIDO DESPLAZABLE
+      ============================================== */}
 
+      <ScrollView
 
-        <Barra
-          etiqueta="Pendientes"
-          valor={
-            inscripcionesPorEstado
-              .PENDIENTE || 0
-          }
-          maximo={
-            maxInscripciones
-          }
-        />
+        key={activeTab}
 
-        <Barra
-          etiqueta="Aceptadas"
-          valor={
-            inscripcionesPorEstado
-              .ACEPTADA || 0
-          }
-          maximo={
-            maxInscripciones
-          }
-        />
+        style={styles.scroll}
 
-        <Barra
-          etiqueta="Completadas"
-          valor={
-            inscripcionesPorEstado
-              .COMPLETADA || 0
-          }
-          maximo={
-            maxInscripciones
-          }
-        />
-
-        <Barra
-          etiqueta="Ausentes"
-          valor={
-            inscripcionesPorEstado
-              .AUSENTE || 0
-          }
-          maximo={
-            maxInscripciones
-          }
-        />
-
-        <Barra
-          etiqueta="Rechazadas"
-          valor={
-            inscripcionesPorEstado
-              .RECHAZADA || 0
-          }
-          maximo={
-            maxInscripciones
-          }
-        />
-
-        <Barra
-          etiqueta="Canceladas"
-          valor={
-            inscripcionesPorEstado
-              .CANCELADA || 0
-          }
-          maximo={
-            maxInscripciones
-          }
-        />
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* DONACIONES */}
-      {/* ================================================= */}
-
-      <View style={styles.sectionCard}>
-
-        <Text style={styles.sectionTitle}>
-          Donaciones
-        </Text>
-
-        <Text style={styles.sectionSubtitle}>
-          Flujo global de donaciones registradas.
-        </Text>
-
-
-        <View style={styles.metricRow}>
-
-          <Text style={styles.metricLabel}>
-            Ofertas registradas
-          </Text>
-
-          <Text style={styles.metricValue}>
-            {
-              donaciones
-                .totalOfertas || 0
-            }
-          </Text>
-
-        </View>
-
-
-        <View style={styles.metricRow}>
-
-          <Text style={styles.metricLabel}>
-            Donaciones recibidas
-          </Text>
-
-          <Text style={styles.metricValue}>
-            {
-              donaciones
-                .totalRecibidas || 0
-            }
-          </Text>
-
-        </View>
-
-
-        <View style={styles.metricRow}>
-
-          <Text style={styles.metricLabel}>
-            Tasa de concreción
-          </Text>
-
-          <Text style={styles.metricValue}>
-            {
-              Number(
-                donaciones
-                  .tasaConcrecion || 0
-              ).toFixed(2)
-            }%
-          </Text>
-
-        </View>
-
-
-        <View style={styles.separator} />
-
-
-        <Barra
-          etiqueta="Pendientes"
-          valor={
-            donacionesPorEstado
-              .PENDIENTE || 0
-          }
-          maximo={
-            maxDonaciones
-          }
-        />
-
-        <Barra
-          etiqueta="Aceptadas"
-          valor={
-            donacionesPorEstado
-              .ACEPTADA || 0
-          }
-          maximo={
-            maxDonaciones
-          }
-        />
-
-        <Barra
-          etiqueta="Coordinadas"
-          valor={
-            donacionesPorEstado
-              .COORDINADA || 0
-          }
-          maximo={
-            maxDonaciones
-          }
-        />
-
-        <Barra
-          etiqueta="Recibidas"
-          valor={
-            donacionesPorEstado
-              .RECIBIDA || 0
-          }
-          maximo={
-            maxDonaciones
-          }
-        />
-
-        <Barra
-          etiqueta="Rechazadas"
-          valor={
-            donacionesPorEstado
-              .RECHAZADA || 0
-          }
-          maximo={
-            maxDonaciones
-          }
-        />
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* TOP ORGANIZACIONES POR OPORTUNIDADES */}
-      {/* ================================================= */}
-
-      <View style={styles.sectionCard}>
-
-        <Text style={styles.sectionTitle}>
-          Organizaciones con más actividades
-        </Text>
-
-        <Text style={styles.sectionSubtitle}>
-          Ranking según oportunidades registradas.
-        </Text>
-
-
-        {
-          (
-            rankings
-              .organizacionesPorOportunidades ||
-            []
-          ).length === 0
-            ? (
-
-              <Text style={styles.emptyRankingText}>
-                No hay datos suficientes.
-              </Text>
-
-            )
-            : (
-
-              rankings
-                .organizacionesPorOportunidades
-                .map(
-                  (item) => (
-
-                    <RankingItem
-                      key={
-                        item.idOrganizacion
-                      }
-                      posicion={
-                        item.posicion
-                      }
-                      titulo={
-                        item.razonSocial
-                      }
-                      valor={
-                        `${item.totalOportunidades} oportunidades`
-                      }
-                    />
-
-                  )
-                )
-
-            )
+        contentContainerStyle={
+          styles.scrollContent
         }
 
-      </View>
+        showsVerticalScrollIndicator={false}
+
+      >
+
+        <View style={styles.content}>
+
+          {!!error &&
+            hasStatistics &&
+            !loading && (
+
+              <StatisticsRefreshWarning
+
+                error={error}
+
+                onRetry={onRefresh}
+
+              />
+
+          )}
+
+          {renderContent()}
+
+        </View>
+
+       </ScrollView>
 
 
-      {/* ================================================= */}
-      {/* TOP ORGANIZACIONES POR PARTICIPACIÓN */}
-      {/* ================================================= */}
+      {/* ==============================================
+          PERFIL DE ORGANIZACIÓN - MODO CONSULTA
+      ============================================== */}
 
-      <View style={styles.sectionCard}>
+      {perfilRanking?.tipo === 'ORGANIZACIONES' && (
 
-        <Text style={styles.sectionTitle}>
-          Organizaciones con más participaciones
-        </Text>
+        <AdminOrganizationDetailOverlay
 
-        <Text style={styles.sectionSubtitle}>
-          Ranking según participaciones completadas.
-        </Text>
+          visible
 
+          modoConsulta
 
-        {
-          (
-            rankings
-              .organizacionesPorParticipacion ||
-            []
-          ).length === 0
-            ? (
+          organizacion={perfilRanking.perfil}
 
-              <Text style={styles.emptyRankingText}>
-                No hay datos suficientes.
-              </Text>
+          origin={perfilRanking.origin}
 
-            )
-            : (
+          loadingAccion={false}
 
-              rankings
-                .organizacionesPorParticipacion
-                .map(
-                  (item) => (
+          onClose={cerrarPerfilRanking}
 
-                    <RankingItem
-                      key={
-                        item.idOrganizacion
-                      }
-                      posicion={
-                        item.posicion
-                      }
-                      titulo={
-                        item.razonSocial
-                      }
-                      valor={
-                        `${item.participacionesCompletadas} completadas`
-                      }
-                    />
+        />
 
-                  )
-                )
-
-            )
-        }
-
-      </View>
+      )}
 
 
-      {/* ================================================= */}
-      {/* TOP ORGANIZACIONES POR DONACIONES */}
-      {/* ================================================= */}
+      {/* ==============================================
+          PERFIL DE VOLUNTARIO - MODO CONSULTA
+      ============================================== */}
 
-      <View style={styles.sectionCard}>
+      {perfilRanking?.tipo === 'VOLUNTARIOS' && (
 
-        <Text style={styles.sectionTitle}>
-          Organizaciones con más donaciones
-        </Text>
+        <AdminVolunteerDetailOverlay
 
-        <Text style={styles.sectionSubtitle}>
-          Ranking según donaciones efectivamente recibidas.
-        </Text>
+          visible
 
+          modoConsulta
 
-        {
-          (
-            rankings
-              .organizacionesPorDonaciones ||
-            []
-          ).length === 0
-            ? (
+          voluntario={perfilRanking.perfil}
 
-              <Text style={styles.emptyRankingText}>
-                No hay datos suficientes.
-              </Text>
+          origin={perfilRanking.origin}
 
-            )
-            : (
+          loadingAccion={false}
 
-              rankings
-                .organizacionesPorDonaciones
-                .map(
-                  (item) => (
+          onClose={cerrarPerfilRanking}
 
-                    <RankingItem
-                      key={
-                        item.idOrganizacion
-                      }
-                      posicion={
-                        item.posicion
-                      }
-                      titulo={
-                        item.razonSocial
-                      }
-                      valor={
-                        `${item.donacionesRecibidas} recibidas`
-                      }
-                    />
+        />
 
-                  )
-                )
-
-            )
-        }
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* TOP VOLUNTARIOS */}
-      {/* ================================================= */}
-
-      <View style={styles.sectionCard}>
-
-        <Text style={styles.sectionTitle}>
-          Voluntarios con mayor participación
-        </Text>
-
-        <Text style={styles.sectionSubtitle}>
-          Ranking según oportunidades completadas.
-        </Text>
-
-
-        {
-          (
-            rankings
-              .voluntariosPorParticipacion ||
-            []
-          ).length === 0
-            ? (
-
-              <Text style={styles.emptyRankingText}>
-                No hay datos suficientes.
-              </Text>
-
-            )
-            : (
-
-              rankings
-                .voluntariosPorParticipacion
-                .map(
-                  (item) => (
-
-                    <RankingItem
-                      key={
-                        item.idVoluntario
-                      }
-                      posicion={
-                        item.posicion
-                      }
-                      titulo={
-                        `${item.nombre} ${item.apellido}`
-                      }
-                      valor={
-                        `${item.oportunidadesCompletadas} oportunidades completadas`
-                      }
-                    />
-
-                  )
-                )
-
-            )
-        }
-
-      </View>
+      )}
 
     </View>
 
@@ -984,429 +1530,177 @@ export default function EstadisticasAdminScreen({
 
 }
 
-
 // ======================================================
 // ESTILOS
 // ======================================================
 
-const styles =
-  StyleSheet.create({
+const styles = StyleSheet.create({
 
-    container: {
+  container: {
 
-      width: '100%',
-      maxWidth: 500,
+    flex: 1,
 
-    },
+    width: '100%',
 
+    backgroundColor: colors.background,
 
-    header: {
+  },
 
-      backgroundColor: '#FFFFFF',
 
-      borderRadius: 16,
 
-      padding: 18,
+  refreshButton: {
 
-      marginBottom: 18,
+    width: 44,
 
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
+    height: 44,
 
-      elevation: 2,
+    borderRadius: radius.md,
 
-      shadowColor: '#164C40',
+    alignItems: 'center',
 
-      shadowOffset: {
-        width: 0,
-        height: 2,
-      },
+    justifyContent: 'center',
 
-      shadowOpacity: 0.08,
+  },
 
-      shadowRadius: 5,
+  refreshButtonPressed: {
 
-    },
+    backgroundColor: colors.primarySoft,
 
+  },
 
-    title: {
+  scroll: {
 
-      fontSize: 24,
+    flex: 1,
 
-      fontWeight: '700',
+    width: '100%',
 
-      color: '#164C40',
+  },
 
-    },
+  scrollContent: {
 
+    flexGrow: 1,
 
-    subtitle: {
+    alignItems: 'center',
 
-      marginTop: 6,
+  },
 
-      fontSize: 14,
+  content: {
 
-      color: '#5F6B76',
+    width: '100%',
 
-      lineHeight: 20,
+    maxWidth: dimensions.contentMaxWidth,
 
-    },
+    paddingHorizontal: 20,
 
+    paddingTop: spacing.xs,
 
-    kpiGrid: {
+    paddingBottom: spacing.xl,
 
-      flexDirection: 'row',
+  },
 
-      flexWrap: 'wrap',
+  refreshStatus: {
 
-      justifyContent:
-        'space-between',
+    width: '100%',
 
-      marginBottom: 6,
+    paddingVertical: spacing.xs,
 
-    },
+    backgroundColor: colors.primarySoft,
 
+  },
 
-    kpiCard: {
+  refreshStatusText: {
 
-      width: '48%',
+    fontSize: 11,
 
-      backgroundColor: '#FFFFFF',
+    lineHeight: 16,
 
-      borderRadius: 14,
+  },
 
-      padding: 16,
+  refreshWarning: {
 
-      marginBottom: 12,
+    flexDirection: 'row',
 
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
+    alignItems: 'flex-start',
 
-    },
+    gap: spacing.sm,
 
+    padding: spacing.md,
 
-    kpiValue: {
+    marginTop: spacing.sm,
 
-      fontSize: 28,
+    marginBottom: spacing.md,
 
-      fontWeight: '700',
+    backgroundColor: colors.warningSoft,
 
-      color: '#1F6F5C',
+    borderRadius: radius.md,
 
-    },
+  },
 
+  warningContent: {
 
-    kpiLabel: {
+    flex: 1,
 
-      marginTop: 4,
+    minWidth: 0,
 
-      fontSize: 13,
+    gap: spacing.xs,
 
-      color: '#5F6B76',
+  },
 
-    },
+  warningTitle: {
 
+    fontSize: 13,
 
-    sectionCard: {
+    lineHeight: 19,
 
-      backgroundColor: '#FFFFFF',
+    fontWeight: '600',
 
-      borderRadius: 16,
+  },
 
-      padding: 18,
+  warningDescription: {
 
-      marginBottom: 14,
+    fontSize: 12,
 
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
+    lineHeight: 18,
 
-    },
+  },
 
+  warningAction: {
 
-    sectionTitle: {
+    minHeight: 44,
 
-      fontSize: 18,
+    flexDirection: 'row',
 
-      fontWeight: '700',
+    alignItems: 'center',
 
-      color: '#164C40',
+    gap: spacing.xs,
 
-    },
+    alignSelf: 'flex-start',
 
+  },
+  profileError: {
 
-    sectionSubtitle: {
+  flexDirection: 'row',
 
-      marginTop: 4,
+  alignItems: 'flex-start',
 
-      marginBottom: 16,
+  gap: spacing.sm,
 
-      fontSize: 13,
+  padding: spacing.sm,
 
-      lineHeight: 19,
+  backgroundColor: colors.errorSoft,
 
-      color: '#6B7280',
+  borderRadius: radius.sm,
 
-    },
+},
 
+profileErrorText: {
 
-    barItem: {
+  flex: 1,
 
-      marginBottom: 14,
+  fontSize: 13,
 
-    },
+  lineHeight: 19,
 
+},
 
-    barHeader: {
-
-      flexDirection: 'row',
-
-      justifyContent:
-        'space-between',
-
-      alignItems: 'center',
-
-      marginBottom: 6,
-
-    },
-
-
-    barLabel: {
-
-      fontSize: 13,
-
-      color: '#374151',
-
-    },
-
-
-    barValue: {
-
-      fontSize: 13,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-    },
-
-
-    barTrack: {
-
-      height: 9,
-
-      borderRadius: 5,
-
-      backgroundColor: '#E5ECEA',
-
-      overflow: 'hidden',
-
-    },
-
-
-    barFill: {
-
-      height: '100%',
-
-      borderRadius: 5,
-
-      backgroundColor: '#1F6F5C',
-
-    },
-
-
-    metricRow: {
-
-      flexDirection: 'row',
-
-      justifyContent:
-        'space-between',
-
-      alignItems: 'center',
-
-      paddingVertical: 9,
-
-    },
-
-
-    metricLabel: {
-
-      flex: 1,
-
-      fontSize: 14,
-
-      color: '#374151',
-
-    },
-
-
-    metricValue: {
-
-      fontSize: 16,
-
-      fontWeight: '700',
-
-      color: '#1F6F5C',
-
-    },
-
-
-    separator: {
-
-      height: 1,
-
-      backgroundColor: '#EEF1F0',
-
-      marginVertical: 14,
-
-    },
-
-
-    rankingItem: {
-
-      flexDirection: 'row',
-
-      alignItems: 'center',
-
-      paddingVertical: 10,
-
-      borderBottomWidth: 1,
-
-      borderBottomColor: '#EEF1F0',
-
-    },
-
-
-    rankingPosition: {
-
-      width: 34,
-      height: 34,
-
-      borderRadius: 17,
-
-      backgroundColor: '#EAF5F2',
-
-      alignItems: 'center',
-      justifyContent: 'center',
-
-      marginRight: 12,
-
-    },
-
-
-    rankingPositionText: {
-
-      fontSize: 14,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-    },
-
-
-    rankingInfo: {
-
-      flex: 1,
-
-    },
-
-
-    rankingTitle: {
-
-      fontSize: 14,
-
-      fontWeight: '700',
-
-      color: '#1F2937',
-
-    },
-
-
-    rankingValue: {
-
-      marginTop: 3,
-
-      fontSize: 12,
-
-      color: '#6B7280',
-
-    },
-
-
-    emptyRankingText: {
-
-      fontSize: 13,
-
-      color: '#6B7280',
-
-      fontStyle: 'italic',
-
-    },
-
-
-    loadingContainer: {
-
-      alignItems: 'center',
-
-      justifyContent: 'center',
-
-      paddingVertical: 60,
-
-    },
-
-
-    loadingText: {
-
-      marginTop: 12,
-
-      color: '#5F6B76',
-
-      fontSize: 14,
-
-    },
-
-
-    emptyCard: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 24,
-
-      alignItems: 'center',
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-    },
-
-
-    emptyTitle: {
-
-      fontSize: 17,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-      textAlign: 'center',
-
-    },
-
-
-    emptyText: {
-
-      marginTop: 7,
-
-      fontSize: 13,
-
-      color: '#6B7280',
-
-      textAlign: 'center',
-
-      lineHeight: 19,
-
-    },
-
-  });
+});

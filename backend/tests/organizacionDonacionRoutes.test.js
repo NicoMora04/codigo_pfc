@@ -29,9 +29,6 @@ jest.mock(
   '../src/repositories/organizacionRepository',
   () => ({
 
-    solicitarNuevaVerificacion:
-      jest.fn(),
-
     listarDisponiblesParaDonacion:
       jest.fn(),
 
@@ -40,6 +37,33 @@ jest.mock(
 
   })
 );
+
+// ======================================================
+// MOCK DEL SERVICIO DE PERFILES PÚBLICOS
+// ACTUALIZACIÓN POR MEJORAS UI/UX - ACTIVIDAD 2.3
+// ======================================================
+
+jest.mock(
+
+  '../src/services/perfilPublicoService',
+
+  () => ({
+
+    ...jest.requireActual(
+      '../src/services/perfilPublicoService'
+    ),
+
+    obtenerFichaInstitucionalPorId:
+      jest.fn(),
+
+  })
+
+);
+
+const perfilPublicoService =
+  require(
+    '../src/services/perfilPublicoService'
+  );
 
 
 const pool =
@@ -160,6 +184,33 @@ const detalleOrganizacion = {
 
   telefono_contacto_publico:
     null,
+    ubicacion_institucional: {
+
+  localidad: 'Santa Fe',
+
+  provincia: 'Santa Fe',
+
+  es_aproximada: true,
+
+  mapa_disponible: false,
+
+  direccion: null,
+
+  latitud: null,
+
+  longitud: null,
+
+},
+
+ubicacion_aproximada: {
+
+  localidad: 'Santa Fe',
+
+  provincia: 'Santa Fe',
+
+},
+
+oportunidades: [],
 
 };
 
@@ -193,12 +244,15 @@ beforeEach(() => {
     ]);
 
 
-  organizacionRepository
-    .obtenerDetalleDisponibleDonacion
-    .mockResolvedValue(
-      detalleOrganizacion
-    );
+perfilPublicoService
+  .obtenerFichaInstitucionalPorId
+  .mockReset();
 
+perfilPublicoService
+  .obtenerFichaInstitucionalPorId
+  .mockResolvedValue(
+    detalleOrganizacion
+  );
 });
 
 
@@ -472,10 +526,12 @@ describe(
         ).toBe(401);
 
 
-        expect(
-          organizacionRepository
-            .obtenerDetalleDisponibleDonacion
-        ).not.toHaveBeenCalled();
+       expect(
+
+  perfilPublicoService
+    .obtenerFichaInstitucionalPorId
+
+).not.toHaveBeenCalled();
 
       }
     );
@@ -501,83 +557,206 @@ describe(
         ).toBe(400);
 
 
-        expect(
-          organizacionRepository
-            .obtenerDetalleDisponibleDonacion
-        ).not.toHaveBeenCalled();
+     expect(
+
+  perfilPublicoService
+    .obtenerFichaInstitucionalPorId
+
+).not.toHaveBeenCalled();
 
       }
     );
 
-
     test(
-      'devuelve 404 si la organización no está disponible',
-      async () => {
 
-        organizacionRepository
-          .obtenerDetalleDisponibleDonacion
-          .mockResolvedValueOnce(
-            undefined
-          );
+  'no expone coordenadas ni dirección cuando la ubicación es aproximada',
 
+  async () => {
 
-        const response =
-          await request(app)
-            .get(
-              `/api/organizaciones/${idOrganizacion}/detalle-donacion`
-            )
-            .set(
-              'Authorization',
-              `Bearer ${tokenVoluntario}`
-            );
+    const response =
 
+      await request(app)
 
-        expect(
-          response.status
-        ).toBe(404);
+        .get(
 
-      }
-    );
+          `/api/organizaciones/${idOrganizacion}/detalle-donacion`
 
+        )
 
-    test(
-      'permite consultar el detalle de una organización disponible',
-      async () => {
+        .set(
 
-        const response =
-          await request(app)
-            .get(
-              `/api/organizaciones/${idOrganizacion}/detalle-donacion`
-            )
-            .set(
-              'Authorization',
-              `Bearer ${tokenVoluntario}`
-            );
+          'Authorization',
 
+          `Bearer ${tokenVoluntario}`
 
-        expect(
-          response.status
-        ).toBe(200);
-
-
-        expect(
-          response.body
-            .organizacion
-            .id_organizacion
-        ).toBe(
-          idOrganizacion
         );
 
 
-        expect(
-          organizacionRepository
-            .obtenerDetalleDisponibleDonacion
-        ).toHaveBeenCalledWith(
-          idOrganizacion
-        );
+    expect(response.status).toBe(200);
 
-      }
+
+    const organizacion =
+      response.body.organizacion;
+
+
+    expect(
+
+      organizacion.es_aproximada
+
+    ).toBe(true);
+
+
+    expect(
+
+      organizacion.latitud
+
+    ).toBeNull();
+
+
+    expect(
+
+      organizacion.longitud
+
+    ).toBeNull();
+
+
+    expect(
+
+      organizacion.direccion
+
+    ).toBeNull();
+
+  }
+
+);
+
+test(
+
+  'devuelve 404 si la organización no está disponible',
+
+  async () => {
+
+    const error = new Error(
+
+      'Organización no encontrada'
+
     );
 
+    error.status = 404;
+
+
+    perfilPublicoService
+      .obtenerFichaInstitucionalPorId
+      .mockRejectedValueOnce(error);
+
+
+    const response =
+
+      await request(app)
+
+        .get(
+
+          `/api/organizaciones/${idOrganizacion}/detalle-donacion`
+
+        )
+
+        .set(
+
+          'Authorization',
+
+          `Bearer ${tokenVoluntario}`
+
+        );
+
+
+    expect(response.status).toBe(404);
+
+
+    expect(
+
+      perfilPublicoService
+        .obtenerFichaInstitucionalPorId
+
+    ).toHaveBeenCalledWith(
+
+      idOrganizacion
+
+    );
+
+  }
+
+);
+
+   test(
+
+  'permite consultar el detalle de una organización disponible',
+
+  async () => {
+
+    const response =
+
+      await request(app)
+
+        .get(
+
+          `/api/organizaciones/${idOrganizacion}/detalle-donacion`
+
+        )
+
+        .set(
+
+          'Authorization',
+
+          `Bearer ${tokenVoluntario}`
+
+        );
+
+
+    expect(response.status).toBe(200);
+
+
+    expect(
+
+      response.body.organizacion.id_organizacion
+
+    ).toBe(
+
+      idOrganizacion
+
+    );
+
+
+    expect(
+
+      response.body.organizacion.estado_verificacion
+
+    ).toBe(
+
+      'VERIFICADA'
+
+    );
+
+
+    expect(
+
+      perfilPublicoService
+        .obtenerFichaInstitucionalPorId
+
+    ).toHaveBeenCalledWith(
+
+      idOrganizacion
+
+    );
+
+
+    expect(
+
+      response.body.organizacion.oportunidades
+
+    ).toBeUndefined();
+
+  }
+
+);
   }
 );

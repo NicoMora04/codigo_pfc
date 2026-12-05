@@ -13,6 +13,136 @@ exports.listarOrganizacionesPendientes = async () => {
 
 };
 
+// ======================================================
+// LISTAR TODAS LAS ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
+
+exports.listarOrganizaciones = async () => {
+
+  const organizaciones =
+
+    await adminRepository
+      .listarOrganizaciones();
+
+
+  return organizaciones.map(organizacion => {
+
+    return {
+
+      ...organizacion,
+
+
+      // ==============================================
+      // NOMBRE PARA LA TARJETA ADMINISTRATIVA
+      // ==============================================
+
+      nombre_visible:
+        organizacion.razon_social,
+
+
+      nombre_perfil_publico:
+        organizacion.nombre_visible || null,
+
+
+      // ==============================================
+      // CATEGORÍAS
+      // ==============================================
+
+      tipos_actividad:
+
+        Array.isArray(
+          organizacion.tipos_actividad
+        )
+
+          ? organizacion.tipos_actividad
+
+          : [],
+
+
+      // ==============================================
+      // UBICACIÓN PARA LA TARJETA
+      // ==============================================
+
+      ubicacion_aproximada: {
+
+        localidad:
+          organizacion.localidad,
+
+        provincia:
+          organizacion.provincia,
+
+      },
+
+
+      // ==============================================
+      // LOGO
+      // ==============================================
+
+      logo:
+
+        organizacion.logo_url
+
+          ? {
+
+              url:
+                organizacion.logo_url,
+
+              texto_alternativo:
+                organizacion.logo_texto_alternativo,
+
+            }
+
+          : null,
+
+
+      // ==============================================
+      // PORTADA
+      // ==============================================
+
+      portada:
+
+        organizacion.portada_url
+
+          ? {
+
+              url:
+                organizacion.portada_url,
+
+              texto_alternativo:
+                organizacion.portada_texto_alternativo,
+
+            }
+
+          : null,
+
+
+      // ==============================================
+      // PERFIL PÚBLICO
+      // ==============================================
+
+      tiene_perfil_publico:
+
+        organizacion.id_perfil_publico != null,
+
+
+      perfil_publicado:
+
+        organizacion.estado_publicacion ===
+          'PUBLICADO',
+
+
+      perfil_oculto:
+
+        organizacion.estado_publicacion ===
+          'OCULTO',
+
+    };
+
+  });
+
+};
+
 
 // ======================================================
 // APROBAR ORGANIZACIÓN
@@ -45,22 +175,33 @@ exports.aprobarOrganizacion =
 
 
 // ======================================================
-// RECHAZAR ORGANIZACIÓN
+// RECHAZAR SOLICITUD DE ORGANIZACIÓN
+// MEJORAS UI/UX - ACTIVIDADES 4.5 Y 4.6
 // ======================================================
 
 exports.rechazarOrganizacion =
-  async (
-    idOrganizacion,
-    motivo
-  ) => {
+  async (idOrganizacion) => {
+
+    // ==================================================
+    // 1. VALIDAR IDENTIFICADOR
+    // ==================================================
+
+    const uuidRegex =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 
     if (
-      !motivo ||
-      !motivo.trim()
+
+      typeof idOrganizacion !== 'string' ||
+
+      !uuidRegex.test(idOrganizacion)
+
     ) {
 
       const error = new Error(
-        'El motivo del rechazo es obligatorio'
+
+        'El identificador de la organización no es válido'
+
       );
 
       error.status = 400;
@@ -70,18 +211,28 @@ exports.rechazarOrganizacion =
     }
 
 
-    const organizacion =
+    // ==================================================
+    // 2. EJECUTAR RECHAZO DEFINITIVO
+    // ==================================================
+
+    const resultado =
+
       await adminRepository
         .rechazarOrganizacion(
-          idOrganizacion,
-          motivo.trim()
+          idOrganizacion
         );
 
 
-    if (!organizacion) {
+    // ==================================================
+    // 3. ORGANIZACIÓN INEXISTENTE
+    // ==================================================
+
+    if (resultado.resultado === 'NO_EXISTE') {
 
       const error = new Error(
-        'Organización no encontrada o ya procesada'
+
+        'La organización no existe'
+
       );
 
       error.status = 404;
@@ -91,11 +242,86 @@ exports.rechazarOrganizacion =
     }
 
 
-    return organizacion;
+    // ==================================================
+    // 4. ESTADO NO PERMITIDO
+    // ==================================================
+
+    if (
+
+      resultado.resultado ===
+      'ESTADO_NO_PERMITIDO'
+
+    ) {
+
+      const error = new Error(
+
+        'Solo se pueden rechazar organizaciones pendientes de verificación'
+
+      );
+
+      error.status = 409;
+
+      throw error;
+
+    }
+
+
+    // ==================================================
+    // 5. REFERENCIAS EXISTENTES
+    // ==================================================
+
+    if (
+
+      resultado.resultado ===
+      'TIENE_REFERENCIAS'
+
+    ) {
+
+      const error = new Error(
+
+        'La organización posee información asociada y su registro no puede eliminarse'
+
+      );
+
+      error.status = 409;
+
+      throw error;
+
+    }
+
+
+    // ==================================================
+    // 6. VALIDAR RESULTADO DE LA OPERACIÓN
+    // ==================================================
+
+   if (resultado.resultado !== 'ELIMINADA') {
+      throw new Error(
+
+        'Resultado inesperado al rechazar la solicitud'
+
+      );
+
+    }
+
+
+    // ==================================================
+    // 7. CONFIRMAR RECHAZO DEFINITIVO
+    // ==================================================
+
+    return {
+
+      organizacion:
+        resultado.organizacion,
+
+      registro_eliminado: true,
+
+      correo_liberado: true,
+
+      cuit_liberado: true,
+
+    };
 
   };
-
-
 // ======================================================
 // BLOQUEAR USUARIO
 // ======================================================
@@ -190,138 +416,184 @@ exports.listarUsuarios = async () => {
 
 };
 
-
 // ======================================================
-// ANULAR REGISTRO INVÁLIDO DE ORGANIZACIÓN
+// LISTAR VOLUNTARIOS - ADMIN
+// MEJORAS UI/UX - ACTIVIDAD 4.7
 // ======================================================
 
-exports.anularRegistroOrganizacion =
-  async (
-    idOrganizacion,
-    motivo
-  ) => {
+exports.listarVoluntarios = async () => {
 
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const voluntarios =
+    await adminRepository.listarVoluntarios();
 
 
-    // --------------------------------------------------
-    // VALIDAR ID
-    // --------------------------------------------------
+  return voluntarios.map(voluntario => {
 
-    if (
-      typeof idOrganizacion !== 'string' ||
-      !uuidRegex.test(idOrganizacion)
-    ) {
+    const nombre =
+      voluntario.nombre?.trim() || '';
 
-      const error = new Error(
-        'El identificador de la organización no es válido'
-      );
+    const apellido =
+      voluntario.apellido?.trim() || '';
 
-      error.status = 400;
-
-      throw error;
-
-    }
+    const telefono =
+      voluntario.telefono?.trim() || null;
 
 
-    // --------------------------------------------------
-    // VALIDAR MOTIVO
-    // --------------------------------------------------
+    // ==================================================
+    // IDENTIDAD
+    // ==================================================
 
-    if (
-      typeof motivo !== 'string' ||
-      !motivo.trim()
-    ) {
+    const nombreCompleto =
 
-      const error = new Error(
-        'El motivo de la anulación es obligatorio'
-      );
+      [nombre, apellido]
 
-      error.status = 400;
+        .filter(Boolean)
 
-      throw error;
-
-    }
+        .join(' ');
 
 
-    const resultado =
-      await adminRepository
-        .anularRegistroOrganizacion(
-          idOrganizacion
-        );
+    const iniciales =
+
+      [
+        nombre.charAt(0),
+        apellido.charAt(0),
+      ]
+
+        .join('')
+
+        .toUpperCase();
 
 
-    // --------------------------------------------------
-    // ORGANIZACIÓN INEXISTENTE
-    // --------------------------------------------------
-
-    if (
-      resultado.resultado ===
-      'NO_EXISTE'
-    ) {
-
-      const error = new Error(
-        'La organización no existe'
-      );
-
-      error.status = 404;
-
-      throw error;
-
-    }
-
-
-    // --------------------------------------------------
-    // ESTADO NO PERMITIDO
-    // --------------------------------------------------
-
-    if (
-      resultado.resultado ===
-      'ESTADO_NO_PERMITIDO'
-    ) {
-
-      const error = new Error(
-        'Solo se pueden anular organizaciones pendientes o rechazadas'
-      );
-
-      error.status = 409;
-
-      throw error;
-
-    }
-
-
-    // --------------------------------------------------
-    // EXISTEN REFERENCIAS
-    // --------------------------------------------------
-
-    if (
-      resultado.resultado ===
-      'TIENE_REFERENCIAS'
-    ) {
-
-      const error = new Error(
-        'La organización posee información asociada y no puede ser anulada'
-      );
-
-      error.status = 409;
-
-      throw error;
-
-    }
-
+    // ==================================================
+    // RESPUESTA ADMINISTRATIVA
+    // ==================================================
 
     return {
-      organizacion:
-        resultado.organizacion,
 
-      motivo:
-        motivo.trim()
+      // Información de cuenta.
+
+      id_usuario:
+        voluntario.id_usuario,
+
+      email:
+        voluntario.email,
+
+      rol:
+        voluntario.rol,
+
+      estado_cuenta:
+        voluntario.estado_cuenta,
+
+      motivo_bloqueo:
+        voluntario.estado_cuenta === 'BLOQUEADA'
+
+          ? voluntario.motivo_bloqueo
+
+          : null,
+
+      creado_en:
+        voluntario.creado_en,
+
+      actualizado_en:
+        voluntario.actualizado_en,
+
+
+      // Información personal.
+
+      nombre,
+
+      apellido,
+
+      nombre_completo:
+        nombreCompleto,
+
+      iniciales:
+        iniciales || null,
+
+      telefono,
+
+
+      // ================================================
+      // INDICADORES DE PARTICIPACIÓN
+      // ================================================
+
+      participacion: {
+
+        total_inscripciones:
+          Number(
+            voluntario.total_inscripciones ?? 0
+          ),
+
+        inscripciones_pendientes:
+          Number(
+            voluntario.inscripciones_pendientes ?? 0
+          ),
+
+        inscripciones_aceptadas:
+          Number(
+            voluntario.inscripciones_aceptadas ?? 0
+          ),
+
+        participaciones_completadas:
+          Number(
+            voluntario.participaciones_completadas ?? 0
+          ),
+
+        otras_inscripciones:
+          Number(
+            voluntario.otras_inscripciones ?? 0
+          ),
+
+      },
+
+
+      // ================================================
+      // INDICADORES DE DONACIONES
+      // ================================================
+
+      donaciones: {
+
+        total:
+          Number(
+            voluntario.total_donaciones ?? 0
+          ),
+
+        recibidas:
+          Number(
+            voluntario.donaciones_recibidas ?? 0
+          ),
+
+      },
+
+
+      // ================================================
+      // REPUTACIÓN
+      // ================================================
+
+      reputacion: {
+
+        promedio:
+
+          voluntario.reputacion_promedio == null
+
+            ? null
+
+            : Number(
+                voluntario.reputacion_promedio
+              ),
+
+        cantidad:
+          Number(
+            voluntario.reputacion_cantidad ?? 0
+          ),
+
+      },
+
     };
 
-  };
+  });
 
+};
 // ======================================================
 // OCULTAR PERFIL PÚBLICO
 // ACTIVIDAD 3.6.4

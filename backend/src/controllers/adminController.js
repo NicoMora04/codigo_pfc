@@ -42,6 +42,55 @@ exports.listarOrganizacionesPendientes =
 
   };
 
+  // ======================================================
+// LISTAR TODAS LAS ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
+
+exports.listarOrganizaciones = async (req, res) => {
+
+  try {
+
+    const organizaciones =
+
+      await adminService.listarOrganizaciones();
+
+
+    return res.status(200).json({
+
+      organizaciones,
+
+    });
+
+  } catch (error) {
+
+    console.error(
+
+      'ERROR AL LISTAR ORGANIZACIONES:',
+
+      error
+
+    );
+
+
+    return res.status(
+      error.status || 500
+    ).json({
+
+      error:
+
+        error.status
+
+          ? error.message
+
+          : 'No se pudieron obtener las organizaciones.',
+
+    });
+
+  }
+
+};
+
 
 // ======================================================
 // 2. APROBAR ORGANIZACIÓN
@@ -97,64 +146,82 @@ exports.aprobarOrganizacion =
 
 
 // ======================================================
-// 3. RECHAZAR ORGANIZACIÓN
+// RECHAZAR SOLICITUD DE ORGANIZACIÓN
+// MEJORAS UI/UX - ACTIVIDADES 4.5 Y 4.6
 // ======================================================
 
 exports.rechazarOrganizacion =
   async (req, res) => {
 
     const {
-      idOrganizacion
+
+      idOrganizacion,
+
     } = req.params;
-
-
-    const {
-      motivo
-    } = req.body;
 
 
     try {
 
-      const organizacion =
+      const resultado =
+
         await adminService
           .rechazarOrganizacion(
-            idOrganizacion,
-            motivo
+            idOrganizacion
           );
 
 
       return res.status(200).json({
 
         message:
-          'Organización rechazada correctamente',
 
-        organizacion
+          'Solicitud rechazada. El registro fue eliminado correctamente.',
+
+        organizacion:
+          resultado.organizacion,
+
+        registro_eliminado:
+          resultado.registro_eliminado,
+
+        correo_liberado:
+          resultado.correo_liberado,
+
+        cuit_liberado:
+          resultado.cuit_liberado,
 
       });
 
     }
+
     catch (error) {
 
       console.error(
-        'ERROR AL RECHAZAR ORGANIZACIÓN:',
+
+        'ERROR AL RECHAZAR SOLICITUD:',
+
         error
+
       );
 
 
       return res.status(
+
         error.status || 500
+
       ).json({
+
         error:
+
           error.status
+
             ? error.message
-            : 'No se pudo rechazar la organización'
+
+            : 'No se pudo rechazar la solicitud de registro',
+
       });
 
     }
 
   };
-
-
 // ======================================================
 // 4. BLOQUEAR USUARIO
 // ======================================================
@@ -303,65 +370,55 @@ exports.listarUsuarios =
   };
 
 
-  // ======================================================
-// 6. ANULAR REGISTRO INVÁLIDO DE ORGANIZACIÓN
+// ======================================================
+// LISTAR VOLUNTARIOS - ADMIN
+// MEJORAS UI/UX - ACTIVIDAD 4.7
 // ======================================================
 
-exports.anularRegistroOrganizacion =
-  async (req, res) => {
+exports.listarVoluntarios = async (req, res) => {
 
-    const {
-      idOrganizacion
-    } = req.params;
+  try {
 
-    const {
-      motivo
-    } = req.body;
+    const voluntarios =
+      await adminService.listarVoluntarios();
 
 
-    try {
+    return res.status(200).json({
 
-      const resultado =
-        await adminService
-          .anularRegistroOrganizacion(
-            idOrganizacion,
-            motivo
-          );
+      voluntarios,
 
+    });
 
-      return res.status(200).json({
+  }
 
-        message:
-          'Registro de organización anulado correctamente',
+  catch (error) {
 
-        organizacion:
-          resultado.organizacion
+    console.error(
 
-      });
+      'ERROR AL LISTAR VOLUNTARIOS:',
 
-    }
-    catch (error) {
+      error
 
-      console.error(
-        'ERROR AL ANULAR REGISTRO DE ORGANIZACIÓN:',
-        error
-      );
+    );
 
 
-      return res.status(
-        error.status || 500
-      ).json({
+    return res.status(
+      error.status || 500
+    ).json({
 
-        error:
-          error.status
-            ? error.message
-            : 'No se pudo anular el registro de la organización'
+      error:
 
-      });
+        error.status
 
-    }
+          ? error.message
 
-  };
+          : 'No se pudieron obtener los voluntarios.',
+
+    });
+
+  }
+
+};
 
 // ======================================================
 // OCULTAR PERFIL PÚBLICO

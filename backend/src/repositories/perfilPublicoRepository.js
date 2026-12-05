@@ -455,11 +455,13 @@ exports.obtenerPerfilPropio = async (
       p.sitio_web_url,
       p.redes_sociales,
       p.horario_atencion,
-      p.estado_publicacion,
-      p.publicado_en,
-      p.retirado_en,
-      p.creado_en,
-      p.actualizado_en,
+     p.estado_publicacion,
+p.motivo_ocultamiento,
+p.ocultado_en,
+p.publicado_en,
+p.retirado_en,
+p.creado_en,
+p.actualizado_en,
 
       pl.codigo AS plantilla_codigo,
       pl.nombre AS plantilla_nombre,
@@ -659,6 +661,16 @@ exports.obtenerPerfilPropio = async (
 
       estado_publicacion:
         perfil.estado_publicacion,
+      
+        motivo_ocultamiento:
+        perfil.estado_publicacion === 'OCULTO'
+          ? perfil.motivo_ocultamiento
+          : null,
+
+      ocultado_en:
+        perfil.estado_publicacion === 'OCULTO'
+          ? perfil.ocultado_en
+          : null,
 
       plantilla: {
         codigo:

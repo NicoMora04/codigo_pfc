@@ -25,6 +25,28 @@ export const obtenerOrganizacionesPendientes =
 
   };
 
+  // ======================================================
+// OBTENER TODAS LAS ORGANIZACIONES - ADMIN
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
+
+export const obtenerOrganizacionesAdmin =
+  async (token) => {
+
+    const response =
+
+      await axios.get(
+
+        `${BASE_URL}/admin/organizaciones`,
+
+        authHeaders(token)
+
+      );
+
+    return response.data;
+
+  };
+
 
 // ======================================================
 // APROBAR ORGANIZACIÓN
@@ -49,22 +71,20 @@ export const aprobarOrganizacion =
 
 
 // ======================================================
-// RECHAZAR ORGANIZACIÓN
+// RECHAZAR SOLICITUD DE REGISTRO
+// MEJORAS UI/UX - ACTIVIDADES 4.5 Y 4.6
 // ======================================================
 
 export const rechazarOrganizacion =
   async (
     token,
-    idOrganizacion,
-    motivo
+    idOrganizacion
   ) => {
 
     const response =
       await axios.patch(
         `${BASE_URL}/admin/organizaciones/${idOrganizacion}/rechazar`,
-        {
-          motivo
-        },
+        {},
         authHeaders(token)
       );
 
@@ -73,17 +93,21 @@ export const rechazarOrganizacion =
   };
 
 
-// ======================================================
-// OBTENER USUARIOS
+  // ======================================================
+// OBTENER VOLUNTARIOS - ADMIN
+// MEJORAS UI/UX - ACTIVIDAD 4.7
 // ======================================================
 
-export const obtenerUsuarios =
+export const obtenerVoluntariosAdmin =
   async (token) => {
 
     const response =
       await axios.get(
-        `${BASE_URL}/admin/usuarios`,
+
+        `${BASE_URL}/admin/voluntarios`,
+
         authHeaders(token)
+
       );
 
     return response.data;
@@ -137,33 +161,7 @@ export const rehabilitarUsuario =
 
   };
 
-// ======================================================
-// PERFILES PÚBLICOS - ADMIN
-// ACTIVIDAD 3.6.4
-// ======================================================
 
-export const obtenerPerfilesPublicosAdmin =
-  async (
-    token,
-    estado = null
-  ) => {
-
-    const query =
-      estado
-        ? `?estado=${encodeURIComponent(estado)}`
-        : '';
-
-
-    const response =
-      await axios.get(
-        `${BASE_URL}/admin/perfiles-publicos${query}`,
-        authHeaders(token)
-      );
-
-
-    return response.data;
-
-  };
 
 
 export const ocultarPerfilPublicoAdmin =
@@ -206,84 +204,5 @@ export const rehabilitarPerfilPublicoAdmin =
 
   };
 
-// ======================================================
-// TIPOS DE ACTIVIDAD
-// ======================================================
 
-export const obtenerTiposActividadAdmin =
-  async (token) => {
-
-    const response =
-      await axios.get(
-        `${BASE_URL}/tipos-actividad`,
-        authHeaders(token)
-      );
-
-    return response.data;
-  };
-
-
-export const crearTipoActividadAdmin =
-  async (
-    token,
-    nombre
-  ) => {
-
-    const response =
-      await axios.post(
-        `${BASE_URL}/tipos-actividad`,
-        {
-          nombre
-        },
-        authHeaders(token)
-      );
-
-    return response.data;
-  };
-
-
-export const actualizarTipoActividadAdmin =
-  async (
-    token,
-    idTipoActividad,
-    nombre
-  ) => {
-
-    const response =
-      await axios.put(
-        `${BASE_URL}/tipos-actividad/${idTipoActividad}`,
-        {
-          nombre
-        },
-        authHeaders(token)
-      );
-
-    return response.data;
-  };
-
-
-  // ======================================================
-// ANULAR REGISTRO INVÁLIDO DE ORGANIZACIÓN
-// ======================================================
-
-export const anularRegistroOrganizacion =
-  async (
-    token,
-    idOrganizacion,
-    motivo
-  ) => {
-
-    const response =
-      await axios.delete(
-        `${BASE_URL}/admin/organizaciones/${idOrganizacion}/anular`,
-        {
-          ...authHeaders(token),
-          data: {
-            motivo
-          }
-        }
-      );
-
-    return response.data;
-
-  };
+ 

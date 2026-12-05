@@ -680,3 +680,138 @@ describe(
 
   }
 );
+
+// ======================================================
+// CREACIÓN DE INSCRIPCIONES
+// MEJORAS UI/UX - ACTIVIDAD 4.8
+// ======================================================
+
+describe('Actividad 4.8 - Creación de inscripciones', () => {
+
+  test(
+    'crea una inscripción después de revalidar la disponibilidad',
+    async () => {
+
+      const inscripcionCreada = {
+        id_inscripcion: ID_INS,
+        id_oportunidad: ID_OP,
+        id_voluntario: ID_VOL,
+        estado: 'PENDIENTE',
+      };
+
+      const client = {
+        release: jest.fn(),
+
+        query: jest.fn()
+          .mockResolvedValueOnce({
+            rows: [],
+          })
+          .mockResolvedValueOnce({
+            rows: [{
+              id_oportunidad: ID_OP,
+            }],
+          })
+          .mockResolvedValueOnce({
+            rows: [inscripcionCreada],
+          })
+          .mockResolvedValueOnce({
+            rows: [],
+          }),
+      };
+
+      pool.connect.mockResolvedValue(client);
+
+      const resultado = await inscripciones.crear(
+        ID_OP,
+        ID_VOL
+      );
+
+      expect(resultado).toEqual(inscripcionCreada);
+
+      expect(client.query).toHaveBeenNthCalledWith(
+        1,
+        'BEGIN'
+      );
+
+      const [consultaDisponibilidad, parametros] =
+        client.query.mock.calls[1];
+
+      expect(consultaDisponibilidad).toContain(
+        "usr_org.estado_cuenta = 'ACTIVA'"
+      );
+
+      expect(consultaDisponibilidad).toContain(
+        "org.estado_verificacion = 'VERIFICADA'"
+      );
+
+      expect(consultaDisponibilidad).toContain(
+        'FOR UPDATE'
+      );
+
+      expect(parametros).toEqual([ID_OP]);
+
+      expect(client.query).toHaveBeenNthCalledWith(
+        3,
+        expect.stringContaining('INSERT INTO inscripcion'),
+        [ID_OP, ID_VOL]
+      );
+
+      expect(huboSQL(client, 'COMMIT')).toBe(true);
+
+      expect(huboSQL(client, 'ROLLBACK')).toBe(false);
+
+      expect(client.release).toHaveBeenCalledTimes(1);
+
+    }
+  );
+
+
+  test(
+    'impide crear una inscripción cuando la organización o la oportunidad no está disponible',
+    async () => {
+
+      const client = {
+        release: jest.fn(),
+
+        query: jest.fn()
+          .mockResolvedValueOnce({
+            rows: [],
+          })
+          .mockResolvedValueOnce({
+            rows: [],
+          })
+          .mockResolvedValueOnce({
+            rows: [],
+          }),
+      };
+
+      pool.connect.mockResolvedValue(client);
+
+      await expect(
+        inscripciones.crear(ID_OP, ID_VOL)
+      ).rejects.toMatchObject({
+        status: 409,
+      });
+
+      const consultas = client.query.mock.calls.map(
+        ([sql]) => sql
+      );
+
+      expect(
+        consultas.some(sql =>
+          sql.includes('INSERT INTO inscripcion')
+        )
+      ).toBe(false);
+
+      expect(huboSQL(client, 'BEGIN')).toBe(true);
+
+      expect(huboSQL(client, 'ROLLBACK')).toBe(true);
+
+      expect(huboSQL(client, 'COMMIT')).toBe(false);
+
+      expect(client.release).toHaveBeenCalledTimes(1);
+
+    }
+  );
+
+});

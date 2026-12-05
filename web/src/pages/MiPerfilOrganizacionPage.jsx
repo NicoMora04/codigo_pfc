@@ -11,6 +11,9 @@ import {
   cerrarSesion,
 } from '../services/authService.js'
 
+import PerfilOcultoNotice
+  from '../components/perfiles/PerfilOcultoNotice.jsx'
+
 import {
   obtenerMiPerfilOrganizacion,
   actualizarMiPerfilOrganizacion,
@@ -1793,14 +1796,36 @@ const handleEliminarItemActualidad =
 
   }
 
-  const handlePublicarPerfil =
-    async () => {
+const handlePublicarPerfil =
+  async () => {
 
-      const confirmar =
-        window.confirm(
-          '¿Querés publicar este perfil? Será visible en el portal público.'
-        )
+    if (
+      !perfil ||
+      cambiandoPublicacion
+    ) {
 
+      return
+
+    }
+
+    if (
+      perfil.estado_publicacion === 'OCULTO'
+    ) {
+
+      setMensaje('')
+
+      setError(
+        'El perfil fue ocultado por la administración y no puede publicarse hasta que sea rehabilitado.'
+      )
+
+      return
+
+    }
+
+    const confirmar =
+      window.confirm(
+        '¿Querés publicar este perfil? Será visible en el portal público.'
+      )
 
       if (!confirmar) {
         return
@@ -2292,7 +2317,18 @@ const handleEliminarItemActualidad =
 
               </div>
 
-            </div>
+                     </div>
+
+
+            {/* ============================================= */}
+            {/* AVISO DE MODERACIÓN ADMINISTRATIVA */}
+            {/* MEJORAS UI/UX - ACTIVIDAD 4.10 */}
+            {/* ============================================= */}
+
+            <PerfilOcultoNotice
+              perfil={perfil}
+            />
+
 
           </section>
 
@@ -3324,10 +3360,10 @@ const handleEliminarItemActualidad =
                       onChange={
                         event =>
                           handleCambiarSeccion(
-                            'Impacto',
-                            'visible',
-                            event.target.checked
-                          )
+                        'IMPACTO',
+                        'visible',
+                        event.target.checked
+                      )
                       }
                     />
 

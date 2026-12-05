@@ -201,8 +201,15 @@ function PrevisualizacionPerfilPage() {
                 }
               </strong>
               .
-              Este perfil todavía puede modificarse
-              antes de publicarlo.
+              {' '}
+
+{perfil.estado_publicacion === 'OCULTO'
+
+  ? 'El perfil se encuentra oculto administrativamente. Esta vista previa es privada y no implica su publicación.'
+
+  : 'Este perfil todavía puede modificarse antes de publicarlo.'
+
+}
             </span>
 
           </div>

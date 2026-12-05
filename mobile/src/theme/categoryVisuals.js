@@ -103,29 +103,6 @@ export const categoryVisuals = {
 
   },
 
-  'apoyo comunitario': {
-
-    icon: 'heart-outline',
-
-    backgroundColor: '#E6F2EF',
-
-    iconColor: '#1F6F5C',
-
-    imageKey: 'apoyo_comunitario',
-
-  },
-
-  'apoyo educativo': {
-
-    icon: 'school-outline',
-
-    backgroundColor: '#E0E7FF',
-
-    iconColor: '#4338CA',
-
-    imageKey: 'apoyo_educativo',
-
-  },
   'alimentos y donaciones': {
 
   icon: 'basket-outline',

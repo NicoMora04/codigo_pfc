@@ -32,20 +32,10 @@ exports.listarOrganizacionesPendientes = async () => {
     LEFT JOIN ubicacion ub
       ON ub.id_ubicacion =
         o.id_ubicacion
+WHERE
+  o.estado_verificacion = 'PENDIENTE'
 
-    WHERE
-  o.estado_verificacion IN (
-    'PENDIENTE',
-    'RECHAZADA'
-  )
-
-    ORDER BY
-  CASE
-    WHEN o.estado_verificacion = 'PENDIENTE'
-      THEN 1
-    WHEN o.estado_verificacion = 'RECHAZADA'
-      THEN 2
-  END,
+ORDER BY
   o.creado_en ASC
     `
   );
@@ -55,6 +45,277 @@ exports.listarOrganizacionesPendientes = async () => {
 };
 
 
+// ======================================================
+// LISTAR TODAS LAS ORGANIZACIONES - ADMIN
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
+
+exports.listarOrganizaciones = async () => {
+
+  const result = await pool.query(
+    `
+    SELECT
+
+      -- ================================================
+      -- INFORMACIÓN INSTITUCIONAL
+      -- ================================================
+
+      o.id_organizacion,
+
+      o.id_usuario,
+
+      o.razon_social,
+
+      o.cuit,
+
+      o.descripcion,
+
+      o.estado_verificacion,
+
+      o.motivo_rechazo,
+
+      o.creado_en,
+
+      o.actualizado_en,
+
+
+      -- ================================================
+      -- INFORMACIÓN DE CUENTA
+      -- ================================================
+
+      u.email,
+
+      u.estado_cuenta,
+
+      u.motivo_bloqueo,
+
+
+      -- ================================================
+      -- UBICACIÓN
+      -- ================================================
+
+      ub.direccion,
+
+      ub.localidad,
+
+      ub.provincia,
+
+      ub.es_aproximada,
+
+
+      -- ================================================
+      -- PERFIL PÚBLICO
+      -- ================================================
+
+      p.id_perfil_publico,
+
+      p.nombre_visible,
+
+      p.slug,
+
+      p.estado_publicacion,
+
+      p.estado_publicacion_anterior,
+
+      p.publicado_en,
+
+      p.ocultado_en,
+
+      p.motivo_ocultamiento,
+
+
+      -- ================================================
+      -- TIPOS DE ACTIVIDAD
+      -- ================================================
+
+      COALESCE(
+
+        (
+
+          SELECT json_agg(
+
+            json_build_object(
+
+              'id_tipo_actividad',
+              ta.id_tipo_actividad,
+
+              'nombre',
+              ta.nombre
+
+            )
+
+            ORDER BY ta.nombre ASC
+
+          )
+
+          FROM organizacion_tipo_actividad ota
+
+          INNER JOIN tipo_actividad ta
+
+            ON ta.id_tipo_actividad =
+              ota.id_tipo_actividad
+
+          WHERE ota.id_organizacion =
+            o.id_organizacion
+
+        ),
+
+        '[]'::json
+
+      ) AS tipos_actividad,
+
+
+      -- ================================================
+      -- IDENTIDAD VISUAL
+      -- ================================================
+
+      logo.url AS logo_url,
+
+      logo.texto_alternativo
+        AS logo_texto_alternativo,
+
+      portada.url AS portada_url,
+
+      portada.texto_alternativo
+        AS portada_texto_alternativo
+
+
+    FROM organizacion o
+
+
+    INNER JOIN usuario u
+
+      ON u.id_usuario =
+        o.id_usuario
+
+
+    LEFT JOIN ubicacion ub
+
+      ON ub.id_ubicacion =
+        o.id_ubicacion
+
+
+    -- ================================================
+    -- PERFIL PÚBLICO
+    -- ================================================
+
+    LEFT JOIN LATERAL (
+
+      SELECT
+
+        pp.id_perfil_publico,
+
+        pp.nombre_visible,
+
+        pp.slug,
+
+        pp.estado_publicacion,
+
+        pp.estado_publicacion_anterior,
+
+        pp.publicado_en,
+
+        pp.ocultado_en,
+
+        pp.motivo_ocultamiento
+
+      FROM perfil_publico_organizacion pp
+
+      WHERE pp.id_organizacion =
+        o.id_organizacion
+
+      ORDER BY
+        pp.publicado_en DESC NULLS LAST,
+        pp.id_perfil_publico
+
+      LIMIT 1
+
+    ) p ON TRUE
+
+
+    -- ================================================
+    -- LOGO
+    -- ================================================
+
+    LEFT JOIN LATERAL (
+
+      SELECT
+
+        i.url,
+
+        i.texto_alternativo
+
+      FROM imagen_perfil_organizacion i
+
+      WHERE i.id_perfil_publico =
+        p.id_perfil_publico
+
+        AND i.visible = TRUE
+
+        AND i.tipo = 'LOGO'
+
+      ORDER BY i.orden ASC
+
+      LIMIT 1
+
+    ) logo ON TRUE
+
+
+    -- ================================================
+    -- PORTADA
+    -- ================================================
+
+    LEFT JOIN LATERAL (
+
+      SELECT
+
+        i.url,
+
+        i.texto_alternativo
+
+      FROM imagen_perfil_organizacion i
+
+      WHERE i.id_perfil_publico =
+        p.id_perfil_publico
+
+        AND i.visible = TRUE
+
+        AND i.tipo = 'PORTADA'
+
+      ORDER BY i.orden ASC
+
+      LIMIT 1
+
+    ) portada ON TRUE
+
+
+    -- ================================================
+    -- ORDENAMIENTO
+    -- ================================================
+
+    ORDER BY
+
+  CASE
+
+    WHEN o.estado_verificacion = 'PENDIENTE'
+      THEN 1
+
+    WHEN o.estado_verificacion = 'VERIFICADA'
+      THEN 2
+
+    ELSE 3
+
+  END,
+
+  o.creado_en ASC
+
+    `
+  );
+
+
+  return result.rows;
+
+};
 // ======================================================
 // APROBAR ORGANIZACIÓN
 // ======================================================
@@ -81,43 +342,6 @@ exports.aprobarOrganizacion = async (idOrganizacion) => {
   return result.rows[0];
 
 };
-
-
-// ======================================================
-// RECHAZAR ORGANIZACIÓN
-// ======================================================
-
-exports.rechazarOrganizacion =
-  async (
-    idOrganizacion,
-    motivo
-  ) => {
-
-    const result = await pool.query(
-      `
-      UPDATE organizacion
-      SET
-        estado_verificacion = 'RECHAZADA',
-        motivo_rechazo = $2,
-        actualizado_en = CURRENT_TIMESTAMP
-      WHERE id_organizacion = $1
-        AND estado_verificacion = 'PENDIENTE'
-      RETURNING
-        id_organizacion,
-        razon_social,
-        cuit,
-        estado_verificacion,
-        motivo_rechazo
-      `,
-      [
-        idOrganizacion,
-        motivo
-      ]
-    );
-
-    return result.rows[0];
-
-  };
 
 
 // ======================================================
@@ -219,10 +443,239 @@ exports.listarUsuarios = async () => {
 
 
 // ======================================================
-// ANULAR REGISTRO INVÁLIDO DE ORGANIZACIÓN
+// LISTAR VOLUNTARIOS - ADMIN
+// MEJORAS UI/UX - ACTIVIDAD 4.7
 // ======================================================
 
-exports.anularRegistroOrganizacion =
+exports.listarVoluntarios = async () => {
+
+  const result = await pool.query(
+    `
+    SELECT
+
+      -- ================================================
+      -- INFORMACIÓN DE CUENTA
+      -- ================================================
+
+      u.id_usuario,
+      u.email,
+      u.rol,
+      u.estado_cuenta,
+      u.motivo_bloqueo,
+      u.creado_en,
+      u.actualizado_en,
+
+
+      -- ================================================
+      -- INFORMACIÓN PERSONAL
+      -- ================================================
+
+      pv.nombre,
+      pv.apellido,
+      pv.telefono,
+
+
+      -- ================================================
+      -- PARTICIPACIÓN
+      -- ================================================
+
+      COALESCE(
+        participacion.total_inscripciones,
+        0
+      ) AS total_inscripciones,
+
+      COALESCE(
+        participacion.inscripciones_pendientes,
+        0
+      ) AS inscripciones_pendientes,
+
+      COALESCE(
+        participacion.inscripciones_aceptadas,
+        0
+      ) AS inscripciones_aceptadas,
+
+      COALESCE(
+        participacion.participaciones_completadas,
+        0
+      ) AS participaciones_completadas,
+
+      COALESCE(
+        participacion.otras_inscripciones,
+        0
+      ) AS otras_inscripciones,
+
+
+      -- ================================================
+      -- DONACIONES
+      -- ================================================
+
+      COALESCE(
+        donaciones.total_donaciones,
+        0
+      ) AS total_donaciones,
+
+      COALESCE(
+        donaciones.donaciones_recibidas,
+        0
+      ) AS donaciones_recibidas,
+
+
+      -- ================================================
+      -- REPUTACIÓN
+      -- ================================================
+
+      reputacion.promedio
+        AS reputacion_promedio,
+
+      COALESCE(
+        reputacion.cantidad,
+        0
+      ) AS reputacion_cantidad
+
+
+    FROM usuario u
+
+
+    INNER JOIN perfil_voluntario pv
+
+      ON pv.id_usuario =
+        u.id_usuario
+
+
+    -- ================================================
+    -- INDICADORES DE INSCRIPCIONES
+    -- ================================================
+
+    LEFT JOIN LATERAL (
+
+      SELECT
+
+        COUNT(*)::integer
+          AS total_inscripciones,
+
+        COUNT(*) FILTER (
+          WHERE i.estado = 'PENDIENTE'
+        )::integer
+          AS inscripciones_pendientes,
+
+        COUNT(*) FILTER (
+          WHERE i.estado = 'ACEPTADA'
+        )::integer
+          AS inscripciones_aceptadas,
+
+        COUNT(*) FILTER (
+          WHERE i.estado = 'COMPLETADA'
+        )::integer
+          AS participaciones_completadas,
+
+        COUNT(*) FILTER (
+          WHERE i.estado NOT IN (
+            'PENDIENTE',
+            'ACEPTADA',
+            'COMPLETADA'
+          )
+        )::integer
+          AS otras_inscripciones
+
+      FROM inscripcion i
+
+      WHERE i.id_voluntario =
+        u.id_usuario
+
+    ) participacion ON TRUE
+
+
+    -- ================================================
+    -- INDICADORES DE DONACIONES
+    -- ================================================
+
+    LEFT JOIN LATERAL (
+
+      SELECT
+
+        COUNT(*)::integer
+          AS total_donaciones,
+
+        COUNT(*) FILTER (
+          WHERE d.estado = 'RECIBIDA'
+        )::integer
+          AS donaciones_recibidas
+
+      FROM donacion d
+
+      WHERE d.id_voluntario =
+        u.id_usuario
+
+    ) donaciones ON TRUE
+
+
+    -- ================================================
+    -- REPUTACIÓN DEL VOLUNTARIO
+    -- ================================================
+
+    LEFT JOIN LATERAL (
+
+      SELECT
+
+        ROUND(
+          AVG(c.puntuacion)::numeric,
+          1
+        ) AS promedio,
+
+        COUNT(*)::integer
+          AS cantidad
+
+      FROM calificacion c
+
+      INNER JOIN inscripcion i
+
+        ON i.id_inscripcion =
+          c.id_inscripcion
+
+      WHERE i.id_voluntario =
+        u.id_usuario
+
+        AND c.autor_rol =
+          'ORGANIZACION'
+
+        AND i.estado =
+          'COMPLETADA'
+
+    ) reputacion ON TRUE
+
+
+    -- ================================================
+    -- EXCLUIR OTROS ROLES
+    -- ================================================
+
+    WHERE u.rol = 'VOLUNTARIO'
+
+
+    -- ================================================
+    -- ORDENAMIENTO
+    -- ================================================
+
+    ORDER BY
+
+      LOWER(pv.apellido) ASC,
+
+      LOWER(pv.nombre) ASC,
+
+      u.id_usuario ASC
+
+    `
+  );
+
+  return result.rows;
+
+};
+// ======================================================
+// RECHAZAR SOLICITUD DE REGISTRO
+// ELIMINACIÓN TRANSACCIONAL
+// MEJORAS UI/UX - ACTIVIDADES 4.5 Y 4.6
+// ======================================================
+
+exports.rechazarOrganizacion =
   async (idOrganizacion) => {
 
     const client =
@@ -282,14 +735,9 @@ exports.anularRegistroOrganizacion =
       // 2. VALIDAR ESTADO
       // --------------------------------------------------
 
-      if (
-        ![
-          'PENDIENTE',
-          'RECHAZADA'
-        ].includes(
-          organizacion.estado_verificacion
-        )
-      ) {
+if (
+  organizacion.estado_verificacion !== 'PENDIENTE'
+) {
 
         await client.query('ROLLBACK');
 
@@ -409,10 +857,10 @@ exports.anularRegistroOrganizacion =
       await client.query('COMMIT');
 
 
-      return {
-        resultado: 'ANULADA',
-        organizacion
-      };
+     return {
+  resultado: 'ELIMINADA',
+  organizacion
+};
 
     }
     catch (error) {

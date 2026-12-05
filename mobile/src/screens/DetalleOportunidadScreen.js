@@ -87,6 +87,7 @@ export default function DetalleOportunidadScreen({
   errorDetalle = null,
 
   onReintentar,
+  origenDetalle = null,
 
   onVolver,
 
@@ -321,24 +322,21 @@ if (loading) {
 
       {/* BARRA INFERIOR TEMPORAL */}
 
-      <View
+     {origenDetalle !== 'MIS_INSCRIPCIONES' && (
 
-        style={styles.skeletonFooter}
+  <View
+    style={styles.skeletonFooter}
+    importantForAccessibility="no-hide-descendants"
+  >
 
-        importantForAccessibility="no-hide-descendants"
+    <SkeletonBlock
+      height={dimensions.buttonHeightLarge}
+      borderRadius={radius.md}
+    />
 
-      >
+  </View>
 
-        <SkeletonBlock
-
-          height={dimensions.buttonHeightLarge}
-
-          borderRadius={radius.md}
-
-        />
-
-      </View>
-
+)}
     </View>
 
   );
@@ -1073,37 +1071,41 @@ if (!tieneCoordenadasValidas(origenRuta)) {
     {/* BARRA INFERIOR PERMANENTE */}
     {/* ================================================= */}
 
-    <OpportunityEnrollmentBar
+   {origenDetalle !== 'MIS_INSCRIPCIONES' && (
 
-      estadoInscripcion={
-        estadoVisualParticipacion
-      }
+  <OpportunityEnrollmentBar
 
-      tieneInscripcion={tieneInscripcion}
+    estadoInscripcion={
+      estadoVisualParticipacion
+    }
 
-      cuposDisponibles={
-        informacionCupos.disponibilidadConfirmada
-      }
+    tieneInscripcion={tieneInscripcion}
 
-      loading={enviandoInscripcion}
+    cuposDisponibles={
+      informacionCupos.disponibilidadConfirmada
+    }
 
-bloqueada={loadingInscripcion}
+    loading={enviandoInscripcion}
 
-      onInscribirse={
+    bloqueada={loadingInscripcion}
 
-        typeof onInscribirse === 'function'
+    onInscribirse={
 
-          ? () => onInscribirse(
-              oportunidad.id_oportunidad
-            )
+      typeof onInscribirse === 'function'
 
-          : undefined
+        ? () => onInscribirse(
+            oportunidad.id_oportunidad
+          )
 
-      }
+        : undefined
 
-      onMisInscripciones={onMisInscripciones}
+    }
 
-    />
+    onMisInscripciones={onMisInscripciones}
+
+  />
+
+)}
 
   </View>
 

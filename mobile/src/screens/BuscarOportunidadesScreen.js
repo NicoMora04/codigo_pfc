@@ -50,6 +50,9 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import useDebouncedSearch
+  from '../hooks/useDebouncedSearch';
+
 
 export default function BuscarOportunidadesScreen({
   oportunidades = [],
@@ -610,21 +613,6 @@ const construirFiltros = ({
 
 
 
-  // ======================================================
-// SINCRONIZAR TÍTULO APLICADO
-// ======================================================
-
-React.useEffect(() => {
-
-  setTituloBusqueda(
-    filtrosGuardados.nombre ?? ''
-  );
-
-}, [
-  filtrosGuardados.nombre,
-]);
-
-
 
   // ======================================================
 // APLICAR FILTROS AVANZADOS
@@ -697,7 +685,7 @@ const aplicarFiltros = async () => {
 
   const nuevosFiltros = construirFiltros({
 
-    nombre: filtrosGuardados.nombre ?? '',
+    nombre: tituloBusqueda,
 
     tipo: filtrosGuardados.tipoActividad ?? null,
 
@@ -772,6 +760,7 @@ if (
   setMostrarFecha(false);
 
   setFiltrosVisibles(false);
+  cancelarBusqueda();
 
   await onFiltrar(nuevosFiltros);
 
@@ -789,7 +778,7 @@ const limpiarFiltros = async () => {
   }
 
   // Limpiar título.
-
+cancelarBusqueda();
   setTituloBusqueda('');
 
   // Limpiar formulario avanzado.
@@ -833,7 +822,7 @@ const hayFiltrosAplicados =
 
 
 
-  // ======================================================
+// ======================================================
 // BÚSQUEDA RÁPIDA POR TÍTULO
 // ======================================================
 
@@ -841,18 +830,35 @@ const buscarPorTitulo = async (
   nombre = tituloBusqueda
 ) => {
 
-  if (loading) {
+  const nombreNormalizado = nombre.trim();
+
+  const nombreAplicado =
+    filtrosGuardados.nombre ?? '';
+
+
+  // Evitar consultas idénticas.
+
+  if (
+
+    nombreNormalizado === nombreAplicado &&
+
+    !error
+
+  ) {
+
     return;
+
   }
 
-  // Conservar únicamente los filtros
-  // que ya fueron aplicados.
+
+  // Conservar los filtros previamente aplicados.
 
   const nuevosFiltros = {
+
     ...filtrosGuardados,
+
   };
 
-  const nombreNormalizado = nombre.trim();
 
   if (nombreNormalizado !== '') {
 
@@ -865,10 +871,43 @@ const buscarPorTitulo = async (
 
   }
 
+
   await onFiltrar(nuevosFiltros);
 
 };
 
+// ======================================================
+// CONTROL DE BÚSQUEDA AUTOMÁTICA
+// ======================================================
+
+const {
+
+  programarBusqueda,
+
+  buscarAhora,
+
+  cancelarBusqueda,
+
+} = useDebouncedSearch({
+
+  onSearch: buscarPorTitulo,
+
+  delay: 350,
+
+});
+
+
+// ======================================================
+// MODIFICAR TEXTO DE BÚSQUEDA
+// ======================================================
+
+const cambiarTituloBusqueda = texto => {
+
+  setTituloBusqueda(texto);
+
+  programarBusqueda(texto);
+
+};
 // ======================================================
 // LIMPIAR BÚSQUEDA POR TÍTULO
 // ======================================================
@@ -877,11 +916,7 @@ const limpiarBusquedaTitulo = async () => {
 
   setTituloBusqueda('');
 
-  if (filtrosGuardados?.nombre) {
-
-    await buscarPorTitulo('');
-
-  }
+  await buscarAhora('');
 
 };
 
@@ -922,6 +957,19 @@ const buscarPorCategoria = async (
 
   };
 
+  cancelarBusqueda();
+
+const nombreActual = tituloBusqueda.trim();
+
+if (nombreActual) {
+
+  nuevosFiltros.nombre = nombreActual;
+
+} else {
+
+  delete nuevosFiltros.nombre;
+
+}
 
   // Seleccionar todas las categorías.
 
@@ -1197,6 +1245,18 @@ const eliminarFiltroActivo = async (idFiltro) => {
     ...filtrosGuardados,
   };
 
+  const nombreActual = tituloBusqueda.trim();
+
+if (nombreActual) {
+
+  nuevosFiltros.nombre = nombreActual;
+
+} else {
+
+  delete nuevosFiltros.nombre;
+
+}
+
 
   switch (idFiltro) {
 
@@ -1290,7 +1350,7 @@ const eliminarFiltroActivo = async (idFiltro) => {
 
   }
 
-
+cancelarBusqueda();
   // Ejecutar la búsqueda actualizada.
 
   await onFiltrar(nuevosFiltros);
@@ -1309,13 +1369,15 @@ const eliminarFiltroActivo = async (idFiltro) => {
       {/* FILTROS */}
       {/* ================================================= */}
 
-      <OpportunitySearchBar
+ <OpportunitySearchBar
 
   value={tituloBusqueda}
 
-  onChangeText={setTituloBusqueda}
+  onChangeText={cambiarTituloBusqueda}
 
-  onSearch={() => buscarPorTitulo()}
+  onSearch={() =>
+    buscarAhora(tituloBusqueda)
+  }
 
   onClear={limpiarBusquedaTitulo}
 
@@ -1328,6 +1390,8 @@ const eliminarFiltroActivo = async (idFiltro) => {
   filtersVisible={filtrosVisibles}
 
   loading={loading}
+
+  placeholder="Buscar oportunidad"
 
 />
 

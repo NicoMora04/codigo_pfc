@@ -44,6 +44,8 @@ import OrganizationFiltersSheet
 
   import OrganizationGrid
   from '../components/cards/OrganizationGrid';
+  import useDebouncedSearch
+  from '../hooks/useDebouncedSearch';
 
 export default function OrganizacionesPublicasScreen({
 
@@ -95,15 +97,6 @@ const tipoSeleccionado =
   filtrosGuardados.idTipoActividad ?? null;
 
 
-// ======================================================
-// RESTAURAR NOMBRE APLICADO
-// ======================================================
-
-React.useEffect(() => {
-
-  setNombreBusqueda(nombreAplicado);
-
-}, [nombreAplicado]);
 
 
 // ======================================================
@@ -112,9 +105,9 @@ React.useEffect(() => {
 
 const ejecutarBusqueda = async (cambios = {}) => {
 
-  if (loading) {
+  if (typeof onFiltrar !== 'function') {
 
-    return;
+    return false;
 
   }
 
@@ -162,27 +155,68 @@ const ejecutarBusqueda = async (cambios = {}) => {
   }
 
 
-  await onFiltrar?.(filtros);
+  return await onFiltrar(filtros);
 
 };
-
 
 // ======================================================
 // BÚSQUEDA POR NOMBRE
 // ======================================================
 
-const handleBuscarNombre = async () => {
+const handleBuscarNombre = async (
+  texto = nombreBusqueda
+) => {
 
-  const nombre =
-    nombreBusqueda.trim();
+  const nombre = texto.trim();
 
-  setNombreBusqueda(nombre);
+  if (
+    nombre === nombreAplicado &&
+    !error
+  ) {
 
-  await ejecutarBusqueda({
+    return;
+
+  }
+
+  return ejecutarBusqueda({
 
     nombre,
 
   });
+
+};
+
+
+// ======================================================
+// CONTROL DE BÚSQUEDA AUTOMÁTICA
+// ======================================================
+
+const {
+
+  programarBusqueda,
+
+  buscarAhora,
+
+  cancelarBusqueda,
+
+} = useDebouncedSearch({
+
+  onSearch: handleBuscarNombre,
+
+  delay: 350,
+
+});
+
+
+// ======================================================
+// MODIFICAR TEXTO
+// ======================================================
+
+const cambiarNombreBusqueda = texto => {
+
+  setNombreBusqueda(texto);
+
+  programarBusqueda(texto);
 
 };
 
@@ -195,14 +229,9 @@ const handleLimpiarNombre = async () => {
 
   setNombreBusqueda('');
 
-  await ejecutarBusqueda({
-
-    nombre: '',
-
-  });
+  await buscarAhora('');
 
 };
-
 
 // ======================================================
 // SELECCIONAR CATEGORÍA
@@ -212,7 +241,11 @@ const handleSeleccionarCategoria = async (
   idTipoActividad
 ) => {
 
+  cancelarBusqueda();
+
   await ejecutarBusqueda({
+
+    nombre: nombreBusqueda.trim(),
 
     idTipoActividad,
 
@@ -224,21 +257,23 @@ const handleSeleccionarCategoria = async (
 // ======================================================
 // APLICAR FILTRO DE UBICACIÓN
 // ======================================================
-
 const handleAplicarUbicacion = async (
   ubicacion
 ) => {
 
+  cancelarBusqueda();
+
   setFiltrosVisibles(false);
 
   await ejecutarBusqueda({
+
+    nombre: nombreBusqueda.trim(),
 
     ubicacion,
 
   });
 
 };
-
 
 // ======================================================
 // FILTROS ACTIVOS
@@ -291,15 +326,19 @@ const handleQuitarFiltro = async (
 
   }
 
-  else if (idFiltro === 'ubicacion') {
+else if (idFiltro === 'ubicacion') {
 
-    await ejecutarBusqueda({
+  cancelarBusqueda();
 
-      ubicacion: '',
+  await ejecutarBusqueda({
 
-    });
+    nombre: nombreBusqueda.trim(),
 
-  }
+    ubicacion: '',
+
+  });
+
+}
 
 };
 
@@ -315,7 +354,7 @@ const handleLimpiarFiltros = async () => {
     return;
 
   }
-
+cancelarBusqueda();
   setNombreBusqueda('');
 
   setFiltrosVisibles(false);
@@ -416,9 +455,11 @@ const estadoVisualResultados =
 
   value={nombreBusqueda}
 
-  onChangeText={setNombreBusqueda}
+  onChangeText={cambiarNombreBusqueda}
 
-  onSearch={handleBuscarNombre}
+  onSearch={() =>
+    buscarAhora(nombreBusqueda)
+  }
 
   onClear={handleLimpiarNombre}
 
@@ -436,14 +477,10 @@ const estadoVisualResultados =
 
   loading={loading}
 
-  placeholder="Buscar por nombre"
+  placeholder="Buscar organización"
 
   inputAccessibilityLabel={
     'Buscar organizaciones por nombre'
-  }
-
-  searchAccessibilityLabel={
-    'Buscar organizaciones'
   }
 
 />

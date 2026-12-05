@@ -4,6 +4,14 @@ import React, {
   useRef,
 } from 'react';
 
+import AdminCommunityHeader
+  from './src/components/navigation/AdminCommunityHeader';
+
+
+
+import AdminHomeHeader
+  from './src/components/home/AdminHomeHeader';
+
 // ======================================================
 // SISTEMA DE DISEÑO - TIPOGRAFÍA
 // ======================================================
@@ -117,21 +125,19 @@ import InicioAdminScreen
 import OrganizacionesPendientesScreen
   from './src/screens/OrganizacionesPendientesScreen';
 
-import DetalleOrganizacionPendienteScreen
-  from './src/screens/DetalleOrganizacionPendienteScreen';
+
 
 import {
-  obtenerOrganizacionesPendientes,
+  obtenerOrganizacionesAdmin,
   aprobarOrganizacion,
   rechazarOrganizacion,
-  obtenerUsuarios,
+ obtenerVoluntariosAdmin,
   bloquearUsuario,
   rehabilitarUsuario,
-  obtenerTiposActividadAdmin,
-crearTipoActividadAdmin,
-actualizarTipoActividadAdmin,
-anularRegistroOrganizacion
-} from './src/services/adminService'; 
+  ocultarPerfilPublicoAdmin,
+  rehabilitarPerfilPublicoAdmin,
+} from './src/services/adminService';
+
 
 import MiOrganizacionScreen
   from './src/screens/MiOrganizacionScreen';
@@ -250,11 +256,10 @@ import {
   actualizarDatosPersonalesVoluntario
 } from './src/services/voluntarioService';
 
-import UsuariosAdminScreen
-  from './src/screens/UsuariosAdminScreen';
+import VoluntariosAdminScreen
+  from './src/screens/VoluntariosAdminScreen';
 
-import TiposActividadAdminScreen
-  from './src/screens/TiposActividadAdminScreen';
+
 
 import EstadisticasOrganizacionScreen
   from './src/screens/EstadisticasOrganizacionScreen';
@@ -294,8 +299,6 @@ import {
   obtenerMiPerfilPublico
 } from './src/services/perfilPublicoService';
 
-import PerfilesPublicosAdminScreen
-  from './src/screens/PerfilesPublicosAdminScreen';
 
 
 // ======================================================
@@ -946,10 +949,7 @@ const [
   setScrollYDonacionesRecibidas
 ] = useState(0);
 
-const [
-  scrollYOrganizacionesPendientes,
-  setScrollYOrganizacionesPendientes
-] = useState(0);
+
 
   const scrollRef =
     React.useRef(null);
@@ -1550,25 +1550,51 @@ const [
   setOrganizacionesPendientes
 ] = useState([]);
 
+// ======================================================
+// FILTRO INICIAL DE ORGANIZACIONES ADMINISTRATIVAS
+// ======================================================
+
 const [
-  usuariosAdmin,
-  setUsuariosAdmin
+
+  filtroInicialOrganizacionesAdmin,
+
+  setFiltroInicialOrganizacionesAdmin,
+
+] = useState('TODAS');
+
+const [
+  voluntariosAdmin,
+  setVoluntariosAdmin
 ] = useState([]);
 
 const [
-  loadingUsuariosAdmin,
-  setLoadingUsuariosAdmin
+  loadingVoluntariosAdmin,
+  setLoadingVoluntariosAdmin
 ] = useState(false);
 
+// ======================================================
+// ERROR DE CARGA DE VOLUNTARIOS
+// MEJORAS UI/UX - ACTIVIDAD 4.7
+// ======================================================
+
+const [
+
+  errorVoluntariosAdmin,
+
+  setErrorVoluntariosAdmin,
+
+] = useState(null);
+
+
+// Identificador de la última consulta realizada.
+
+const solicitudVoluntariosAdminRef =
+  useRef(0);
+  
 const [
   loadingAdmin,
   setLoadingAdmin
 ] = useState(false);
-
-const [
-  organizacionAdminSeleccionada,
-  setOrganizacionAdminSeleccionada
-] = useState(null);
 
 
 const [
@@ -1576,15 +1602,29 @@ const [
   setLoadingAccionAdmin
 ] = useState(false);
 
-const [
-  tiposActividadAdmin,
-  setTiposActividadAdmin
-] = useState([]);
+// ======================================================
+// CONTROL DE RESOLUCIÓN DE SOLICITUDES
+// MEJORAS UI/UX - ACTIVIDADES 4.5 Y 4.6
+// ======================================================
 
-const [
-  loadingTiposActividadAdmin,
-  setLoadingTiposActividadAdmin
-] = useState(false);
+const verificacionAdminEnCurso =
+  useRef(false);
+
+  // ======================================================
+// CONTROL DE OPERACIONES SOBRE CUENTAS
+// MEJORAS UI/UX - ACTIVIDAD 4.8
+// ======================================================
+
+const gestionCuentaAdminEnCurso =
+  useRef(false);
+// ======================================================
+// CONTROL DE MODERACIÓN DE PERFILES PÚBLICOS
+// MEJORAS UI/UX - ACTIVIDAD 4.10
+// ======================================================
+
+const moderacionPerfilAdminEnCurso =
+  useRef(false);
+
 
 // ======================================================
 // ESTADÍSTICAS GLOBALES - ADMIN
@@ -1601,6 +1641,27 @@ const [
   loadingEstadisticasAdmin,
   setLoadingEstadisticasAdmin
 ] = useState(false);
+
+// ======================================================
+// DASHBOARD ADMIN - ESTADO DE ERROR
+// MEJORAS UI/UX - ACTIVIDAD 4.1
+// ======================================================
+
+const [
+
+  errorEstadisticasAdmin,
+
+  setErrorEstadisticasAdmin,
+
+] = useState(null);
+
+// ======================================================
+// CONTROL DE SOLICITUDES DE ESTADÍSTICAS ADMINISTRATIVAS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+
+const solicitudEstadisticasAdminRef =
+  useRef(0);
 
   // ======================================================
   // VERIFICAR SESIÓN GUARDADA
@@ -1934,28 +1995,66 @@ const [
         );
 
       }
-      catch (error) {
+ catch (error) {
 
-        const errorMsg =
+  const respuesta = error.response?.data;
 
-          error.response
-            ?.data
-            ?.error ||
+  // ====================================================
+  // CUENTA BLOQUEADA
+  // MEJORAS UI/UX - ACTIVIDAD 4.8
+  // ====================================================
 
-          'No se pudo conectar con el servidor backend';
+  if (
+
+    error.response?.status === 403 &&
+
+    respuesta?.codigo === 'CUENTA_BLOQUEADA'
+
+  ) {
+
+    const motivo = respuesta.motivo_bloqueo?.trim();
+
+    showAlert(
+
+      'warning',
+
+      'Cuenta bloqueada',
+
+      'Tu cuenta fue bloqueada por la administración de la plataforma.' +
+
+      (motivo ? `\n\nMotivo: ${motivo}` : '') +
+
+      '\n\nContactá con la administración para obtener más información.'
+
+    );
+
+    return;
+
+  }
 
 
-        showAlert(
+  // ====================================================
+  // OTROS ERRORES DE INICIO DE SESIÓN
+  // ====================================================
 
-          'error',
+  const errorMsg =
 
-          'Error de Acceso',
+    respuesta?.error ||
 
-          errorMsg
+    'No se pudo conectar con el servidor backend';
 
-        );
 
-      }
+  showAlert(
+
+    'error',
+
+    'Error de Acceso',
+
+    errorMsg
+
+  );
+
+}
       finally {
 
         setLoading(
@@ -3510,10 +3609,9 @@ const cargarOrganizacionesPendientes =
 
 
       const data =
-        await obtenerOrganizacionesPendientes(
-          token
-        );
-
+  await obtenerOrganizacionesAdmin(
+    token
+  );
 
       const organizaciones =
         data?.organizaciones;
@@ -3620,618 +3718,569 @@ const cargarOrganizacionesPendientes =
 
   };
 
+
 // ======================================================
-// ADMIN - USUARIOS
+// CARGAR VOLUNTARIOS PARA ADMINISTRACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 4.7
 // ======================================================
 
-const cargarUsuariosAdmin =
-  async () => {
+const cargarVoluntariosAdmin = async () => {
 
-    setLoadingUsuariosAdmin(
-      true
-    );
+  const idSolicitud =
+    ++solicitudVoluntariosAdminRef.current;
 
-
-    try {
-
-      const token =
-        await obtenerToken();
+  const versionSesion =
+    versionSesionRef.current;
 
 
-      if (!token) {
+  const consultaVigente = () =>
 
-        await eliminarToken();
+    idSolicitud ===
+      solicitudVoluntariosAdminRef.current &&
 
-        setUsuariosAdmin(
-          []
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
+    versionSesion ===
+      versionSesionRef.current;
 
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+  setLoadingVoluntariosAdmin(true);
+
+  setErrorVoluntariosAdmin(null);
 
 
-        return false;
-
-      }
+  let token = null;
 
 
-      const data =
-        await obtenerUsuarios(
-          token
-        );
+  try {
+
+    // ==================================================
+    // RECUPERAR SESIÓN
+    // ==================================================
+
+    token = await obtenerToken();
 
 
-      const usuarios =
-        data?.usuarios;
-
-
-      if (
-        !Array.isArray(
-          usuarios
-        )
-      ) {
-
-        setUsuariosAdmin(
-          []
-        );
-
-
-        showAlert(
-          'error',
-          'Error',
-          'La respuesta de usuarios no es válida.'
-        );
-
-
-        return false;
-
-      }
-
-
-      setUsuariosAdmin(
-        usuarios
-      );
-
-
-      return true;
-
-    }
-    catch (error) {
-
-      if (
-        error.response?.status ===
-        401
-      ) {
-
-        await eliminarToken();
-
-        setUsuariosAdmin(
-          []
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      if (
-        error.response?.status ===
-        403
-      ) {
-
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
-
-
-        return false;
-
-      }
-
-
-      showAlert(
-        'error',
-        'Error',
-        error.response
-          ?.data
-          ?.error ||
-        'No se pudieron obtener los usuarios.'
-      );
-
+    if (!consultaVigente()) {
 
       return false;
 
     }
-    finally {
-
-      setLoadingUsuariosAdmin(
-        false
-      );
-
-    }
-
-  };
 
 
-  const cargarTiposActividadAdmin =
-  async () => {
+    if (!token) {
 
-    setLoadingTiposActividadAdmin(true);
+      await eliminarToken();
 
-    try {
 
-      const token =
-        await obtenerToken();
+      if (!consultaVigente()) {
 
-      if (!token) {
+        return false;
 
-        await eliminarToken();
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-        return;
       }
 
 
-      const data =
-        await obtenerTiposActividadAdmin(
-          token
-        );
+      setVoluntariosAdmin([]);
 
+      setErrorVoluntariosAdmin(null);
 
-      setTiposActividadAdmin(
-        Array.isArray(data.tiposActividad)
-          ? data.tiposActividad
-          : []
-      );
-
-    }
-    catch (error) {
-
-      if (
-        error.response?.status === 401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return;
-      }
-
-
-      if (
-        error.response?.status === 403
-      ) {
-
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
-
-        return;
-      }
+      setCurrentScreen('A01');
 
 
       showAlert(
+
         'error',
-        'No se pudieron cargar los tipos',
-        error.response?.data?.error ||
-          'No se pudo obtener el catálogo de tipos de actividad.'
+
+        'Sesión finalizada',
+
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+
       );
 
-    }
-    finally {
-
-      setLoadingTiposActividadAdmin(false);
+      return false;
 
     }
 
-  };
+
+    // ==================================================
+    // CONSULTAR VOLUNTARIOS
+    // ==================================================
+
+    const data = await obtenerVoluntariosAdmin(
+
+      token
+
+    );
+
+
+    // ==================================================
+    // VERIFICAR SESIÓN Y CONSULTA
+    // ==================================================
+
+    const tokenActual =
+      await obtenerToken();
+
+
+    if (
+
+      !consultaVigente() ||
+
+      tokenActual !== token
+
+    ) {
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // VALIDAR RESPUESTA
+    // ==================================================
+
+    const voluntarios =
+      data?.voluntarios;
+
+
+    if (!Array.isArray(voluntarios)) {
+
+      setVoluntariosAdmin([]);
+
+      setErrorVoluntariosAdmin(
+
+        'La respuesta del servidor no contiene un listado válido de voluntarios.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // ACTUALIZAR LISTADO
+    // ==================================================
+
+    setVoluntariosAdmin(voluntarios);
+
+    setErrorVoluntariosAdmin(null);
+
+
+    return true;
+
+  }
+
+
+  catch (error) {
+
+    // ==================================================
+    // DESCARTAR CONSULTAS ANTERIORES
+    // ==================================================
+
+    if (!consultaVigente()) {
+
+      return false;
+
+    }
+
+
+    if (token) {
+
+      const tokenActual =
+        await obtenerToken();
+
+
+      if (
+
+        !consultaVigente() ||
+
+        tokenActual !== token
+
+      ) {
+
+        return false;
+
+      }
+
+    }
+
+
+    const status =
+      error.response?.status;
+
+
+    // ==================================================
+    // SESIÓN VENCIDA
+    // ==================================================
+
+    if (status === 401) {
+
+      await eliminarToken();
+
+
+      if (!consultaVigente()) {
+
+        return false;
+
+      }
+
+
+      setVoluntariosAdmin([]);
+
+      setErrorVoluntariosAdmin(null);
+
+      setCurrentScreen('A01');
+
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // ACCESO NO AUTORIZADO
+    // ==================================================
+
+    if (status === 403) {
+
+      setVoluntariosAdmin([]);
+
+      setErrorVoluntariosAdmin(
+
+        'Tu cuenta no tiene permisos para consultar los voluntarios.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // ERROR DE CONSULTA
+    // ==================================================
+
+    const mensajeBackend =
+
+      error.response?.data?.error ||
+
+      error.response?.data?.mensaje;
+
+
+    setVoluntariosAdmin([]);
+
+    setErrorVoluntariosAdmin(
+
+      typeof mensajeBackend === 'string' &&
+      mensajeBackend.trim()
+
+        ? mensajeBackend
+
+        : 'No se pudieron obtener los voluntarios. Verificá tu conexión e intentá nuevamente.'
+
+    );
+
+
+    return false;
+
+  }
+
+
+  finally {
+
+    if (consultaVigente()) {
+
+      setLoadingVoluntariosAdmin(false);
+
+    }
+
+  }
+
+};
+
+
 
 // ======================================================
 // CARGAR ESTADÍSTICAS GLOBALES - ADMIN
-// ACTIVIDAD 3.4.2
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+// ======================================================
+// CONSULTAR PERFIL DESDE RANKINGS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
 // ======================================================
 
-const cargarEstadisticasAdmin =
-  async () => {
+const consultarPerfilDesdeRanking = async (
+  tipo,
+  id
+) => {
 
-    setLoadingEstadisticasAdmin(
-      true
+  if (
+    !id ||
+    !['ORGANIZACIONES', 'VOLUNTARIOS'].includes(tipo)
+  ) {
+
+    throw new Error(
+      'No se pudo identificar el perfil seleccionado.'
     );
 
+  }
 
-    try {
+  const versionSesion =
+    versionSesionRef.current;
 
-      const token =
-        await obtenerToken();
+  const sesionVigente = () =>
+    versionSesion === versionSesionRef.current;
 
+  let token = null;
 
-      if (!token) {
+  try {
 
-        await eliminarToken();
+    // ==================================================
+    // RECUPERAR SESIÓN
+    // ==================================================
 
-        setEstadisticasAdmin(
-          null
-        );
+    token = await obtenerToken();
 
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      const data =
-        await obtenerEstadisticasGlobales(
-          token
-        );
-
-
-      setEstadisticasAdmin(
-        data?.estadisticas ||
-        null
-      );
-
-
-      return true;
-
+    if (!sesionVigente()) {
+      return null;
     }
-    catch (error) {
 
-      if (
-        error.response
-          ?.status === 401
-      ) {
+    if (!token) {
 
-        await eliminarToken();
-
-        setEstadisticasAdmin(
-          null
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      if (
-        error.response
-          ?.status === 403
-      ) {
-
-        setEstadisticasAdmin(
-          null
-        );
-
-
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
-
-
-        return false;
-
-      }
-
-
-      setEstadisticasAdmin(
-        null
-      );
-
-
-      showAlert(
-        'error',
-        'No se pudieron cargar las estadísticas',
-        error.response
-          ?.data
-          ?.error ||
-        'No fue posible obtener las métricas globales del sistema.'
-      );
-
-
-      return false;
-
-    }
-    finally {
-
-      setLoadingEstadisticasAdmin(
-        false
+      throw new Error(
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
       );
 
     }
 
-  };
 
+    // ==================================================
+    // CONSULTAR INFORMACIÓN ADMINISTRATIVA
+    // ==================================================
 
-  // ======================================================
-// CREAR TIPO DE ACTIVIDAD - ADMIN
-// ======================================================
+    const esOrganizacion =
+      tipo === 'ORGANIZACIONES';
 
-const handleCrearTipoActividadAdmin =
-  async (nombre) => {
+    const data = esOrganizacion
 
-    setLoadingAccionAdmin(true);
+      ? await obtenerOrganizacionesAdmin(token)
 
-    try {
+      : await obtenerVoluntariosAdmin(token);
 
-      const token =
-        await obtenerToken();
 
-      if (!token) {
+    // ==================================================
+    // VALIDAR SESIÓN VIGENTE
+    // ==================================================
 
-        await eliminarToken();
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-        return false;
-      }
-
-
-      const data =
-        await crearTipoActividadAdmin(
-          token,
-          nombre
-        );
-
-
-      showAlert(
-        'success',
-        'Tipo creado',
-        data.message ||
-          'El tipo de actividad fue creado correctamente.'
-      );
-
-
-      await cargarTiposActividadAdmin();
-
-      return true;
-
-    }
-    catch (error) {
-
-      if (
-        error.response?.status === 401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return false;
-      }
-
-
-      if (
-        error.response?.status === 403
-      ) {
-
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
-
-        return false;
-      }
-
-
-      showAlert(
-        'error',
-        'No se pudo crear',
-        error.response?.data?.error ||
-          'No se pudo crear el tipo de actividad.'
-      );
-
-      return false;
-
-    }
-    finally {
-
-      setLoadingAccionAdmin(false);
-
-    }
-
-  };
-
-
-// ======================================================
-// ACTUALIZAR TIPO DE ACTIVIDAD - ADMIN
-// ======================================================
-
-const handleActualizarTipoActividadAdmin =
-  async (
-    idTipoActividad,
-    nombre
-  ) => {
-
-    setLoadingAccionAdmin(true);
-
-    try {
-
-      const token =
-        await obtenerToken();
-
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-        return false;
-      }
-
-
-      const data =
-        await actualizarTipoActividadAdmin(
-          token,
-          idTipoActividad,
-          nombre
-        );
-
-
-      showAlert(
-        'success',
-        'Tipo actualizado',
-        data.message ||
-          'El tipo de actividad fue actualizado correctamente.'
-      );
-
-
-      await cargarTiposActividadAdmin();
-
-      return true;
-
-    }
-    catch (error) {
-
-      if (
-        error.response?.status === 401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return false;
-      }
-
-
-      if (
-        error.response?.status === 403
-      ) {
-
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
-
-        return false;
-      }
-
-
-      showAlert(
-        'error',
-        'No se pudo actualizar',
-        error.response?.data?.error ||
-          'No se pudo actualizar el tipo de actividad.'
-      );
-
-      return false;
-
-    }
-    finally {
-
-      setLoadingAccionAdmin(false);
-
-    }
-
-  };
-
-// ======================================================
-// ADMIN - BLOQUEAR USUARIO
-// ======================================================
-
-const handleBloquearUsuarioAdmin =
-  async (
-    idUsuario,
-    motivo
-  ) => {
+    const tokenActual = await obtenerToken();
 
     if (
-      !motivo ||
-      !motivo.trim()
+      !sesionVigente() ||
+      tokenActual !== token
     ) {
+
+      return null;
+
+    }
+
+
+    // ==================================================
+    // IDENTIFICAR LISTADO
+    // ==================================================
+
+    const integrantes = esOrganizacion
+
+      ? data?.organizaciones
+
+      : data?.voluntarios;
+
+    if (!Array.isArray(integrantes)) {
+
+      throw new Error(
+        'No se recibió información válida del servidor.'
+      );
+
+    }
+
+
+    // ==================================================
+    // LOCALIZAR PERFIL
+    // ==================================================
+
+    const perfil = integrantes.find(item => {
+
+      const idIntegrante = esOrganizacion
+
+        ? item.id_organizacion
+
+        : item.id_usuario;
+
+      return String(idIntegrante) === String(id);
+
+    });
+
+
+    if (!perfil) {
+
+      throw new Error(
+        'El perfil seleccionado ya no se encuentra disponible.'
+      );
+
+    }
+
+    return perfil;
+
+  }
+
+  catch (error) {
+
+    if (!sesionVigente()) {
+      return null;
+    }
+
+    if (token) {
+
+      const tokenActual = await obtenerToken();
+
+      if (
+        !sesionVigente() ||
+        tokenActual !== token
+      ) {
+        return null;
+      }
+
+    }
+
+    const status =
+      error.response?.status;
+
+
+    // ==================================================
+    // SESIÓN VENCIDA
+    // ==================================================
+
+    if (status === 401 || !token) {
+
+      await eliminarToken();
+
+      if (!sesionVigente()) {
+        return null;
+      }
+
+      setCurrentScreen('A01');
 
       showAlert(
         'error',
-        'Motivo obligatorio',
-        'Ingresá un motivo para bloquear la cuenta.'
+        'Sesión finalizada',
+        'Iniciá sesión nuevamente.'
+      );
+
+      return null;
+
+    }
+
+
+    // ==================================================
+    // ACCESO DENEGADO
+    // ==================================================
+
+    if (status === 403) {
+
+      throw new Error(
+        'No tenés permisos para consultar este perfil.'
+      );
+
+    }
+
+
+    // ==================================================
+    // OTROS ERRORES
+    // ==================================================
+
+    throw new Error(
+
+      error.response?.data?.error ||
+
+      error.response?.data?.mensaje ||
+
+      error.message ||
+
+      'No se pudo consultar el perfil seleccionado.'
+
+    );
+
+  }
+
+};
+
+const cargarEstadisticasAdmin = async () => {
+
+  // ====================================================
+  // IDENTIFICAR LA SOLICITUD Y LA SESIÓN
+  // ====================================================
+
+  const idSolicitud =
+    ++solicitudEstadisticasAdminRef.current;
+
+  const versionSesion =
+    versionSesionRef.current;
+
+  const solicitudVigente = () =>
+
+    solicitudEstadisticasAdminRef.current ===
+      idSolicitud &&
+
+    versionSesionRef.current ===
+      versionSesion;
+
+
+  setLoadingEstadisticasAdmin(true);
+
+  setErrorEstadisticasAdmin(null);
+
+
+  try {
+
+    // ==================================================
+    // RECUPERAR TOKEN
+    // ==================================================
+
+    const token =
+      await obtenerToken();
+
+    if (!solicitudVigente()) {
+      return false;
+    }
+
+
+    if (!token) {
+
+      await eliminarToken();
+
+      if (!solicitudVigente()) {
+        return false;
+      }
+
+      setEstadisticasAdmin(null);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+
       );
 
       return false;
@@ -4239,441 +4288,1065 @@ const handleBloquearUsuarioAdmin =
     }
 
 
-    setLoadingAccionAdmin(
-      true
+    // ==================================================
+    // CONSULTAR ESTADÍSTICAS
+    // ==================================================
+
+    const data =
+      await obtenerEstadisticasGlobales(token);
+
+    if (!solicitudVigente()) {
+      return false;
+    }
+
+
+    // ==================================================
+    // VALIDAR TOKEN Y RESPUESTA
+    // ==================================================
+
+    const tokenActual =
+      await obtenerToken();
+
+    if (
+      !solicitudVigente() ||
+      tokenActual !== token
+    ) {
+      return false;
+    }
+
+
+    if (
+
+      !data?.estadisticas ||
+
+      typeof data.estadisticas !== 'object' ||
+
+      Array.isArray(data.estadisticas)
+
+    ) {
+
+      setErrorEstadisticasAdmin(
+
+        'No se recibió información estadística válida.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // ACTUALIZAR INFORMACIÓN
+    // ==================================================
+
+    setEstadisticasAdmin(
+      data.estadisticas
     );
 
+    setErrorEstadisticasAdmin(null);
 
-    try {
+    return true;
 
-      const token =
-        await obtenerToken();
+  }
 
+  catch (error) {
 
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
+    if (!solicitudVigente()) {
+      return false;
+    }
 
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+    const status =
+      error.response?.status;
 
 
+    // ==================================================
+    // SESIÓN VENCIDA
+    // ==================================================
+
+    if (status === 401) {
+
+      await eliminarToken();
+
+      if (!solicitudVigente()) {
         return false;
-
       }
 
+      setEstadisticasAdmin(null);
 
-      const data =
-        await bloquearUsuario(
+      setCurrentScreen('A01');
+
+      showAlert(
+
+        'error',
+
+        'Sesión finalizada',
+
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // ACCESO DENEGADO
+    // ==================================================
+
+    if (status === 403) {
+
+      setEstadisticasAdmin(null);
+
+      setErrorEstadisticasAdmin(
+
+        'Tu cuenta no tiene permisos para consultar estas estadísticas.'
+
+      );
+
+      showAlert(
+
+        'error',
+
+        'Acceso no autorizado',
+
+        'Tu cuenta no tiene permisos de administrador.'
+
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // ERROR DE CONEXIÓN O DEL SERVIDOR
+    //
+    // Se conserva la última respuesta válida para evitar
+    // eliminar información durante una actualización.
+    // ==================================================
+
+    const mensajeBackend =
+      error.response?.data?.error;
+
+    const mensaje =
+
+      typeof mensajeBackend === 'string' &&
+
+      mensajeBackend.trim() !== ''
+
+        ? mensajeBackend
+
+        : 'No fue posible obtener las estadísticas de la plataforma.';
+
+
+    setErrorEstadisticasAdmin(mensaje);
+
+    return false;
+
+  }
+
+  finally {
+
+    if (solicitudVigente()) {
+
+      setLoadingEstadisticasAdmin(false);
+
+    }
+
+  }
+
+};
+
+// ======================================================
+// CARGA AUTOMÁTICA DE ESTADÍSTICAS ADMINISTRATIVAS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+
+useEffect(() => {
+
+  if (
+
+    currentScreen === 'ADMIN_HOME' ||
+
+    currentScreen === 'ADMIN_ESTADISTICAS'
+
+  ) {
+
+    cargarEstadisticasAdmin();
+
+  }
+
+}, [currentScreen]);
+  
+// ======================================================
+// ADMIN - GESTIONAR ESTADO DE CUENTA
+// MEJORAS UI/UX - ACTIVIDAD 4.8
+// ======================================================
+
+const gestionarEstadoCuentaAdmin = async (
+
+  idUsuario,
+
+  accion,
+
+  motivo = ''
+
+) => {
+
+  // ====================================================
+  // 1. VALIDACIONES PREVIAS
+  // ====================================================
+
+ if (
+  gestionCuentaAdminEnCurso.current ||
+  verificacionAdminEnCurso.current ||
+  moderacionPerfilAdminEnCurso.current ||
+  loadingAccionAdmin
+) {
+
+  return {
+    ok: false,
+    error: 'Ya hay una operación administrativa en curso.',
+  };
+
+}
+
+
+  if (!idUsuario) {
+
+    return {
+      ok: false,
+      error: 'No se pudo identificar la cuenta.',
+    };
+
+  }
+
+
+  if (!['BLOQUEAR', 'REHABILITAR'].includes(accion)) {
+
+    return {
+      ok: false,
+      error: 'La acción solicitada no es válida.',
+    };
+
+  }
+
+
+  const esBloqueo = accion === 'BLOQUEAR';
+
+
+  const motivoNormalizado =
+
+    typeof motivo === 'string'
+
+      ? motivo.trim()
+
+      : '';
+
+
+  if (esBloqueo && !motivoNormalizado) {
+
+    return {
+      ok: false,
+      error: 'Ingresá un motivo para bloquear la cuenta.',
+    };
+
+  }
+
+
+  // ====================================================
+  // 2. PREPARAR OPERACIÓN
+  // ====================================================
+
+  gestionCuentaAdminEnCurso.current = true;
+
+  setLoadingAccionAdmin(true);
+
+
+  const versionSesion =
+    versionSesionRef.current;
+
+
+  const sesionVigente = () =>
+
+    versionSesion === versionSesionRef.current;
+
+
+  let token = null;
+
+
+  try {
+
+    // ==================================================
+    // 3. RECUPERAR SESIÓN
+    // ==================================================
+
+    token = await obtenerToken();
+
+
+    if (!sesionVigente()) {
+
+      return { ok: false };
+
+    }
+
+
+    if (!token) {
+
+      await eliminarToken();
+
+      setVoluntariosAdmin([]);
+
+      setOrganizacionesPendientes([]);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+      );
+
+      return { ok: false };
+
+    }
+
+
+    // ==================================================
+    // 4. EJECUTAR ACCIÓN
+    // ==================================================
+
+    const data = esBloqueo
+
+      ? await bloquearUsuario(
+
           token,
+
           idUsuario,
-          motivo.trim()
+
+          motivoNormalizado
+
+        )
+
+      : await rehabilitarUsuario(
+
+          token,
+
+          idUsuario
+
         );
 
 
-      showAlert(
-        'success',
-        'Cuenta bloqueada',
-        data.message ||
-        'El usuario fue bloqueado correctamente.'
-      );
+    // ==================================================
+    // 5. COMPROBAR SESIÓN
+    // ==================================================
+
+    const tokenActual =
+      await obtenerToken();
 
 
-      await cargarUsuariosAdmin();
+    if (
 
+      !sesionVigente() ||
 
-      return true;
+      tokenActual !== token
+
+    ) {
+
+      return { ok: false };
 
     }
-    catch (error) {
+
+
+    // ==================================================
+    // 6. VALIDAR RESPUESTA DEL SERVIDOR
+    // ==================================================
+
+    const estadoEsperado = esBloqueo
+
+      ? 'BLOQUEADA'
+
+      : 'ACTIVA';
+
+
+    const usuarioActualizado = data?.usuario;
+
+
+    if (
+
+      !usuarioActualizado ||
+
+      String(usuarioActualizado.id_usuario) !==
+        String(idUsuario) ||
+
+      usuarioActualizado.estado_cuenta !== estadoEsperado
+
+    ) {
+
+      return {
+
+        ok: false,
+
+        error:
+          'El servidor no confirmó el nuevo estado de la cuenta. Actualizá el listado antes de volver a intentarlo.',
+
+      };
+
+    }
+
+
+    // ==================================================
+    // 7. ACTUALIZAR LISTADOS LOCALES
+    // ==================================================
+
+    const actualizarCuenta = actuales =>
+
+      actuales.map(item => {
+
+        if (
+
+          String(item.id_usuario) !==
+            String(idUsuario)
+
+        ) {
+
+          return item;
+
+        }
+
+
+        return {
+
+          ...item,
+
+          estado_cuenta:
+            usuarioActualizado.estado_cuenta,
+
+          motivo_bloqueo:
+
+            esBloqueo
+
+              ? usuarioActualizado.motivo_bloqueo ??
+                  motivoNormalizado
+
+              : null,
+
+        };
+
+      });
+
+
+    // Actualizar listado administrativo de voluntarios.
+
+    setVoluntariosAdmin(actualizarCuenta);
+
+
+    // Actualizar listado institucional.
+
+    setOrganizacionesPendientes(actualizarCuenta);
+
+
+    // ==================================================
+    // 8. DEVOLVER RESULTADO
+    // ==================================================
+
+    return {
+
+      ok: true,
+
+      accion,
+
+      idUsuario,
+
+      estadoCuenta: estadoEsperado,
+
+      motivoBloqueo:
+
+        esBloqueo
+
+          ? usuarioActualizado.motivo_bloqueo ??
+              motivoNormalizado
+
+          : null,
+
+      titulo: esBloqueo
+
+        ? 'Cuenta bloqueada'
+
+        : 'Cuenta rehabilitada',
+
+      mensaje: esBloqueo
+
+        ? 'La cuenta fue bloqueada correctamente.'
+
+        : 'La cuenta fue rehabilitada correctamente.',
+
+    };
+
+  }
+
+
+  catch (error) {
+
+    // ==================================================
+    // 9. COMPROBAR SESIÓN VIGENTE
+    // ==================================================
+
+    if (!sesionVigente()) {
+
+      return { ok: false };
+
+    }
+
+
+    if (token) {
+
+      const tokenActual =
+        await obtenerToken();
 
       if (
-        error.response?.status ===
-        401
+
+        !sesionVigente() ||
+
+        tokenActual !== token
+
       ) {
 
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
+        return { ok: false };
 
       }
 
-
-      if (
-        error.response?.status ===
-        403
-      ) {
-
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
+    }
 
 
-        return false;
+    const status =
+      error.response?.status;
 
-      }
 
+    // ==================================================
+    // 10. SESIÓN VENCIDA
+    // ==================================================
+
+    if (status === 401) {
+
+      await eliminarToken();
+
+      setVoluntariosAdmin([]);
+
+      setOrganizacionesPendientes([]);
+
+      setCurrentScreen('A01');
 
       showAlert(
         'error',
-        'No se pudo bloquear',
-        error.response
-          ?.data
-          ?.error ||
-        'No se pudo bloquear la cuenta.'
+        'Sesión finalizada',
+        'Tu sesión venció. Iniciá sesión nuevamente.'
       );
 
-
-      return false;
-
-    }
-    finally {
-
-      setLoadingAccionAdmin(
-        false
-      );
+      return { ok: false };
 
     }
 
-  };
 
-  // ======================================================
-// ADMIN - REHABILITAR USUARIO
+    // ==================================================
+    // 11. OTROS ERRORES
+    // ==================================================
+
+    const mensajeBackend =
+
+      error.response?.data?.error ||
+
+      error.response?.data?.mensaje;
+
+
+    return {
+
+      ok: false,
+
+      error:
+
+        mensajeBackend ||
+
+        (
+
+          !error.response || status >= 500
+
+            ? 'No pudimos confirmar el estado de la cuenta. Actualizá el listado antes de volver a intentarlo.'
+
+            : 'No se pudo modificar el estado de la cuenta.'
+
+        ),
+
+    };
+
+  }
+
+
+  finally {
+
+    gestionCuentaAdminEnCurso.current = false;
+
+
+    if (sesionVigente()) {
+
+      setLoadingAccionAdmin(false);
+
+    }
+
+  }
+
+};
+
+// ======================================================
+// ADMIN - MODERACIÓN DE PERFILES PÚBLICOS
+// MEJORAS UI/UX - ACTIVIDAD 4.10
 // ======================================================
 
-const handleRehabilitarUsuarioAdmin =
+const gestionarPerfilPublicoAdmin = async (
+  organizacion,
+  accion,
+  motivo = ''
+) => {
+
+  // ====================================================
+  // 1. VALIDACIONES PREVIAS
+  // ====================================================
+
+  if (
+    moderacionPerfilAdminEnCurso.current ||
+    gestionCuentaAdminEnCurso.current ||
+    verificacionAdminEnCurso.current ||
+    loadingAccionAdmin
+  ) {
+
+    return {
+      ok: false,
+      error: 'Ya hay una operación administrativa en curso.',
+    };
+
+  }
+
+  const idPerfilPublico =
+    organizacion?.id_perfil_publico;
+
+  if (!idPerfilPublico) {
+
+    return {
+      ok: false,
+      error: 'La organización no posee un perfil público.',
+    };
+
+  }
+
+  if (
+    !['OCULTAR_PERFIL', 'REHABILITAR_PERFIL'].includes(accion)
+  ) {
+
+    return {
+      ok: false,
+      error: 'La acción solicitada no es válida.',
+    };
+
+  }
+
+  const esOcultamiento =
+    accion === 'OCULTAR_PERFIL';
+
+  const estadoActual =
+    organizacion.estado_publicacion;
+
+  if (
+    esOcultamiento &&
+    !['PUBLICADO', 'NO_PUBLICADO'].includes(estadoActual)
+  ) {
+
+    return {
+      ok: false,
+      error: 'El perfil no se encuentra en un estado que permita ocultarlo.',
+    };
+
+  }
+
+  if (
+    !esOcultamiento &&
+    estadoActual !== 'OCULTO'
+  ) {
+
+    return {
+      ok: false,
+      error: 'Solo pueden rehabilitarse perfiles ocultos.',
+    };
+
+  }
+
+  const motivoNormalizado =
+    typeof motivo === 'string'
+      ? motivo.trim()
+      : '';
+
+  if (esOcultamiento && !motivoNormalizado) {
+
+    return {
+      ok: false,
+      error: 'Ingresá el motivo del ocultamiento.',
+    };
+
+  }
+
+  // ====================================================
+  // 2. PREPARAR OPERACIÓN
+  // ====================================================
+
+  moderacionPerfilAdminEnCurso.current = true;
+
+  setLoadingAccionAdmin(true);
+
+  const versionSesion =
+    versionSesionRef.current;
+
+  const sesionVigente = () =>
+    versionSesion === versionSesionRef.current;
+
+  let token = null;
+
+  try {
+
+    // ==================================================
+    // 3. RECUPERAR SESIÓN
+    // ==================================================
+
+    token = await obtenerToken();
+
+    if (!sesionVigente()) {
+
+      return { ok: false };
+
+    }
+
+    if (!token) {
+
+      await eliminarToken();
+
+      setOrganizacionesPendientes([]);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión no es válida. Iniciá sesión nuevamente.'
+      );
+
+      return { ok: false };
+
+    }
+
+    // ==================================================
+    // 4. EJECUTAR ACCIÓN
+    // ==================================================
+
+    const data = esOcultamiento
+
+      ? await ocultarPerfilPublicoAdmin(
+          token,
+          idPerfilPublico,
+          motivoNormalizado
+        )
+
+      : await rehabilitarPerfilPublicoAdmin(
+          token,
+          idPerfilPublico
+        );
+
+    // ==================================================
+    // 5. COMPROBAR SESIÓN
+    // ==================================================
+
+    const tokenActual =
+      await obtenerToken();
+
+    if (
+      !sesionVigente() ||
+      tokenActual !== token
+    ) {
+
+      return { ok: false };
+
+    }
+
+    // ==================================================
+    // 6. VALIDAR RESPUESTA
+    // ==================================================
+
+    const perfilActualizado =
+      data?.perfil;
+
+    const estadosEsperados = esOcultamiento
+
+      ? ['OCULTO']
+
+      : ['PUBLICADO', 'NO_PUBLICADO'];
+
+    if (
+      !perfilActualizado ||
+
+      String(perfilActualizado.id_perfil_publico) !==
+        String(idPerfilPublico) ||
+
+      !estadosEsperados.includes(
+        perfilActualizado.estado_publicacion
+      )
+    ) {
+
+      return {
+        ok: false,
+        error:
+          'El servidor no confirmó el nuevo estado del perfil. Actualizá el listado antes de volver a intentarlo.',
+      };
+
+    }
+
+    const nuevoEstado =
+      perfilActualizado.estado_publicacion;
+
+    // ==================================================
+    // 7. ACTUALIZIZAR LISTADO ADMINISTRATIVO
+    // ==================================================
+
+    setOrganizacionesPendientes(actuales =>
+
+      actuales.map(org => {
+
+        if (
+          String(org.id_perfil_publico) !==
+          String(idPerfilPublico)
+        ) {
+
+          return org;
+
+        }
+
+        return {
+
+          ...org,
+
+          estado_publicacion:
+            nuevoEstado,
+
+          estado_publicacion_anterior:
+            perfilActualizado.estado_publicacion_anterior,
+
+          motivo_ocultamiento:
+            perfilActualizado.motivo_ocultamiento,
+
+          ocultado_en:
+            perfilActualizado.ocultado_en,
+
+          perfil_publicado:
+            nuevoEstado === 'PUBLICADO',
+
+          perfil_oculto:
+            nuevoEstado === 'OCULTO',
+
+        };
+
+      })
+
+    );
+
+    // ==================================================
+    // 8. DEVOLVER RESULTADO AL DETALLE
+    // ==================================================
+
+    return {
+
+      ok: true,
+
+      accion,
+
+      idPerfilPublico,
+
+      estadoPublicacion: nuevoEstado,
+
+      titulo: esOcultamiento
+        ? 'Perfil ocultado'
+        : 'Perfil rehabilitado',
+
+      mensaje: esOcultamiento
+
+        ? 'El perfil público fue ocultado correctamente.'
+
+        : nuevoEstado === 'PUBLICADO'
+
+          ? 'El perfil recuperó su estado de publicación.'
+
+          : 'El perfil fue rehabilitado y permanece sin publicar.',
+
+    };
+
+  }
+
+  catch (error) {
+
+    if (!sesionVigente()) {
+
+      return { ok: false };
+
+    }
+
+    if (token) {
+
+      const tokenActual =
+        await obtenerToken();
+
+      if (
+        !sesionVigente() ||
+        tokenActual !== token
+      ) {
+
+        return { ok: false };
+
+      }
+
+    }
+
+    const status =
+      error.response?.status;
+
+    if (status === 401) {
+
+      await eliminarToken();
+
+      setOrganizacionesPendientes([]);
+
+      setCurrentScreen('A01');
+
+      showAlert(
+        'error',
+        'Sesión finalizada',
+        'Tu sesión venció. Iniciá sesión nuevamente.'
+      );
+
+      return { ok: false };
+
+    }
+
+    return {
+
+      ok: false,
+
+      error:
+        error.response?.data?.error ||
+
+        error.response?.data?.mensaje ||
+
+        (
+          !error.response || status >= 500
+
+            ? 'No pudimos confirmar el estado del perfil. Actualizá el listado antes de volver a intentarlo.'
+
+            : 'No se pudo modificar el estado del perfil público.'
+        ),
+
+    };
+
+  }
+
+  finally {
+
+    moderacionPerfilAdminEnCurso.current = false;
+
+    if (sesionVigente()) {
+
+      setLoadingAccionAdmin(false);
+
+    }
+
+  }
+
+};
+
+
+  // ======================================================
+// RESOLVER SOLICITUD DE ORGANIZACIÓN
+// MEJORAS UI/UX - ACTIVIDADES 4.5 Y 4.6
+// ======================================================
+
+const resolverSolicitudOrganizacionAdmin =
   async (
-    idUsuario
+    organizacion,
+    accion
   ) => {
 
-    setLoadingAccionAdmin(
-      true
-    );
+    if (
+  verificacionAdminEnCurso.current ||
+  gestionCuentaAdminEnCurso.current ||
+  moderacionPerfilAdminEnCurso.current ||
+  loadingAccionAdmin
+) {
 
-
-    try {
-
-      const token =
-        await obtenerToken();
-
-
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      const data =
-        await rehabilitarUsuario(
-          token,
-          idUsuario
-        );
-
-
-      showAlert(
-        'success',
-        'Cuenta rehabilitada',
-        data.message ||
-        'El usuario fue rehabilitado correctamente.'
-      );
-
-
-      await cargarUsuariosAdmin();
-
-
-      return true;
-
-    }
-    catch (error) {
-
-      if (
-        error.response?.status ===
-        401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      if (
-        error.response?.status ===
-        403
-      ) {
-
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
-
-
-        return false;
-
-      }
-
-
-      showAlert(
-        'error',
-        'No se pudo rehabilitar',
-        error.response
-          ?.data
-          ?.error ||
-        'No se pudo rehabilitar la cuenta.'
-      );
-
-
-      return false;
-
-    }
-    finally {
-
-      setLoadingAccionAdmin(
-        false
-      );
-
-    }
-
+  return {
+    ok: false,
+    error: 'Ya hay una solicitud en procesamiento.',
   };
 
-  // ======================================================
-// ADMIN - APROBAR ORGANIZACIÓN
-// ======================================================
+}
 
-const handleAprobarOrganizacion =
-  async () => {
+    const idOrganizacion =
+      organizacion?.id_organizacion;
+
+    if (!idOrganizacion) {
+
+      return {
+        ok: false,
+        error: 'No se pudo identificar la organización.',
+      };
+
+    }
 
     if (
-      !organizacionAdminSeleccionada
-        ?.id_organizacion
+      !['APROBAR', 'RECHAZAR'].includes(accion)
     ) {
 
-      showAlert(
-        'error',
-        'Error',
-        'No se pudo identificar la organización.'
-      );
-
-      return false;
+      return {
+        ok: false,
+        error: 'La acción solicitada no es válida.',
+      };
 
     }
-
-
-    setLoadingAccionAdmin(
-      true
-    );
-
-
-    try {
-
-      const token =
-        await obtenerToken();
-
-
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      const data =
-        await aprobarOrganizacion(
-          token,
-          organizacionAdminSeleccionada
-            .id_organizacion
-        );
-
-
-      showAlert(
-        'success',
-        'Organización aprobada',
-        data.message ||
-        'La organización fue verificada correctamente.'
-      );
-
-
-      setOrganizacionAdminSeleccionada(
-        null
-      );
-
-
-      await cargarOrganizacionesPendientes();
-
-
-      setCurrentScreen(
-        'ADMIN_ORGANIZACIONES'
-      );
-
-
-      return true;
-
-    }
-    catch (error) {
-
-      if (
-        error.response?.status ===
-        401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      showAlert(
-        'error',
-        'No se pudo aprobar',
-        error.response
-          ?.data
-          ?.error ||
-        'No se pudo aprobar la organización.'
-      );
-
-
-      return false;
-
-    }
-    finally {
-
-      setLoadingAccionAdmin(
-        false
-      );
-
-    }
-
-  };
-
-  // ======================================================
-// ADMIN - ANULAR REGISTRO DE ORGANIZACIÓN
-// ======================================================
-
-const handleAnularRegistroOrganizacion =
-  async (motivo) => {
 
     if (
-      !organizacionAdminSeleccionada
-        ?.id_organizacion
+      organizacion.estado_verificacion !== 'PENDIENTE'
     ) {
 
-      showAlert(
-        'error',
-        'Error',
-        'No se pudo identificar la organización.'
-      );
-
-      return false;
+      return {
+        ok: false,
+        error: 'La organización ya no está pendiente de verificación.',
+      };
 
     }
 
-
-    if (
-      !motivo ||
-      !motivo.trim()
-    ) {
-
-      showAlert(
-        'error',
-        'Motivo obligatorio',
-        'Ingresá un motivo para anular el registro.'
-      );
-
-      return false;
-
-    }
-
+    verificacionAdminEnCurso.current = true;
 
     setLoadingAccionAdmin(true);
 
-
     try {
+
+      // ==================================================
+      // 1. VALIDAR SESIÓN
+      // ==================================================
 
       const token =
         await obtenerToken();
 
-
       if (!token) {
 
         await eliminarToken();
+
+        setOrganizacionesPendientes([]);
 
         setCurrentScreen('A01');
 
@@ -4683,51 +5356,135 @@ const handleAnularRegistroOrganizacion =
           'Tu sesión no es válida. Iniciá sesión nuevamente.'
         );
 
-        return false;
+        return {
+          ok: false,
+        };
 
       }
 
+      // ==================================================
+      // 2. EJECUTAR ACCIÓN
+      // ==================================================
 
-      const data =
-        await anularRegistroOrganizacion(
-          token,
-          organizacionAdminSeleccionada
-            .id_organizacion,
-          motivo.trim()
-        );
+      const esRechazo =
+        accion === 'RECHAZAR';
 
+      const data = esRechazo
 
-      await cargarOrganizacionesPendientes();
+        ? await rechazarOrganizacion(
+            token,
+            idOrganizacion
+          )
 
+        : await aprobarOrganizacion(
+            token,
+            idOrganizacion
+          );
 
-      setOrganizacionAdminSeleccionada(
-        null
-      );
-
-
-      setCurrentScreen(
-        'ADMIN_ORGANIZACIONES'
-      );
-
-
-      showAlert(
-        'success',
-        'Registro anulado',
-        data.message ||
-          'El registro de la organización fue anulado correctamente.'
-      );
-
-
-      return true;
-
-    }
-    catch (error) {
+      // ==================================================
+      // 3. VALIDAR RESPUESTA
+      // ==================================================
 
       if (
-        error.response?.status === 401
+        esRechazo &&
+        data?.registro_eliminado !== true
       ) {
 
+        throw new Error(
+          'El servidor no confirmó la eliminación del registro.'
+        );
+
+      }
+
+      if (
+        !esRechazo &&
+        data?.organizacion?.estado_verificacion !== 'VERIFICADA'
+      ) {
+
+        throw new Error(
+          'El servidor no confirmó la verificación de la organización.'
+        );
+
+      }
+
+      // ==================================================
+      // 4. ACTUALIZIZACIÓN LOCAL DEL LISTADO
+      // ==================================================
+
+      setOrganizacionesPendientes(actuales => {
+
+        if (esRechazo) {
+
+          return actuales.filter(org =>
+
+            String(org.id_organizacion) !==
+            String(idOrganizacion)
+
+          );
+
+        }
+
+        return actuales.map(org => {
+
+          if (
+            String(org.id_organizacion) !==
+            String(idOrganizacion)
+          ) {
+
+            return org;
+
+          }
+
+          return {
+
+            ...org,
+
+            ...data.organizacion,
+
+            estado_verificacion: 'VERIFICADA',
+
+            motivo_rechazo: null,
+
+          };
+
+        });
+
+      });
+
+      // ==================================================
+      // 5. DEVOLVER RESULTADO AL DETALLE
+      // ==================================================
+
+      return {
+
+        ok: true,
+
+        accion,
+
+        titulo: esRechazo
+          ? 'Solicitud rechazada'
+          : 'Organización aprobada',
+
+        mensaje: esRechazo
+
+          ? 'El registro y la cuenta asociada fueron eliminados correctamente.'
+
+          : 'La organización fue verificada correctamente.',
+
+      };
+
+    }
+
+    catch (error) {
+
+      const status =
+        error.response?.status;
+
+      if (status === 401) {
+
         await eliminarToken();
+
+        setOrganizacionesPendientes([]);
 
         setCurrentScreen('A01');
 
@@ -4737,38 +5494,53 @@ const handleAnularRegistroOrganizacion =
           'Tu sesión venció. Iniciá sesión nuevamente.'
         );
 
-        return false;
+        return {
+          ok: false,
+        };
 
       }
 
+      if (status === 403) {
 
-      if (
-        error.response?.status === 403
-      ) {
+        return {
 
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
+          ok: false,
 
-        return false;
+          error:
+            'Tu cuenta no tiene permisos para realizar esta operación.',
+
+        };
 
       }
 
-
-      showAlert(
-        'error',
-        'No se pudo anular',
+      const mensajeBackend =
         error.response?.data?.error ||
-          'No se pudo anular el registro de la organización.'
-      );
+        error.response?.data?.mensaje;
 
+      return {
 
-      return false;
+        ok: false,
+
+        error:
+
+          mensajeBackend ||
+
+          (
+            !error.response
+
+              ? 'No pudimos confirmar la operación. Verificá tu conexión y actualizá el listado antes de volver a intentarlo.'
+
+              : 'No se pudo resolver la solicitud.'
+
+          ),
+
+      };
 
     }
+
     finally {
+
+      verificacionAdminEnCurso.current = false;
 
       setLoadingAccionAdmin(false);
 
@@ -4777,157 +5549,32 @@ const handleAnularRegistroOrganizacion =
   };
 
   // ======================================================
-// ADMIN - RECHAZAR ORGANIZACIÓN
+// FINALIZAR RESOLUCIÓN DE SOLICITUD ADMINISTRATIVA
 // ======================================================
 
-const handleRechazarOrganizacion =
-  async (motivo) => {
+const finalizarSolicitudOrganizacionAdmin =
+  async (resultado) => {
 
-    if (
-      !organizacionAdminSeleccionada
-        ?.id_organizacion
-    ) {
-
-      showAlert(
-        'error',
-        'Error',
-        'No se pudo identificar la organización.'
-      );
-
-      return false;
-
+    if (!resultado?.ok) {
+      return;
     }
 
-
-    if (
-      !motivo ||
-      !motivo.trim()
-    ) {
-
-      showAlert(
-        'error',
-        'Motivo obligatorio',
-        'Ingresá un motivo para rechazar la organización.'
-      );
-
-      return false;
-
-    }
-
-
-    setLoadingAccionAdmin(
-      true
+    showAlert(
+      'success',
+      resultado.titulo,
+      resultado.mensaje
     );
 
+    await Promise.all([
 
-    try {
+      cargarOrganizacionesPendientes(),
 
-      const token =
-        await obtenerToken();
+      cargarEstadisticasAdmin(),
 
-
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      const data =
-        await rechazarOrganizacion(
-          token,
-          organizacionAdminSeleccionada
-            .id_organizacion,
-          motivo.trim()
-        );
-
-
-      showAlert(
-        'success',
-        'Organización rechazada',
-        data.message ||
-        'La organización fue rechazada correctamente.'
-      );
-
-
-      setOrganizacionAdminSeleccionada(
-        null
-      );
-
-
-      await cargarOrganizacionesPendientes();
-
-
-      setCurrentScreen(
-        'ADMIN_ORGANIZACIONES'
-      );
-
-
-      return true;
-
-    }
-    catch (error) {
-
-      if (
-        error.response?.status ===
-        401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
-
-
-      showAlert(
-        'error',
-        'No se pudo rechazar',
-        error.response
-          ?.data
-          ?.error ||
-        'No se pudo rechazar la organización.'
-      );
-
-
-      return false;
-
-    }
-    finally {
-
-      setLoadingAccionAdmin(
-        false
-      );
-
-    }
+    ]);
 
   };
+
 
   // ======================================================
   // 5. CERRAR SESIÓN
@@ -5057,10 +5704,15 @@ operacionNotificacionesRef.current = null;
 
         setDatosOrganizacion(null);
 
-        // Limpiar información de administración.
-        setUsuariosAdmin([]);
+        solicitudVoluntariosAdminRef.current += 1;
 
-        setTiposActividadAdmin([]);
+setVoluntariosAdmin([]);
+
+setLoadingVoluntariosAdmin(false);
+
+setErrorVoluntariosAdmin(null);
+
+      
 
       setOportunidadesVoluntario(
         []
@@ -5282,9 +5934,9 @@ setFiltroEstadoOrganizacion('TODAS');
           false
         );
 
-        setOrganizacionAdminSeleccionada(
-          null
-        );
+   setFiltroInicialOrganizacionesAdmin('TODAS');
+
+verificacionAdminEnCurso.current = false;
 
         setLoadingAccionAdmin(
           false
@@ -6469,6 +7121,18 @@ const buscarOportunidadesPorCategoria = async (
 useEffect(() => {
 
   if (currentScreen === 'A01') {
+
+    // ======================================================
+// LIMPIAR CONTEXTO ADMINISTRATIVO DE VOLUNTARIOS
+// ======================================================
+
+solicitudVoluntariosAdminRef.current += 1;
+
+setVoluntariosAdmin([]);
+
+setLoadingVoluntariosAdmin(false);
+
+setErrorVoluntariosAdmin(null);
 
     // ======================================================
 // LIMPIAR BÚSQUEDA DE ORGANIZACIONES
@@ -14393,6 +15057,68 @@ useEffect(() => {
 }, [currentScreen]);
 
 // ======================================================
+// NAVEGACIÓN DE COMUNIDAD ADMINISTRATIVA
+// MEJORAS UI/UX - ACTIVIDAD 4.2
+// ======================================================
+
+const navegarComunidadAdmin = async (
+
+  destino = 'ADMIN_ORGANIZACIONES',
+
+  filtroInicial = 'TODAS'
+
+) => {
+
+  if (
+
+    destino !== 'ADMIN_ORGANIZACIONES' &&
+
+    destino !== 'ADMIN_VOLUNTARIOS'
+
+  ) {
+
+    return false;
+
+  }
+
+
+  if (destino === 'ADMIN_ORGANIZACIONES') {
+
+    setFiltroInicialOrganizacionesAdmin(
+      filtroInicial
+    );
+
+  }
+
+
+  setCurrentScreen(destino);
+
+
+  setTimeout(() => {
+
+    scrollRef.current?.scrollTo({
+
+      y: 0,
+
+      animated: false,
+
+    });
+
+  }, 0);
+
+
+  if (destino === 'ADMIN_ORGANIZACIONES') {
+
+    return await cargarOrganizacionesPendientes();
+
+  }
+
+
+  return await cargarVoluntariosAdmin();
+
+};
+
+// ======================================================
 // PANTALLAS CON ENCABEZADO VERDE
 // SISTEMA DE DISEÑO UI/UX
 // ======================================================
@@ -14613,8 +15339,71 @@ backgroundColor:
       }}
 
     />
+    
+  </View>
+
+)}
+
+{/* ================================================== */}
+{/* ENCABEZADO FIJO DEL INICIO ADMINISTRATIVO */}
+{/* ================================================== */}
+
+{currentScreen === 'ADMIN_HOME' && (
+
+  <View style={styles.stickyAdminHeader}>
+
+    <AdminHomeHeader
+
+      onLogout={handleLogout}
+
+    />
 
   </View>
+
+)}
+{/* ================================================== */}
+{/* ENCABEZADO FIJO - COMUNIDAD ADMINISTRATIVA */}
+{/* ================================================== */}
+
+{(
+
+  currentScreen === 'ADMIN_ORGANIZACIONES' ||
+
+  currentScreen === 'ADMIN_VOLUNTARIOS'
+
+) && (
+
+  <AdminCommunityHeader
+
+    activeTab={
+
+      currentScreen === 'ADMIN_VOLUNTARIOS'
+
+        ? 'VOLUNTARIOS'
+
+        : 'ORGANIZACIONES'
+
+    }
+
+    onOrganizaciones={() =>
+
+      navegarComunidadAdmin(
+        'ADMIN_ORGANIZACIONES'
+      )
+
+    }
+
+    onVoluntarios={() =>
+
+      navegarComunidadAdmin(
+        'ADMIN_VOLUNTARIOS'
+      )
+
+    }
+
+
+
+  />
 
 )}
         {(
@@ -14628,6 +15417,7 @@ backgroundColor:
        currentScreen !== 'REGISTRAR_DONACION' &&
 
 currentScreen !== 'MIS_DONACIONES' &&
+  currentScreen !== 'ADMIN_ESTADISTICAS' &&
 
 !pantallaNotificacionesActiva
 
@@ -14646,6 +15436,17 @@ currentScreen !== 'MIS_DONACIONES' &&
          contentContainerStyle={[
 
           styles.scrollContainer,
+          // ======================================================
+// COMUNIDAD ADMINISTRATIVA
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
+
+(
+  currentScreen === 'ADMIN_ORGANIZACIONES' ||
+
+  currentScreen === 'ADMIN_VOLUNTARIOS'
+
+) && styles.scrollContainerAdminComunidad,
 
           (
             currentScreen === 'VOLUNTARIO_INICIO' &&
@@ -14660,10 +15461,7 @@ currentScreen !== 'MIS_DONACIONES' &&
               'ADMIN_HOME' ||
 
             currentScreen ===
-              'ADMIN_ORGANIZACIONES' ||
-
-            currentScreen ===
-              'ADMIN_ORGANIZACION_DETALLE'
+  'ADMIN_ORGANIZACIONES'
 
           ) &&
             styles.scrollContainerOrganizacion,
@@ -14677,7 +15475,9 @@ currentScreen !== 'MIS_DONACIONES' &&
 
             currentScreen === 'VOLUNTARIO_DONAR' &&
            styles.scrollContainerDonaciones,
-           
+            currentScreen === 'ADMIN_HOME' &&
+            styles.scrollContainerAdminDashboard,
+                    
 
         ]}
           onScroll={(
@@ -14761,16 +15561,7 @@ currentScreen !== 'MIS_DONACIONES' &&
                   y
                 );
 
-              } else if (
-                  currentScreen ===
-                  'ADMIN_ORGANIZACIONES'
-                ) {
-
-                  setScrollYOrganizacionesPendientes(
-                    event.nativeEvent.contentOffset.y
-                  );
-
-                }
+              } 
 
           }}
 
@@ -15360,29 +16151,51 @@ onCargarReputacion={
                 handleInscribirse
               }
 
-              onFiltrarOportunidades={async (
-                filtros
-              ) => {
+            onFiltrarOportunidades={async (
+  filtros
+) => {
 
-                // Invalidar el contexto geográfico anterior.
+  // Comprobar si cambió el contexto geográfico.
 
-                setVersionVistaMapaVoluntario(
-                  version => version + 1
-                );
+  const cambioGeografico = [
+
+    'latitud',
+
+    'longitud',
+
+    'radioBusquedaKm',
+
+  ].some(clave =>
+
+    (filtrosVoluntario?.[clave] ?? null) !==
+
+    (filtros?.[clave] ?? null)
+
+  );
 
 
-                // Guardar los nuevos filtros.
+  // Reiniciar la memoria del mapa únicamente
+  // si cambian los filtros geográficos.
 
-                setFiltrosVoluntario(filtros);
+  if (cambioGeografico) {
+
+    setVersionVistaMapaVoluntario(
+
+      version => version + 1
+
+    );
+
+  }
 
 
-                // Ejecutar la búsqueda existente.
+  setFiltrosVoluntario(filtros);
 
-                await cargarOportunidadesVoluntario(
-                  filtros
-                );
 
-              }}
+  return cargarOportunidadesVoluntario(
+    filtros
+  );
+
+}}
 
               onBuscarUbicacion={
                 buscarUbicaciones
@@ -17229,24 +18042,28 @@ onCargarReputacion={
 
             <InicioAdminScreen
 
+            estadisticas={estadisticasAdmin}
+
+            loading={loadingEstadisticasAdmin}
+
+            error={errorEstadisticasAdmin}
+
+            onRefresh={cargarEstadisticasAdmin}
               // ================================================
               // ORGANIZACIONES
               // ================================================
 
-              onOrganizaciones={async () => {
+           onOrganizaciones={() =>
 
-                setCurrentScreen(
-                  'ADMIN_ORGANIZACIONES'
-                );
+  navegarComunidadAdmin(
 
-                await cargarOrganizacionesPendientes();
+    'ADMIN_ORGANIZACIONES',
 
-                scrollRef.current?.scrollTo({
-                  y: 0,
-                  animated: false
-                });
+    'PENDIENTE'
 
-              }}
+  )
+
+}
 
 
               // ================================================
@@ -17256,10 +18073,10 @@ onCargarReputacion={
               onUsuarios={async () => {
 
                 setCurrentScreen(
-                  'ADMIN_USUARIOS'
+                  'ADMIN_VOLUNTARIOS'
                 );
 
-                await cargarUsuariosAdmin();
+                await cargarVoluntariosAdmin();
 
                 scrollRef.current?.scrollTo({
                   y: 0,
@@ -17267,69 +18084,18 @@ onCargarReputacion={
                 });
 
               }}
-
-
-              // ================================================
-              // PERFILES PÚBLICOS
-              // ================================================
-
-              onPerfiles={() => {
-
-                setCurrentScreen(
-                  'ADMIN_PERFILES'
-                );
-
-                setTimeout(() => {
-
-                  scrollRef.current?.scrollTo({
-                    y: 0,
-                    animated: false
-                  });
-
-                }, 0);
-
-              }}
-
-
-              // ================================================
-              // TIPOS DE ACTIVIDAD
-              // ================================================
-
-              onTiposActividad={async () => {
-
-                setCurrentScreen(
-                  'ADMIN_TIPOS_ACTIVIDAD'
-                );
-
-                await cargarTiposActividadAdmin();
-
-                scrollRef.current?.scrollTo({
-                  y: 0,
-                  animated: false
-                });
-
-              }}
-
 
               // ================================================
               // ESTADÍSTICAS GENERALES
               // ================================================
 
-              onEstadisticas={async () => {
+             onEstadisticas={() => {
 
-                setCurrentScreen(
-                  'ADMIN_ESTADISTICAS'
-                );
+  setCurrentScreen(
+    'ADMIN_ESTADISTICAS'
+  );
 
-                await cargarEstadisticasAdmin();
-
-                scrollRef.current?.scrollTo({
-                  y: 0,
-                  animated: false
-                });
-
-              }}
-
+}}
 
               // ================================================
               // CERRAR SESIÓN
@@ -17342,206 +18108,187 @@ onCargarReputacion={
             />
 
           )}
-        {/* ==================================================
-            ADMIN - ORGANIZACIONES
-        ================================================== */}
-
-        {currentScreen ===
-          'ADMIN_ORGANIZACIONES' && (
-
-          <OrganizacionesPendientesScreen
-
-            organizaciones={
-              organizacionesPendientes
-            }
-
-            loading={
-              loadingAdmin
-            }
-
-            onVerDetalle={(
-                organizacion
-              ) => {
-
-                setOrganizacionAdminSeleccionada(
-                  organizacion
-                );
-
-                setCurrentScreen(
-                  'ADMIN_ORGANIZACION_DETALLE'
-                );
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-                        y: 0,
-                        animated: false
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
-
-            onLogout={
-              handleLogout
-            }
-
-          />
-
-        )}  
-
-
-      {/* ==================================================
-          ADMIN - DETALLE ORGANIZACIÓN
-      ================================================== */}
-
-      {currentScreen ===
-        'ADMIN_ORGANIZACION_DETALLE' && (
-
-        <DetalleOrganizacionPendienteScreen
-
-          organizacion={
-            organizacionAdminSeleccionada
-          }
-
-          loading={
-            loadingAccionAdmin
-          }
-
-          onVolver={() => {
-
-            setCurrentScreen(
-              'ADMIN_ORGANIZACIONES'
-            );
-
-
-            setTimeout(
-              () => {
-
-                scrollRef.current
-                  ?.scrollTo({
-
-                    y:
-                      scrollYOrganizacionesPendientes,
-
-                    animated:
-                      true
-
-                  });
-
-              },
-              100
-            );
-
-          }}
-
-          onAprobar={
-            handleAprobarOrganizacion
-          }
-
-          onRechazar={
-            handleRechazarOrganizacion
-          }
-
-          onAnular={
-            handleAnularRegistroOrganizacion
-          }
-
-        />
-
-      )}
-
-{/* ==================================================
-    ADMIN - USUARIOS
+  {/* ==================================================
+    ADMIN - ORGANIZACIONES
+    MEJORAS UI/UX - ACTIVIDADES 4.3, 4.4, 4.5 Y 4.6
 ================================================== */}
 
-{currentScreen ===
-  'ADMIN_USUARIOS' && (
+{currentScreen === 'ADMIN_ORGANIZACIONES' && (
 
-  <UsuariosAdminScreen
-  usuarios={
-    usuariosAdmin
-  }
+  <OrganizacionesPendientesScreen
 
-  loading={
-    loadingUsuariosAdmin
-  }
-
-  loadingAccion={
-    loadingAccionAdmin
-  }
-
-  onBloquear={
-    handleBloquearUsuarioAdmin
-  }
-
-  onRehabilitar={
-    handleRehabilitarUsuarioAdmin
-  }
-  
-/>
-
-)}
-
-{currentScreen ===
-  'ADMIN_TIPOS_ACTIVIDAD' && (
-  <TiposActividadAdminScreen
-    tiposActividad={
-      tiposActividadAdmin
+    organizaciones={
+      organizacionesPendientes
     }
+
     loading={
-      loadingTiposActividadAdmin
+      loadingAdmin
     }
-    onNuevo={
-      handleCrearTipoActividadAdmin
+
+    filtroInicial={
+      filtroInicialOrganizacionesAdmin
     }
-    onEditar={
-      handleActualizarTipoActividadAdmin
+
+    loadingAccion={
+      loadingAccionAdmin
     }
+    onBloquearOrganizacion={(organizacion, motivo) =>
+
+  gestionarEstadoCuentaAdmin(
+
+    organizacion.id_usuario,
+
+    'BLOQUEAR',
+
+    motivo
+
+  )
+
+}
+
+
+onOcultarPerfil={(organizacion, motivo) =>
+
+  gestionarPerfilPublicoAdmin(
+    organizacion,
+    'OCULTAR_PERFIL',
+    motivo
+  )
+
+}
+
+onRehabilitarPerfil={organizacion =>
+
+  gestionarPerfilPublicoAdmin(
+    organizacion,
+    'REHABILITAR_PERFIL'
+  )
+
+}
+
+
+onRehabilitarOrganizacion={organizacion =>
+
+  gestionarEstadoCuentaAdmin(
+
+    organizacion.id_usuario,
+
+    'REHABILITAR'
+
+  )
+
+}
+
+    onAprobarOrganizacion={organizacion =>
+
+      resolverSolicitudOrganizacionAdmin(
+        organizacion,
+        'APROBAR'
+      )
+
+    }
+
+    onRechazarOrganizacion={organizacion =>
+
+      resolverSolicitudOrganizacionAdmin(
+        organizacion,
+        'RECHAZAR'
+      )
+
+    }
+
+    onSolicitudResuelta={
+      finalizarSolicitudOrganizacionAdmin
+    }
+
+    onRetry={
+      cargarOrganizacionesPendientes
+    }
+
   />
-)}
-
-{/* ==================================================
-    ADMIN - PERFILES PÚBLICOS
-================================================== */}
-
-{currentScreen ===
-  'ADMIN_PERFILES' && (
-
-  <PerfilesPublicosAdminScreen />
 
 )}
 
 {/* ==================================================
-    ADMIN - ESTADÍSTICAS
+    ADMIN - VOLUNTARIOS
+    MEJORAS UI/UX - ACTIVIDAD 4.7
 ================================================== */}
 
-{currentScreen ===
-  'ADMIN_ESTADISTICAS' && (
+{currentScreen === 'ADMIN_VOLUNTARIOS' && (
+
+  <VoluntariosAdminScreen
+
+    voluntarios={voluntariosAdmin}
+
+    loading={loadingVoluntariosAdmin}
+
+    error={errorVoluntariosAdmin}
+
+    onRetry={cargarVoluntariosAdmin}
+
+    loadingAccion={loadingAccionAdmin}
+
+
+    onBloquearVoluntario={
+
+      (voluntario, motivo) =>
+
+        gestionarEstadoCuentaAdmin(
+
+          voluntario.id_usuario,
+
+          'BLOQUEAR',
+
+          motivo
+
+        )
+
+    }
+
+
+    onRehabilitarVoluntario={
+
+      voluntario =>
+
+        gestionarEstadoCuentaAdmin(
+
+          voluntario.id_usuario,
+
+          'REHABILITAR'
+
+        )
+
+    }
+
+  />
+
+)}
+
+    </ScrollView>
+)}
+
+{/* ==================================================
+    ADMIN - DASHBOARD DE ESTADÍSTICAS
+    MEJORAS UI/UX - ACTIVIDAD 4.11
+================================================== */}
+
+{currentScreen === 'ADMIN_ESTADISTICAS' && (
 
   <EstadisticasAdminScreen
 
-    estadisticas={
-      estadisticasAdmin
-    }
+    estadisticas={estadisticasAdmin}
 
-    loading={
-      loadingEstadisticasAdmin
-    }
+    loading={loadingEstadisticasAdmin}
+
+    error={errorEstadisticasAdmin}
+
+    onRefresh={cargarEstadisticasAdmin}
+    onConsultarPerfil={consultarPerfilDesdeRanking}
 
   />
 
 )}
-    </ScrollView>
 
-    
-
-)}
  {/* ==================================================
     NOTIFICACIONES DE ORGANIZACIÓN
     ACTIVIDAD 3.3.2
@@ -18519,6 +19266,7 @@ onReintentarDetalle={
               oportunidad={
                 oportunidadSeleccionada
               }
+              origenDetalle={origenDetalleVoluntario}
 
               loading={
                 loadingDetalle
@@ -19151,215 +19899,89 @@ onReintentarDetalle={
 
             )}
 
-        {/* ======================================================
-              Barra de navegación inferior para ADMIN
-          ====================================================== */}
+       {/* ================================================== */}
+{/* NAVEGACIÓN INFERIOR ADMINISTRATIVA */}
+{/* MEJORAS UI/UX - ACTIVIDAD 4.2 */}
+{/* ================================================== */}
 
-          {(
-            currentScreen ===
-              'ADMIN_HOME' ||
+{(
 
-            currentScreen ===
-              'ADMIN_ORGANIZACIONES' ||
+  currentScreen === 'ADMIN_HOME' ||
 
-            currentScreen ===
-              'ADMIN_USUARIOS' ||
+  currentScreen === 'ADMIN_ORGANIZACIONES' ||
 
-              currentScreen ===
-              'ADMIN_PERFILES' ||
+  currentScreen === 'ADMIN_VOLUNTARIOS' ||
 
-            currentScreen ===
-              'ADMIN_TIPOS_ACTIVIDAD' ||
+  currentScreen === 'ADMIN_ESTADISTICAS'
 
-            currentScreen ===
-              'ADMIN_ESTADISTICAS'
+) && (
+  <AdminBottomNav
 
-          ) && (
+    opcionActiva={
 
-            <AdminBottomNav
+      currentScreen === 'ADMIN_HOME'
 
-              opcionActiva={
+        ? 'INICIO'
 
-                currentScreen ===
-                  'ADMIN_HOME'
+        : currentScreen === 'ADMIN_ESTADISTICAS'
 
-                  ? 'INICIO'
+          ? 'ESTADISTICAS'
 
-                  : currentScreen ===
-                      'ADMIN_ORGANIZACIONES' ||
-                    currentScreen ===
-                      'ADMIN_ORGANIZACION_DETALLE'
+          : 'COMUNIDAD'
 
-                    ? 'ORGANIZACIONES'
+    }
 
-                    : currentScreen ===
-                        'ADMIN_USUARIOS'
 
-                      ? 'USUARIOS'
+    onInicio={() => {
 
-                      : currentScreen ===
-                          'ADMIN_PERFILES'
+      setCurrentScreen(
+        'ADMIN_HOME'
+      );
 
-                        ? 'PERFILES'
+      setTimeout(() => {
 
-                        : currentScreen ===
-                            'ADMIN_TIPOS_ACTIVIDAD'
+        scrollRef.current?.scrollTo({
 
-                          ? 'TIPOS_ACTIVIDAD'
+          y: 0,
 
-                        : currentScreen ===
-                            'ADMIN_ESTADISTICAS'
+          animated: false,
 
-                          ? 'ESTADISTICAS'
+        });
 
-                          : 'INICIO'
+      }, 0);
 
-              }
+    }}
 
-              onTiposActividad={async () => {
 
-                setCurrentScreen(
-                  'ADMIN_TIPOS_ACTIVIDAD'
-                );
+    onComunidad={() =>
 
-                await cargarTiposActividadAdmin();
+      navegarComunidadAdmin(
+        'ADMIN_ORGANIZACIONES'
+      )
 
-                scrollRef.current?.scrollTo({
-                  y: 0,
-                  animated: false
-                });
+    }
 
-              }}
 
-              onInicio={() => {
+    onEstadisticas={() => {
 
-                setCurrentScreen(
-                  'ADMIN_HOME'
-                );
+  if (
+    currentScreen === 'ADMIN_ESTADISTICAS'
+  ) {
+    return;
+  }
 
+  setCurrentScreen(
+    'ADMIN_ESTADISTICAS'
+  );
 
-                setTimeout(
-                  () => {
+}}
 
-                    scrollRef.current
-                      ?.scrollTo({
-                        y: 0,
-                        animated: false
-                      });
+  />
 
-                  },
-                  0.1
-                );
-
-              }}
-
-
-              onOrganizaciones={async () => {
-
-                setCurrentScreen(
-                  'ADMIN_ORGANIZACIONES'
-                );
-
-
-                await cargarOrganizacionesPendientes();
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-                        y: 0,
-                        animated: false
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
-
-              onUsuarios={async () => {
-
-                setCurrentScreen(
-                  'ADMIN_USUARIOS'
-                );
-
-
-                await cargarUsuariosAdmin();
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-                        y: 0,
-                        animated: false
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
-          
-            onPerfiles={() => {
-
-            setCurrentScreen(
-              'ADMIN_PERFILES'
-            );
-
-
-            setTimeout(
-              () => {
-
-                scrollRef.current
-                  ?.scrollTo({
-                    y: 0,
-                    animated: false
-                  });
-
-              },
-              0.1
-            );
-
-          }}
-
-          onEstadisticas={async () => {
-
-            setCurrentScreen(
-              'ADMIN_ESTADISTICAS'
-            );
-
-
-            await cargarEstadisticasAdmin();
-
-
-            setTimeout(
-              () => {
-
-                scrollRef.current
-                  ?.scrollTo({
-                    y: 0,
-                    animated: false
-                  });
-
-              },
-              0.1
-            );
-
-          }}
-          
-          />
-        )}
-            
-
+)}
             
 
       
-
-
     {/* ======================================================
     MODAL GENERAL
     MEJORAS UI/UX - ACTIVIDAD 1.14
@@ -19810,5 +20432,42 @@ scrollContainerInicioSticky: {
   paddingHorizontal: 16,
   paddingTop: 16,
   paddingBottom: 24,
+},
+scrollContainerAdminDashboard: {
+
+  paddingHorizontal: 0,
+
+  paddingVertical: 0,
+
+  justifyContent: 'flex-start',
+
+  alignItems: 'center',
+
+},
+stickyAdminHeader: {
+
+  width: '100%',
+
+  paddingHorizontal: 20,
+
+  paddingTop: 8,
+
+  paddingBottom: 8,
+
+  backgroundColor: colors.background,
+
+  borderBottomWidth: 1,
+
+  borderBottomColor: colors.divider,
+
+},
+scrollContainerAdminComunidad: {
+
+  justifyContent: 'flex-start',
+
+  paddingTop: 12,
+
+  paddingBottom: 24,
+
 },
   });

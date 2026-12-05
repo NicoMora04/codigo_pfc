@@ -60,13 +60,17 @@ const obtenerOportunidadesCandidatas =
       idVoluntario
     ];
 
-    const condiciones = [
+   const condiciones = [
 
-      `o.estado = 'PUBLICADA'`,
+  `usr_org.estado_cuenta = 'ACTIVA'`,
 
-      `o.fecha_inicio > NOW()`,
+  `org.estado_verificacion = 'VERIFICADA'`,
 
-      `o.eliminado_en IS NULL`,
+  `o.estado = 'PUBLICADA'`,
+
+  `o.fecha_inicio > NOW()`,
+
+  `o.eliminado_en IS NULL`,
 
       `
       NOT EXISTS (
@@ -246,13 +250,17 @@ const obtenerOportunidadesCandidatas =
         ON ta.id_tipo_actividad =
           o.id_tipo_actividad
 
-      INNER JOIN organizacion org
-        ON org.id_organizacion =
-          o.id_organizacion
+    INNER JOIN organizacion org
+  ON org.id_organizacion =
+    o.id_organizacion
 
-      LEFT JOIN ubicacion u
-        ON u.id_ubicacion =
-          o.id_ubicacion
+INNER JOIN usuario usr_org
+  ON usr_org.id_usuario =
+    org.id_usuario
+
+LEFT JOIN ubicacion u
+  ON u.id_ubicacion =
+    o.id_ubicacion
 
       WHERE
         ${condiciones.join('\n AND ')}

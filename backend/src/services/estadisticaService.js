@@ -1,6 +1,93 @@
 const estadisticaRepository =
   require('../repositories/estadisticaRepository');
 
+  // ======================================================
+// NORMALIZAR DISTRIBUCIONES ESTADÍSTICAS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+
+function normalizarDistribucion(
+  filas,
+  estadosPermitidos
+) {
+
+  if (!Array.isArray(filas)) {
+
+    throw new Error(
+      'La distribución estadística recibida no es válida.'
+    );
+
+  }
+
+  const distribucion = {};
+
+  estadosPermitidos.forEach(estado => {
+
+    distribucion[estado] = 0;
+
+  });
+
+  const estadosProcesados = new Set();
+
+  filas.forEach(fila => {
+
+    const estado = fila.estado;
+
+    if (
+      !Object.prototype.hasOwnProperty.call(
+        distribucion,
+        estado
+      )
+    ) {
+
+      throw new Error(
+        `Estado estadístico no reconocido: ${estado}`
+      );
+
+    }
+
+    if (estadosProcesados.has(estado)) {
+
+      throw new Error(
+        `Estado duplicado en la distribución: ${estado}`
+      );
+
+    }
+
+    if (
+      fila.cantidad == null ||
+      String(fila.cantidad).trim() === ''
+    ) {
+
+      throw new Error(
+        `Cantidad estadística ausente para: ${estado}`
+      );
+
+    }
+
+    const cantidad = Number(fila.cantidad);
+
+    if (
+      !Number.isSafeInteger(cantidad) ||
+      cantidad < 0
+    ) {
+
+      throw new Error(
+        `Cantidad estadística inválida para: ${estado}`
+      );
+
+    }
+
+    estadosProcesados.add(estado);
+
+    distribucion[estado] = cantidad;
+
+  });
+
+  return distribucion;
+
+}
+
 
 // ======================================================
 // OBTENER ESTADÍSTICAS DE LA ORGANIZACIÓN
@@ -401,59 +488,83 @@ exports.obtenerEstadisticasGlobales =
   async () => {
 
     const [
-      resumen,
-      usuariosPorRol,
-      organizacionesPorEstado,
-      oportunidadesPorEstado,
-      inscripcionesPorEstado,
-      donacionesPorEstado,
-      metricasParticipacion,
-      metricasDonaciones,
-      topOrganizacionesOportunidades,
-      topOrganizacionesParticipacion,
-      topOrganizacionesDonaciones,
-      topVoluntariosParticipacion
-    ] =
-      await Promise.all([
+  resumen,
+  usuariosPorRol,
+  organizacionesPorEstado,
+  oportunidadesPorEstado,
+  inscripcionesPorEstado,
+  donacionesPorEstado,
+  metricasParticipacion,
+  metricasDonaciones,
+topOrganizacionesOportunidades,
+topOrganizacionesParticipacion,
+topOrganizacionesDonaciones,
+topVoluntariosParticipacion,
+topVoluntariosDonaciones,
 
-        estadisticaRepository
-          .obtenerResumenGlobal(),
+  // Nuevas distribuciones - Actividad 4.11
+  voluntariosPorEstadoCuenta,
+  organizacionesPorEstadoCuenta,
+  organizacionesPorEstadoPerfilPublico,
+  oportunidadesPorTipoActividad,
 
-        estadisticaRepository
-          .obtenerUsuariosPorRol(),
+] = await Promise.all([
 
-        estadisticaRepository
-          .obtenerOrganizacionesPorEstado(),
+  estadisticaRepository
+    .obtenerResumenGlobal(),
 
-        estadisticaRepository
-          .obtenerOportunidadesGlobalesPorEstado(),
+  estadisticaRepository
+    .obtenerUsuariosPorRol(),
 
-        estadisticaRepository
-          .obtenerInscripcionesGlobalesPorEstado(),
+  estadisticaRepository
+    .obtenerOrganizacionesPorEstado(),
 
-        estadisticaRepository
-          .obtenerDonacionesGlobalesPorEstado(),
+  estadisticaRepository
+    .obtenerOportunidadesGlobalesPorEstado(),
 
-        estadisticaRepository
-          .obtenerMetricasGlobalesParticipacion(),
+  estadisticaRepository
+    .obtenerInscripcionesGlobalesPorEstado(),
 
-        estadisticaRepository
-          .obtenerMetricasGlobalesDonaciones(),
+  estadisticaRepository
+    .obtenerDonacionesGlobalesPorEstado(),
 
-        estadisticaRepository
-          .obtenerTopOrganizacionesPorOportunidades(),
+  estadisticaRepository
+    .obtenerMetricasGlobalesParticipacion(),
 
-        estadisticaRepository
-          .obtenerTopOrganizacionesPorParticipacion(),
+  estadisticaRepository
+    .obtenerMetricasGlobalesDonaciones(),
 
-        estadisticaRepository
-          .obtenerTopOrganizacionesPorDonaciones(),
+  estadisticaRepository
+    .obtenerTopOrganizacionesPorOportunidades(),
 
-        estadisticaRepository
-          .obtenerTopVoluntariosPorParticipacion()
+  estadisticaRepository
+    .obtenerTopOrganizacionesPorParticipacion(),
 
-      ]);
+  estadisticaRepository
+    .obtenerTopOrganizacionesPorDonaciones(),
 
+  estadisticaRepository
+    .obtenerTopVoluntariosPorParticipacion(),
+    estadisticaRepository
+  .obtenerTopVoluntariosPorDonaciones(),
+
+  // ====================================================
+  // NUEVAS CONSULTAS - DASHBOARD ANALÍTICO
+  // ====================================================
+
+  estadisticaRepository
+    .obtenerVoluntariosPorEstadoCuenta(),
+
+  estadisticaRepository
+    .obtenerOrganizacionesPorEstadoCuenta(),
+
+  estadisticaRepository
+    .obtenerOrganizacionesPorEstadoPerfilPublico(),
+
+  estadisticaRepository
+    .obtenerOportunidadesGlobalesPorTipoActividad(),
+
+]);
 
     // ==================================================
     // NORMALIZAR USUARIOS POR ROL
@@ -485,57 +596,67 @@ exports.obtenerEstadisticasGlobales =
     // NORMALIZAR ORGANIZACIONES POR ESTADO
     // ==================================================
 
-    const organizacionesPorEstadoNormalizadas = {
+const organizacionesPorEstadoNormalizadas = {
 
-      PENDIENTE: 0,
-      VERIFICADA: 0,
-      RECHAZADA: 0,
+  PENDIENTE: 0,
+  VERIFICADA: 0,
 
-    };
-
-
-    organizacionesPorEstado.forEach(
-      (item) => {
-
-        organizacionesPorEstadoNormalizadas[
-          item.estado
-        ] =
-          Number(
-            item.cantidad
-          );
-
-      }
-    );
+};
 
 
-    // ==================================================
-    // NORMALIZAR OPORTUNIDADES POR ESTADO
-    // ==================================================
+organizacionesPorEstado.forEach(
+  item => {
 
-    const oportunidadesPorEstadoNormalizadas = {
+    if (
+      Object.prototype.hasOwnProperty.call(
+        organizacionesPorEstadoNormalizadas,
+        item.estado
+      )
+    ) {
 
-      BORRADOR: 0,
-      PUBLICADA: 0,
-      CERRADA: 0,
-      FINALIZADA: 0,
-      CANCELADA: 0,
+      organizacionesPorEstadoNormalizadas[
+        item.estado
+      ] = Number(item.cantidad);
 
-    };
+    }
+
+  }
+);
 
 
-    oportunidadesPorEstado.forEach(
-      (item) => {
+  // ======================================================
+// NORMALIZAR DISTRIBUCIÓN HISTÓRICA DE OPORTUNIDADES
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
 
-        oportunidadesPorEstadoNormalizadas[
-          item.estado
-        ] =
-          Number(
-            item.cantidad
-          );
+const oportunidadesPorEstadoNormalizadas = {
 
-      }
-    );
+  PUBLICADA: 0,
 
+  CERRADA: 0,
+
+  FINALIZADA: 0,
+
+  CANCELADA: 0,
+
+};
+
+oportunidadesPorEstado.forEach(item => {
+
+  if (
+    Object.prototype.hasOwnProperty.call(
+      oportunidadesPorEstadoNormalizadas,
+      item.estado
+    )
+  ) {
+
+    oportunidadesPorEstadoNormalizadas[
+      item.estado
+    ] = Number(item.cantidad);
+
+  }
+
+});
 
     // ==================================================
     // NORMALIZAR INSCRIPCIONES POR ESTADO
@@ -595,6 +716,118 @@ exports.obtenerEstadisticasGlobales =
       }
     );
 
+      // ==================================================
+// NORMALIZAR ESTADOS DE CUENTAS DE VOLUNTARIOS
+// ==================================================
+
+const voluntariosPorEstadoCuentaNormalizados =
+  normalizarDistribucion(
+
+    voluntariosPorEstadoCuenta,
+
+    [
+      'ACTIVA',
+      'BLOQUEADA',
+    ]
+
+  );
+
+
+// ==================================================
+// NORMALIZAR ESTADOS DE CUENTAS DE ORGANIZACIONES
+// ==================================================
+
+const organizacionesPorEstadoCuentaNormalizadas =
+  normalizarDistribucion(
+
+    organizacionesPorEstadoCuenta,
+
+    [
+      'ACTIVA',
+      'BLOQUEADA',
+    ]
+
+  );
+
+
+// ==================================================
+// NORMALIZAR ESTADOS DE PERFILES PÚBLICOS
+// ==================================================
+
+const organizacionesPorEstadoPerfilPublicoNormalizadas =
+  normalizarDistribucion(
+
+    organizacionesPorEstadoPerfilPublico,
+
+    [
+      'BORRADOR',
+      'PUBLICADO',
+      'NO_PUBLICADO',
+      'OCULTO',
+      'SIN_PERFIL',
+    ]
+
+  );
+
+
+// ==================================================
+// NORMALIZAR OPORTUNIDADES POR TIPO DE ACTIVIDAD
+// ==================================================
+
+const categoriasProcesadas = new Set();
+
+const oportunidadesPorTipoActividadNormalizadas =
+  oportunidadesPorTipoActividad.map(item => {
+
+    const idTipoActividad =
+      Number(item.id_tipo_actividad);
+
+    const nombre =
+      typeof item.nombre === 'string'
+        ? item.nombre.trim()
+        : '';
+
+    const cantidad =
+      Number(item.cantidad);
+
+    if (
+      !Number.isSafeInteger(idTipoActividad) ||
+      idTipoActividad <= 0 ||
+      !nombre ||
+      item.cantidad == null ||
+      String(item.cantidad).trim() === '' ||
+      !Number.isSafeInteger(cantidad) ||
+      cantidad < 0
+    ) {
+
+      throw new Error(
+        'La distribución por tipo de actividad contiene datos inválidos.'
+      );
+
+    }
+
+    if (categoriasProcesadas.has(idTipoActividad)) {
+
+      throw new Error(
+        `Tipo de actividad duplicado: ${idTipoActividad}`
+      );
+
+    }
+
+    categoriasProcesadas.add(idTipoActividad);
+
+    return {
+
+      idTipoActividad,
+
+      nombre,
+
+      cantidad,
+
+    };
+
+  });
+
 
     // ==================================================
     // RESPUESTA FINAL
@@ -618,6 +851,10 @@ exports.obtenerEstadisticasGlobales =
           Number(
             resumen.total_oportunidades || 0
           ),
+          totalOportunidadesActivas:
+  Number(
+    resumen.total_oportunidades_activas || 0
+  ),
 
         totalInscripciones:
           Number(
@@ -632,29 +869,40 @@ exports.obtenerEstadisticasGlobales =
       },
 
 
-      usuarios: {
+    usuarios: {
 
-        porRol:
-          usuariosPorRolNormalizados,
+  porRol:
+    usuariosPorRolNormalizados,
 
-      },
+  voluntariosPorEstadoCuenta:
+    voluntariosPorEstadoCuentaNormalizados,
 
+},
+organizaciones: {
 
-      organizaciones: {
+  // Estado de verificación
+  porEstado:
+    organizacionesPorEstadoNormalizadas,
 
-        porEstado:
-          organizacionesPorEstadoNormalizadas,
+  // Estado de cuenta
+  porEstadoCuenta:
+    organizacionesPorEstadoCuentaNormalizadas,
 
-      },
+  // Estado de publicación del perfil
+  porEstadoPerfilPublico:
+    organizacionesPorEstadoPerfilPublicoNormalizadas,
 
+},
 
-      oportunidades: {
+     oportunidades: {
 
-        porEstado:
-          oportunidadesPorEstadoNormalizadas,
+  porEstado:
+    oportunidadesPorEstadoNormalizadas,
 
-      },
+  porTipoActividad:
+    oportunidadesPorTipoActividadNormalizadas,
 
+},
 
       inscripciones: {
 
@@ -829,6 +1077,37 @@ exports.obtenerEstadisticasGlobales =
 
             })
           ),
+          // ==================================================
+// VOLUNTARIOS POR DONACIONES REALIZADAS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ==================================================
+
+voluntariosPorDonaciones:
+  topVoluntariosDonaciones.map(
+    (
+      item,
+      index
+    ) => ({
+
+      posicion:
+        index + 1,
+
+      idVoluntario:
+        item.id_voluntario,
+
+      nombre:
+        item.nombre,
+
+      apellido:
+        item.apellido,
+
+      donacionesRealizadas:
+        Number(
+          item.donaciones_realizadas
+        ),
+
+    })
+  ),
 
       },
 

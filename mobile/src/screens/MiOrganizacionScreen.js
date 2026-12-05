@@ -24,6 +24,9 @@ import {
   buscarUbicacionesPorTexto
 } from '../services/ubicacionService';
 
+import PerfilOcultoNotice
+  from '../components/feedback/PerfilOcultoNotice';
+
 export default function MiOrganizacionScreen({
   organizacion,
   loading,
@@ -708,25 +711,18 @@ const logoUrl = obtenerUrlImagen(logo?.url);
         </Text>
 
 
-        <View
-          style={[
-            styles.statusBadge,
+       <View
+  style={[
+    styles.statusBadge,
 
-            organizacion
-              ?.estado_verificacion ===
-              'VERIFICADA'
+    organizacion?.estado_verificacion === 'VERIFICADA'
 
-              ? styles.statusVerified
+      ? styles.statusVerified
 
-              : organizacion
-                  ?.estado_verificacion ===
-                  'RECHAZADA'
+      : styles.statusPending,
 
-                ? styles.statusRejected
-
-                : styles.statusPending
-          ]}
-        >
+  ]}
+>
 
           <Text style={styles.statusText}>
 
@@ -1645,6 +1641,17 @@ const logoUrl = obtenerUrlImagen(logo?.url);
               </Text>
 
             </View>
+            {/* AVISO DE MODERACIÓN ADMINISTRATIVA */}
+
+            <PerfilOcultoNotice
+
+              perfil={perfilPublico}
+
+              style={styles.publicProfileModerationNotice}
+
+            />
+
+
 
             {perfilPublico?.estado_publicacion ===
                 'PUBLICADO' &&
@@ -1699,36 +1706,35 @@ const logoUrl = obtenerUrlImagen(logo?.url);
               }
             >
 
-              {!perfilPublico
+             {perfilPublico?.estado_publicacion !== 'OCULTO' && (
 
-                ? 'Tu organización todavía no tiene un perfil público. Podrás crearlo y completar la información institucional visible para los visitantes.'
+  <Text
+    style={styles.publicProfileDescription}
+  >
 
-                : perfilPublico
-                    .estado_publicacion ===
-                    'PUBLICADO'
+    {!perfilPublico
 
-                  ? 'Tu perfil se encuentra publicado y visible para los visitantes del portal web.'
+      ? 'Tu organización todavía no tiene un perfil público. Podrás crearlo y completar la información institucional visible para los visitantes.'
 
-                  : perfilPublico
-                      .estado_publicacion ===
-                      'BORRADOR'
+      : perfilPublico.estado_publicacion === 'PUBLICADO'
 
-                    ? 'Tu perfil está guardado como borrador. Podrás seguir completándolo antes de publicarlo.'
+        ? 'Tu perfil se encuentra publicado y visible para los visitantes del portal web.'
 
-                    : perfilPublico
-                        .estado_publicacion ===
-                        'NO_PUBLICADO'
+        : perfilPublico.estado_publicacion === 'BORRADOR'
 
-                      ? 'Tu perfil existe, pero actualmente no está disponible en el portal público.'
+          ? 'Tu perfil está guardado como borrador. Podrás seguir completándolo antes de publicarlo.'
 
-                      : perfilPublico
-                          .estado_publicacion ===
-                          'OCULTO'
+          : perfilPublico.estado_publicacion === 'NO_PUBLICADO'
 
-                        ? 'El perfil fue ocultado administrativamente y no se encuentra visible para los visitantes.'
+            ? 'Tu perfil existe, pero actualmente no está disponible en el portal público.'
 
-                        : 'El perfil público existe y puede gestionarse desde el portal web.'}
+            : 'El perfil público existe y puede gestionarse desde el portal web.'
 
+    }
+
+  </Text>
+
+)}
             </Text>
 
             <View style={styles.publicProfileGuide}>
@@ -1737,14 +1743,21 @@ const logoUrl = obtenerUrlImagen(logo?.url);
                 Gestión del perfil
               </Text>
 
-              <Text style={styles.publicProfileGuideText}>
+             <Text style={styles.publicProfileGuideText}>
 
-                {perfilPublico
-                  ? 'La edición, selección de plantilla, previsualización y publicación del perfil se realizará desde el portal web.'
-                  : 'Para comenzar, ingresá al portal web con la misma cuenta de tu organización y completá tu perfil institucional.'}
+  {!perfilPublico
 
-              </Text>
+    ? 'Para comenzar, ingresá al portal web con la misma cuenta de tu organización y completá tu perfil institucional.'
 
+    : perfilPublico.estado_publicacion === 'OCULTO'
+
+      ? 'Ingresá al editor web para revisar y corregir el contenido de tu perfil.'
+
+      : 'La edición, selección de plantilla, previsualización y publicación del perfil se realizará desde el portal web.'
+
+  }
+
+</Text>
             </View>
 
           </>
@@ -1914,12 +1927,7 @@ const styles =
     },
 
 
-    statusRejected: {
-
-      backgroundColor: '#F8D7DA',
-
-    },
-
+  
 
     statusText: {
 
@@ -2774,6 +2782,11 @@ ubicacionSeleccionadaDetalle: {
   color: '#6B7280',
 
   marginTop: 4,
+
+},
+publicProfileModerationNotice: {
+
+  marginBottom: 12,
 
 },
 

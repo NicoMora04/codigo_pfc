@@ -458,6 +458,12 @@ exports.buscarOportunidadesPublicadas = async (
 
   const condiciones = [
 
+  // La organización debe encontrarse habilitada.
+  `usr_org.estado_cuenta = 'ACTIVA'`,
+
+  `org.estado_verificacion = 'VERIFICADA'`,
+
+
   // La oportunidad debe estar publicada.
   `o.estado = 'PUBLICADA'`,
 
@@ -688,9 +694,13 @@ if (idOrganizacion != null) {
     INNER JOIN tipo_actividad ta
       ON ta.id_tipo_actividad = o.id_tipo_actividad
     INNER JOIN organizacion org
-      ON org.id_organizacion = o.id_organizacion
-    LEFT JOIN ubicacion u
-      ON u.id_ubicacion = o.id_ubicacion
+  ON org.id_organizacion = o.id_organizacion
+
+INNER JOIN usuario usr_org
+  ON usr_org.id_usuario = org.id_usuario
+
+LEFT JOIN ubicacion u
+  ON u.id_ubicacion = o.id_ubicacion
     WHERE ${condiciones.join('\n AND ')}
     ORDER BY o.fecha_inicio ASC
   `;
@@ -752,13 +762,26 @@ exports.buscarOportunidadPublicadaPorId = async (
     FROM oportunidad o
     INNER JOIN tipo_actividad ta
       ON ta.id_tipo_actividad = o.id_tipo_actividad
-    INNER JOIN organizacion org
-      ON org.id_organizacion = o.id_organizacion
-    LEFT JOIN ubicacion u
-      ON u.id_ubicacion = o.id_ubicacion
-    WHERE o.id_oportunidad = $1
-      AND o.estado = 'PUBLICADA'
-      AND o.fecha_fin >= NOW()
+   INNER JOIN organizacion org
+  ON org.id_organizacion = o.id_organizacion
+
+INNER JOIN usuario usr_org
+  ON usr_org.id_usuario = org.id_usuario
+
+LEFT JOIN ubicacion u
+  ON u.id_ubicacion = o.id_ubicacion
+
+WHERE o.id_oportunidad = $1
+
+  AND usr_org.estado_cuenta = 'ACTIVA'
+
+  AND org.estado_verificacion = 'VERIFICADA'
+
+  AND o.estado = 'PUBLICADA'
+
+  AND o.eliminado_en IS NULL
+
+  AND o.fecha_fin >= NOW()
     `,
     [idOportunidad]
   );
@@ -783,6 +806,10 @@ exports.buscarDetalleOportunidadVoluntario = async (
       o.*,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,
+      (
+  usr_org.estado_cuenta = 'ACTIVA'
+  AND org.estado_verificacion = 'VERIFICADA'
+) AS organizacion_disponible,
       u.latitud,
       u.longitud,
       u.localidad,
@@ -821,10 +848,13 @@ exports.buscarDetalleOportunidadVoluntario = async (
       ON ta.id_tipo_actividad = o.id_tipo_actividad
 
     INNER JOIN organizacion org
-      ON org.id_organizacion = o.id_organizacion
+  ON org.id_organizacion = o.id_organizacion
 
-    LEFT JOIN ubicacion u
-      ON u.id_ubicacion = o.id_ubicacion
+INNER JOIN usuario usr_org
+  ON usr_org.id_usuario = org.id_usuario
+
+LEFT JOIN ubicacion u
+  ON u.id_ubicacion = o.id_ubicacion
 
     WHERE o.id_oportunidad = $1
 
@@ -843,19 +873,23 @@ exports.buscarDetalleOportunidadVoluntario = async (
 
   )
 
-  AND (
+AND (
 
-    (
+  (
 
-      o.estado = 'PUBLICADA'
+    o.estado = 'PUBLICADA'
 
-      AND o.fecha_fin >= NOW()
+    AND o.fecha_fin >= NOW()
 
-      AND o.eliminado_en IS NULL
+    AND o.eliminado_en IS NULL
 
-    )
+    AND usr_org.estado_cuenta = 'ACTIVA'
 
-    OR
+    AND org.estado_verificacion = 'VERIFICADA'
+
+  )
+
+  OR
 
     (
 

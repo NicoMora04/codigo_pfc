@@ -45,7 +45,13 @@ layout = 'expanded',
 
   showDivider = true,
 
-  style,
+titleStyle,
+
+subtitleStyle,
+
+contentStyle,
+
+style,
 
 }) {
 
@@ -185,7 +191,12 @@ const titleColor = isGreen
         {renderIcon()}
 
 
-        <View style={styles.compactContent}>
+        <View
+  style={[
+    styles.compactContent,
+    contentStyle,
+  ]}
+>
 
           <AppText
 
@@ -195,7 +206,10 @@ const titleColor = isGreen
 
             accessibilityRole="header"
 
-            style={styles.compactTitle}
+           style={[
+  styles.compactTitle,
+  titleStyle,
+]}
 
           >
 
@@ -212,7 +226,10 @@ const titleColor = isGreen
 
               color={secondaryColor}
 
-              style={styles.compactSubtitle}
+            style={[
+  styles.compactSubtitle,
+  subtitleStyle,
+]}
 
             >
 

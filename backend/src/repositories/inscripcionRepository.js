@@ -20,22 +20,112 @@ const buscarPorOportunidadYVoluntario = async (idOportunidad, idVoluntario) => {
 
 
 
-const crear = async (idOportunidad, idVoluntario) => {
-  const query = `
-    INSERT INTO inscripcion (
-      id_oportunidad,
-      id_voluntario
-    )
-    VALUES ($1, $2)
-    RETURNING *;
-  `;
+// ======================================================
+// CREAR INSCRIPCIÓN CON CONTROL DE DISPONIBILIDAD
+// MEJORAS UI/UX - ACTIVIDAD 4.8
+// ======================================================
 
-  const { rows } = await pool.query(query, [
-    idOportunidad,
-    idVoluntario,
-  ]);
+const crear = async (
+  idOportunidad,
+  idVoluntario
+) => {
 
-  return rows[0];
+  const client = await pool.connect();
+
+  try {
+
+    await client.query('BEGIN');
+
+    // ==================================================
+    // REVALIDAR DISPONIBILIDAD DE LA ORGANIZACIÓN
+    // ==================================================
+
+    const disponibilidad = await client.query(
+      `
+      SELECT
+        o.id_oportunidad
+
+      FROM oportunidad o
+
+      INNER JOIN organizacion org
+        ON org.id_organizacion = o.id_organizacion
+
+      INNER JOIN usuario usr_org
+        ON usr_org.id_usuario = org.id_usuario
+
+      WHERE o.id_oportunidad = $1
+
+        AND usr_org.estado_cuenta = 'ACTIVA'
+
+        AND org.estado_verificacion = 'VERIFICADA'
+
+        AND o.estado = 'PUBLICADA'
+
+        AND o.eliminado_en IS NULL
+
+        AND o.fecha_inicio > NOW()
+
+        AND o.fecha_fin >= NOW()
+
+      FOR UPDATE OF o, org, usr_org
+      `,
+      [idOportunidad]
+    );
+
+
+    if (disponibilidad.rows.length === 0) {
+
+      const error = new Error(
+        'La oportunidad ya no se encuentra disponible para recibir inscripciones'
+      );
+
+      error.status = 409;
+
+      throw error;
+
+    }
+
+
+    // ==================================================
+    // CREAR INSCRIPCIÓN
+    // ==================================================
+
+    const { rows } = await client.query(
+      `
+      INSERT INTO inscripcion (
+        id_oportunidad,
+        id_voluntario
+      )
+      VALUES ($1, $2)
+      RETURNING *;
+      `,
+      [
+        idOportunidad,
+        idVoluntario,
+      ]
+    );
+
+
+    await client.query('COMMIT');
+
+    return rows[0];
+
+  }
+
+  catch (error) {
+
+    await client.query('ROLLBACK');
+
+    throw error;
+
+  }
+
+  finally {
+
+    client.release();
+
+  }
+
 };
 
 // ======================================================

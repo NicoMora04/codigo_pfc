@@ -1,6 +1,7 @@
 import React, {
   useState,
   useEffect,
+  useRef,
 } from 'react';
 
 import {
@@ -220,9 +221,20 @@ export default function OrganizationCard({
 
   variante = 'institucional',
 
-  style,
+oculta = false,
+
+style,
 
 }) {
+
+  // ======================================================
+// REFERENCIAS PARA LA EXPANSIÓN ADMINISTRATIVA
+// MEJORAS UI/UX - ACTIVIDAD 4.4
+// ======================================================
+
+const cardRef = useRef(null);
+
+const midiendoTarjeta = useRef(false);
 
   // ====================================================
   // INFORMACIÓN INSTITUCIONAL
@@ -318,8 +330,170 @@ export default function OrganizationCard({
 
   const esVarianteDonacion =
     variante === 'donacion';
+  // ======================================================
+// VARIANTE ADMINISTRATIVA
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
+
+const esVarianteAdmin =
+  variante === 'admin';
 
 
+const estadoVerificacion =
+  organizacion?.estado_verificacion;
+
+
+const estadoCuenta =
+  organizacion?.estado_cuenta;
+
+
+const estadoPublicacion =
+  organizacion?.estado_publicacion;
+   
+  
+  // ======================================================
+// ESTADOS ADMINISTRATIVOS
+// ======================================================
+
+const estadosVerificacion = {
+
+  PENDIENTE: {
+
+    label: 'Pendiente',
+
+    icon: 'time-outline',
+
+    color: colors.warning,
+
+    backgroundColor: colors.warningSoft,
+
+  },
+
+  VERIFICADA: {
+
+    label: 'Verificada',
+
+    icon: 'checkmark-circle-outline',
+
+    color: colors.success,
+
+    backgroundColor: colors.successSoft,
+
+  },
+
+};
+
+const estadosCuenta = {
+
+  ACTIVA: {
+
+    label: 'Cuenta activa',
+
+    icon: 'checkmark-circle-outline',
+
+    color: colors.success,
+
+  },
+
+  BLOQUEADA: {
+
+    label: 'Cuenta bloqueada',
+
+    icon: 'lock-closed-outline',
+
+    color: colors.error,
+
+  },
+
+};
+
+const estadosPerfil = {
+
+  PUBLICADO: {
+
+    label: 'Perfil publicado',
+
+    icon: 'globe-outline',
+
+    color: colors.primary,
+
+  },
+
+  OCULTO: {
+
+    label: 'Perfil oculto',
+
+    icon: 'eye-off-outline',
+
+    color: colors.warning,
+
+  },
+
+  BORRADOR: {
+
+    label: 'Perfil en borrador',
+
+    icon: 'document-outline',
+
+    color: colors.textSecondary,
+
+  },
+
+  NO_PUBLICADO: {
+
+    label: 'Perfil no publicado',
+
+    icon: 'globe-outline',
+
+    color: colors.textSecondary,
+
+  },
+
+  SUSPENDIDO: {
+
+    label: 'Perfil suspendido',
+
+    icon: 'lock-closed-outline',
+
+    color: colors.error,
+
+  },
+
+};
+
+
+const visualVerificacion =
+  estadosVerificacion[estadoVerificacion];
+
+
+const visualCuenta =
+  estadosCuenta[estadoCuenta];
+
+
+// ======================================================
+// DISPONIBILIDAD EFECTIVA DEL PERFIL PÚBLICO
+// MEJORAS UI/UX - ACTIVIDAD 4.10
+// ======================================================
+
+const perfilSuspendidoPorBloqueo =
+
+  estadoCuenta === 'BLOQUEADA' &&
+
+  estadoPublicacion === 'PUBLICADO';
+
+
+const estadoVisualPerfil =
+
+  perfilSuspendidoPorBloqueo
+
+    ? 'SUSPENDIDO'
+
+    : estadoPublicacion;
+
+
+const visualPerfil =
+
+  estadosPerfil[estadoVisualPerfil];
   const estaVerificada =
 
     organizacion?.estado_verificacion ===
@@ -411,7 +585,113 @@ export default function OrganizationCard({
     categorias[0] || 'Voluntariado'
 
   );
+  // ======================================================
+// SELECCIÓN Y MEDICIÓN DE LA TARJETA
+// ======================================================
 
+// ======================================================
+// SELECCIÓN Y MEDICIÓN DE LA TARJETA
+// MEJORAS UI/UX - ACTIVIDAD 4.4
+// ======================================================
+
+const manejarSeleccion = () => {
+
+  if (
+
+    deshabilitarAcciones ||
+
+    oculta ||
+
+    typeof onSeleccionarOrganizacion !== 'function' ||
+
+    midiendoTarjeta.current
+
+  ) {
+
+    return;
+
+  }
+
+
+  // Mantener el comportamiento del voluntario.
+
+  if (!esVarianteAdmin) {
+
+    onSeleccionarOrganizacion(organizacion);
+
+    return;
+
+  }
+
+
+  const tarjeta = cardRef.current;
+
+
+  if (!tarjeta?.measureInWindow) {
+
+    onSeleccionarOrganizacion(
+
+      organizacion,
+
+      null
+
+    );
+
+    return;
+
+  }
+
+
+  midiendoTarjeta.current = true;
+
+
+  tarjeta.measureInWindow(
+
+    (x, y, width, height) => {
+
+      midiendoTarjeta.current = false;
+
+
+      const medicionValida =
+
+        [x, y, width, height]
+          .every(Number.isFinite) &&
+
+        width > 0 &&
+
+        height > 0;
+
+
+      const posicion = medicionValida
+
+        ? {
+
+            x,
+
+            y,
+
+            width,
+
+            height,
+
+          }
+
+        : null;
+
+
+      onSeleccionarOrganizacion(
+
+        organizacion,
+
+        posicion
+
+      );
+
+    }
+
+  );
+
+};
 
   if (!organizacion) {
 
@@ -425,7 +705,23 @@ export default function OrganizationCard({
   // ====================================================
 
   return (
-     <View style={[styles.card, style]}>
+     <View
+
+  ref={cardRef}
+
+  collapsable={false}
+
+  style={[
+
+    styles.card,
+
+    style,
+
+    oculta && styles.hiddenCard,
+
+  ]}
+
+>
 
     <AnimatedPressable
 
@@ -447,15 +743,43 @@ export default function OrganizationCard({
 
         categorias.join(', '),
 
-        tienePerfilPublico
-          ? 'Perfil web disponible'
-          : '',
+       esVarianteAdmin
+
+  ? [
+
+      visualVerificacion?.label,
+
+      visualCuenta?.label,
+
+      visualPerfil?.label ||
+
+        (!tienePerfilPublico
+          ? 'Sin perfil público'
+          : 'Estado de perfil no disponible'),
+
+    ]
+
+      .filter(Boolean)
+
+      .join('. ')
+
+  : tienePerfilPublico
+
+    ? 'Perfil web disponible'
+
+    : '',
 
       ].filter(Boolean).join('. ')}
 
-      accessibilityHint={
-        'Abre la ficha institucional'
-      }
+    accessibilityHint={
+
+  esVarianteAdmin
+
+    ? 'Abre el detalle administrativo'
+
+    : 'Abre la ficha institucional'
+
+}
 
      disabled={
 
@@ -465,15 +789,17 @@ export default function OrganizationCard({
 
       }
 
-      scaleTo={animationScale.cardPressed}
+     scaleTo={
 
-      onPress={() => {
+  esVarianteAdmin
 
-        onSeleccionarOrganizacion?.(
-          organizacion
-        );
+    ? 1
 
-      }}
+    : animationScale.cardPressed
+
+}
+
+      onPress={manejarSeleccion}
 
       style={styles.pressableContent}
 
@@ -908,7 +1234,7 @@ export default function OrganizationCard({
             DISPONIBILIDAD DE PERFIL WEB
         ============================================= */}
 
-        {tienePerfilPublico && (
+        {!esVarianteAdmin && tienePerfilPublico && (
 
           <View style={styles.webProfile}>
 
@@ -941,6 +1267,179 @@ export default function OrganizationCard({
         )}
 
 
+        {/* ===============================================
+    ESTADOS ADMINISTRATIVOS
+    MEJORAS UI/UX - ACTIVIDAD 4.3
+=============================================== */}
+
+{esVarianteAdmin && (
+
+  <View style={styles.adminStatusSection}>
+
+    {/* VERIFICACIÓN INSTITUCIONAL */}
+
+    {visualVerificacion && (
+
+      <View
+
+        style={[
+
+          styles.adminVerificationBadge,
+
+          {
+
+            backgroundColor:
+              visualVerificacion.backgroundColor,
+
+          },
+
+        ]}
+
+      >
+
+        <AppIcon
+
+          name={visualVerificacion.icon}
+
+          size={15}
+
+          color={visualVerificacion.color}
+
+        />
+
+
+        <AppText
+
+          variant="caption"
+
+          color={visualVerificacion.color}
+
+          style={styles.adminStatusText}
+
+        >
+
+          {visualVerificacion.label}
+
+        </AppText>
+
+      </View>
+
+    )}
+
+
+    {/* ESTADO DE CUENTA */}
+
+    {visualCuenta && (
+
+      <View style={styles.adminStatusRow}>
+
+        <AppIcon
+
+          name={visualCuenta.icon}
+
+          size={15}
+
+          color={visualCuenta.color}
+
+        />
+
+
+        <AppText
+
+          variant="caption"
+
+          color={visualCuenta.color}
+
+          style={styles.flexText}
+
+        >
+
+          {visualCuenta.label}
+
+        </AppText>
+
+      </View>
+
+    )}
+
+
+    {/* ESTADO DEL PERFIL PÚBLICO */}
+
+    {visualPerfil ? (
+
+      <View style={styles.adminStatusRow}>
+
+        <AppIcon
+
+          name={visualPerfil.icon}
+
+          size={15}
+
+          color={visualPerfil.color}
+
+        />
+
+
+        <AppText
+
+          variant="caption"
+
+          color={visualPerfil.color}
+
+          style={styles.flexText}
+
+        >
+
+          {visualPerfil.label}
+
+        </AppText>
+
+      </View>
+
+    ) : (
+
+      <View style={styles.adminStatusRow}>
+
+        <AppIcon
+
+          name="globe-outline"
+
+          size={15}
+
+          color={colors.textSecondary}
+
+        />
+
+
+        <AppText
+
+          variant="caption"
+
+          color={colors.textSecondary}
+
+          style={styles.flexText}
+
+        >
+
+          {tienePerfilPublico
+
+            ? 'Estado de perfil no disponible'
+
+            : 'Sin perfil público'
+
+          }
+
+        </AppText>
+
+      </View>
+
+    )}
+
+  </View>
+
+)}
+
+
         {/* =============================================
                 ACCESO A LA FICHA INSTITUCIONAL
             ============================================= */}
@@ -968,7 +1467,13 @@ export default function OrganizationCard({
 
               >
 
-                Ver organización
+                {esVarianteAdmin
+
+  ? 'Ver detalle'
+
+  : 'Ver organización'
+
+}
 
               </AppText>
 
@@ -1434,6 +1939,76 @@ donationDetailAction: {
   paddingTop: spacing.xs,
 
   paddingBottom: spacing.xxs,
+
+},
+// ======================================================
+// ESTADOS ADMINISTRATIVOS
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
+
+adminStatusSection: {
+
+  width: '100%',
+
+  gap: spacing.xs,
+
+  marginTop: spacing.sm,
+
+  marginBottom: spacing.sm,
+
+  paddingTop: spacing.sm,
+
+  borderTopWidth: 1,
+
+  borderTopColor: colors.divider,
+
+},
+
+
+adminVerificationBadge: {
+
+  alignSelf: 'flex-start',
+
+  maxWidth: '100%',
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.xxs,
+
+  paddingHorizontal: spacing.xs,
+
+  paddingVertical: 5,
+
+  borderRadius: radius.sm,
+
+},
+
+
+adminStatusRow: {
+
+  flexDirection: 'row',
+
+  alignItems: 'center',
+
+  gap: spacing.xxs,
+
+  minHeight: 20,
+
+},
+
+
+adminStatusText: {
+
+  flexShrink: 1,
+
+  fontWeight: '600',
+
+},
+hiddenCard: {
+
+  opacity: 0,
 
 },
 

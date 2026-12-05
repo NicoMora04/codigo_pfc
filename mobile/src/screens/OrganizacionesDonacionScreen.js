@@ -30,6 +30,8 @@ import OrganizationGrid
 
 import SearchResultsHeader
   from '../components/search/SearchResultsHeader';
+  import useDebouncedSearch
+  from '../hooks/useDebouncedSearch';
 
 // ======================================================
 // ESTADOS VISUALES Y TRANSICIONES
@@ -128,35 +130,46 @@ preparandoDonacion = false,
 const nombreAplicado =
   filtrosGuardados.nombre ?? '';
 
-React.useEffect(() => {
 
-  setNombreBusqueda(nombreAplicado);
-
-}, [nombreAplicado]);
 
   // ======================================================
   // EJECUTAR BÚSQUEDA CONSERVANDO FILTROS APLICADOS
   // MEJORAS UI/UX - ACTIVIDAD 2.3
   // ======================================================
 
-  const ejecutarBusqueda = async (
-    cambios = {},
-    nuevoEstadoUbicacion
-  ) => {
+const ejecutarBusqueda = async (
 
-    if (
-      loading ||
-      consultaEnCurso.current ||
-      typeof onFiltrar !== 'function'
-    ) {
+  cambios = {},
 
-      return false;
+  nuevoEstadoUbicacion,
 
-    }
+  busquedaTextual = false
+
+) => {
+
+  if (
+
+    typeof onFiltrar !== 'function' ||
+
+    consultaEnCurso.current ||
+
+    (!busquedaTextual && loading)
+
+  ) {
+
+    return false;
+
+  }
+
+
+  if (!busquedaTextual) {
 
     consultaEnCurso.current = true;
 
-    try {
+  }
+
+
+  try {
 
       const combinados = {
 
@@ -253,68 +266,113 @@ React.useEffect(() => {
 
     }
 
-    finally {
+ finally {
 
-      consultaEnCurso.current = false;
+  if (!busquedaTextual) {
 
-    }
+    consultaEnCurso.current = false;
+
+  }
+
+}
 
   };
 
 
-  // ======================================================
+  /// ======================================================
 // BUSCAR POR NOMBRE
 // ======================================================
 
-const handleBuscarNombre = async () => {
+const handleBuscarNombre = async (
+  texto = nombreBusqueda
+) => {
+
+  const nombre = texto.trim();
 
   if (
 
-    loading ||
+    nombre === nombreAplicado &&
 
-    consultaEnCurso.current
+    !loading &&
+
+    !error
 
   ) {
 
-    return;
+    return true;
 
   }
 
-  const nombre =
-    nombreBusqueda.trim();
+  return ejecutarBusqueda(
 
-  const resultado =
-    await ejecutarBusqueda({
+    { nombre },
 
-      nombre,
+    undefined,
 
-    });
+    true
 
-  if (resultado) {
-
-    setNombreBusqueda(nombre);
-
-  } else {
-
-    // Recuperar el último nombre aplicado
-    // correctamente.
-
-    setNombreBusqueda(nombreAplicado);
-
-  }
+  );
 
 };
 
 
- // ======================================================
+// ======================================================
+// CONTROL DE BÚSQUEDA AUTOMÁTICA
+// ======================================================
+
+const {
+
+  programarBusqueda,
+
+  buscarAhora,
+
+  cancelarBusqueda,
+
+} = useDebouncedSearch({
+
+  onSearch: handleBuscarNombre,
+
+  delay: 350,
+
+});
+
+
+// ======================================================
+// MODIFICAR NOMBRE
+// ======================================================
+
+const cambiarNombreBusqueda = texto => {
+
+  setNombreBusqueda(texto);
+
+  programarBusqueda(texto);
+
+};
+
+
+// ======================================================
 // LIMPIAR NOMBRE
 // ======================================================
 
 const handleLimpiarNombre = async () => {
 
+  setNombreBusqueda('');
+
+  return buscarAhora('');
+
+};
+
+// ======================================================
+// RECUPERAR BÚSQUEDA PENDIENTE
+// ======================================================
+
+React.useEffect(() => {
+
   if (
 
     loading ||
+
+    error ||
 
     consultaEnCurso.current
 
@@ -324,41 +382,49 @@ const handleLimpiarNombre = async () => {
 
   }
 
-  const resultado =
-    await ejecutarBusqueda({
 
-      nombre: '',
+  if (
 
-    });
+    nombreBusqueda.trim() !== nombreAplicado
 
-  if (resultado) {
+  ) {
 
-    setNombreBusqueda('');
-
-  } else {
-
-    setNombreBusqueda(nombreAplicado);
+    programarBusqueda(nombreBusqueda);
 
   }
 
-};
+}, [
 
+  loading,
+
+  error,
+
+  nombreAplicado,
+
+  nombreBusqueda,
+
+  programarBusqueda,
+
+]);
   // ======================================================
   // SELECCIONAR TIPO DE ACTIVIDAD
   // ======================================================
 
   const handleSeleccionarCategoria = async (
-    idTipoActividad
-  ) => {
+  idTipoActividad
+) => {
 
-    await ejecutarBusqueda({
+  cancelarBusqueda();
 
-      id_tipo_actividad: idTipoActividad,
+  await ejecutarBusqueda({
 
-    });
+    nombre: nombreBusqueda.trim(),
 
-  };
+    id_tipo_actividad: idTipoActividad,
 
+  });
+
+};
   // ======================================================
 // ESTADO GEOGRÁFICO VACÍO
 // ======================================================
@@ -420,18 +486,25 @@ const handleAplicarUbicacion = async ({
   estadoUbicacion,
 }) => {
 
+  cancelarBusqueda();
+
   setFiltrosVisibles(false);
 
   await ejecutarBusqueda(
 
-    filtros,
+    {
+
+      ...filtros,
+
+      nombre: nombreBusqueda.trim(),
+
+    },
 
     estadoUbicacion
 
   );
 
 };
-
 
 // ======================================================
 // ELIMINAR FILTRO GEOGRÁFICO
@@ -472,6 +545,7 @@ const limpiarFiltros = async () => {
     return;
 
   }
+  cancelarBusqueda();
 
   const resultado =
     await ejecutarBusqueda(
@@ -758,7 +832,6 @@ const estadoResultados =
 // ======================================================
 // REINTENTAR ÚLTIMA CONSULTA CONFIRMADA
 // ======================================================
-
 const handleReintentar = async () => {
 
   if (
@@ -773,7 +846,13 @@ const handleReintentar = async () => {
 
   }
 
-  return ejecutarBusqueda();
+  cancelarBusqueda();
+
+  return ejecutarBusqueda({
+
+    nombre: nombreBusqueda.trim(),
+
+  });
 
 };
 
@@ -836,39 +915,35 @@ const handleReintentar = async () => {
         </View>
 
 
-        <OpportunitySearchBar
+     <OpportunitySearchBar
 
-          value={nombreBusqueda}
+  value={nombreBusqueda}
 
-          onChangeText={setNombreBusqueda}
+  onChangeText={cambiarNombreBusqueda}
 
-          onSearch={handleBuscarNombre}
+  onSearch={() =>
+    buscarAhora(nombreBusqueda)
+  }
 
-          onClear={handleLimpiarNombre}
+  onClear={handleLimpiarNombre}
 
-          loading={loading}
+  loading={loading}
 
-          onOpenFilters={handleAbrirFiltros}
+  onOpenFilters={handleAbrirFiltros}
 
-          filtersVisible={filtrosVisibles}
+  filtersVisible={filtrosVisibles}
 
-          activeFiltersCount={
-            tieneFiltroGeografico ? 1 : 0
-          }
+  activeFiltersCount={
+    tieneFiltroGeografico ? 1 : 0
+  }
 
-          placeholder="Buscar por nombre"
+  placeholder="Buscar organización"
 
-          inputAccessibilityLabel={
-            'Buscar organizaciones por nombre'
-          }
+  inputAccessibilityLabel={
+    'Buscar organizaciones por nombre'
+  }
 
-          searchAccessibilityLabel={
-            'Buscar organizaciones'
-          }
-
-        />
-
-
+/>
         <SearchCategoryChips
 
           categorias={tiposActividad}

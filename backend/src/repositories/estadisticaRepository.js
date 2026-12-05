@@ -596,13 +596,29 @@ exports.obtenerResumenGlobal = async () => {
         ) AS total_organizaciones,
 
 
-        -- Oportunidades registradas y no eliminadas
-        (
-          SELECT COUNT(*)::int
-          FROM oportunidad
-          WHERE eliminado_en IS NULL
-        ) AS total_oportunidades,
+      -- Total histórico de oportunidades.
+-- Se excluyen los borradores y se conserva el historial
+-- de oportunidades canceladas, incluso si fueron
+-- eliminadas lógicamente.
+(
+  SELECT COUNT(*)::int
+  FROM oportunidad
+  WHERE estado IN (
+    'PUBLICADA',
+    'CERRADA',
+    'FINALIZADA',
+    'CANCELADA'
+  )
+) AS total_oportunidades,
 
+        -- Oportunidades publicadas, vigentes y no eliminadas
+(
+  SELECT COUNT(*)::int
+  FROM oportunidad
+  WHERE estado = 'PUBLICADA'
+    AND fecha_fin >= NOW()
+    AND eliminado_en IS NULL
+) AS total_oportunidades_activas,
 
         (
           SELECT COUNT(*)::int
@@ -683,7 +699,8 @@ exports.obtenerOrganizacionesPorEstado = async () => {
 
 
 // ======================================================
-// OPORTUNIDADES POR ESTADO
+// DISTRIBUCIÓN HISTÓRICA DE OPORTUNIDADES POR ESTADO
+// MEJORAS UI/UX - ACTIVIDAD 4.11
 // ======================================================
 
 exports.obtenerOportunidadesGlobalesPorEstado =
@@ -698,7 +715,12 @@ exports.obtenerOportunidadesGlobalesPorEstado =
 
         FROM oportunidad
 
-        WHERE eliminado_en IS NULL
+        WHERE estado IN (
+          'PUBLICADA',
+          'CERRADA',
+          'FINALIZADA',
+          'CANCELADA'
+        )
 
         GROUP BY estado
 
@@ -706,11 +728,9 @@ exports.obtenerOportunidadesGlobalesPorEstado =
         `
       );
 
-
     return result.rows;
 
   };
-
 
 // ======================================================
 // INSCRIPCIONES POR ESTADO
@@ -942,6 +962,12 @@ exports.obtenerMetricasGlobalesDonaciones =
 
 // ======================================================
 // TOP ORGANIZACIONES POR OPORTUNIDADES
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+//
+// Se consideran únicamente oportunidades publicadas,
+// cerradas y finalizadas.
+//
+// Se excluyen borradores, canceladas y eliminadas.
 // ======================================================
 
 exports.obtenerTopOrganizacionesPorOportunidades =
@@ -953,44 +979,52 @@ exports.obtenerTopOrganizacionesPorOportunidades =
       await pool.query(
         `
         SELECT
-          o.id_organizacion,
-          o.razon_social,
+
+          org.id_organizacion,
+
+          org.razon_social,
 
           COUNT(op.id_oportunidad)::int
             AS total_oportunidades
 
-        FROM organizacion o
+        FROM organizacion org
 
         INNER JOIN oportunidad op
           ON op.id_organizacion =
-            o.id_organizacion
+             org.id_organizacion
 
         WHERE op.eliminado_en IS NULL
 
+          AND op.estado IN (
+            'PUBLICADA',
+            'CERRADA',
+            'FINALIZADA'
+          )
+
         GROUP BY
-          o.id_organizacion,
-          o.razon_social
+          org.id_organizacion,
+          org.razon_social
 
         HAVING
           COUNT(op.id_oportunidad) > 0
 
         ORDER BY
           total_oportunidades DESC,
-          o.razon_social ASC
+          org.razon_social ASC,
+          org.id_organizacion ASC
 
         LIMIT $1
         `,
         [limite]
       );
 
-
     return result.rows;
 
   };
 
-
-// ======================================================
+/// ======================================================
 // TOP ORGANIZACIONES POR PARTICIPACIONES COMPLETADAS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
 // ======================================================
 
 exports.obtenerTopOrganizacionesPorParticipacion =
@@ -1002,7 +1036,9 @@ exports.obtenerTopOrganizacionesPorParticipacion =
       await pool.query(
         `
         SELECT
+
           org.id_organizacion,
+
           org.razon_social,
 
           COUNT(i.id_inscripcion)::int
@@ -1012,14 +1048,13 @@ exports.obtenerTopOrganizacionesPorParticipacion =
 
         INNER JOIN oportunidad op
           ON op.id_organizacion =
-            org.id_organizacion
+             org.id_organizacion
 
         INNER JOIN inscripcion i
           ON i.id_oportunidad =
-            op.id_oportunidad
+             op.id_oportunidad
 
-        WHERE op.eliminado_en IS NULL
-          AND i.estado = 'COMPLETADA'
+        WHERE i.estado = 'COMPLETADA'
 
         GROUP BY
           org.id_organizacion,
@@ -1030,18 +1065,17 @@ exports.obtenerTopOrganizacionesPorParticipacion =
 
         ORDER BY
           participaciones_completadas DESC,
-          org.razon_social ASC
+          org.razon_social ASC,
+          org.id_organizacion ASC
 
         LIMIT $1
         `,
         [limite]
       );
 
-
     return result.rows;
 
   };
-
 
 // ======================================================
 // TOP ORGANIZACIONES POR DONACIONES RECIBIDAS
@@ -1078,10 +1112,11 @@ exports.obtenerTopOrganizacionesPorDonaciones =
           COUNT(d.id_donacion) > 0
 
         ORDER BY
-          donaciones_recibidas DESC,
-          org.razon_social ASC
+  donaciones_recibidas DESC,
+  org.razon_social ASC,
+  org.id_organizacion ASC
 
-        LIMIT $1
+LIMIT $1
         `,
         [limite]
       );
@@ -1093,7 +1128,8 @@ exports.obtenerTopOrganizacionesPorDonaciones =
 
 
 // ======================================================
-// TOP VOLUNTARIOS POR OPORTUNIDADES COMPLETADAS
+// TOP VOLUNTARIOS POR PARTICIPACIONES COMPLETADAS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
 // ======================================================
 
 exports.obtenerTopVoluntariosPorParticipacion =
@@ -1105,10 +1141,11 @@ exports.obtenerTopVoluntariosPorParticipacion =
       await pool.query(
         `
         SELECT
-          pv.id_usuario
-            AS id_voluntario,
+
+          pv.id_usuario AS id_voluntario,
 
           pv.nombre,
+
           pv.apellido,
 
           COUNT(i.id_inscripcion)::int
@@ -1118,14 +1155,9 @@ exports.obtenerTopVoluntariosPorParticipacion =
 
         INNER JOIN inscripcion i
           ON i.id_voluntario =
-            pv.id_usuario
-
-        INNER JOIN oportunidad o
-          ON o.id_oportunidad =
-            i.id_oportunidad
+             pv.id_usuario
 
         WHERE i.estado = 'COMPLETADA'
-          AND o.eliminado_en IS NULL
 
         GROUP BY
           pv.id_usuario,
@@ -1138,13 +1170,244 @@ exports.obtenerTopVoluntariosPorParticipacion =
         ORDER BY
           oportunidades_completadas DESC,
           pv.apellido ASC,
-          pv.nombre ASC
+          pv.nombre ASC,
+          pv.id_usuario ASC
 
         LIMIT $1
         `,
         [limite]
       );
 
+    return result.rows;
+
+  };
+
+  // ======================================================
+// TOP VOLUNTARIOS POR DONACIONES REALIZADAS
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+
+exports.obtenerTopVoluntariosPorDonaciones =
+  async (
+    limite = 5
+  ) => {
+
+    const result =
+      await pool.query(
+        `
+        SELECT
+
+          pv.id_usuario AS id_voluntario,
+
+          pv.nombre,
+
+          pv.apellido,
+
+          COUNT(d.id_donacion)::int
+            AS donaciones_realizadas
+
+        FROM perfil_voluntario pv
+
+        INNER JOIN donacion d
+          ON d.id_voluntario =
+             pv.id_usuario
+
+        WHERE d.estado = 'RECIBIDA'
+
+        GROUP BY
+          pv.id_usuario,
+          pv.nombre,
+          pv.apellido
+
+        HAVING
+          COUNT(d.id_donacion) > 0
+
+        ORDER BY
+          donaciones_realizadas DESC,
+          pv.apellido ASC,
+          pv.nombre ASC,
+          pv.id_usuario ASC
+
+        LIMIT $1
+        `,
+        [limite]
+      );
+
+    return result.rows;
+
+  };
+
+  // ======================================================
+// DISTRIBUCIÓN DE VOLUNTARIOS POR ESTADO DE CUENTA
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+
+exports.obtenerVoluntariosPorEstadoCuenta =
+  async () => {
+
+    const result =
+      await pool.query(
+        `
+        SELECT
+
+          u.estado_cuenta AS estado,
+
+          COUNT(*)::int AS cantidad
+
+        FROM usuario u
+
+        WHERE u.rol = 'VOLUNTARIO'
+
+        GROUP BY u.estado_cuenta
+
+        ORDER BY u.estado_cuenta ASC
+        `
+      );
+
+    return result.rows;
+
+  };
+  // ======================================================
+// DISTRIBUCIÓN DE ORGANIZACIONES POR ESTADO DE CUENTA
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+
+exports.obtenerOrganizacionesPorEstadoCuenta =
+  async () => {
+
+    const result =
+      await pool.query(
+        `
+        SELECT
+
+          u.estado_cuenta AS estado,
+
+          COUNT(*)::int AS cantidad
+
+        FROM organizacion org
+
+        INNER JOIN usuario u
+
+          ON u.id_usuario =
+             org.id_usuario
+
+        WHERE u.rol = 'ORGANIZACION'
+
+        GROUP BY u.estado_cuenta
+
+        ORDER BY u.estado_cuenta ASC
+        `
+      );
+
+    return result.rows;
+
+  };
+  // ======================================================
+// DISTRIBUCIÓN DE ORGANIZACIONES POR ESTADO
+// DEL PERFIL PÚBLICO
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+// ======================================================
+
+exports.obtenerOrganizacionesPorEstadoPerfilPublico =
+  async () => {
+
+    const result =
+      await pool.query(
+        `
+        SELECT
+
+          COALESCE(
+
+            ppo.estado_publicacion,
+
+            'SIN_PERFIL'
+
+          ) AS estado,
+
+          COUNT(*)::int AS cantidad
+
+        FROM organizacion org
+
+        LEFT JOIN perfil_publico_organizacion ppo
+
+          ON ppo.id_organizacion =
+             org.id_organizacion
+
+        GROUP BY
+
+          COALESCE(
+            ppo.estado_publicacion,
+            'SIN_PERFIL'
+          )
+
+        ORDER BY estado ASC
+        `
+      );
+
+    return result.rows;
+
+  };
+
+  // ======================================================
+// DISTRIBUCIÓN GLOBAL DE OPORTUNIDADES
+// POR TIPO DE ACTIVIDAD
+// MEJORAS UI/UX - ACTIVIDAD 4.11
+//
+// Incluye oportunidades publicadas, cerradas
+// y finalizadas.
+//
+// Excluye borradores, canceladas y eliminadas.
+// ======================================================
+
+exports.obtenerOportunidadesGlobalesPorTipoActividad =
+  async () => {
+
+    const result =
+      await pool.query(
+        `
+        SELECT
+
+          ta.id_tipo_actividad,
+
+          ta.nombre,
+
+          COUNT(op.id_oportunidad)::int
+            AS cantidad
+
+        FROM tipo_actividad ta
+
+        LEFT JOIN oportunidad op
+
+          ON op.id_tipo_actividad =
+             ta.id_tipo_actividad
+
+          AND op.eliminado_en IS NULL
+
+          AND op.estado IN (
+
+            'PUBLICADA',
+
+            'CERRADA',
+
+            'FINALIZADA'
+
+          )
+
+        GROUP BY
+
+          ta.id_tipo_actividad,
+
+          ta.nombre
+
+        ORDER BY
+
+          cantidad DESC,
+
+          ta.nombre ASC,
+
+          ta.id_tipo_actividad ASC
+        `
+      );
 
     return result.rows;
 

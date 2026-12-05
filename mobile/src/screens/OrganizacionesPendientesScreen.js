@@ -1,295 +1,1024 @@
-import React from 'react';
+import React, {
+  useState,
+  useMemo,
+  useEffect,
+} from 'react';
 
 import {
+
   View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
+
+  ScrollView,
+
+  TextInput,
+
   StyleSheet,
+
 } from 'react-native';
 
+import CarouselHint
+  from '../components/ui/CarouselHint';
+
+import {
+
+  AppText,
+
+  AppIcon,
+
+} from '../components/ui';
+
+import AdminOrganizationDetailOverlay
+  from '../components/admin/AdminOrganizationDetailOverlay';
+
+
+import AnimatedPressable
+  from '../components/motion/AnimatedPressable';
+
+import OrganizationGrid
+  from '../components/cards/OrganizationGrid';
+
+import SkeletonLoader
+  from '../components/feedback/SkeletonLoader';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';
+
+
+import {
+
+  colors,
+
+  spacing,
+
+  radius,
+
+} from '../theme';
+
+
+// ======================================================
+// FILTROS ADMINISTRATIVOS
+// ======================================================
+
+const FILTROS = [
+
+  {
+
+    id: 'TODAS',
+
+    label: 'Todas',
+
+  },
+
+  {
+
+    id: 'PENDIENTE',
+
+    label: 'Pendientes',
+
+  },
+
+  {
+
+    id: 'VERIFICADA',
+
+    label: 'Verificadas',
+
+  },
+
+
+  {
+
+    id: 'BLOQUEADA',
+
+    label: 'Bloqueadas',
+
+  },
+
+  {
+
+    id: 'PERFIL_OCULTO',
+
+    label: 'Perfiles ocultos',
+
+  },
+
+];
+
+
+// ======================================================
+// NORMALIZAR TEXTO DE BÚSQUEDA
+// ======================================================
+
+const normalizar = valor =>
+
+  String(valor ?? '')
+
+    .normalize('NFD')
+
+    .replace(/[\u0300-\u036f]/g, '')
+
+    .toLowerCase()
+
+    .trim();
+
+    
+
+// ======================================================
+// PANTALLA ADMINISTRATIVA DE ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 4.3
+// ======================================================
 
 export default function OrganizacionesPendientesScreen({
+
   organizaciones = [],
-  loading,
-  onVerDetalle,
-  onLogout,
+
+  loading = false,
+
+  error = null,
+
+  onRetry,
+
+  filtroInicial = 'TODAS',
+
+  loadingAccion = false,
+
+  onAprobarOrganizacion,
+
+  onRechazarOrganizacion,
+
+  onSolicitudResuelta,
+  onBloquearOrganizacion,
+
+onRehabilitarOrganizacion,
+onOcultarPerfil,
+
+onRehabilitarPerfil,
+
 }) {
 
-  // =====================================================
-  // FORMATEAR FECHA
-  // =====================================================
+  const [
 
-  const formatearFecha =
-    (fecha) => {
+    busqueda,
 
-      if (!fecha) {
-        return 'No disponible';
+    setBusqueda,
+
+  ] = useState('');
+  
+
+
+  const [
+
+  filtroActivo,
+
+  setFiltroActivo,
+
+] = useState(filtroInicial);
+
+
+useEffect(() => {
+
+  setFiltroActivo(filtroInicial);
+
+}, [filtroInicial]);
+  // ======================================================
+// ORGANIZACIÓN EXPANDIDA
+// MEJORAS UI/UX - ACTIVIDAD 4.4
+// ======================================================
+
+const [
+
+  detalleExpandido,
+
+  setDetalleExpandido,
+
+] = useState(null);
+
+// ======================================================
+// SINCRONIZAR ORGANIZACIÓN EXPANDIDA
+// MEJORAS UI/UX - ACTIVIDAD 4.8
+// ======================================================
+
+const organizacionDetalleActual = useMemo(() => {
+
+  if (!detalleExpandido) {
+
+    return null;
+
+  }
+
+
+  const idOrganizacion =
+
+    detalleExpandido.organizacion.id_organizacion;
+
+
+  return organizaciones.find(org =>
+
+    String(org.id_organizacion) ===
+
+      String(idOrganizacion)
+
+  ) || detalleExpandido.organizacion;
+
+}, [
+
+  organizaciones,
+
+  detalleExpandido,
+
+]);
+// ======================================================
+// MEDICIÓN DEL CONTENIDO HORIZONTAL
+// ======================================================
+
+const [
+
+  anchoFiltrosVisible,
+
+  setAnchoFiltrosVisible,
+
+] = useState(0);
+
+
+const [
+
+  anchoFiltrosContenido,
+
+  setAnchoFiltrosContenido,
+
+] = useState(0);
+
+
+const mostrarIndicadorDesplazamiento =
+
+  anchoFiltrosVisible > 0 &&
+
+  anchoFiltrosContenido > anchoFiltrosVisible + 2;
+// ======================================================
+// FILTRAR ORGANIZACIONES
+// ======================================================
+
+  const resultados = useMemo(() => {
+
+    const texto = normalizar(busqueda);
+
+
+    return organizaciones.filter(org => {
+
+      let coincideEstado = true;
+
+
+      if (filtroActivo === 'BLOQUEADA') {
+
+        coincideEstado =
+
+          org.estado_cuenta === 'BLOQUEADA';
+
       }
 
-      return new Date(
-        fecha
-      ).toLocaleString(
-        'es-AR'
-      );
+      else if (filtroActivo === 'PERFIL_OCULTO') {
 
-    };
+        coincideEstado =
 
+          org.estado_publicacion === 'OCULTO';
+
+      }
+
+      else if (filtroActivo !== 'TODAS') {
+
+        coincideEstado =
+
+          org.estado_verificacion === filtroActivo;
+
+      }
+
+
+      if (!coincideEstado) {
+
+        return false;
+
+      }
+
+
+      if (!texto) {
+
+        return true;
+
+      }
+
+
+      const contenido = [
+
+        org.razon_social,
+
+        org.nombre_perfil_publico,
+
+        org.cuit,
+
+        org.email,
+
+        org.localidad,
+
+        org.provincia,
+
+      ]
+
+        .map(normalizar)
+
+        .join(' ');
+
+
+      return contenido.includes(texto);
+
+    });
+
+  }, [
+
+    organizaciones,
+
+    busqueda,
+
+    filtroActivo,
+
+  ]);
+
+
+// ======================================================
+// CONTADORES DE LOS FILTROS
+// ======================================================
+
+  const contadores = useMemo(() => ({
+
+    TODAS:
+
+      organizaciones.length,
+
+
+    PENDIENTE:
+
+      organizaciones.filter(org =>
+
+        org.estado_verificacion === 'PENDIENTE'
+
+      ).length,
+
+
+    VERIFICADA:
+
+      organizaciones.filter(org =>
+
+        org.estado_verificacion === 'VERIFICADA'
+
+      ).length,
+
+
+
+    BLOQUEADA:
+
+      organizaciones.filter(org =>
+
+        org.estado_cuenta === 'BLOQUEADA'
+
+      ).length,
+
+
+    PERFIL_OCULTO:
+
+      organizaciones.filter(org =>
+
+        org.estado_publicacion === 'OCULTO'
+
+      ).length,
+
+  }), [organizaciones]);
+
+
+// ======================================================
+// LIMPIAR FILTROS
+// ======================================================
+
+  const limpiarFiltros = () => {
+
+    setBusqueda('');
+
+    setFiltroActivo('TODAS');
+
+  };
+
+  // ======================================================
+// ABRIR DETALLE ANIMADO
+// ======================================================
+
+const abrirDetalleExpandido = (
+
+  organizacion,
+
+  posicion
+
+) => {
+
+  setDetalleExpandido(actual =>
+
+    actual || {
+
+      organizacion,
+
+      origin: posicion,
+
+    }
+
+  );
+
+};
+
+
+// ======================================================
+// CERRAR DETALLE ANIMADO
+// ======================================================
+
+const cerrarDetalleExpandido = () => {
+
+  setDetalleExpandido(null);
+
+};
+
+// ======================================================
+// RENDER
+// ======================================================
 
   return (
 
     <View style={styles.container}>
 
+      {/* ==============================================
+          BUSCADOR
+      ============================================== */}
 
-      {/* ================================================= */}
-      {/* ENCABEZADO */}
-      {/* ================================================= */}
+      <View style={styles.searchContainer}>
 
-      <View style={styles.header}>
+        <AppIcon
 
-        <View style={styles.headerText}>
+          name="search-outline"
 
-          <Text style={styles.title}>
-            Organizaciones
-          </Text>
+          size={21}
 
+          color={colors.textSecondary}
 
-          <Text style={styles.subtitle}>
-            Revisá las solicitudes pendientes y los registros rechazados.
-          </Text>
-
-        </View>
+        />
 
 
-        <TouchableOpacity
-          onPress={
-            onLogout
-          }
-        >
+        <TextInput
 
-          <Text style={styles.logoutText}>
-            Cerrar sesión
-          </Text>
+          value={busqueda}
 
-        </TouchableOpacity>
+          onChangeText={setBusqueda}
 
-      </View>
+          placeholder="Buscar organización"
 
+          placeholderTextColor={colors.textSecondary}
 
-      {/* ================================================= */}
-      {/* TÍTULO DE SECCIÓN */}
-      {/* ================================================= */}
+          accessibilityLabel="Buscar organizaciones"
 
-      <View style={styles.sectionHeader}>
+          autoCorrect={false}
 
-        <Text style={styles.sectionTitle}>
-          Solicitudes de organizaciones
-        </Text>
+          autoCapitalize="none"
+
+          returnKeyType="search"
+
+          style={styles.searchInput}
+
+        />
 
 
-        {!loading && (
+        {!!busqueda && (
 
-          <View style={styles.counterBadge}>
+          <AnimatedPressable
 
-            <Text style={styles.counterText}>
-              {organizaciones.length}
-            </Text>
+            onPress={() => setBusqueda('')}
 
-          </View>
+            accessibilityRole="button"
+
+            accessibilityLabel="Limpiar búsqueda"
+
+            style={styles.clearButton}
+
+          >
+
+            <AppIcon
+
+              name="close-circle"
+
+              size={20}
+
+              color={colors.textSecondary}
+
+            />
+
+          </AnimatedPressable>
 
         )}
 
       </View>
 
 
-      {/* ================================================= */}
-      {/* CARGANDO */}
-      {/* ================================================= */}
+      {/* ==============================================
+          FILTROS POR ESTADO
+      ============================================== */}
 
-      {loading ? (
+    <ScrollView
 
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
-        />
+  horizontal
 
-      ) : organizaciones.length === 0 ? (
+  nestedScrollEnabled
+
+  showsHorizontalScrollIndicator={false}
+
+  keyboardShouldPersistTaps="handled"
+
+  contentContainerStyle={styles.filtersContent}
+
+  style={styles.filters}
+
+  onLayout={event => {
+
+    setAnchoFiltrosVisible(
+
+      event.nativeEvent.layout.width
+
+    );
+
+  }}
+
+  onContentSizeChange={width => {
+
+    setAnchoFiltrosContenido(width);
+
+  }}
+
+>
+
+        {FILTROS.map(filtro => {
+
+          const activo =
+
+            filtroActivo === filtro.id;
 
 
-        /* ================================================= */
-        /* ESTADO VACÍO */
-        /* ================================================= */
+          return (
 
-        <View style={styles.emptyCard}>
+            <AnimatedPressable
 
-          <Text style={styles.emptyIcon}>
-            ✓
-          </Text>
+              key={filtro.id}
 
+              onPress={() =>
 
-          <Text style={styles.emptyTitle}>
-            No hay organizaciones pendientes
-          </Text>
+                setFiltroActivo(filtro.id)
 
-
-          <Text style={styles.emptyText}>
-            Todas las solicitudes de verificación fueron procesadas.
-          </Text>
-
-        </View>
-
-      ) : (
-
-
-        /* ================================================= */
-        /* LISTADO */
-        /* ================================================= */
-
-        organizaciones.map(
-          (organizacion) => (
-
-            <View
-              key={
-                organizacion.id_organizacion
               }
-              style={styles.card}
+
+              accessibilityRole="button"
+
+              accessibilityState={{
+
+                selected: activo,
+
+              }}
+
+              accessibilityLabel={
+
+                `${filtro.label}, ${contadores[filtro.id]} organizaciones`
+
+              }
+
+              scaleTo={0.97}
+
+              style={[
+
+                styles.filterChip,
+
+                activo && styles.filterChipActive,
+
+              ]}
+
             >
 
+              <AppText
 
-              <View style={styles.cardHeader}>
+                variant="caption"
 
-                <View style={styles.organizationIcon}>
+                color={
 
-                  <Text style={styles.organizationIconText}>
-                    🏢
-                  </Text>
+                  activo
 
-                </View>
+                    ? colors.white
 
+                    : colors.textSecondary
 
-                <View style={styles.cardHeaderText}>
-
-                  <Text style={styles.cardTitle}>
-                    {
-                      organizacion.razon_social ||
-                      'Organización'
-                    }
-                  </Text>
-
-
-                 <View
-                  style={[
-                    styles.statusBadge,
-                    organizacion.estado_verificacion === 'RECHAZADA' &&
-                      styles.statusRejectedBadge
-                  ]}
-                >
-
-                  <Text
-                    style={[
-                      styles.statusText,
-                      organizacion.estado_verificacion === 'RECHAZADA' &&
-                        styles.statusRejectedText
-                    ]}
-                  >
-                    {organizacion.estado_verificacion}
-                  </Text>
-
-                </View>
-
-                </View>
-
-              </View>
-
-
-              {/* CUIT */}
-
-              <View style={styles.infoRow}>
-
-                <Text style={styles.infoLabel}>
-                  CUIT
-                </Text>
-
-
-                <Text style={styles.infoValue}>
-                  {
-                    organizacion.cuit ||
-                    'No disponible'
-                  }
-                </Text>
-
-              </View>
-
-
-              <View style={styles.separator} />
-
-
-              {/* CORREO */}
-
-              <View style={styles.infoRow}>
-
-                <Text style={styles.infoLabel}>
-                  Correo
-                </Text>
-
-
-                <Text style={styles.infoValue}>
-                  {
-                    organizacion.email ||
-                    'No disponible'
-                  }
-                </Text>
-
-              </View>
-
-
-              <View style={styles.separator} />
-
-
-              {/* FECHA */}
-
-              <View style={styles.infoRow}>
-
-                <Text style={styles.infoLabel}>
-                  Registrada
-                </Text>
-
-
-                <Text style={styles.infoValue}>
-                  {
-                    formatearFecha(
-                      organizacion.creado_en
-                    )
-                  }
-                </Text>
-
-              </View>
-
-
-              {/* VER DETALLE */}
-
-              <TouchableOpacity
-                style={styles.detailButton}
-                onPress={() =>
-                  onVerDetalle(
-                    organizacion
-                  )
                 }
+
+                style={styles.filterLabel}
+
               >
 
-                <Text style={styles.detailButtonText}>
-                  Ver detalle
-                </Text>
+                {filtro.label} ({contadores[filtro.id]})
 
-              </TouchableOpacity>
+              </AppText>
 
-            </View>
+            </AnimatedPressable>
 
-          )
-        )
+          );
 
-      )}
+        })}
+        
+
+      </ScrollView>
+
+      {/* ==============================================
+    INDICADOR DE DESPLAZAMIENTO HORIZONTAL
+============================================== */}
+
+<CarouselHint
+
+  visible={mostrarIndicadorDesplazamiento}
+
+  text="Deslizá para ver más estados"
+
+/>
+
+
+      {/* ==============================================
+          RESULTADOS
+      ============================================== */}
+
+      <View style={styles.resultsHeader}>
+
+        <AppText
+
+          variant="sectionTitle"
+
+          color={colors.textStrong}
+
+        >
+
+          Organizaciones
+
+        </AppText>
+
+
+        {!loading && !error && (
+
+          <AppText
+
+            variant="caption"
+
+            color={colors.textSecondary}
+
+          >
+
+            {resultados.length}
+
+            {resultados.length === 1
+
+              ? ' resultado'
+
+              : ' resultados'
+
+            }
+
+          </AppText>
+
+        )}
+
+      </View>
+
+
+      {/* ==============================================
+          CONTENIDO
+      ============================================== */}
+
+      <ScreenTransition
+
+        transitionKey={
+
+          loading
+
+            ? 'CARGANDO'
+
+            : error
+
+              ? 'ERROR'
+
+              : 'RESULTADOS'
+
+        }
+
+        duration={220}
+
+        offset={6}
+
+        direction="up"
+
+      >
+
+        {loading ? (
+
+          <SkeletonLoader
+
+            variant="organizationGrid"
+
+            count={4}
+
+            loadingLabel="Cargando organizaciones"
+
+          />
+
+        ) : error ? (
+
+          <View style={styles.emptyContainer}>
+
+            <AppIcon
+
+              name="alert-circle-outline"
+
+              size={40}
+
+              color={colors.error}
+
+            />
+
+
+            <AppText
+
+              variant="sectionTitle"
+
+              align="center"
+
+            >
+
+              No pudimos cargar las organizaciones
+
+            </AppText>
+
+
+            <AppText
+
+              variant="secondary"
+
+              align="center"
+
+              color={colors.textSecondary}
+
+            >
+
+              {error}
+
+            </AppText>
+
+
+            {onRetry && (
+
+              <AnimatedPressable onPress={onRetry}>
+
+                <AppText color={colors.primary}>
+
+                  Reintentar
+
+                </AppText>
+
+              </AnimatedPressable>
+
+            )}
+
+          </View>
+
+        ) : resultados.length === 0 ? (
+
+          <View style={styles.emptyContainer}>
+
+            <AppIcon
+
+              name="business-outline"
+
+              size={42}
+
+              color={colors.textSecondary}
+
+            />
+
+
+            <AppText
+
+              variant="sectionTitle"
+
+              align="center"
+
+            >
+
+              No encontramos organizaciones
+
+            </AppText>
+
+
+            <AppText
+
+              variant="secondary"
+
+              align="center"
+
+              color={colors.textSecondary}
+
+            >
+
+              {busqueda || filtroActivo !== 'TODAS'
+
+                ? 'Probá con otra búsqueda o modificá los filtros.'
+
+                : 'Todavía no hay organizaciones registradas.'
+
+              }
+
+            </AppText>
+
+
+            {(busqueda || filtroActivo !== 'TODAS') && (
+
+              <AnimatedPressable
+
+                onPress={limpiarFiltros}
+
+                style={styles.clearFilters}
+
+              >
+
+                <AppText
+
+                  variant="body"
+
+                  color={colors.primary}
+
+                >
+
+                  Limpiar filtros
+
+                </AppText>
+
+              </AnimatedPressable>
+
+            )}
+
+          </View>
+
+        ) : (
+
+        <OrganizationGrid
+
+  organizaciones={resultados}
+
+  variante="admin"
+
+  maxColumnas={2}
+
+  idOrganizacionExpandida={
+
+    detalleExpandido
+      ?.organizacion
+      ?.id_organizacion ?? null
+
+  }
+
+  onSeleccionarOrganizacion={
+    abrirDetalleExpandido
+  }
+
+/>
+
+        )}
+
+      </ScreenTransition>
+
+      {/* ==============================================
+    DETALLE ADMINISTRATIVO EXPANDIBLE
+============================================== */}
+
+{detalleExpandido && organizacionDetalleActual && (
+
+  <AdminOrganizationDetailOverlay
+
+    visible
+
+    organizacion={organizacionDetalleActual}
+
+    origin={detalleExpandido.origin}
+
+    loadingAccion={loadingAccion}
+
+    onClose={cerrarDetalleExpandido}
+
+
+    onAprobar={() =>
+
+      onAprobarOrganizacion?.(
+
+        organizacionDetalleActual
+
+      )
+
+    }
+
+
+    onRechazar={() =>
+
+      onRechazarOrganizacion?.(
+
+        organizacionDetalleActual
+
+      )
+
+    }
+
+
+    onBloquear={motivo =>
+
+      onBloquearOrganizacion?.(
+
+        organizacionDetalleActual,
+
+        motivo
+
+      )
+
+    }
+
+
+    onRehabilitar={() =>
+
+      onRehabilitarOrganizacion?.(
+
+        organizacionDetalleActual
+
+      )
+
+    }
+
+    onOcultarPerfil={motivo =>
+
+  onOcultarPerfil?.(
+    organizacionDetalleActual,
+    motivo
+  )
+
+}
+
+onRehabilitarPerfil={() =>
+
+  onRehabilitarPerfil?.(
+    organizacionDetalleActual
+  )
+
+}
+
+
+    onSolicitudResuelta={resultado => {
+
+      setDetalleExpandido(null);
+
+      onSolicitudResuelta?.(resultado);
+
+    }}
+
+
+   onEstadoActualizado={resultado => {
+
+  const saleDeBloqueadas =
+
+    filtroActivo === 'BLOQUEADA' &&
+
+    resultado.estadoCuenta === 'ACTIVA';
+
+  const saleDePerfilesOcultos =
+
+    filtroActivo === 'PERFIL_OCULTO' &&
+
+    resultado.accion === 'REHABILITAR_PERFIL' &&
+
+    ['PUBLICADO', 'NO_PUBLICADO'].includes(
+      resultado.estadoPublicacion
+    );
+
+  if (
+    saleDeBloqueadas ||
+    saleDePerfilesOcultos
+  ) {
+
+    setDetalleExpandido(null);
+
+  }
+
+}}
+
+  />
+
+)}
 
     </View>
 
@@ -298,416 +1027,163 @@ export default function OrganizacionesPendientesScreen({
 }
 
 
-const styles =
-  StyleSheet.create({
+// ======================================================
+// ESTILOS
+// ======================================================
 
-    container: {
+const styles = StyleSheet.create({
+container: {
 
-      width: '100%',
-      maxWidth: 500,
+  width: '100%',
 
-    },
+  paddingTop: 0,
 
+  paddingBottom: spacing.xl,
 
-    // =====================================================
-    // HEADER
-    // =====================================================
-
-    header: {
-
-  backgroundColor: '#FFFFFF',
-
-  borderRadius: 16,
-
-  padding: 18,
-
-  marginBottom: 24,
-
-  borderWidth: 1,
-  borderColor: '#DDE5E2',
-
-  elevation: 2,
-
-  shadowColor: '#164C40',
-
-  shadowOffset: {
-    width: 0,
-    height: 2,
-  },
-
-  shadowOpacity: 0.08,
-
-  shadowRadius: 5,
+  backgroundColor: colors.background,
 
 },
 
 
-    headerText: {
+  searchContainer: {
 
-      marginBottom: 8,
+    flexDirection: 'row',
 
-    },
+    alignItems: 'center',
 
+    minHeight: 50,
 
-    title: {
+    paddingHorizontal: spacing.md,
 
-      fontSize: 26,
-      fontWeight: 'bold',
-      color: '#164C40',
+    gap: spacing.sm,
 
-    },
+    borderWidth: 1,
 
+    borderColor: colors.border,
 
-    subtitle: {
+    borderRadius: radius.lg,
 
-      fontSize: 14,
-      color: '#5F6B76',
+    backgroundColor: colors.surface,
 
-      marginTop: 5,
-
-      lineHeight: 20,
-
-    },
+  },
 
 
-    logoutText: {
+  searchInput: {
 
-      color: '#C62828',
+    flex: 1,
 
-      fontWeight: '600',
+    minWidth: 0,
 
-      marginTop: 4,
+    paddingVertical: 10,
 
-    },
+    fontSize: 14,
+
+    fontFamily: 'Inter_400Regular',
+
+    color: colors.textStrong,
+
+  },
 
 
-    // =====================================================
-    // SECTION HEADER
-    // =====================================================
+  clearButton: {
 
-   sectionHeader: {
+    width: 32,
 
-  width: '100%',
+    height: 36,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+  },
+
+
+filters: {
+
+  marginTop: spacing.sm,
+
+  flexGrow: 0,
+
+},
+
+  filtersContent: {
+
+    gap: spacing.xs,
+
+    paddingBottom: spacing.xs,
+
+  },
+
+
+  filterChip: {
+
+    minHeight: 36,
+
+    paddingHorizontal: spacing.sm,
+
+    justifyContent: 'center',
+
+    borderRadius: radius.full,
+
+    borderWidth: 1,
+
+    borderColor: colors.border,
+
+    backgroundColor: colors.surface,
+
+  },
+
+
+  filterChipActive: {
+
+    backgroundColor: colors.primary,
+
+    borderColor: colors.primary,
+
+  },
+
+
+  filterLabel: {
+
+    fontWeight: '600',
+
+  },
+resultsHeader: {
 
   flexDirection: 'row',
 
   alignItems: 'center',
 
-  backgroundColor: '#FFFFFF',
+  justifyContent: 'space-between',
 
-  borderRadius: 14,
+  marginTop: spacing.sm,
 
-  paddingHorizontal: 16,
-  paddingVertical: 14,
+  marginBottom: spacing.md,
 
-  borderWidth: 1,
-  borderColor: '#DDE5E2',
+},
 
-  marginBottom: 14,
 
-  elevation: 2,
+  emptyContainer: {
 
-  shadowColor: '#164C40',
+    alignItems: 'center',
 
-  shadowOffset: {
-    width: 0,
-    height: 2,
+    justifyContent: 'center',
+
+    paddingVertical: 48,
+
+    paddingHorizontal: spacing.lg,
+
+    gap: spacing.sm,
+
   },
 
-  shadowOpacity: 0.08,
 
-  shadowRadius: 5,
+  clearFilters: {
 
-},
+    marginTop: spacing.sm,
 
+    padding: spacing.sm,
 
-    sectionTitle: {
+  },
 
-      fontSize: 18,
-      fontWeight: '700',
-
-      color: '#164C40',
-
-    },
-
-
-    counterBadge: {
-
-  minWidth: 34,
-  height: 34,
-
-  borderRadius: 17,
-
-  backgroundColor: '#D9EFE9',
-
-  alignItems: 'center',
-  justifyContent: 'center',
-
-  marginLeft: 10,
-
-  paddingHorizontal: 9,
-
-},
-
-
-counterText: {
-
-  color: '#164C40',
-
-  fontSize: 17,
-  fontWeight: 'bold',
-
-},
-
-
-    // =====================================================
-    // LOADING
-    // =====================================================
-
-    loader: {
-
-      marginTop: 40,
-
-    },
-
-
-    // =====================================================
-    // EMPTY STATE
-    // =====================================================
-
-    emptyCard: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 28,
-
-      alignItems: 'center',
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-    },
-
-
-    emptyIcon: {
-
-      fontSize: 34,
-
-      color: '#1F6F5C',
-
-      marginBottom: 10,
-
-    },
-
-
-    emptyTitle: {
-
-      fontSize: 17,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-      textAlign: 'center',
-
-    },
-
-
-    emptyText: {
-
-      fontSize: 13,
-
-      color: '#5F6B76',
-
-      textAlign: 'center',
-
-      marginTop: 6,
-
-      lineHeight: 19,
-
-    },
-
-
-    // =====================================================
-    // ORGANIZATION CARD
-    // =====================================================
-
-    card: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 18,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      marginBottom: 14,
-
-    },
-
-
-    cardHeader: {
-
-      flexDirection: 'row',
-
-      alignItems: 'center',
-
-      marginBottom: 16,
-
-    },
-
-
-    organizationIcon: {
-
-      width: 48,
-      height: 48,
-
-      borderRadius: 24,
-
-      backgroundColor: '#EAF5F2',
-
-      alignItems: 'center',
-      justifyContent: 'center',
-
-      marginRight: 12,
-
-    },
-
-
-    organizationIconText: {
-
-      fontSize: 23,
-
-    },
-
-
-    cardHeaderText: {
-
-      flex: 1,
-
-      alignItems: 'flex-start',
-
-    },
-
-
-    cardTitle: {
-
-      fontSize: 17,
-
-      fontWeight: '700',
-
-      color: '#1F2937',
-
-      marginBottom: 6,
-
-    },
-
-
-    statusBadge: {
-
-      backgroundColor: '#FFF3CD',
-
-      borderRadius: 15,
-
-      paddingHorizontal: 9,
-      paddingVertical: 4,
-
-    },
-
-
-    statusText: {
-
-      fontSize: 10,
-
-      fontWeight: '700',
-
-      color: '#7A5A00',
-
-    },
-
-
-    // =====================================================
-    // INFORMATION
-    // =====================================================
-
-    infoRow: {
-
-      paddingVertical: 8,
-
-    },
-
-
-    infoLabel: {
-
-      fontSize: 11,
-
-      color: '#5F6B76',
-
-    },
-
-
-    infoValue: {
-
-      fontSize: 14,
-
-      color: '#1F2937',
-
-      fontWeight: '600',
-
-      marginTop: 3,
-
-    },
-
-
-    separator: {
-
-      height: 1,
-
-      backgroundColor: '#EEF1F0',
-
-    },
-
-
-    // =====================================================
-    // DETAIL BUTTON
-    // =====================================================
-
-    detailButton: {
-
-      marginTop: 16,
-
-      height: 44,
-
-      borderRadius: 10,
-
-      borderWidth: 1,
-      borderColor: '#1F6F5C',
-
-      alignItems: 'center',
-      justifyContent: 'center',
-
-    },
-
-
-    detailButtonText: {
-
-      color: '#1F6F5C',
-
-      fontSize: 14,
-
-      fontWeight: '700',
-
-    },
-    statusRejectedBadge: {
-  backgroundColor: '#FDECEC',
-},
-
-statusRejectedText: {
-  color: '#B91C1C',
-},
-
-  });
+});

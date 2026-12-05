@@ -52,7 +52,9 @@ export default function OrganizationGrid({
 
   variante = 'institucional',
 
-  style,
+idOrganizacionExpandida = null,
+
+style,
 
 }) {
   const {
@@ -122,26 +124,25 @@ export default function OrganizationGrid({
 
     spacing.sm;
 
+const cantidadColumnas =
 
-  // ====================================================
-  // DISTRIBUCIÓN RESPONSIVE
-  // ====================================================
+  maxColumnas >= 2 &&
 
-  const cantidadColumnas =
+  (
 
-    maxColumnas >= 2 &&
+    variante === 'admin' ||
 
-    organizacionesValidas.length > 1 &&
+    organizacionesValidas.length > 1
 
-    anchoDisponible >= anchoMinimoDosColumnas &&
+  ) &&
 
-    fontScale <= MAX_FONT_SCALE
+  anchoDisponible >= anchoMinimoDosColumnas &&
 
-      ? 2
+  fontScale <= MAX_FONT_SCALE
 
-      : 1;
-      
-  
+    ? 2
+
+    : 1;
 
 
   // ====================================================
@@ -258,10 +259,13 @@ export default function OrganizationGrid({
                 index={indiceGlobal}
 
                 enabled={
-                  indiceGlobal <
-                    MAX_ANIMATED_CARDS
-                }
 
+  variante !== 'admin' &&
+
+  indiceGlobal <
+    MAX_ANIMATED_CARDS
+
+}
                 duration={220}
 
                 offset={8}
@@ -294,10 +298,30 @@ export default function OrganizationGrid({
                       String(organizacion.id_organizacion)
 
                   }
+deshabilitarAcciones={
 
-                  deshabilitarAcciones={
-                    preparandoDonacion
-                  }
+  preparandoDonacion ||
+
+  (
+
+    variante === 'admin' &&
+
+    idOrganizacionExpandida != null
+
+  )
+
+}
+                  oculta={
+
+  variante === 'admin' &&
+
+  idOrganizacionExpandida != null &&
+
+  String(idOrganizacionExpandida) ===
+
+    String(organizacion.id_organizacion)
+
+}
 
                 />
 
