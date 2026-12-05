@@ -333,9 +333,9 @@ exports.bloquearUsuario =
   ) => {
 
     if (
-      !motivo ||
-      !motivo.trim()
-    ) {
+  typeof motivo !== 'string' ||
+  motivo.trim() === ''
+) {
 
       const error = new Error(
         'El motivo del bloqueo es obligatorio'
@@ -358,9 +358,9 @@ exports.bloquearUsuario =
 
     if (!usuario) {
 
-      const error = new Error(
-        'Usuario no encontrado o la cuenta no está activa'
-      );
+     const error = new Error(
+  'No se encontró una cuenta activa que pueda ser bloqueada'
+);
 
       error.status = 404;
 
@@ -390,10 +390,9 @@ exports.rehabilitarUsuario =
 
     if (!usuario) {
 
-      const error = new Error(
-        'Usuario no encontrado o la cuenta no está bloqueada'
-      );
-
+    const error = new Error(
+  'No se encontró una cuenta bloqueada que pueda ser rehabilitada'
+);
       error.status = 404;
 
       throw error;
@@ -607,9 +606,9 @@ exports.ocultarPerfilPublico =
   ) => {
 
     const motivoLimpio =
-      String(
-        motivo || ''
-      ).trim()
+  typeof motivo === 'string'
+    ? motivo.trim()
+    : '';
 
 
     if (!motivoLimpio) {

@@ -362,7 +362,8 @@ exports.bloquearUsuario =
         motivo_bloqueo = $2,
         actualizado_en = CURRENT_TIMESTAMP
       WHERE id_usuario = $1
-        AND estado_cuenta = 'ACTIVA'
+  AND estado_cuenta = 'ACTIVA'
+  AND rol IN ('VOLUNTARIO', 'ORGANIZACION')
       RETURNING
         id_usuario,
         email,
@@ -394,8 +395,9 @@ exports.rehabilitarUsuario = async (idUsuario) => {
       estado_cuenta = 'ACTIVA',
       motivo_bloqueo = NULL,
       actualizado_en = CURRENT_TIMESTAMP
-    WHERE id_usuario = $1
-      AND estado_cuenta = 'BLOQUEADA'
+   WHERE id_usuario = $1
+  AND estado_cuenta = 'BLOQUEADA'
+  AND rol IN ('VOLUNTARIO', 'ORGANIZACION')
     RETURNING
       id_usuario,
       email,
