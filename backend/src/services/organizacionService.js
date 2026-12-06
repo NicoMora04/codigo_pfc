@@ -1,8 +1,8 @@
 const organizacionRepository =
   require('../repositories/organizacionRepository');
 
-const perfilPublicoService =
-  require('./perfilPublicoService');
+const organizacionInstitucionalService =
+    require('./organizacionInstitucionalService');
 
 
 
@@ -363,26 +363,12 @@ exports.listarDisponiblesParaDonacion =
           true;
 
 
-      const nombreVisible =
 
-        (
-          tienePerfilPublico
+    const nombreVisible =
 
-            ? normalizarTexto(
-                organizacion.nombre_visible
-              )
+    razonSocial ||
 
-            : ''
-        )
-
-        ||
-
-        razonSocial
-
-        ||
-
-        'Organización social';
-
+    'Organización social';
 
       // ====================================================
       // UBICACIÓN INSTITUCIONAL
@@ -415,39 +401,26 @@ exports.listarDisponiblesParaDonacion =
 
 
       // ====================================================
-      // IMÁGENES DEL PERFIL PUBLICADO
-      // ====================================================
+// IMÁGENES DEL PERFIL INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ====================================================
 
-      const portada =
+const portada = normalizarImagen(
 
-        tienePerfilPublico
+    organizacion.portada_url,
 
-          ? normalizarImagen(
+    `Portada institucional de ${nombreVisible}`
 
-              organizacion.portada_url,
-
-              organizacion
-                .portada_texto_alternativo
-
-            )
-
-          : null;
+);
 
 
-      const logo =
+const logo = normalizarImagen(
 
-        tienePerfilPublico
+    organizacion.foto_perfil_url,
 
-          ? normalizarImagen(
+    `Foto institucional de ${nombreVisible}`
 
-              organizacion.logo_url,
-
-              organizacion
-                .logo_texto_alternativo
-
-            )
-
-          : null;
+);
 
 
       // ====================================================
@@ -487,22 +460,36 @@ exports.listarDisponiblesParaDonacion =
             : null,
 
 
-        // Ubicación.
-        // Se conservan los atributos anteriores
-        // para mantener la compatibilidad.
+     // ======================================================
+// UBICACIÓN INSTITUCIONAL Y PRIVACIDAD
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
 
-        latitud:
-          organizacion.latitud ?? null,
+// Las coordenadas solo se exponen cuando
+// la ubicación está definida como exacta.
 
-        longitud:
-          organizacion.longitud ?? null,
+latitud:
 
-        localidad,
+  organizacion.es_aproximada === false
 
-        provincia,
+    ? organizacion.latitud ?? null
 
-        es_aproximada:
-          organizacion.es_aproximada ?? null,
+    : null,
+
+longitud:
+
+  organizacion.es_aproximada === false
+
+    ? organizacion.longitud ?? null
+
+    : null,
+
+localidad,
+
+provincia,
+
+es_aproximada:
+  organizacion.es_aproximada ?? null,
 
         ubicacion_aproximada:
           ubicacionAproximada,
@@ -521,12 +508,14 @@ exports.listarDisponiblesParaDonacion =
             : [],
 
 
-        // Imágenes normalizadas.
+       // Imágenes institucionales normalizadas.
 
-        portada,
+foto_perfil_url:
+    logo?.url ?? null,
 
-        logo,
+portada,
 
+logo,
 
         // Campos planos incorporados en F.4.
         // Se conservan durante la transición.
@@ -634,12 +623,11 @@ exports.obtenerDetalleDisponibleDonacion =
 
     try {
 
-      ficha =
-        await perfilPublicoService
-          .obtenerFichaInstitucionalPorId(
+     ficha =
+    await organizacionInstitucionalService
+        .obtenerFichaInstitucionalPorId(
             idOrganizacion
-          );
-
+        );
     }
 
     catch (error) {

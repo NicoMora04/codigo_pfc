@@ -17,7 +17,6 @@ import {
   colors,
   spacing,
   radius,
-  shadows,
   getCategoryVisual,
 } from '../../theme';
 
@@ -42,9 +41,7 @@ const normalizarTexto = valor =>
 
 const resolverUrlImagen = imagen => {
 
-  const url = normalizarTexto(
-    imagen?.url
-  );
+   const url = normalizarTexto(imagen);
 
   if (!url) {
     return null;
@@ -101,53 +98,6 @@ const obtenerIniciales = nombre => {
 
 };
 
-
-// ======================================================
-// OBTENER UBICACIÓN RESUMIDA
-// ======================================================
-
-const obtenerUbicacion = organizacion => {
-
-  const localidad = normalizarTexto(
-
-    organizacion?.ubicacion_institucional?.localidad ||
-
-    organizacion?.ubicacion_aproximada?.localidad
-
-  );
-
-  const provincia = normalizarTexto(
-
-    organizacion?.ubicacion_institucional?.provincia ||
-
-    organizacion?.ubicacion_aproximada?.provincia
-
-  );
-
-
-  // Evitar ubicaciones repetidas.
-
-  if (
-
-    localidad &&
-
-    provincia &&
-
-    localidad.toLowerCase() ===
-      provincia.toLowerCase()
-
-  ) {
-
-    return localidad;
-
-  }
-
-  return [
-    localidad,
-    provincia,
-  ].filter(Boolean).join(', ');
-
-};
 
 
 // ======================================================
@@ -375,6 +325,12 @@ export default function OrganizationIdentityHeader({
 
   organizacion,
 
+  variante = 'institucional',
+
+  coverAction = null,
+
+  statusContent = null,
+
   style,
 
 }) {
@@ -388,16 +344,10 @@ export default function OrganizationIdentityHeader({
   // INFORMACIÓN INSTITUCIONAL
   // ====================================================
 
-  const nombreReal =
-
+ const nombreReal =
     normalizarTexto(
-      organizacion.nombre_visible
-    ) ||
-
-    normalizarTexto(
-      organizacion.razon_social
+        organizacion.razon_social
     );
-
 
   const nombre =
 
@@ -409,8 +359,7 @@ export default function OrganizationIdentityHeader({
     obtenerIniciales(nombreReal);
 
 
-  const ubicacion =
-    obtenerUbicacion(organizacion);
+
 
 
   // ====================================================
@@ -445,40 +394,21 @@ export default function OrganizationIdentityHeader({
     getCategoryVisual(categoria);
 
 
-  // ====================================================
-  // IMÁGENES PUBLICADAS
-  // ====================================================
+ // ====================================================
+// IDENTIDAD VISUAL INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ====================================================
 
-  const imagenes =
+const portadaUrl = resolverUrlImagen(
+    organizacion.portada_url
+);
 
-    Array.isArray(organizacion.imagenes)
+const logoUrl = resolverUrlImagen(
+    organizacion.foto_perfil_url
+);
 
-      ? organizacion.imagenes
-
-      : [];
-
-
-  const portada = imagenes.find(
-
-    imagen => imagen?.tipo === 'PORTADA'
-
-  );
-
-
-  const logo = imagenes.find(
-
-    imagen => imagen?.tipo === 'LOGO'
-
-  );
-
-
-  const portadaUrl =
-    resolverUrlImagen(portada);
-
-
-  const logoUrl =
-    resolverUrlImagen(logo);
-
+const esVarianteAdmin =
+    variante === 'admin';
 
   // ====================================================
   // RENDER
@@ -514,11 +444,7 @@ export default function OrganizationIdentityHeader({
 
           style={styles.coverImage}
 
-          accessibilityLabel={
-            normalizarTexto(
-              portada?.texto_alternativo
-            )
-          }
+          accessibilityLabel={`Portada institucional de ${nombre}`}
 
           fallback={
 
@@ -531,6 +457,15 @@ export default function OrganizationIdentityHeader({
           }
 
         />
+        {!!coverAction && (
+
+    <View style={styles.coverAction}>
+
+        {coverAction}
+
+    </View>
+
+)}
 
       </View>
 
@@ -551,14 +486,7 @@ export default function OrganizationIdentityHeader({
 
           style={styles.logoImage}
 
-          accessibilityLabel={
-
-            normalizarTexto(
-              logo?.texto_alternativo
-            ) || `Logo de ${nombre}`
-
-          }
-
+     accessibilityLabel={`Foto institucional de ${nombre}`}
           fallback={
 
             <LogoFallback
@@ -580,89 +508,48 @@ export default function OrganizationIdentityHeader({
           IDENTIFICACIÓN INSTITUCIONAL
       =============================================== */}
 
-      <View style={styles.identityContent}>
+      <View style={[
 
-        <View style={styles.nameRow}>
+    styles.identityContent,
 
-          <AppText
+    esVarianteAdmin &&
+        styles.identityContentAdmin,
 
-            variant="sectionTitle"
+]}>
 
-            color={colors.primaryDark}
+   <View style={styles.nameRow}>
 
-            accessibilityRole="header"
+    <AppText
 
-            style={styles.organizationName}
+        variant="sectionTitle"
 
-          >
+        color={colors.primaryDark}
 
-            {nombre}
+        accessibilityRole="header"
 
-          </AppText>
+        style={styles.organizationName}
 
+    >
 
-          {/* ORGANIZACIÓN VERIFICADA */}
+        {nombre}
 
-          <View
-
-            accessible
-
-            accessibilityLabel="Organización verificada"
-
-            style={styles.verifiedIcon}
-
-          >
-
-            <AppIcon
-
-              name="checkmark-circle"
-
-              size={23}
-
-              color={colors.primary}
-
-            />
-
-          </View>
-
-        </View>
+    </AppText>
 
 
-        {/* =============================================
-            UBICACIÓN RESUMIDA
-        ============================================= */}
 
-        {!!ubicacion && (
+</View>
 
-          <View style={styles.locationRow}>
 
-            <AppIcon
 
-              name="location-outline"
+        {!!statusContent && (
 
-              size={18}
+    <View style={styles.statusContainer}>
 
-              color={colors.textSecondary}
+        {statusContent}
 
-            />
+    </View>
 
-            <AppText
-
-              variant="secondary"
-
-              color={colors.textSecondary}
-
-              style={styles.locationText}
-
-            >
-
-              {ubicacion}
-
-            </AppText>
-
-          </View>
-
-        )}
+)}
 
       </View>
 
@@ -679,40 +566,29 @@ export default function OrganizationIdentityHeader({
 
 const styles = StyleSheet.create({
 
-  container: {
+container: {
 
     width: '100%',
 
     backgroundColor: colors.surface,
 
-    borderWidth: 1,
-
-    borderColor: colors.border,
-
-    borderRadius: radius.lg,
-
-    ...shadows.card,
-
-  },
-
+},
 
   // ====================================================
   // PORTADA
   // ====================================================
 
-  coverWrapper: {
+ coverWrapper: {
 
     width: '100%',
 
     height: 180,
 
-    borderTopLeftRadius: radius.lg - 1,
-
-    borderTopRightRadius: radius.lg - 1,
-
     overflow: 'hidden',
 
-  },
+    position: 'relative',
+
+},
 
   coverImage: {
 
@@ -779,11 +655,7 @@ const styles = StyleSheet.create({
   },
 
 
-  // ====================================================
-  // LOGO
-  // ====================================================
-
-  logoWrapper: {
+ logoWrapper: {
 
     width: 96,
 
@@ -795,14 +667,11 @@ const styles = StyleSheet.create({
 
     backgroundColor: colors.white,
 
-    padding: 4,
+    padding: 3,
 
     borderRadius: radius.xl,
 
-    ...shadows.medium,
-
-  },
-
+},
   logoImage: {
 
     width: '100%',
@@ -832,9 +701,9 @@ const styles = StyleSheet.create({
   // IDENTIFICACIÓN
   // ====================================================
 
-  identityContent: {
+ identityContent: {
 
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
 
     paddingTop: spacing.sm,
 
@@ -842,7 +711,7 @@ const styles = StyleSheet.create({
 
     gap: spacing.xs,
 
-  },
+},
 
   nameRow: {
 
@@ -893,5 +762,32 @@ const styles = StyleSheet.create({
     minWidth: 0,
 
   },
+  identityContentAdmin: {
+
+    paddingHorizontal: spacing.lg,
+
+    paddingBottom: spacing.lg,
+
+},
+
+coverAction: {
+
+    position: 'absolute',
+
+    top: spacing.md,
+
+    right: spacing.md,
+
+    zIndex: 5,
+
+},
+
+statusContainer: {
+
+    alignSelf: 'flex-start',
+
+    marginTop: spacing.xs,
+
+},
 
 });

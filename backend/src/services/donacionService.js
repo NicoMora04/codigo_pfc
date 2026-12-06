@@ -3,7 +3,10 @@ const donacionRepository =
     '../repositories/donacionRepository'
   );
 
-
+const {
+  normalizarTelefonoInternacional,
+  esCelularArgentino,
+} = require('../utils/telefono');
 // ======================================================
 // LISTAR CATEGORÍAS DE DONACIÓN
 // ======================================================
@@ -1148,97 +1151,49 @@ exports.coordinarDonacion =
 
 
     // ==================================================
-    // TELÉFONO DE CONTACTO
-    // ==================================================
+// CELULAR DE CONTACTO
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ==================================================
 
-    if (
-      telefonoContacto == null ||
-      !String(
-        telefonoContacto
-      ).trim()
-    ) {
+if (
+  telefonoContacto == null ||
+  (
+    typeof telefonoContacto === 'string' &&
+    !telefonoContacto.trim()
+  )
+) {
 
-      const error =
-        new Error(
-          'El teléfono de contacto es obligatorio'
-        );
+  const error = new Error(
+    'El celular de contacto es obligatorio'
+  );
 
-      error.status = 400;
+  error.status = 400;
 
-      throw error;
+  throw error;
 
-    }
-
-
-    const telefonoNormalizado =
-      String(
-        telefonoContacto
-      ).trim();
+}
 
 
-    if (
-      telefonoNormalizado.length >
-        30
-    ) {
-
-      const error =
-        new Error(
-          'El teléfono de contacto no puede superar los 30 caracteres'
-        );
-
-      error.status = 400;
-
-      throw error;
-
-    }
+const telefonoNormalizado =
+  normalizarTelefonoInternacional(
+    telefonoContacto
+  );
 
 
-    const formatoTelefono =
-      /^[0-9+\-()\s]+$/;
+if (
+  !telefonoNormalizado ||
+  !esCelularArgentino(telefonoNormalizado)
+) {
 
+  const error = new Error(
+    'Ingresá un celular argentino válido en formato internacional (+54 9 seguido de 10 dígitos)'
+  );
 
-    if (
-      !formatoTelefono.test(
-        telefonoNormalizado
-      )
-    ) {
+  error.status = 400;
 
-      const error =
-        new Error(
-          'El teléfono de contacto contiene caracteres no válidos'
-        );
+  throw error;
 
-      error.status = 400;
-
-      throw error;
-
-    }
-
-
-    const soloDigitos =
-      telefonoNormalizado.replace(
-        /\D/g,
-        ''
-      );
-
-
-    if (
-      soloDigitos.length < 8 ||
-      soloDigitos.length > 15
-    ) {
-
-      const error =
-        new Error(
-          'El teléfono de contacto debe contener entre 8 y 15 dígitos'
-        );
-
-      error.status = 400;
-
-      throw error;
-
-    }
-
-
+}
     // ==================================================
     // CAMBIO TRANSACCIONAL
     // ==================================================

@@ -1,10 +1,50 @@
 const pool = require('../config/db');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const crypto = require('crypto');
-const nodemailer = require('nodemailer');
+const passwordRecoveryService =
+    require('../services/passwordRecoveryService');
 
+    const {
 
+    PASSWORD_POLICY_ERROR,
+
+    validarPasswordNueva,
+
+    validarPasswordLogin,
+
+} = require('../utils/passwordPolicy');
+const passwordRecoveryConfig =
+    require('../config/passwordRecovery');
+
+const passwordRecoveryMailer =
+    require('../services/passwordRecoveryMailer');
+
+const {
+
+    normalizarTelefonoInternacional,
+
+    normalizarTelefonoVoluntario,
+
+    esCelularArgentino,
+
+} = require('../utils/telefono');
+
+// ======================================================
+// ENCABEZADOS DE SEGURIDAD PARA RECUPERACION
+// MEJORAS UI/UX - ACTIVIDAD 5.8
+// ======================================================
+
+function aplicarEncabezadosRecuperacion(res) {
+
+    res.set({
+
+        'Cache-Control': 'no-store',
+
+        'Pragma': 'no-cache',
+
+    });
+
+}
 
 // ======================================================
 // 1. REGISTRO DE USUARIO (CU-001)
@@ -12,7 +52,7 @@ const nodemailer = require('nodemailer');
 
 exports.register = async (req, res) => {
 
-  const {
+const {
     email,
     password,
     rol,
@@ -23,8 +63,9 @@ exports.register = async (req, res) => {
     cuit,
     descripcion,
     ubicacion,
-    tipos_actividad
-  } = req.body;
+    tipos_actividad,
+    contacto_institucional_visible
+} = req.body;
 
   let client;
 
@@ -40,10 +81,14 @@ exports.register = async (req, res) => {
       });
     }
 
-    if (password.length < 6) {
-  return res.status(400).json({
-    error: 'La contraseña debe tener al menos 6 caracteres'
-  });
+if (!validarPasswordNueva(password)) {
+
+    return res.status(400).json({
+
+        error: PASSWORD_POLICY_ERROR,
+
+    });
+
 }
 
     if (!['VOLUNTARIO', 'ORGANIZACION'].includes(rol)) {
@@ -61,6 +106,9 @@ exports.register = async (req, res) => {
 
 
   let tiposActividadNormalizados = [];
+  let telefonoInstitucionalNormalizado = null;
+  let telefonoVoluntarioNormalizado = null;
+  let contactoInstitucionalVisible = false;
 
     // ==================================================
     // 2. VALIDACIONES SEGÚN EL ROL
@@ -75,24 +123,81 @@ exports.register = async (req, res) => {
         });
       }
 
-       if (
-      telefono &&
-      !/^\d{7,15}$/.test(
-        telefono.trim()
-      )
-    ) {
-      return res.status(400).json({
+   // ======================================================
+// VALIDAR TELEFONO OPCIONAL DEL VOLUNTARIO
+// ======================================================
+
+if (
+    telefono != null &&
+    typeof telefono !== 'string'
+) {
+
+    return res.status(400).json({
+
         error:
-          'El teléfono debe contener entre 7 y 15 dígitos numéricos'
-      });
+            'El teléfono debe enviarse como texto'
+
+    });
+
+}
+
+
+if (
+    typeof telefono === 'string' &&
+    telefono.trim() !== ''
+) {
+
+    telefonoVoluntarioNormalizado =
+        normalizarTelefonoVoluntario(
+            telefono
+        );
+
+
+    if (!telefonoVoluntarioNormalizado) {
+
+        return res.status(400).json({
+
+            error:
+                'Ingresá un número de teléfono válido'
+
+        });
+
     }
 
+}
     }
 
        
 
 
     if (rol === 'ORGANIZACION') {
+
+      // ======================================================
+// VALIDAR AUTORIZACIÓN DE CONTACTO INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+if (
+
+    contacto_institucional_visible !== undefined &&
+
+    typeof contacto_institucional_visible !== 'boolean'
+
+) {
+
+    return res.status(400).json({
+
+        error:
+            'La autorización de contacto institucional debe ser un valor booleano'
+
+    });
+
+}
+
+
+contactoInstitucionalVisible =
+
+    contacto_institucional_visible === true;
 
       if (!razon_social || !cuit) {
         return res.status(400).json({
@@ -106,6 +211,53 @@ exports.register = async (req, res) => {
         error: 'El CUIT debe contener exactamente 11 dígitos'
       });
       }
+
+      // ======================================================
+// VALIDAR TELEFONO INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+if (
+
+    typeof telefono !== 'string' ||
+
+    telefono.trim().length === 0
+
+) {
+
+    return res.status(400).json({
+
+        error:
+            'El teléfono institucional es obligatorio'
+
+    });
+
+}
+
+
+telefonoInstitucionalNormalizado =
+
+    normalizarTelefonoInternacional(
+
+        telefono
+
+    );
+
+
+if (
+    !esCelularArgentino(
+        telefonoInstitucionalNormalizado
+    )
+) {
+
+    return res.status(400).json({
+
+        error:
+            'Ingresá un número de celular argentino válido en formato internacional (+54 9).'
+
+    });
+
+}
 
       if (!ubicacion) {
   return res.status(400).json({
@@ -326,7 +478,7 @@ if (
           userId,
           nombre,
           apellido,
-          telefono?.trim() || null
+         telefonoVoluntarioNormalizado
         ]
       );
 
@@ -444,34 +596,81 @@ if (
         // ==================================================
         // 6.2 CREAR ORGANIZACIÓN
         // ==================================================
+const organizacionResult =
 
-        const organizacionResult =
-          await client.query(
-            `
-            INSERT INTO organizacion
-              (
-                id_usuario,
-                razon_social,
-                cuit,
-                descripcion,
-                id_ubicacion,
-                estado_verificacion
-              )
-            VALUES
-              ($1, $2, $3, $4, $5, 'PENDIENTE')
-            RETURNING
-              id_organizacion
-            `,
-            [
-              userId,
-              razon_social,
-              cuit,
-              descripcion?.trim() || null,
-              idUbicacion
-            ]
-          );
+    await client.query(
 
+        `
 
+        INSERT INTO organizacion
+
+          (
+
+            id_usuario,
+
+            razon_social,
+
+            cuit,
+
+            descripcion,
+
+            id_ubicacion,
+
+            telefono,
+
+            contacto_institucional_visible,
+
+            estado_verificacion
+
+          )
+
+        VALUES
+
+          (
+
+            $1,
+
+            $2,
+
+            $3,
+
+            $4,
+
+            $5,
+
+            $6,
+
+            $7,
+
+            'PENDIENTE'
+
+          )
+
+        RETURNING
+
+          id_organizacion
+
+        `,
+
+        [
+
+            userId,
+
+            razon_social,
+
+            cuit,
+
+            descripcion?.trim() || null,
+
+            idUbicacion,
+
+            telefonoInstitucionalNormalizado,
+
+            contactoInstitucionalVisible
+
+        ]
+
+    );
         const idOrganizacion =
           organizacionResult
             .rows[0]
@@ -612,11 +811,23 @@ exports.login = async (req, res) => {
     password
   } = req.body;
 
-  if (!email || !password) {
-  return res.status(400).json({
-    error: 'Email y contraseña son obligatorios'
-  });
-  }
+ if (
+
+    typeof email !== 'string' ||
+
+    email.trim().length === 0 ||
+
+    !validarPasswordLogin(password)
+
+) {
+
+    return res.status(400).json({
+
+        error: 'Email y contraseña son obligatorios',
+
+    });
+
+}
 
 
   try {
@@ -743,371 +954,283 @@ if (user.estado_cuenta !== 'ACTIVA') {
 
 };
 
-
-
-
-// Configuración del transportador SMTP
-const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT),
-  secure: false,
-  auth: {
-    user: process.env.SMTP_USER,
-    pass: process.env.SMTP_PASS,
-  },
-});
-
-
 // ======================================================
-// 3. RECUPERAR CONTRASEÑA (CU-003 / A02)
+// 3. RECUPERAR CONTRASENA
+// MEJORAS UI/UX - ACTIVIDAD 5.7
 // ======================================================
-
 
 exports.forgotPassword = async (req, res) => {
 
-  const { email } = req.body;
+    aplicarEncabezadosRecuperacion(res);
 
-  // Siempre devolveremos el mismo mensaje
-  const genericMessage =
-    'Si existe una cuenta asociada al correo, recibirás las instrucciones para recuperar el acceso.';
+    try {
+        const resultado =
+            await passwordRecoveryService.prepararSolicitud(
 
-  try {
+                req.body?.email,
 
-    // ==================================================
-    // 1. VALIDAR ENTRADA
-    // ==================================================
+                req.ip
 
-    if (!email) {
-      return res.status(400).json({
-        error: 'El correo electrónico es obligatorio'
-      });
+            );
+
+
+        // ==============================================
+        // LIMITE GENERAL POR IP
+        // ==============================================
+
+        if (resultado.estado === 'LIMITE_IP') {
+
+            return res.status(429).json({
+
+                error:
+                    'Demasiadas solicitudes. Intentá nuevamente más tarde.',
+
+            });
+
+        }
+
+
+        // ==============================================
+        // RESPUESTA GENERICA
+        // ==============================================
+
+      res.status(200).json({
+
+    message:
+        passwordRecoveryService.GENERIC_MESSAGE,
+
+    vigencia_minutos:
+        passwordRecoveryConfig.tokenMinutes,
+
+});
+
+        // ==============================================
+        // ENVIO POSTERIOR A LA RESPUESTA HTTP
+        //
+        // El cliente no necesita esperar al SMTP.
+        // No se revela si existe una cuenta.
+        // ==============================================
+
+        if (resultado.envio) {
+
+            try {
+
+                await passwordRecoveryMailer
+                    .enviarCorreoRecuperacion(
+
+                        resultado.envio
+
+                    );
+
+            }
+
+            catch (errorEnvio) {
+
+                console.error(
+
+                    'ERROR SMTP EN RECUPERACION:',
+
+                    errorEnvio.code || 'ERROR_ENVIO'
+
+                );
+
+
+                try {
+
+                    await passwordRecoveryService
+                        .invalidarPorErrorEnvio(
+
+                            resultado.envio
+
+                        );
+
+                }
+
+                catch (errorInvalidacion) {
+
+                    console.error(
+
+                        'ERROR AL INVALIDAR TOKEN DE RECUPERACION:',
+
+                        errorInvalidacion.code ||
+                            'ERROR_INVALIDACION'
+
+                    );
+
+                }
+
+            }
+
+        }
+
     }
 
+    catch (error) {
 
-    // ==================================================
-    // 2. BUSCAR EL USUARIO
-    // ==================================================
-  
-    const userRes = await pool.query(
-      `
-      SELECT id_usuario, email
-      FROM usuario
-      WHERE email = $1
-      `,
-      [email]
-    );
+        console.error(
+
+            'ERROR EN RECUPERACION DE CONTRASENA:',
+
+            error.code || 'ERROR_RECUPERACION'
+
+        );
 
 
-    // Si no existe, respondemos exactamente igual.
-    // Así no revelamos si una dirección está registrada.
-    if (userRes.rows.length === 0) {
-      return res.json({
-        message: genericMessage
-      });
+        if (res.headersSent) {
+
+            return;
+
+        }
+
+
+        return res.status(
+
+            error.status === 400
+                ? 400
+                : 503
+
+        ).json({
+
+            error:
+
+                error.status === 400
+
+                    ? error.message
+
+                    : 'No se pudo procesar la solicitud de recuperación.',
+
+        });
+
     }
-
-
-    const user = userRes.rows[0];
-
-
-    // ==================================================
-    // 3. GENERAR TOKEN ORIGINAL
-    // ==================================================
-
-    const resetToken = crypto
-      .randomBytes(32)
-      .toString('hex');
-
-
-    // ==================================================
-    // 4. CALCULAR HASH SHA-256
-    // ==================================================
-    const tokenHash = crypto
-      .createHash('sha256')
-      .update(resetToken)
-      .digest('hex');
-
-
-    // ==================================================
-    // 5. DEFINIR VENCIMIENTO
-    // ==================================================
-
-    const expirationMinutes = 15;
-
-    const expiresAt = new Date(
-      Date.now() + expirationMinutes * 60 * 1000
-    );
-
-
-    // ==================================================
-    // 6. GUARDAR SOLAMENTE EL HASH
-    // ==================================================
-      
-    await pool.query(
-  `
-  INSERT INTO token_recuperacion_contrasena
-    (
-      id_usuario,
-      token_hash,
-      expira_en
-    )
-  VALUES
-    ($1, $2, $3)
-  `,
-  [
-    user.id_usuario,
-    tokenHash,
-    expiresAt
-  ]
-);
-
-
-    // 7. CREAR ENLACE DE RECUPERACIÓN
-    // ==================================================
-
-   const resetLink =
-  `${process.env.WEB_URL}/restablecer-contrasena?token=${resetToken}`;
-
-
-    // ==================================================
-    // 8. ENVIAR EMAIL
-    // ==================================================
-
-    await transporter.sendMail({
-
-      from:
-        `"Voluntariado PFC" <${process.env.SMTP_USER}>`,
-
-      to: user.email,
-
-      subject:
-        'Restablecer contraseña - App Voluntariado',
-
-      html: `
-        <div style="font-family: Arial, sans-serif; padding: 20px;">
-
-          <h2>
-            Recuperación de contraseña
-          </h2>
-
-          <p>
-            Recibimos una solicitud para cambiar
-            la contraseña de tu cuenta.
-          </p>
-
-          <p>
-            El siguiente enlace será válido durante
-            ${expirationMinutes} minutos:
-          </p>
-
-          <a href="${resetLink}">
-            Restablecer contraseña
-          </a>
-
-          <p>
-            Si no solicitaste este cambio,
-            podés ignorar este mensaje.
-          </p>
-
-        </div>
-      `
-    });
-
-
-    // ==================================================
-    // 9. RESPUESTA
-    // ==================================================
-
-    return res.json({
-      message: genericMessage
-    });
-
-
-  } catch (error) {
-
-    console.error(
-      'ERROR EN RECUPERACIÓN DE CONTRASEÑA:',
-      error
-    );
-
-    return res.status(500).json({
-      error:
-        'Error al procesar la solicitud de recuperación'
-    });
-
-  }
 
 };
-
 // ======================================================
-// 4. RESTABLECER CONTRASEÑA (CU-003 / A03)
+// 4. RESTABLECER CONTRASENA
+// MEJORAS UI/UX - ACTIVIDADES 5.7 Y 5.8
 // ======================================================
 
 exports.resetPassword = async (req, res) => {
 
+    aplicarEncabezadosRecuperacion(res);
 
-  const { token, nuevaPassword } = req.body;
+    try {
+        const resultado =
+            await passwordRecoveryService
+                .restablecerPassword(
 
-  let client;
+                    req.body?.token,
 
-  try {
+                    req.body?.nuevaPassword
 
-    if (!token || !nuevaPassword) {
-      return res.status(400).json({
-        error: 'El token y la nueva contraseña son obligatorios'
-      });
+                );
+
+
+        return res.status(200).json(resultado);
+
     }
 
-  if (nuevaPassword.length < 6) {
-  return res.status(400).json({
-    error: 'La contraseña debe tener al menos 6 caracteres'
-  });
-}
+    catch (error) {
 
-    const tokenHash = crypto
-      .createHash('sha256')
-      .update(token)
-      .digest('hex');
+        if (error.status === 400) {
 
+            return res.status(400).json({
 
-    // ==================================================
-    // 3. OBTENER UNA CONEXIÓN DE POSTGRESQL
-    // ==================================================
+                error: error.message,
 
-    client = await pool.connect();
+            });
+
+        }
 
 
-    // ==================================================
-    // 4. INICIAR TRANSACCIÓN
-    // ==================================================
-
-    await client.query('BEGIN');
-
-
-    // ==================================================
-    // 5. BUSCAR UN TOKEN VÁLIDO
-    // ==================================================
-
-    const tokenResult = await client.query(
-      `
-      SELECT
-        id_token,
-        id_usuario,
-        expira_en,
-        usado_en
-      FROM token_recuperacion_contrasena
-      WHERE token_hash = $1
-        AND usado_en IS NULL
-        AND expira_en > CURRENT_TIMESTAMP
-      FOR UPDATE
-      `,
-      [tokenHash]
-    );
-
-
-    if (tokenResult.rows.length === 0) {
-
-      await client.query('ROLLBACK');
-
-      return res.status(400).json({
-        error: 'El enlace de recuperación es inválido o ha expirado'
-      });
-    }
-
-
-    const recoveryToken = tokenResult.rows[0];
-
-
-    // ==================================================
-    // 6. HASHEAR LA NUEVA CONTRASEÑA
-    // ==================================================
-
-    const saltRounds = 10;
-
-    const passwordHash = await bcrypt.hash(
-      nuevaPassword,
-      saltRounds
-    );
-
-
-    // ==================================================
-    // 7. ACTUALIZAR LA CONTRASEÑA DEL USUARIO
-    // ==================================================
-
-    await client.query(
-      `
-      UPDATE usuario
-      SET
-        password_hash = $1,
-        actualizado_en = CURRENT_TIMESTAMP
-      WHERE id_usuario = $2
-      `,
-      [
-        passwordHash,
-        recoveryToken.id_usuario
-      ]
-    );
-
-
-    // ==================================================
-    // 8. MARCAR EL TOKEN COMO UTILIZADO
-    // ==================================================
-
-    await client.query(
-      `
-      UPDATE token_recuperacion_contrasena
-      SET usado_en = CURRENT_TIMESTAMP
-      WHERE id_token = $1
-      `,
-      [recoveryToken.id_token]
-    );
-
-
-    // ==================================================
-    // 9. CONFIRMAR TRANSACCIÓN
-    // ==================================================
-
-    await client.query('COMMIT');
-
-
-    return res.json({
-      message: 'Contraseña actualizada correctamente'
-    });
-
-
-  } catch (error) {
-
-    // Si ya obtuvimos una conexión,
-    // intentamos deshacer la transacción.
-    if (client) {
-      try {
-        await client.query('ROLLBACK');
-      } catch (rollbackError) {
         console.error(
-          'ERROR AL HACER ROLLBACK:',
-          rollbackError
+
+            'ERROR AL RESTABLECER CONTRASENA:',
+
+            error.code || 'ERROR_RESTABLECIMIENTO'
+
         );
-      }
+
+
+        return res.status(500).json({
+
+            error:
+                'No se pudo restablecer la contraseña.',
+
+        });
+
     }
 
-    console.error(
-      'ERROR AL RESTABLECER CONTRASEÑA:',
-      error
-    );
+};
 
-    return res.status(500).json({
-      error: 'Error al restablecer la contraseña'
-    });
+// ======================================================
+// VALIDAR TOKEN DE RESTABLECIMIENTO
+// MEJORAS UI/UX - ACTIVIDAD 5.8
+// ======================================================
 
-  } finally {
+exports.validateResetToken = async (req, res) => {
 
-    // Devolvemos la conexión al pool.
-    if (client) {
-      client.release();
+    // Evitar almacenamiento de respuestas
+    // relacionadas con enlaces de recuperacion.
+
+    aplicarEncabezadosRecuperacion(res);
+
+
+    try {
+
+        const token = req.body?.token;
+
+
+        const valido =
+
+            await passwordRecoveryService
+
+                .validarEnlaceRecuperacion(token);
+
+
+        if (!valido) {
+
+            return res.status(400).json({
+
+                valido: false,
+
+            });
+
+        }
+
+
+        return res.status(200).json({
+
+            valido: true,
+
+        });
+
     }
 
-  }
-}
+    catch (error) {
+
+        // No registrar el token ni el cuerpo
+        // de la solicitud.
+
+        console.error(
+
+            'ERROR AL VALIDAR ENLACE DE RECUPERACION:',
+
+            error.code || 'ERROR_VALIDACION_TOKEN'
+
+        );
+
+
+        return res.status(500).json({
+
+            error:
+
+                'No se pudo verificar el enlace de recuperación.',
+
+        });
+
+    }
+
+};
 
 // ======================================================
 // 8. OBTENER MI ORGANIZACIÓN

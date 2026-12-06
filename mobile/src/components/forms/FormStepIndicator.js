@@ -71,6 +71,31 @@ const PALETTES = {
     progressTrack: 'rgba(255,255,255,0.25)',
     progressFill: colors.white,
   },
+  auth: {
+
+    activeBackground: colors.primaryDark,
+    activeBorder: colors.primaryDark,
+    activeForeground: colors.white,
+
+    completedBackground: colors.primaryLight,
+    completedBorder: colors.primaryLight,
+    completedForeground: colors.white,
+
+    pendingBackground: '#F4F9F7',
+    pendingBorder: '#91B5AA',
+    pendingForeground: colors.textSecondary,
+
+    activeLabel: colors.primaryDark,
+    completedLabel: colors.primary,
+    pendingLabel: '#526B63',
+
+    connector: '#91B5AA',
+    completedConnector: colors.primaryLight,
+
+    progressTrack: '#A9C9BF',
+    progressFill: colors.primaryDark,
+
+},
 
 };
 
@@ -274,6 +299,7 @@ export default function FormStepIndicator({
                   <View
                     style={[
                       styles.connector,
+                      variant === 'auth' && styles.connectorAuth,
                       {
                         backgroundColor:
                           completed.includes(step.id - 1)
@@ -287,13 +313,23 @@ export default function FormStepIndicator({
                   {/* MARCADOR */}
 
                   <View
-                    style={[
+                   style={[
+
                       styles.marker,
+
                       {
-                        backgroundColor: markerBackground,
-                        borderColor: markerBorder,
+                          backgroundColor: markerBackground,
+                          borderColor: markerBorder,
                       },
-                    ]}
+
+                      variant === 'auth' &&
+                          styles.markerAuth,
+
+                      variant === 'auth' &&
+                          isCurrent &&
+                          styles.markerAuthActive,
+
+                  ]}
                   >
 
                     {isCompleted ? (
@@ -319,6 +355,7 @@ export default function FormStepIndicator({
                   <View
                     style={[
                       styles.connector,
+                      variant === 'auth' && styles.connectorAuth,
                       {
                         backgroundColor:
                           completed.includes(step.id)
@@ -451,5 +488,34 @@ const styles = StyleSheet.create({
     height: '100%',
     borderRadius: radius.full,
   },
+  // ======================================================
+// VARIANTE DE AUTENTICACIÓN
+// ======================================================
+
+connectorAuth: {
+
+    height: 3,
+
+    borderRadius: 2,
+
+},
+
+markerAuth: {
+
+    width: 32,
+
+    height: 32,
+
+    borderRadius: 16,
+
+},
+
+markerAuthActive: {
+
+    borderWidth: 2.5,
+
+    borderColor: '#88B8A8',
+
+},
 
 });

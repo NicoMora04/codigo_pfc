@@ -9,8 +9,8 @@ export function SystemBarContent({ children }) {
   if (Platform.OS !== 'android') return children;
   return <SafeAreaInsetsContext.Provider value={{ ...insets, bottom: 0 }}>{children}</SafeAreaInsetsContext.Provider>;
 }
-export function SystemBarInset() {
+export function SystemBarInset({ backgroundColor = '#62666B' } = {}) {
   const insets = useSafeAreaInsets();
   if (Platform.OS !== 'android') return null;
-  return <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: insets.bottom, flexShrink: 0, backgroundColor: '#62666B' }} />;
+  return <View pointerEvents="none" importantForAccessibility="no-hide-descendants" style={{ height: insets.bottom, flexShrink: 0, backgroundColor }} />;
 }

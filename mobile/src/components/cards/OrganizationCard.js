@@ -51,8 +51,8 @@ const normalizarTexto = valor =>
 
 const resolverImagen = imagen => {
 
-  const url =
-    normalizarTexto(imagen?.url);
+ const url =
+    normalizarTexto(imagen);
 
   if (!url) {
 
@@ -68,7 +68,7 @@ const resolverImagen = imagen => {
 
   if (url.startsWith('/uploads/')) {
 
-    return `${BACKEND_URL}${url}`;
+    return `${BACKEND_URL.replace(/\/+$/, '')}${url}`;
 
   }
 
@@ -243,10 +243,8 @@ const tabActivity = useTabActivityRef();
   // ====================================================
 
   const nombreReal = normalizarTexto(
-
-    organizacion?.nombre_visible
-
-  );
+    organizacion?.razon_social
+);
 
   const nombre =
 
@@ -534,21 +532,19 @@ const visualPerfil =
 
       : '';
 
-  // ====================================================
-  // IDENTIDAD VISUAL
-  // ====================================================
 
-  const portadaUrl = resolverImagen(
+// ====================================================
+// IDENTIDAD VISUAL INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ====================================================
 
-    organizacion?.portada
+const portadaUrl = resolverImagen(
+    organizacion?.portada_url
+);
 
-  );
-
-  const logoUrl = resolverImagen(
-
-    organizacion?.logo
-
-  );
+const logoUrl = resolverImagen(
+    organizacion?.foto_perfil_url
+);
 
 
   const [errorPortada, setErrorPortada] =
@@ -1045,23 +1041,6 @@ const manejarSeleccion = () => {
 
         </AppText>
 
-        {esVarianteDonacion && estaVerificada && (
-
-          <View style={styles.verifiedIcon}>
-
-            <AppIcon
-
-              name="checkmark-circle"
-
-              size={19}
-
-              color={colors.primary}
-
-            />
-
-          </View>
-
-        )}
 
       </View>
 
@@ -1752,15 +1731,7 @@ name: {
 
 },
 
-verifiedIcon: {
 
-  flexShrink: 0,
-
-  alignItems: 'center',
-
-  justifyContent: 'center',
-
-},
 
   locationRow: {
 

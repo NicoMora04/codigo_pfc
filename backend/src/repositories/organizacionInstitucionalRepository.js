@@ -1,0 +1,544 @@
+const pool = require('../config/db');
+
+
+// ======================================================
+// DIRECTORIO INSTITUCIONAL DE ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+exports.listarOrganizacionesInstitucionales =
+    async (filtros = {}) => {
+
+        const {
+            nombre,
+            idTipoActividad,
+            ubicacion,
+        } = filtros;
+
+        const valores = [];
+
+        const condiciones = [
+
+            `u.estado_cuenta = 'ACTIVA'`,
+
+            `o.estado_verificacion = 'VERIFICADA'`,
+
+        ];
+
+
+        // ==============================================
+        // FILTRO POR RAZÓN SOCIAL
+        // ==============================================
+
+        if (nombre) {
+
+            valores.push(`%${nombre}%`);
+
+            condiciones.push(
+                `o.razon_social ILIKE $${valores.length}`
+            );
+
+        }
+
+
+        // ==============================================
+        // FILTRO POR TIPO DE ACTIVIDAD
+        // ==============================================
+
+        if (idTipoActividad != null) {
+
+            valores.push(idTipoActividad);
+
+            condiciones.push(`
+
+                EXISTS (
+
+                    SELECT 1
+
+                    FROM organizacion_tipo_actividad ota
+
+                    WHERE ota.id_organizacion =
+                        o.id_organizacion
+
+                    AND ota.id_tipo_actividad =
+                        $${valores.length}
+
+                )
+
+            `);
+
+        }
+
+
+        // ==============================================
+        // FILTRO POR UBICACIÓN
+        // ==============================================
+
+        if (ubicacion) {
+
+            valores.push(`%${ubicacion}%`);
+
+            const indice = valores.length;
+
+            condiciones.push(`
+
+                (
+
+                    ub.localidad ILIKE $${indice}
+
+                    OR ub.provincia ILIKE $${indice}
+
+                    OR CONCAT_WS(
+                        ', ',
+                        ub.localidad,
+                        ub.provincia
+                    ) ILIKE $${indice}
+
+                )
+
+            `);
+
+        }
+
+
+        // ==============================================
+        // CONSULTAR ORGANIZACIONES
+        // ==============================================
+
+        const result = await pool.query(
+
+            `
+
+            SELECT
+
+                o.id_organizacion,
+
+                o.razon_social,
+
+                o.descripcion
+                    AS descripcion_institucional,
+
+                o.estado_verificacion,
+
+                o.foto_perfil_url,
+
+                o.portada_url,
+
+                ub.localidad,
+
+                ub.provincia,
+
+
+                (
+                    p.id_perfil_publico IS NOT NULL
+                ) AS tiene_perfil_publico,
+
+                p.slug,
+
+
+                COALESCE(
+
+                    (
+
+                        SELECT json_agg(
+
+                            ta.nombre
+
+                            ORDER BY ta.nombre ASC
+
+                        )
+
+                        FROM organizacion_tipo_actividad ota
+
+                        INNER JOIN tipo_actividad ta
+
+                            ON ta.id_tipo_actividad =
+                                ota.id_tipo_actividad
+
+                        WHERE ota.id_organizacion =
+                            o.id_organizacion
+
+                    ),
+
+                    '[]'::json
+
+                ) AS tipos_actividad
+
+
+            FROM organizacion o
+
+            INNER JOIN usuario u
+
+                ON u.id_usuario =
+                    o.id_usuario
+
+
+            LEFT JOIN ubicacion ub
+
+                ON ub.id_ubicacion =
+                    o.id_ubicacion
+
+
+            LEFT JOIN perfil_publico_organizacion p
+
+                ON p.id_organizacion =
+                    o.id_organizacion
+
+                AND p.estado_publicacion =
+                    'PUBLICADO'
+
+
+            WHERE ${condiciones.join('\n AND ')}
+
+
+            ORDER BY
+
+                LOWER(o.razon_social) ASC,
+
+                o.id_organizacion ASC
+
+            `,
+
+            valores
+
+        );
+
+
+        return result.rows;
+
+    };
+
+
+// ======================================================
+// DETALLE INSTITUCIONAL DE ORGANIZACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+exports.obtenerFichaInstitucionalPorId =
+    async (idOrganizacion) => {
+
+        const result = await pool.query(
+
+            `
+
+            SELECT
+
+                o.id_organizacion,
+
+                o.razon_social,
+
+                o.descripcion
+                    AS descripcion_institucional,
+
+                o.estado_verificacion,
+
+                o.foto_perfil_url,
+
+                o.portada_url,
+
+
+                -- ======================================
+                -- CONTACTO INSTITUCIONAL AUTORIZADO
+                -- ======================================
+
+                CASE
+
+                    WHEN o.contacto_institucional_visible
+                        IS TRUE
+
+                    THEN u.email
+
+                    ELSE NULL
+
+                END AS email_institucional,
+
+
+                CASE
+
+                    WHEN o.contacto_institucional_visible
+                        IS TRUE
+
+                    THEN o.telefono
+
+                    ELSE NULL
+
+                END AS telefono_institucional,
+
+
+                -- ======================================
+                -- DISPONIBILIDAD DEL PERFIL WEB
+                -- ======================================
+
+                (
+                    p.id_perfil_publico IS NOT NULL
+                ) AS tiene_perfil_publico,
+
+                p.slug,
+
+
+                -- ======================================
+                -- UBICACIÓN
+                -- ======================================
+
+                ub.direccion,
+
+                ub.localidad,
+
+                ub.provincia,
+
+                ub.latitud,
+
+                ub.longitud,
+
+                ub.es_aproximada,
+
+
+                -- ======================================
+                -- TIPOS DE ACTIVIDAD
+                -- ======================================
+
+                COALESCE(
+
+                    (
+
+                        SELECT json_agg(
+
+                            json_build_object(
+
+                                'id_tipo_actividad',
+                                ta.id_tipo_actividad,
+
+                                'nombre',
+                                ta.nombre
+
+                            )
+
+                            ORDER BY ta.nombre ASC
+
+                        )
+
+                        FROM organizacion_tipo_actividad ota
+
+                        INNER JOIN tipo_actividad ta
+
+                            ON ta.id_tipo_actividad =
+                                ota.id_tipo_actividad
+
+                        WHERE ota.id_organizacion =
+                            o.id_organizacion
+
+                    ),
+
+                    '[]'::json
+
+                ) AS tipos_actividad,
+
+
+                -- ======================================
+                -- REPUTACIÓN
+                -- ======================================
+
+                reputacion.promedio
+                    AS reputacion_promedio,
+
+                reputacion.cantidad
+                    AS reputacion_cantidad,
+
+                reputacion.calificaciones
+                    AS reputacion_calificaciones
+
+
+            FROM organizacion o
+
+
+            INNER JOIN usuario u
+
+                ON u.id_usuario =
+                    o.id_usuario
+
+
+            LEFT JOIN ubicacion ub
+
+                ON ub.id_ubicacion =
+                    o.id_ubicacion
+
+
+            LEFT JOIN perfil_publico_organizacion p
+
+                ON p.id_organizacion =
+                    o.id_organizacion
+
+                AND p.estado_publicacion =
+                    'PUBLICADO'
+
+
+            LEFT JOIN LATERAL (
+
+                SELECT
+
+                    ROUND(
+                        AVG(c.puntuacion)::numeric,
+                        1
+                    ) AS promedio,
+
+                    COUNT(*)::integer
+                        AS cantidad,
+
+                    COALESCE(
+
+                        JSON_AGG(
+
+                            JSON_BUILD_OBJECT(
+
+                                'id_calificacion',
+                                c.id_calificacion,
+
+                                'puntuacion',
+                                c.puntuacion,
+
+                                'comentario',
+                                c.comentario,
+
+                                'creada_en',
+                                c.creada_en,
+
+                                'oportunidad_titulo',
+                                op.titulo
+
+                            )
+
+                            ORDER BY
+
+                                c.creada_en DESC,
+
+                                c.id_calificacion DESC
+
+                        ),
+
+                        '[]'::json
+
+                    ) AS calificaciones
+
+
+                FROM calificacion c
+
+
+                INNER JOIN inscripcion i
+
+                    ON i.id_inscripcion =
+                        c.id_inscripcion
+
+
+                INNER JOIN oportunidad op
+
+                    ON op.id_oportunidad =
+                        i.id_oportunidad
+
+
+                WHERE op.id_organizacion =
+                    o.id_organizacion
+
+                    AND i.estado = 'COMPLETADA'
+
+                    AND c.autor_rol = 'VOLUNTARIO'
+
+            ) reputacion ON TRUE
+
+
+            WHERE o.id_organizacion = $1
+
+                AND u.estado_cuenta = 'ACTIVA'
+
+                AND o.estado_verificacion =
+                    'VERIFICADA'
+
+            LIMIT 1
+
+            `,
+
+            [idOrganizacion]
+
+        );
+
+
+        if (result.rows.length === 0) {
+
+            return null;
+
+        }
+
+
+        const organizacion = result.rows[0];
+
+
+        // ==============================================
+        // OPORTUNIDADES DISPONIBLES
+        // ==============================================
+
+        const oportunidadesResult =
+
+            await pool.query(
+
+                `
+
+                SELECT
+
+                    op.id_oportunidad,
+
+                    op.titulo,
+
+                    op.descripcion,
+
+                    op.fecha_inicio,
+
+                    op.fecha_fin,
+
+                    op.urgencia
+
+
+                FROM oportunidad op
+
+
+                WHERE op.id_organizacion = $1
+
+                    AND op.estado = 'PUBLICADA'
+
+                    AND op.eliminado_en IS NULL
+
+                    AND op.fecha_inicio > NOW()
+
+                    AND op.fecha_fin >= NOW()
+
+                    AND op.cupo_total > (
+
+                        SELECT COUNT(*)::int
+
+                        FROM inscripcion i
+
+                        WHERE i.id_oportunidad =
+                            op.id_oportunidad
+
+                        AND i.estado = 'ACEPTADA'
+
+                    )
+
+
+                ORDER BY op.fecha_inicio ASC
+
+                `,
+
+                [idOrganizacion]
+
+            );
+
+
+        return {
+
+            ...organizacion,
+
+            oportunidades:
+                oportunidadesResult.rows,
+
+        };
+
+    };

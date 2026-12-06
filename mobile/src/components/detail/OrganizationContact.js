@@ -1,434 +1,207 @@
 import React from 'react';
 
 import {
-  View,
-  StyleSheet,
-  Linking,
+    View,
+    StyleSheet,
 } from 'react-native';
 
 import {
-  AppText,
-  AppIcon,
+    AppText,
+    AppIcon,
 } from '../ui';
 
-import AnimatedPressable
-  from '../motion/AnimatedPressable';
+import ContactInfoField
+    from '../contact/ContactInfoField';
 
 import {
-  colors,
-  spacing,
-  radius,
+    normalizarContactoTexto,
+} from '../../utils/contacto';
+
+import {
+    colors,
+    spacing,
+    radius,
 } from '../../theme';
 
 
 // ======================================================
-// FUNCIONES AUXILIARES
-// ======================================================
-
-function normalizarTexto(valor) {
-  return typeof valor === 'string'
-    ? valor.trim()
-    : '';
-}
-
-
-// ======================================================
-// VALIDAR ENLACES
-// ======================================================
-
-function obtenerUrlWeb(valor) {
-
-  const texto = normalizarTexto(valor);
-
-  if (!/^https?:\/\//i.test(texto)) {
-    return null;
-  }
-
-  try {
-
-    const url = new URL(texto);
-
-    if (!url.hostname) {
-      return null;
-    }
-
-    return url.href;
-
-  } catch {
-
-    return null;
-
-  }
-
-}
-
-
-function obtenerUrlTelefono(valor) {
-
-  const telefono = normalizarTexto(valor);
-
-  const numero = telefono.replace(
-    /[\s().-]/g,
-    ''
-  );
-
-  if (!/^\+?\d{5,15}$/.test(numero)) {
-    return null;
-  }
-
-  return `tel:${numero}`;
-
-}
-
-
-function obtenerUrlCorreo(valor) {
-
-  const correo = normalizarTexto(valor);
-
-  if (!/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(correo)) {
-    return null;
-  }
-
-  return `mailto:${correo}`;
-
-}
-
-
-// ======================================================
-// FILA INTERACTIVA DE CONTACTO
-// ======================================================
-
-function ContactRow({
-
-  icon,
-
-  label,
-
-  value,
-
-  url,
-
-  last = false,
-
-  onError,
-
-}) {
-
-  const abrirContacto = async () => {
-
-    if (!url) {
-
-      onError?.(
-        `No fue posible abrir ${label.toLowerCase()}.`
-      );
-
-      return;
-
-    }
-
-    try {
-
-      await Linking.openURL(url);
-
-    } catch {
-
-      onError?.(
-        'No encontramos una aplicación disponible para abrir esta información de contacto.'
-      );
-
-    }
-
-  };
-
-
-  return (
-
-    <AnimatedPressable
-
-      onPress={abrirContacto}
-
-      accessibilityRole="button"
-
-      accessibilityLabel={`${label}: ${value}`}
-
-      accessibilityHint="Abre la aplicación correspondiente"
-
-      style={[
-
-        styles.contactRow,
-
-        !last && styles.rowDivider,
-
-      ]}
-
-    >
-
-      <View style={styles.contactIcon}>
-
-        <AppIcon
-
-          name={icon}
-
-          size={22}
-
-          color={colors.primary}
-
-        />
-
-      </View>
-
-
-      <View style={styles.contactText}>
-
-        <AppText
-
-          variant="caption"
-
-          color={colors.textSecondary}
-
-        >
-
-          {label}
-
-        </AppText>
-
-
-        <AppText
-
-          variant="bodyMedium"
-
-          color={colors.textStrong}
-
-        >
-
-          {value}
-
-        </AppText>
-
-      </View>
-
-
-      <AppIcon
-
-        name="open-outline"
-
-        size={19}
-
-        color={colors.textSecondary}
-
-      />
-
-    </AnimatedPressable>
-
-  );
-
-}
-
-
-// ======================================================
-// COMPONENTE PRINCIPAL
-// MEJORAS UI/UX - ACTIVIDAD 2.2
+// CONTACTO INSTITUCIONAL DE ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 5.4
 // ======================================================
 
 export default function OrganizationContact({
 
-  email,
+    email,
 
-  telefono,
+    telefono,
 
-  sitioWeb,
+    onError,
 
-  onError,
-
-  style,
+    style,
 
 }) {
 
-  const correoNormalizado =
-    normalizarTexto(email);
+    const correo =
+        normalizarContactoTexto(email);
 
-  const telefonoNormalizado =
-    normalizarTexto(telefono);
+    const celular =
+        normalizarContactoTexto(telefono);
 
-  const sitioNormalizado =
-    normalizarTexto(sitioWeb);
-
-
-  const contactos = [
-
-    {
-
-      id: 'EMAIL',
-
-      icon: 'mail-outline',
-
-      label: 'Correo electrónico',
-
-      value: correoNormalizado,
-
-      url: obtenerUrlCorreo(correoNormalizado),
-
-    },
-
-    {
-
-      id: 'TELEFONO',
-
-      icon: 'call-outline',
-
-      label: 'Teléfono',
-
-      value: telefonoNormalizado,
-
-      url: obtenerUrlTelefono(telefonoNormalizado),
-
-    },
-
-    {
-
-      id: 'WEB',
-
-      icon: 'globe-outline',
-
-      label: 'Sitio web',
-
-      value: sitioNormalizado,
-
-      url: obtenerUrlWeb(sitioNormalizado),
-
-    },
-
-  ].filter(contacto => contacto.value !== '');
+    const tieneContacto =
+        Boolean(correo || celular);
 
 
-  return (
+    return (
 
-    <View style={[styles.container, style]}>
+        <View style={[styles.container, style]}>
 
-      {/* ===============================================
-          ENCABEZADO
-      =============================================== */}
+            {/* ENCABEZADO */}
 
-      <View style={styles.header}>
+            <View style={styles.header}>
 
-        <View style={styles.headerIcon}>
+                <View style={styles.headerIcon}>
 
-          <AppIcon
+                    <AppIcon
 
-            name="call-outline"
+                        name="call-outline"
 
-            size={25}
+                        size={25}
 
-            color={colors.primary}
+                        color={colors.primary}
 
-          />
+                    />
+
+                </View>
+
+
+                <View style={styles.headerText}>
+
+                    <AppText
+
+                        variant="subtitle"
+
+                        color={colors.textStrong}
+
+                        accessibilityRole="header"
+
+                    >
+
+                        Información de contacto
+
+                    </AppText>
+
+
+                    <AppText
+
+                        variant="secondary"
+
+                        color={colors.textSecondary}
+
+                    >
+
+                        Comunicate con la organización.
+
+                    </AppText>
+
+                </View>
+
+            </View>
+
+
+            {/* CONTACTO INSTITUCIONAL */}
+
+            {tieneContacto ? (
+
+                <View style={styles.contactCard}>
+
+                    {!!correo && (
+
+                        <View style={[
+
+                            styles.contactRow,
+
+                            !!celular && styles.rowDivider,
+
+                        ]}>
+
+                            <ContactInfoField
+
+                                type="email"
+
+                                label="Correo electrónico"
+
+                                value={correo}
+
+                                onError={onError}
+
+                            />
+
+                        </View>
+
+                    )}
+
+
+                    {!!celular && (
+
+                        <View style={styles.contactRow}>
+
+                            <ContactInfoField
+
+                                type="phone"
+
+                                label="Celular"
+
+                                value={celular}
+
+                                allowWhatsApp
+
+                                onError={onError}
+
+                            />
+
+                        </View>
+
+                    )}
+
+                </View>
+
+            ) : (
+
+                <View style={styles.emptyContainer}>
+
+                    <AppIcon
+
+                        name="chatbubble-ellipses-outline"
+
+                        size={24}
+
+                        color={colors.textSecondary}
+
+                    />
+
+
+                    <AppText
+
+                        variant="secondary"
+
+                        color={colors.textSecondary}
+
+                        style={styles.emptyText}
+
+                    >
+
+                        La organización no tiene información
+                        de contacto institucional disponible.
+
+                    </AppText>
+
+                </View>
+
+            )}
 
         </View>
 
-
-        <View style={styles.headerText}>
-
-          <AppText
-
-            variant="subtitle"
-
-            color={colors.textStrong}
-
-            accessibilityRole="header"
-
-          >
-
-            Información de contacto
-
-          </AppText>
-
-
-          <AppText
-
-            variant="secondary"
-
-            color={colors.textSecondary}
-
-          >
-
-            Comunicate con la organización.
-
-          </AppText>
-
-        </View>
-
-      </View>
-
-
-      {/* ===============================================
-          CONTACTOS DISPONIBLES
-      =============================================== */}
-
-      {contactos.length > 0 ? (
-
-        <View style={styles.contactCard}>
-
-          {contactos.map((contacto, index) => (
-
-            <ContactRow
-
-              key={contacto.id}
-
-              icon={contacto.icon}
-
-              label={contacto.label}
-
-              value={contacto.value}
-
-              url={contacto.url}
-
-              last={index === contactos.length - 1}
-
-              onError={onError}
-
-            />
-
-          ))}
-
-        </View>
-
-      ) : (
-
-        <View style={styles.emptyContainer}>
-
-          <AppIcon
-
-            name="chatbubble-ellipses-outline"
-
-            size={24}
-
-            color={colors.textSecondary}
-
-          />
-
-
-          <AppText
-
-            variant="secondary"
-
-            color={colors.textSecondary}
-
-            style={styles.emptyText}
-
-          >
-
-            La organización todavía no publicó
-            información de contacto.
-
-          </AppText>
-
-        </View>
-
-      )}
-
-    </View>
-
-  );
+    );
 
 }
 
@@ -439,150 +212,110 @@ export default function OrganizationContact({
 
 const styles = StyleSheet.create({
 
-  container: {
+    container: {
 
-    width: '100%',
+        width: '100%',
 
-    gap: spacing.md,
+        gap: spacing.md,
 
-  },
+    },
 
-  header: {
+    header: {
 
-    flexDirection: 'row',
+        flexDirection: 'row',
 
-    alignItems: 'center',
+        alignItems: 'center',
 
-    gap: spacing.sm,
+        gap: spacing.sm,
 
-  },
+    },
 
-  headerIcon: {
+    headerIcon: {
 
-    width: 48,
+        width: 48,
 
-    height: 48,
+        height: 48,
 
-    borderRadius: radius.md,
+        borderRadius: radius.md,
 
-    backgroundColor: colors.primarySoft,
+        backgroundColor: colors.primarySoft,
 
-    alignItems: 'center',
+        alignItems: 'center',
 
-    justifyContent: 'center',
+        justifyContent: 'center',
 
-    flexShrink: 0,
+        flexShrink: 0,
 
-  },
+    },
 
-  headerText: {
+    headerText: {
 
-    flex: 1,
+        flex: 1,
 
-    minWidth: 0,
+        minWidth: 0,
 
-    gap: spacing.xxs,
+        gap: spacing.xxs,
 
-  },
+    },
 
+    contactCard: {
 
-  // ====================================================
-  // TARJETA DE CONTACTO
-  // ====================================================
+        width: '100%',
 
-  contactCard: {
+        borderRadius: radius.lg,
 
-    width: '100%',
+        borderWidth: 1,
 
-    borderRadius: radius.lg,
+        borderColor: colors.border,
 
-    borderWidth: 1,
+        backgroundColor: colors.surface,
 
-    borderColor: colors.border,
+        overflow: 'hidden',
 
-    backgroundColor: colors.surface,
+    },
 
-    overflow: 'hidden',
+    contactRow: {
 
-  },
+        paddingHorizontal: spacing.md,
 
-  contactRow: {
+        paddingVertical: spacing.sm,
 
-    flexDirection: 'row',
+        minHeight: 76,
 
-    alignItems: 'center',
+        justifyContent: 'center',
 
-    padding: spacing.md,
+    },
 
-    minHeight: 76,
+    rowDivider: {
 
-    gap: spacing.sm,
+        borderBottomWidth: 1,
 
-  },
+        borderBottomColor: colors.divider,
 
-  rowDivider: {
+    },
 
-    borderBottomWidth: 1,
+    emptyContainer: {
 
-    borderBottomColor: colors.divider,
+        flexDirection: 'row',
 
-  },
+        alignItems: 'center',
 
-  contactIcon: {
+        backgroundColor: colors.surfaceSecondary,
 
-    width: 42,
+        borderRadius: radius.md,
 
-    height: 42,
+        padding: spacing.md,
 
-    borderRadius: radius.md,
+        gap: spacing.sm,
 
-    backgroundColor: colors.primarySoft,
+    },
 
-    alignItems: 'center',
+    emptyText: {
 
-    justifyContent: 'center',
+        flex: 1,
 
-    flexShrink: 0,
+        minWidth: 0,
 
-  },
-
-  contactText: {
-
-    flex: 1,
-
-    minWidth: 0,
-
-    gap: spacing.xxs,
-
-  },
-
-
-  // ====================================================
-  // ESTADO SIN INFORMACIÓN
-  // ====================================================
-
-  emptyContainer: {
-
-    flexDirection: 'row',
-
-    alignItems: 'center',
-
-    backgroundColor: colors.surfaceSecondary,
-
-    borderRadius: radius.md,
-
-    padding: spacing.md,
-
-    gap: spacing.sm,
-
-  },
-
-  emptyText: {
-
-    flex: 1,
-
-    minWidth: 0,
-
-  },
+    },
 
 });

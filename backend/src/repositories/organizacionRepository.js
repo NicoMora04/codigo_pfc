@@ -93,31 +93,22 @@ exports.listarDisponiblesParaDonacion = async (
   // FILTRO POR NOMBRE
   // ====================================================
 
-  if (nombre) {
+if (nombre) {
 
     valores.push(
-      `%${nombre}%`
+        `%${nombre}%`
     );
 
     const indiceNombre =
-      valores.length;
-
+        valores.length;
 
     condiciones.push(`
 
-      (
-
         o.razon_social ILIKE $${indiceNombre}
-
-        OR
-
-        p.nombre_visible ILIKE $${indiceNombre}
-
-      )
 
     `);
 
-  }
+}
 
 
   // ====================================================
@@ -326,25 +317,19 @@ exports.listarDisponiblesParaDonacion = async (
 
   const query = `
 
-    SELECT
+SELECT
 
-      o.id_organizacion,
+    o.id_organizacion,
 
-      o.razon_social,
+    o.razon_social,
 
-      o.estado_verificacion,
+    o.estado_verificacion,
 
+    o.foto_perfil_url,
 
-      COALESCE(
+    o.portada_url,
 
-        NULLIF(
-          BTRIM(p.nombre_visible),
-          ''
-        ),
-
-        o.razon_social
-
-      ) AS nombre_visible,
+    o.razon_social AS nombre_visible,
 
 
       (
@@ -410,16 +395,11 @@ exports.listarDisponiblesParaDonacion = async (
       ) AS tipos_actividad,
 
 
-      portada.url AS portada_url,
+     o.foto_perfil_url AS logo_url,
 
-      portada.texto_alternativo
-        AS portada_texto_alternativo,
+NULL::text AS logo_texto_alternativo,
 
-
-      logo.url AS logo_url,
-
-      logo.texto_alternativo
-        AS logo_texto_alternativo
+NULL::text AS portada_texto_alternativo
 
 
     FROM organizacion o
@@ -445,53 +425,6 @@ exports.listarDisponiblesParaDonacion = async (
       AND p.estado_publicacion =
         'PUBLICADO'
 
-
-    LEFT JOIN LATERAL (
-
-      SELECT
-
-        i.url,
-
-        i.texto_alternativo
-
-      FROM imagen_perfil_organizacion i
-
-      WHERE i.id_perfil_publico =
-        p.id_perfil_publico
-
-        AND i.visible = TRUE
-
-        AND i.tipo = 'PORTADA'
-
-      ORDER BY i.orden ASC
-
-      LIMIT 1
-
-    ) portada ON TRUE
-
-
-    LEFT JOIN LATERAL (
-
-      SELECT
-
-        i.url,
-
-        i.texto_alternativo
-
-      FROM imagen_perfil_organizacion i
-
-      WHERE i.id_perfil_publico =
-        p.id_perfil_publico
-
-        AND i.visible = TRUE
-
-        AND i.tipo = 'LOGO'
-
-      ORDER BY i.orden ASC
-
-      LIMIT 1
-
-    ) logo ON TRUE
 
 
     WHERE
@@ -523,88 +456,3 @@ exports.listarDisponiblesParaDonacion = async (
   return result.rows;
 
 };
-
-
-// ======================================================
-// DETALLE DE ORGANIZACIÓN DISPONIBLE PARA DONACIÓN
-// ======================================================
-
-exports.obtenerDetalleDisponibleDonacion =
-  async (idOrganizacion) => {
-
-    const result =
-      await pool.query(
-        `
-        SELECT
-          o.id_organizacion,
-          o.razon_social,
-          o.estado_verificacion,
-
-          ub.latitud,
-          ub.longitud,
-          ub.direccion,
-          ub.localidad,
-          ub.provincia,
-          ub.es_aproximada,
-
-          p.nombre_visible,
-          p.descripcion_publica,
-          p.slug,
-          p.sitio_web_url,
-          p.email_contacto_publico,
-          p.telefono_contacto_publico,
-
-          COALESCE(
-            (
-              SELECT json_agg(
-                json_build_object(
-                  'id_tipo_actividad',
-                  ta.id_tipo_actividad,
-                  'nombre',
-                  ta.nombre
-                )
-                ORDER BY ta.nombre ASC
-              )
-              FROM organizacion_tipo_actividad ota
-              INNER JOIN tipo_actividad ta
-                ON ta.id_tipo_actividad =
-                  ota.id_tipo_actividad
-              WHERE ota.id_organizacion =
-                o.id_organizacion
-            ),
-            '[]'::json
-          ) AS tipos_actividad
-
-        FROM organizacion o
-
-        INNER JOIN usuario u
-          ON u.id_usuario =
-            o.id_usuario
-
-        LEFT JOIN ubicacion ub
-          ON ub.id_ubicacion =
-            o.id_ubicacion
-
-        LEFT JOIN perfil_publico_organizacion p
-          ON p.id_organizacion =
-            o.id_organizacion
-          AND p.estado_publicacion =
-            'PUBLICADO'
-
-        WHERE o.id_organizacion = $1
-
-          AND u.estado_cuenta =
-            'ACTIVA'
-
-          AND o.estado_verificacion =
-            'VERIFICADA'
-        `,
-        [
-          idOrganizacion
-        ]
-      );
-
-
-    return result.rows[0];
-
-  };

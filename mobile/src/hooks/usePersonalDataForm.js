@@ -4,21 +4,30 @@ import {
   useMemo,
 } from 'react';
 
+import {
+
+    obtenerCelularArgentinaEditable,
+
+    construirTelefonoInternacional,
+
+    validarTelefonoArgentina,
+
+} from '../utils/telefono';
 
 // ======================================================
 // UTILIDADES DEL FORMULARIO DE DATOS PERSONALES
 // ======================================================
-
 const obtenerDatosIniciales = voluntario => ({
 
-  nombre: String(voluntario?.nombre ?? ''),
+    nombre: String(voluntario?.nombre ?? ''),
 
-  apellido: String(voluntario?.apellido ?? ''),
+    apellido: String(voluntario?.apellido ?? ''),
 
-  telefono: String(voluntario?.telefono ?? ''),
+    telefono: obtenerCelularArgentinaEditable(
+        voluntario?.telefono
+    ),
 
 });
-
 
 const normalizarDatos = datos => ({
 
@@ -73,19 +82,23 @@ const validarDatos = (
   }
 
 
-  // ==================================================
-  // VALIDAR TELÉFONO
-  // ==================================================
+// ==================================================
+// VALIDAR CELULAR
+// ==================================================
 
-  if (
+if (
+
     datos.telefono &&
-    !/^\d{7,15}$/.test(datos.telefono)
-  ) {
+
+    !validarTelefonoArgentina(datos.telefono)
+
+) {
 
     errores.telefono =
-      'Ingresá entre 7 y 15 dígitos numéricos.';
 
-  }
+        'Ingresá los 10 dígitos de tu celular, incluyendo el código de área.';
+
+}
 
   return errores;
 
@@ -128,6 +141,7 @@ export default function usePersonalDataForm({
   const guardadoEnCurso =
     useRef(false);
 
+const telefonoOriginalRef = useRef('');
 
   // ====================================================
   // DETECTAR CAMBIOS
@@ -144,12 +158,25 @@ export default function usePersonalDataForm({
 
 if (phoneOnly) {
 
-  return (
-    actuales.telefono !== originales.telefono
-  );
+    const requiereNormalizacion =
+
+        validarTelefonoArgentina(actuales.telefono) &&
+
+        construirTelefonoInternacional(
+            '+549',
+            actuales.telefono
+        ) !== telefonoOriginalRef.current;
+
+
+    return (
+
+        actuales.telefono !== originales.telefono ||
+
+        requiereNormalizacion
+
+    );
 
 }
-
 return (
 
   actuales.nombre !== originales.nombre ||
@@ -187,6 +214,8 @@ return (
     const valores =
       obtenerDatosIniciales(voluntario);
 
+    telefonoOriginalRef.current =
+    String(voluntario?.telefono ?? '').trim();
 
     setDatos(valores);
 
@@ -325,18 +354,36 @@ return (
 
     try {
 
- const datosEnviar = phoneOnly
+const telefonoInternacional = valores.telefono
 
-  ? {
-      telefono: valores.telefono || null,
+    ? construirTelefonoInternacional(
+
+        '+549',
+
+        valores.telefono
+
+    )
+
+    : null;
+
+
+const datosEnviar = phoneOnly
+
+    ? {
+
+        telefono: telefonoInternacional,
+
     }
 
-  : {
-      nombre: valores.nombre,
-      apellido: valores.apellido,
-      telefono: valores.telefono || null,
-    };
+    : {
 
+        nombre: valores.nombre,
+
+        apellido: valores.apellido,
+
+        telefono: telefonoInternacional,
+
+    };
 
 const actualizado =
   await onGuardar(datosEnviar);
@@ -351,7 +398,8 @@ const actualizado =
         return false;
 
       }
-
+      telefonoOriginalRef.current =
+    telefonoInternacional || '';
 
       setDatos(valores);
 

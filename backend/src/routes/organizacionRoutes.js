@@ -272,6 +272,43 @@ router.patch(
 );
 
 // ======================================================
+// DIRECTORIO INSTITUCIONAL DE LA APLICACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+router.get(
+
+    '/institucionales',
+
+    verificarToken,
+
+    verificarRol('VOLUNTARIO'),
+
+    organizacionController
+        .listarOrganizacionesInstitucionales
+
+);
+
+
+// ======================================================
+// DETALLE INSTITUCIONAL DE LA APLICACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+router.get(
+
+    '/institucionales/:idOrganizacion',
+
+    verificarToken,
+
+    verificarRol('VOLUNTARIO'),
+
+    organizacionController
+        .obtenerFichaInstitucional
+
+);
+
+// ======================================================
 // ORGANIZACIONES DISPONIBLES PARA DONACIÓN
 // ======================================================
 

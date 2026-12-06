@@ -35,10 +35,14 @@ export default function FormSuccessModal({
   title,
   message,
 
-  tone = 'success',
+ tone = 'success',
+ resultIcon,
 
-  children,
+celebratory = false,
 
+detailsVariant = 'default',
+
+children,
   primaryLabel,
   primaryIcon,
   onPrimary,
@@ -58,6 +62,15 @@ export default function FormSuccessModal({
   const isWarning = tone === 'warning';
 
   const isError = tone === 'error';
+  // ======================================================
+// VARIANTE DE CELEBRACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.5
+// ======================================================
+
+const showCelebration =
+  celebratory &&
+  !isError &&
+  !isWarning;
 
 
   // ====================================================
@@ -76,11 +89,19 @@ export default function FormSuccessModal({
       ? colors.warningSoft
       : colors.primarySoft;
 
-  const iconName = isError
+  const iconName = resultIcon || (
+
+  isError
+
     ? 'alert-circle-outline'
+
     : isWarning
+
       ? 'information-circle-outline'
-      : 'checkmark-circle-outline';
+
+      : 'checkmark-circle-outline'
+
+);
 
 
   // ====================================================
@@ -133,28 +154,96 @@ export default function FormSuccessModal({
 
           {/* ICONO DEL RESULTADO */}
 
-          <View
-            style={[
-              styles.iconContainer,
-              {
-                backgroundColor: iconBackground,
-              },
-            ]}
-          >
+          {/* ICONO DEL RESULTADO */}
 
-            <AppIcon
+{showCelebration ? (
 
-              name={iconName}
+  <View style={styles.celebrationContainer}>
 
-              size={46}
+    {/* Destellos izquierdos */}
 
-              color={foreground}
+    <View
+      style={[
+        styles.celebrationRay,
+        styles.rayLeftTop,
+      ]}
+    />
 
-            />
+    <View
+      style={[
+        styles.celebrationRay,
+        styles.rayLeftMiddle,
+      ]}
+    />
 
-          </View>
+    <View
+      style={[
+        styles.celebrationRay,
+        styles.rayLeftBottom,
+      ]}
+    />
 
+    {/* Círculo de confirmación */}
 
+    <View style={styles.celebrationHalo}>
+
+      <View style={styles.celebrationCircle}>
+
+        <AppIcon
+          name="checkmark"
+          size={44}
+          color={colors.white}
+        />
+
+      </View>
+
+    </View>
+
+    {/* Destellos derechos */}
+
+    <View
+      style={[
+        styles.celebrationRay,
+        styles.rayRightTop,
+      ]}
+    />
+
+    <View
+      style={[
+        styles.celebrationRay,
+        styles.rayRightMiddle,
+      ]}
+    />
+
+    <View
+      style={[
+        styles.celebrationRay,
+        styles.rayRightBottom,
+      ]}
+    />
+
+  </View>
+
+) : (
+
+  <View
+    style={[
+      styles.iconContainer,
+      {
+        backgroundColor: iconBackground,
+      },
+    ]}
+  >
+
+    <AppIcon
+      name={iconName}
+      size={46}
+      color={foreground}
+    />
+
+  </View>
+
+)}
           {/* TÍTULO Y MENSAJE */}
 
           <View style={styles.heading}>
@@ -205,15 +294,23 @@ export default function FormSuccessModal({
 
           {/* INFORMACIÓN COMPLEMENTARIA */}
 
-          {children != null && (
+        {children != null && (
 
-            <View style={styles.details}>
+  <View
+    style={[
+      styles.details,
 
-              {children}
+      detailsVariant === 'minimal' &&
+        styles.detailsMinimal,
 
-            </View>
+    ]}
+  >
 
-          )}
+    {children}
+
+  </View>
+
+)}
 
 
           {/* ACCIONES */}
@@ -286,6 +383,96 @@ export default function FormSuccessModal({
 // ======================================================
 
 const styles = StyleSheet.create({
+  // ======================================================
+// CELEBRACIÓN DE REGISTRO EXITOSO
+// ======================================================
+
+celebrationContainer: {
+  width: 160,
+  height: 104,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+celebrationHalo: {
+  width: 104,
+  height: 104,
+  borderRadius: 52,
+  backgroundColor: '#DCF5E5',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+celebrationCircle: {
+  width: 76,
+  height: 76,
+  borderRadius: 38,
+  backgroundColor: '#15803D',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+celebrationRay: {
+  position: 'absolute',
+  width: 13,
+  height: 4,
+  borderRadius: 2,
+  backgroundColor: '#369B7C',
+},
+
+rayLeftTop: {
+  left: 9,
+  top: 29,
+  transform: [
+    { rotate: '35deg' },
+  ],
+},
+
+rayLeftMiddle: {
+  left: 3,
+  top: 49,
+  transform: [
+    { rotate: '10deg' },
+  ],
+},
+
+rayLeftBottom: {
+  left: 9,
+  bottom: 29,
+  transform: [
+    { rotate: '-35deg' },
+  ],
+},
+
+rayRightTop: {
+  right: 9,
+  top: 29,
+  transform: [
+    { rotate: '-35deg' },
+  ],
+},
+
+rayRightMiddle: {
+  right: 3,
+  top: 49,
+  transform: [
+    { rotate: '-10deg' },
+  ],
+},
+
+rayRightBottom: {
+  right: 9,
+  bottom: 29,
+  transform: [
+    { rotate: '35deg' },
+  ],
+},
+
+detailsMinimal: {
+  borderTopWidth: 0,
+  borderBottomWidth: 0,
+  paddingVertical: 0,
+},
 
   overlay: {
     flex: 1,

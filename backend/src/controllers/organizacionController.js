@@ -3,6 +3,8 @@ const organizacionService =
   require('../services/organizacionService');
   const perfilPublicoService =
   require('../services/perfilPublicoService');
+  const organizacionInstitucionalService =
+    require('../services/organizacionInstitucionalService');
 
 // ======================================================
 // 1. CONSULTAR ESTADO DE VERIFICACIÓN
@@ -538,3 +540,129 @@ exports.obtenerDetalleDisponibleDonacion =
     }
 
   };
+
+  // ======================================================
+// LISTAR ORGANIZACIONES INSTITUCIONALES
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+exports.listarOrganizacionesInstitucionales =
+    async (req, res) => {
+
+        try {
+
+            const organizaciones =
+
+                await organizacionInstitucionalService
+
+                    .listarOrganizacionesInstitucionales({
+
+                        nombre:
+                            req.query.nombre,
+
+                        idTipoActividad:
+                            req.query.id_tipo_actividad,
+
+                        ubicacion:
+                            req.query.ubicacion,
+
+                    });
+
+
+            return res.status(200).json({
+
+                organizaciones,
+
+            });
+
+        }
+
+        catch (error) {
+
+            console.error(
+
+                'ERROR AL CONSULTAR ORGANIZACIONES INSTITUCIONALES:',
+
+                error
+
+            );
+
+
+            return res
+
+                .status(error.status || 500)
+
+                .json({
+
+                    error:
+
+                        error.status
+
+                            ? error.message
+
+                            : 'No se pudieron consultar las organizaciones institucionales',
+
+                });
+
+        }
+
+    };
+
+
+// ======================================================
+// OBTENER DETALLE INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+exports.obtenerFichaInstitucional =
+    async (req, res) => {
+
+        try {
+
+            const organizacion =
+
+                await organizacionInstitucionalService
+
+                    .obtenerFichaInstitucionalPorId(
+                        req.params.idOrganizacion
+                    );
+
+
+            return res.status(200).json({
+
+                organizacion,
+
+            });
+
+        }
+
+        catch (error) {
+
+            console.error(
+
+                'ERROR AL CONSULTAR FICHA INSTITUCIONAL:',
+
+                error
+
+            );
+
+
+            return res
+
+                .status(error.status || 500)
+
+                .json({
+
+                    error:
+
+                        error.status
+
+                            ? error.message
+
+                            : 'No se pudo consultar la organización',
+
+                });
+
+        }
+
+    };

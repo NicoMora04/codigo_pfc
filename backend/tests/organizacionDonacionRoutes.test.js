@@ -32,26 +32,22 @@ jest.mock(
     listarDisponiblesParaDonacion:
       jest.fn(),
 
-    obtenerDetalleDisponibleDonacion:
-      jest.fn(),
-
   })
 );
 
 // ======================================================
-// MOCK DEL SERVICIO DE PERFILES PÚBLICOS
-// ACTUALIZACIÓN POR MEJORAS UI/UX - ACTIVIDAD 2.3
+// MOCK DEL REPOSITORIO INSTITUCIONAL
+// MEJORAS UI/UX - ACTIVIDAD 5.4
 // ======================================================
 
 jest.mock(
 
-  '../src/services/perfilPublicoService',
+  '../src/repositories/organizacionInstitucionalRepository',
 
   () => ({
 
-    ...jest.requireActual(
-      '../src/services/perfilPublicoService'
-    ),
+    listarOrganizacionesInstitucionales:
+      jest.fn(),
 
     obtenerFichaInstitucionalPorId:
       jest.fn(),
@@ -60,11 +56,10 @@ jest.mock(
 
 );
 
-const perfilPublicoService =
+const organizacionInstitucionalRepository =
   require(
-    '../src/services/perfilPublicoService'
+    '../src/repositories/organizacionInstitucionalRepository'
   );
-
 
 const pool =
   require(
@@ -170,50 +165,54 @@ const detalleOrganizacion = {
 
   ...organizacionDisponible,
 
-  nombre_visible:
-    'Actitud Solidaria',
-
-  descripcion_publica:
+  descripcion_institucional:
     'Organización social de prueba',
 
-  sitio_web_url:
-    null,
+  foto_perfil_url:
+    '/uploads/institucional/foto-test.jpg',
 
-  email_contacto_publico:
+  portada_url:
+    '/uploads/institucional/portada-test.jpg',
+
+  email_institucional:
     'contacto@ejemplo.org',
 
-  telefono_contacto_publico:
+  telefono_institucional:
+    '+5493425551234',
+
+  tiene_perfil_publico:
+    true,
+
+  slug:
+    'actitud-solidaria-test',
+
+  direccion:
+    'Dirección privada de prueba',
+
+  reputacion_promedio:
     null,
-    ubicacion_institucional: {
 
-  localidad: 'Santa Fe',
+  reputacion_cantidad:
+    0,
 
-  provincia: 'Santa Fe',
+  reputacion_calificaciones:
+    [],
 
-  es_aproximada: true,
+  oportunidades: [
 
-  mapa_disponible: false,
+    {
 
-  direccion: null,
+      id_oportunidad:
+        '55555555-5555-4555-8555-555555555555',
 
-  latitud: null,
+      titulo:
+        'Actividad solidaria de prueba',
 
-  longitud: null,
+    },
 
-},
-
-ubicacion_aproximada: {
-
-  localidad: 'Santa Fe',
-
-  provincia: 'Santa Fe',
-
-},
-
-oportunidades: [],
+  ],
 
 };
-
 
 // ======================================================
 // CONFIGURACIÓN GENERAL
@@ -244,15 +243,25 @@ beforeEach(() => {
     ]);
 
 
-perfilPublicoService
+organizacionInstitucionalRepository
   .obtenerFichaInstitucionalPorId
   .mockReset();
 
-perfilPublicoService
+organizacionInstitucionalRepository
   .obtenerFichaInstitucionalPorId
   .mockResolvedValue(
     detalleOrganizacion
   );
+
+organizacionInstitucionalRepository
+  .listarOrganizacionesInstitucionales
+  .mockReset();
+
+organizacionInstitucionalRepository
+  .listarOrganizacionesInstitucionales
+  .mockResolvedValue([
+    detalleOrganizacion,
+  ]);
 });
 
 
@@ -497,8 +506,233 @@ describe(
 
       }
     );
+    // ======================================================
+// PRIVACIDAD DE UBICACIONES EN EL LISTADO
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+test.each([
+
+  true,
+
+  null,
+
+])(
+
+  'oculta coordenadas cuando es_aproximada es %s',
+
+  async esAproximada => {
+
+    organizacionRepository
+      .listarDisponiblesParaDonacion
+      .mockResolvedValueOnce([
+
+        {
+
+          ...organizacionDisponible,
+
+          es_aproximada: esAproximada,
+
+          latitud: -31.6333,
+
+          longitud: -60.7,
+
+        },
+
+      ]);
+
+
+    const response = await request(app)
+
+      .get('/api/organizaciones/disponibles-donacion')
+
+      .set(
+
+        'Authorization',
+
+        `Bearer ${tokenVoluntario}`
+
+      );
+
+
+    expect(response.status).toBe(200);
+
+
+    const organizacion =
+      response.body.organizaciones[0];
+
+
+    expect(organizacion.latitud)
+      .toBeNull();
+
+    expect(organizacion.longitud)
+      .toBeNull();
+
+    expect(organizacion.es_aproximada)
+      .toBe(esAproximada);
+
+    expect(organizacion.localidad)
+      .toBe('Santa Fe');
+
+    expect(organizacion.provincia)
+      .toBe('Santa Fe');
 
   }
+
+);
+
+
+test(
+
+  'conserva las coordenadas de una ubicación exacta',
+
+  async () => {
+
+    organizacionRepository
+      .listarDisponiblesParaDonacion
+      .mockResolvedValueOnce([
+
+        {
+
+          ...organizacionDisponible,
+
+          es_aproximada: false,
+
+          latitud: -31.6333,
+
+          longitud: -60.7,
+
+        },
+
+      ]);
+
+
+    const response = await request(app)
+
+      .get('/api/organizaciones/disponibles-donacion')
+
+      .set(
+
+        'Authorization',
+
+        `Bearer ${tokenVoluntario}`
+
+      );
+
+
+    expect(response.status).toBe(200);
+
+
+    const organizacion =
+      response.body.organizaciones[0];
+
+
+    expect(organizacion.latitud)
+      .toBe(-31.6333);
+
+    expect(organizacion.longitud)
+      .toBe(-60.7);
+
+    expect(organizacion.es_aproximada)
+      .toBe(false);
+
+  }
+
+);
+
+
+test(
+
+  'conserva la distancia calculada sin exponer coordenadas aproximadas',
+
+  async () => {
+
+    organizacionRepository
+      .listarDisponiblesParaDonacion
+      .mockResolvedValueOnce([
+
+        {
+
+          ...organizacionDisponible,
+
+          es_aproximada: true,
+
+          latitud: -31.6333,
+
+          longitud: -60.7,
+
+          distancia_km: '2.35',
+
+        },
+
+      ]);
+
+
+    const response = await request(app)
+
+      .get('/api/organizaciones/disponibles-donacion')
+
+      .query({
+
+        latitud: '-31.62',
+
+        longitud: '-60.69',
+
+        radio_km: '10',
+
+      })
+
+      .set(
+
+        'Authorization',
+
+        `Bearer ${tokenVoluntario}`
+
+      );
+
+
+    expect(response.status).toBe(200);
+
+
+    const organizacion =
+      response.body.organizaciones[0];
+
+
+    expect(organizacion.latitud)
+      .toBeNull();
+
+    expect(organizacion.longitud)
+      .toBeNull();
+
+    expect(organizacion.distancia_km)
+      .toBe(2.35);
+
+
+    expect(
+
+      organizacionRepository
+        .listarDisponiblesParaDonacion
+
+    ).toHaveBeenCalledWith({
+
+      nombre: null,
+
+      idTipoActividad: null,
+
+      latitud: -31.62,
+
+      longitud: -60.69,
+
+      radioBusquedaKm: 10,
+
+    });
+
+  }
+
+);
+
+  }
+
 );
 
 
@@ -528,7 +762,7 @@ describe(
 
        expect(
 
-  perfilPublicoService
+  organizacionInstitucionalRepository
     .obtenerFichaInstitucionalPorId
 
 ).not.toHaveBeenCalled();
@@ -559,7 +793,7 @@ describe(
 
      expect(
 
-  perfilPublicoService
+  organizacionInstitucionalRepository
     .obtenerFichaInstitucionalPorId
 
 ).not.toHaveBeenCalled();
@@ -625,8 +859,32 @@ describe(
       organizacion.direccion
 
     ).toBeNull();
+    expect(
+  organizacion.ubicacion_institucional
+).toEqual(
+
+  expect.objectContaining({
+
+    localidad: 'Santa Fe',
+
+    provincia: 'Santa Fe',
+
+    es_aproximada: true,
+
+    direccion: null,
+
+    latitud: null,
+
+    longitud: null,
+
+    mapa_disponible: false,
+
+  })
+
+);
 
   }
+
 
 );
 
@@ -636,19 +894,9 @@ test(
 
   async () => {
 
-    const error = new Error(
-
-      'Organización no encontrada'
-
-    );
-
-    error.status = 404;
-
-
-    perfilPublicoService
-      .obtenerFichaInstitucionalPorId
-      .mockRejectedValueOnce(error);
-
+    organizacionInstitucionalRepository
+  .obtenerFichaInstitucionalPorId
+  .mockResolvedValueOnce(null);
 
     const response =
 
@@ -670,11 +918,15 @@ test(
 
 
     expect(response.status).toBe(404);
-
+expect(
+  response.body.error
+).toBe(
+  'La organización no está disponible para recibir donaciones'
+);
 
     expect(
 
-      perfilPublicoService
+      organizacionInstitucionalRepository
         .obtenerFichaInstitucionalPorId
 
     ).toHaveBeenCalledWith(
@@ -711,6 +963,53 @@ test(
 
         );
 
+     const organizacion =
+  response.body.organizacion;
+
+
+expect(organizacion.razon_social)
+  .toBe('Actitud Solidaria');
+
+expect(organizacion.nombre_visible)
+  .toBe('Actitud Solidaria');
+
+expect(organizacion.descripcion_institucional)
+  .toBe('Organización social de prueba');
+
+
+expect(organizacion.foto_perfil_url)
+  .toBe('/uploads/institucional/foto-test.jpg');
+
+expect(organizacion.portada_url)
+  .toBe('/uploads/institucional/portada-test.jpg');
+
+
+expect(organizacion.email_institucional)
+  .toBe('contacto@ejemplo.org');
+
+expect(organizacion.telefono_institucional)
+  .toBe('+5493425551234');
+
+
+expect(organizacion.tiene_perfil_publico)
+  .toBe(true);
+
+expect(organizacion.slug)
+  .toBe('actitud-solidaria-test');
+
+
+// No devolver información personalizada
+// del perfil público web.
+
+expect(organizacion.descripcion_publica)
+  .toBeUndefined();
+
+expect(organizacion.email_contacto_publico)
+  .toBeUndefined();
+
+expect(organizacion.telefono_contacto_publico)
+  .toBeUndefined();
+
 
     expect(response.status).toBe(200);
 
@@ -739,7 +1038,7 @@ test(
 
     expect(
 
-      perfilPublicoService
+      organizacionInstitucionalRepository
         .obtenerFichaInstitucionalPorId
 
     ).toHaveBeenCalledWith(

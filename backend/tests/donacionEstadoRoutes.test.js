@@ -477,8 +477,8 @@ describe(
         detalle_coordinacion:
           'Viernes de 16:00 a 18:00 en la sede',
 
-        telefono_contacto:
-          '+54 9 342 512-3456',
+     telefono_contacto:
+  '+5493425123456',
       });
 
 
@@ -529,11 +529,15 @@ describe(
         detalleCoordinacion:
           'Viernes de 16:00 a 18:00 en la sede',
 
-        telefonoContacto:
-          '+54 9 342 512-3456',
+       telefonoContacto:
+  '+5493425123456',
 
       })
     );
+
+    expect(
+  response.body.donacion.telefono_contacto
+).toBe('+5493425123456');
 
   }
 );

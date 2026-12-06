@@ -91,48 +91,46 @@ exports.listarOrganizaciones = async () => {
       },
 
 
-      // ==============================================
-      // LOGO
-      // ==============================================
+   // ==============================================
+// FOTO INSTITUCIONAL
+// ==============================================
 
-      logo:
+logo:
 
-        organizacion.logo_url
+    organizacion.foto_perfil_url
 
-          ? {
+        ? {
 
-              url:
-                organizacion.logo_url,
+            url:
+                organizacion.foto_perfil_url,
 
-              texto_alternativo:
-                organizacion.logo_texto_alternativo,
+            texto_alternativo:
+                `Foto institucional de ${organizacion.razon_social}`,
 
-            }
+        }
 
-          : null,
+        : null,
 
 
-      // ==============================================
-      // PORTADA
-      // ==============================================
+// ==============================================
+// PORTADA INSTITUCIONAL
+// ==============================================
 
-      portada:
+portada:
 
-        organizacion.portada_url
+    organizacion.portada_url
 
-          ? {
+        ? {
 
-              url:
+            url:
                 organizacion.portada_url,
 
-              texto_alternativo:
-                organizacion.portada_texto_alternativo,
+            texto_alternativo:
+                `Portada institucional de ${organizacion.razon_social}`,
 
-            }
+        }
 
-          : null,
-
-
+        : null,
       // ==============================================
       // PERFIL PÚBLICO
       // ==============================================

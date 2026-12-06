@@ -24,6 +24,9 @@ import AnimatedEntrance
 import AnimatedPressable
   from '../motion/AnimatedPressable';
 
+import ContactInfoField
+    from '../contact/ContactInfoField';
+
 import {
   AppText,
   AppIcon,
@@ -1598,45 +1601,45 @@ onClose={onClose}
 
               {/* INFORMACIÓN DE CONTACTO */}
 
-              <DetailSection
+              <DetailSection title="Información de contacto">
 
-                title="Información de contacto"
+    <ContactInfoField
 
-              >
+        type="email"
 
-                <DetailField
+        label="Correo electrónico"
 
-                  label="Correo electrónico"
+        value={voluntario.email}
 
-                  value={voluntario.email}
+        fallback="No informado"
 
-                />
+    />
 
-                {!!telefono && (
+    <ContactInfoField
 
-                  <DetailField
+        type="phone"
 
-                    label="Teléfono"
+        label="Celular"
 
-                    value={telefono}
+        value={telefono}
 
-                  />
+        allowWhatsApp
 
-                )}
+        fallback="No informado"
 
-                <DetailField
+    />
 
-                  label="Fecha de registro"
+    <DetailField
 
-                  value={formatearFecha(
+        label="Fecha de registro"
 
-                    voluntario.creado_en
+        value={formatearFecha(
+            voluntario.creado_en
+        )}
 
-                  )}
+    />
 
-                />
-
-              </DetailSection>
+</DetailSection>
 
 
           {/* ==========================================

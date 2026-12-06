@@ -36,11 +36,6 @@ import OrganizationLocation
 import OrganizationContact
   from '../components/detail/OrganizationContact';
 
-import OrganizationSocialLinks
-  from '../components/detail/OrganizationSocialLinks';
-
-import OrganizationOpeningHours
-  from '../components/detail/OrganizationOpeningHours';
 
 import OpportunityDetailTabs
   from '../components/detail/OpportunityDetailTabs';
@@ -422,34 +417,13 @@ export default function DetalleOrganizacionDonacionScreen({
       DONATION_TABS.CONTACTO;
 
 
-  const descripcionInstitucional =
-
-    typeof organizacion?.descripcion_institucional
-      === 'string'
-
-      ? organizacion.descripcion_institucional.trim()
-
-      : '';
-
-
-  const descripcionPublica =
-
-    typeof organizacion?.descripcion_publica
-      === 'string'
-
-      ? organizacion.descripcion_publica.trim()
-
-      : '';
-
-
   const descripcion =
 
-    descripcionInstitucional ||
+    typeof organizacion?.descripcion_institucional === 'string'
 
-    descripcionPublica ||
+        ? organizacion.descripcion_institucional.trim() || null
 
-    null;
-
+        : null;
 
   const procesandoDonacion =
 
@@ -867,48 +841,15 @@ export default function DetalleOrganizacionDonacionScreen({
 
                 <OrganizationContact
 
-                  email={
-                    organizacion.email_contacto_publico
-                  }
+    email={organizacion.email_institucional}
 
-                  telefono={
-                    organizacion.telefono_contacto_publico
-                  }
+    telefono={organizacion.telefono_institucional}
 
-                  sitioWeb={
-                    organizacion.sitio_web_url
-                  }
+    onError={onErrorContacto}
 
-                  onError={onErrorContacto}
+    style={styles.informationSection}
 
-                  style={styles.informationSection}
-
-                />
-
-
-                <OrganizationSocialLinks
-
-                  redesSociales={
-                    organizacion.redes_sociales
-                  }
-
-                  onError={onErrorContacto}
-
-                  style={styles.informationSection}
-
-                />
-
-
-                <OrganizationOpeningHours
-
-                  horarioAtencion={
-                    organizacion.horario_atencion
-                  }
-
-                  style={styles.informationSection}
-
-                />
-
+/>
               </>
 
             )}
@@ -1033,13 +974,9 @@ backAction: {
 
     width: '100%',
 
-    maxWidth: 500,
-
-    paddingHorizontal: spacing.md,
-
     paddingBottom: spacing.md,
 
-  },
+},
 
 
   // ====================================================
@@ -1048,7 +985,9 @@ backAction: {
 
   donationNotice: {
 
-    width: '100%',
+    alignSelf: 'stretch',
+
+marginHorizontal: spacing.md,
 
     flexDirection: 'row',
 

@@ -50,11 +50,7 @@ import OrganizationActivityAreas
 
   import OrganizationReputation
   from '../components/detail/OrganizationReputation';
-  import OrganizationSocialLinks
-  from '../components/detail/OrganizationSocialLinks';
 
-import OrganizationOpeningHours
-  from '../components/detail/OrganizationOpeningHours';
 
 import OrganizationPublicProfileCard
   from '../components/detail/OrganizationPublicProfileCard';
@@ -693,55 +689,19 @@ return (
     />
 
 
-    {/* INFORMACIÓN DE CONTACTO */}
+ {/* INFORMACIÓN DE CONTACTO INSTITUCIONAL */}
 
-    <OrganizationContact
+<OrganizationContact
 
-      email={
-        organizacion.email_contacto_publico
-      }
+    email={organizacion.email_institucional}
 
-      telefono={
-        organizacion.telefono_contacto_publico
-      }
+    telefono={organizacion.telefono_institucional}
 
-      sitioWeb={
-        organizacion.sitio_web_url
-      }
+    onError={onErrorContacto}
 
-      onError={onErrorContacto}
+    style={styles.informationSection}
 
-      style={styles.informationSection}
-
-    />
-
-
-    {/* REDES SOCIALES */}
-
-    <OrganizationSocialLinks
-
-      redesSociales={
-        organizacion.redes_sociales
-      }
-
-      onError={onErrorContacto}
-
-      style={styles.informationSection}
-
-    />
-
-
-    {/* HORARIOS DE ATENCIÓN */}
-
-    <OrganizationOpeningHours
-
-      horarioAtencion={
-        organizacion.horario_atencion
-      }
-
-      style={styles.informationSection}
-
-    />
+/>
 
   </>
 
@@ -823,16 +783,11 @@ scrollContent: {
   alignItems: 'center',
 
 },
-
 identitySection: {
 
-  width: '100%',
+    width: '100%',
 
-  maxWidth: 500,
-
-  paddingHorizontal: spacing.md,
-
-  paddingBottom: spacing.md,
+    paddingBottom: spacing.md,
 
 },
 

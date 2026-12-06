@@ -367,33 +367,17 @@ const estadoDonacionVisible =
   'Registrada';
 
 // ======================================================
-// LOGO DE LA ORGANIZACIÓN DESTINATARIA
+// FOTO INSTITUCIONAL DE LA ORGANIZACIÓN DESTINATARIA
+// MEJORAS UI/UX - ACTIVIDAD 5.4
 // ======================================================
-
-const imagenesOrganizacion =
-
-  Array.isArray(organizacion?.imagenes)
-
-    ? organizacion.imagenes
-
-    : [];
-
-
-const logoOrganizacion =
-
-  imagenesOrganizacion.find(
-    imagen => imagen?.tipo === 'LOGO'
-  );
-
 
 const logoUrl =
 
-  typeof logoOrganizacion?.url === 'string'
+  typeof organizacion?.foto_perfil_url === 'string'
 
-    ? logoOrganizacion.url.trim()
+    ? organizacion.foto_perfil_url.trim()
 
     : '';
-
 
 const logoUri =
 

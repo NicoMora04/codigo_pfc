@@ -13,6 +13,7 @@ import {
   StyleSheet,
   useWindowDimensions,
   Keyboard,
+  PanResponder,
 } from 'react-native';
 
 import {
@@ -54,10 +55,14 @@ export default function BottomSheet({
 
   footer,
 
-  dismissOnBackdrop = true,
+ dismissOnBackdrop = true,
 
-  closeDisabled = false,
+closeDisabled = false,
 
+draggable = false,
+compactHeader = false,
+
+onClosed,
 }) {
 
   const { height } =
@@ -78,86 +83,144 @@ export default function BottomSheet({
     new Animated.Value(0)
   ).current;
 
+// ====================================================
+// DESPLAZAMIENTO MEDIANTE GESTOS
+// ====================================================
+
+const dragY = useRef(
+  new Animated.Value(0)
+).current;
+
+const closeRequestedRef = useRef(false);
+
+const onClosedRef = useRef(onClosed);
+
+onClosedRef.current = onClosed;
 
   // ====================================================
   // CONTROL DE APERTURA Y CIERRE
   // ====================================================
+useEffect(() => {
 
-  useEffect(() => {
+  if (visible && !mounted) {
 
-    if (visible && !mounted) {
+    progress.setValue(0);
 
-      progress.setValue(0);
+    dragY.setValue(0);
 
-      setMounted(true);
+    closeRequestedRef.current = false;
 
-      return;
+    setMounted(true);
 
-    }
+    return;
 
-    if (!mounted) {
-      return;
-    }
+  }
 
-    progress.stopAnimation();
+  if (!mounted) {
 
-    if (reduceMotion) {
+    return;
 
-      progress.setValue(
-        visible ? 1 : 0
-      );
+  }
 
-      if (!visible) {
-        setMounted(false);
-      }
+  progress.stopAnimation();
 
-      return;
+  dragY.stopAnimation();
 
-    }
+  if (visible) {
 
-    const animation = Animated.timing(
-      progress,
-      {
+    closeRequestedRef.current = false;
 
-        toValue: visible ? 1 : 0,
+    dragY.setValue(0);
 
-        duration: visible
-          ? animationDuration.bottomSheet
-          : animationDuration.fade,
+  }
 
-        easing: visible
-          ? animationEasing.entrance
-          : animationEasing.exit,
 
-        useNativeDriver: true,
+  // Respetar la configuración de movimiento reducido.
 
-        isInteraction: false,
+  if (reduceMotion) {
 
-      }
+    progress.setValue(
+      visible ? 1 : 0
     );
 
-    animation.start(({ finished }) => {
+    dragY.setValue(0);
 
-      if (finished && !visible) {
+    if (!visible) {
 
-        setMounted(false);
+      setMounted(false);
 
-      }
+      onClosedRef.current?.();
 
-    });
+    }
 
-    return () => {
+    return;
 
-      animation.stop();
+  }
 
-    };
 
-  }, [
-    visible,
-    mounted,
-    reduceMotion,
+  const animation = Animated.timing(
+
     progress,
-  ]);
+
+    {
+
+      toValue: visible ? 1 : 0,
+
+      duration: visible
+
+        ? animationDuration.bottomSheet
+
+        : animationDuration.fade,
+
+      easing: visible
+
+        ? animationEasing.entrance
+
+        : animationEasing.exit,
+
+      useNativeDriver: true,
+
+      isInteraction: false,
+
+    }
+
+  );
+
+
+  animation.start(({ finished }) => {
+
+    if (finished && !visible) {
+
+      dragY.setValue(0);
+
+      setMounted(false);
+
+      onClosedRef.current?.();
+
+    }
+
+  });
+
+
+  return () => {
+
+    animation.stop();
+
+  };
+
+}, [
+
+  visible,
+
+  mounted,
+
+  reduceMotion,
+
+  progress,
+
+  dragY,
+
+]);
 
 
   // ====================================================
@@ -179,19 +242,176 @@ export default function BottomSheet({
     });
 
 
+// ====================================================
+// CIERRE DEL PANEL
+// ====================================================
+
 const handleClose = () => {
 
-  if (!visible || closeDisabled) {
+  if (
+    !visible ||
+    closeDisabled ||
+    closeRequestedRef.current
+  ) {
 
     return;
 
   }
+
+  closeRequestedRef.current = true;
 
   Keyboard.dismiss();
 
   onClose?.();
 
 };
+
+
+// ====================================================
+// RESTAURAR POSICIÓN
+// ====================================================
+
+const restorePosition = () => {
+
+  if (reduceMotion) {
+
+    dragY.setValue(0);
+
+    return;
+
+  }
+
+  Animated.spring(dragY, {
+
+    toValue: 0,
+
+    speed: 20,
+
+    bounciness: 0,
+
+    useNativeDriver: true,
+
+    isInteraction: false,
+
+  }).start();
+
+};
+
+
+// ====================================================
+// CONTROL DEL GESTO DE ARRASTRE
+// ====================================================
+
+const panResponder = PanResponder.create({
+
+  onStartShouldSetPanResponder: () => false,
+
+  onMoveShouldSetPanResponder: (_, gesture) => (
+
+    draggable &&
+
+    visible &&
+
+    !closeDisabled &&
+
+    !closeRequestedRef.current &&
+
+    gesture.dy > 6 &&
+
+    Math.abs(gesture.dy) >
+      Math.abs(gesture.dx)
+
+  ),
+
+
+  onPanResponderGrant: () => {
+
+    dragY.stopAnimation();
+
+    dragY.setValue(0);
+
+  },
+
+
+  onPanResponderMove: (_, gesture) => {
+
+    dragY.setValue(
+
+      Math.max(0, gesture.dy)
+
+    );
+
+  },
+
+
+  onPanResponderRelease: (_, gesture) => {
+
+    const shouldClose =
+
+      gesture.dy > 110 ||
+
+      (
+        gesture.dy > 30 &&
+        gesture.vy > 0.85
+      );
+
+
+    if (
+      shouldClose &&
+      !closeDisabled
+    ) {
+
+      handleClose();
+
+      return;
+
+    }
+
+    restorePosition();
+
+  },
+
+
+  onPanResponderTerminate: () => {
+
+    restorePosition();
+
+  },
+
+});
+
+
+// ====================================================
+// POSICIÓN Y OPACIDAD DURANTE EL ARRASTRE
+// ====================================================
+
+const sheetTranslateY = Animated.add(
+
+  translateY,
+
+  dragY
+
+);
+
+
+const dragOpacity = dragY.interpolate({
+
+  inputRange: [0, 250],
+
+  outputRange: [1, 0.15],
+
+  extrapolate: 'clamp',
+
+});
+
+
+const backdropOpacity = Animated.multiply(
+
+  progress,
+
+  dragOpacity
+
+);
 
 
   // ====================================================
@@ -224,10 +444,9 @@ const handleClose = () => {
 
             styles.backdrop,
 
-            {
-              opacity: progress,
-            },
-
+           {
+  opacity: backdropOpacity,
+},
           ]}
 
         >
@@ -266,8 +485,10 @@ const handleClose = () => {
 
             {
               transform: [
-                { translateY },
-              ],
+  {
+    translateY: sheetTranslateY,
+  },
+],
             },
 
           ]}
@@ -286,27 +507,73 @@ const handleClose = () => {
 
           >
 
+{/* ================================================ */}
+{/* INDICADOR DE ARRASTRE                             */}
+{/* ================================================ */}
 
+{draggable && (
+
+  <View
+
+    {...(
+      !closeDisabled
+        ? panResponder.panHandlers
+        : {}
+    )}
+
+    style={[
+
+  styles.dragArea,
+
+  compactHeader && styles.dragAreaCompact,
+
+]}
+
+    accessible={false}
+
+    importantForAccessibility="no-hide-descendants"
+
+  >
+
+    <View style={styles.dragHandle} />
+
+  </View>
+
+)}
 
             {/* ENCABEZADO */}
 
-            <View style={styles.header}>
+            <View
+  style={[
+    styles.header,
 
-              <AppText
+    compactHeader && styles.headerCompact,
+  ]}
+>
 
-                variant="sectionTitle"
+            <AppText
 
-                color={colors.textStrong}
+  variant="sectionTitle"
 
-                accessibilityRole="header"
+  color={
+    compactHeader
+      ? colors.primaryDark
+      : colors.textStrong
+  }
 
-                style={styles.title}
+  accessibilityRole="header"
 
-              >
+  style={[
+    styles.title,
 
-                {title}
+    compactHeader && styles.titleCompact,
+  ]}
 
-              </AppText>
+>
+
+  {title}
+
+</AppText>
 
 
               <AnimatedPressable
@@ -326,23 +593,26 @@ const handleClose = () => {
                   animationScale.iconPressed
                 }
 
-                style={[
+   style={[
 
-                styles.closeButton,
+  styles.closeButton,
 
-                closeDisabled && {
-                  opacity: 0.4,
-                },
+  compactHeader && styles.closeButtonCompact,
 
-              ]}
+  closeDisabled && {
+    opacity: 0.4,
+  },
 
+]}
+
+hitSlop={6}
               >
 
                 <AppIcon
 
                   name="close-outline"
 
-                  size={25}
+                  size={compactHeader ? 20 : 25}
 
                   color={colors.textSecondary}
 
@@ -507,5 +777,74 @@ const styles = StyleSheet.create({
     borderTopColor: colors.divider,
 
   },
+  // ======================================================
+// INDICADOR DE ARRASTRE
+// ======================================================
+
+dragArea: {
+
+  width: '100%',
+
+  height: 44,
+
+  alignItems: 'center',
+
+  justifyContent: 'center',
+
+},
+
+dragHandle: {
+
+  width: 44,
+
+  height: 5,
+
+  borderRadius: 3,
+
+  backgroundColor: colors.textMuted,
+
+  opacity: 0.5,
+
+},
+// ======================================================
+// ENCABEZADO COMPACTO
+// MEJORAS UI/UX - ACTIVIDAD 5.2
+// ======================================================
+
+headerCompact: {
+
+  paddingHorizontal: spacing.xl,
+
+  paddingTop: 2,
+
+  paddingBottom: 12,
+
+  gap: 6,
+
+},
+
+titleCompact: {
+
+  fontSize: 18,
+
+  lineHeight: 24,
+
+  letterSpacing: -0.4,
+
+},
+
+closeButtonCompact: {
+
+  width: 36,
+
+  height: 36,
+
+},
+
+dragAreaCompact: {
+
+  height: 36,
+
+},
 
 });

@@ -8,6 +8,8 @@ const envioPushWorker =
 
 const reciboPushWorker =
   require('./services/reciboPushWorker');
+  const passwordRecoveryService =
+  require('./services/passwordRecoveryService');
 
 const pool = require('./config/db');
 const authRoutes = require('./routes/authRoutes'); // Importamos las rutas de auth
@@ -40,6 +42,7 @@ const corsOrigins = (
 
 app.use(
   cors({
+
     origin: (origin, callback) => {
 
       // Permite solicitudes sin Origin:
@@ -53,7 +56,13 @@ app.use(
 
       // Para otros orígenes no se habilita CORS.
       return callback(null, false);
+
     },
+
+    // Permitir que el cliente web consulte
+    // el tiempo de espera indicado por el servidor.
+    exposedHeaders: ['Retry-After'],
+
   })
 );
 app.use(express.json());
@@ -120,6 +129,10 @@ if (require.main === module) {
   const INTERVALO_ENVIOS = 30 * 1000;
 
   const INTERVALO_RECIBOS = 60 * 1000;
+  // Limpieza de solicitudes de recuperación cada hora.
+
+const INTERVALO_LIMPIEZA_RECUPERACION =
+  60 * 60 * 1000;
 
 
   // ====================================================
@@ -129,6 +142,7 @@ if (require.main === module) {
   let procesandoEnvios = false;
 
   let procesandoRecibos = false;
+  let procesandoLimpiezaRecuperacion = false;
 
 
   // ====================================================
@@ -231,6 +245,67 @@ if (require.main === module) {
     }
 
   };
+  // ====================================================
+// LIMPIEZA DE SOLICITUDES DE RECUPERACION
+// MEJORAS UI/UX - ACTIVIDAD 5.7
+// ====================================================
+
+const ejecutarLimpiezaRecuperacion = async () => {
+
+  // Evitar ejecuciones superpuestas.
+
+  if (procesandoLimpiezaRecuperacion) {
+
+    return;
+
+  }
+
+
+  procesandoLimpiezaRecuperacion = true;
+
+
+  try {
+
+    const cantidadEliminada =
+      await passwordRecoveryService
+        .limpiarSolicitudesAntiguas();
+
+
+    if (cantidadEliminada > 0) {
+
+      console.log(
+
+        '[RECUPERACION] Limpieza de solicitudes:',
+
+        {
+          eliminadas: cantidadEliminada,
+        }
+
+      );
+
+    }
+
+  }
+
+  catch (error) {
+
+    console.error(
+
+      '[RECUPERACION] Error durante la limpieza:',
+
+      error.code || 'ERROR_LIMPIEZA'
+
+    );
+
+  }
+
+  finally {
+
+    procesandoLimpiezaRecuperacion = false;
+
+  }
+
+};
 
 
   // ====================================================
@@ -250,6 +325,7 @@ if (require.main === module) {
     ejecutarProcesadorEnvios();
 
     ejecutarProcesadorRecibos();
+    ejecutarLimpiezaRecuperacion();
 
 
     // ==================================================
@@ -260,6 +336,13 @@ if (require.main === module) {
       ejecutarProcesadorEnvios,
       INTERVALO_ENVIOS
     );
+    setInterval(
+
+  ejecutarLimpiezaRecuperacion,
+
+  INTERVALO_LIMPIEZA_RECUPERACION
+
+);
 
 
     setInterval(
@@ -275,6 +358,11 @@ if (require.main === module) {
     console.log(
       '[PUSH] Procesador de recibos iniciado (60 s)'
     );
+    console.log(
+
+  '[RECUPERACION] Procesador de limpieza iniciado (1 h)'
+
+);
 
   });
 

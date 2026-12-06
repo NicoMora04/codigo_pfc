@@ -658,15 +658,10 @@ const bloqueado =
   // ====================================================
   // ORGANIZACIÓN DESTINATARIA
   // ====================================================
-
-  const nombreOrganizacion =
-
-    normalizarTexto(
-      organizacion?.nombre_visible
-    ) ||
+const nombreOrganizacion =
 
     normalizarTexto(
-      organizacion?.razon_social
+        organizacion?.razon_social
     ) ||
 
     'Organización';

@@ -1,0 +1,1353 @@
+/* =====================================================
+   VOLUNTARIADO GEOLOCALIZADO
+   MEJORAS UI/UX - AUTENTICACION WEB
+   ACTIVIDAD 5.8
+   ===================================================== */
+
+
+/* =====================================================
+   1. VARIABLES Y CONTENEDOR PRINCIPAL
+   ===================================================== */
+
+.vg-auth-page {
+
+    --vg-primary: #1F6F5C;
+    --vg-primary-dark: #164C40;
+    --vg-primary-light: #369B7C;
+    --vg-primary-soft: #E6F2EF;
+
+    --vg-white: #FFFFFF;
+    --vg-text: #111827;
+    --vg-text-secondary: #64748B;
+    --vg-border: #DDE5E1;
+
+    --vg-success: #15803D;
+    --vg-error: #B91C1C;
+    --vg-warning: #92400E;
+
+    --vg-radius-sm: 8px;
+    --vg-radius-md: 12px;
+    --vg-radius-lg: 20px;
+
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    width: 100%;
+
+    color: var(--vg-text);
+
+    background: #F8FBFA;
+
+    font-family: Inter, system-ui, -apple-system,
+        BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+}
+
+.vg-auth-page *,
+.vg-auth-page *::before,
+.vg-auth-page *::after {
+
+    box-sizing: border-box;
+
+}
+
+
+/* =====================================================
+   2. IDENTIDAD INSTITUCIONAL
+   ===================================================== */
+
+.vg-brand {
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    width: 100%;
+
+    text-align: center;
+
+}
+
+.vg-brand__row {
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+
+    gap: 10px;
+
+    max-width: 100%;
+
+}
+
+.vg-brand__logo {
+
+    flex-shrink: 0;
+
+}
+
+.vg-brand__name {
+
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+
+    text-align: left;
+
+}
+
+.vg-brand__title {
+
+    color: #164C40;
+
+    font-size: 27px;
+    font-weight: 750;
+    line-height: 1.2;
+    letter-spacing: -0.8px;
+
+}
+
+.vg-brand__subtitle {
+
+    color: #1F6F5C;
+
+    font-size: 21px;
+    font-weight: 500;
+    line-height: 1.3;
+
+}
+
+.vg-brand__slogan {
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    margin-top: 10px;
+
+    color: #164C40;
+
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.5;
+
+}
+
+.vg-brand__underline {
+
+    align-self: flex-end;
+
+    margin-right: 8px;
+    margin-top: 2px;
+
+}
+
+.vg-brand--vertical .vg-brand__row {
+
+    flex-direction: column;
+
+}
+
+.vg-brand--vertical .vg-brand__name {
+
+    text-align: center;
+
+}
+
+.vg-brand--compact .vg-brand__title {
+
+    font-size: 18px;
+
+    letter-spacing: -0.3px;
+
+}
+
+.vg-brand--compact .vg-brand__subtitle {
+
+    font-size: 13px;
+
+}
+
+
+/* =====================================================
+   3. FONDO DECORATIVO
+   ===================================================== */
+
+.vg-auth-background {
+
+    position: relative;
+
+    isolation: isolate;
+
+    display: flex;
+    flex-direction: column;
+
+    min-height: 100vh;
+    min-height: 100dvh;
+
+    overflow: hidden;
+
+    background: #F8FBFA;
+
+}
+
+.vg-auth-wave {
+
+    position: absolute;
+
+    left: 0;
+
+    width: 100%;
+
+    z-index: -1;
+
+    pointer-events: none;
+
+}
+
+.vg-auth-wave--top {
+
+    top: 0;
+
+    height: 240px;
+
+}
+
+.vg-auth-wave--bottom {
+
+    bottom: 0;
+
+    height: 180px;
+
+}
+
+.vg-auth-background__content {
+
+    display: flex;
+    flex-direction: column;
+
+    flex: 1;
+
+    min-width: 0;
+
+}
+
+
+/* =====================================================
+   4. ESTRUCTURA DE AUTENTICACION
+   ===================================================== */
+
+.vg-auth-layout {
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+
+    flex: 1;
+
+    width: 100%;
+
+    padding: 40px 24px;
+
+    gap: 24px;
+
+}
+
+.vg-auth-layout__brand {
+
+    width: 100%;
+
+    max-width: 480px;
+
+}
+
+.vg-auth-card {
+
+    width: 100%;
+
+    max-width: 460px;
+
+    padding: 32px;
+
+    border: 1px solid var(--vg-border);
+
+    border-radius: var(--vg-radius-lg);
+
+    background: var(--vg-white);
+
+    box-shadow:
+        0 12px 40px rgba(22, 76, 64, 0.08),
+        0 2px 8px rgba(17, 24, 39, 0.03);
+
+    animation: vg-auth-enter 220ms ease-out;
+
+}
+
+
+/* =====================================================
+   5. ANIMACIONES
+   ===================================================== */
+
+@keyframes vg-auth-enter {
+
+    from {
+
+        opacity: 0;
+
+        transform: translateY(8px);
+
+    }
+
+    to {
+
+        opacity: 1;
+
+        transform: translateY(0);
+
+    }
+
+}
+
+
+/* =====================================================
+   6. RESPONSIVE
+   ===================================================== */
+
+@media (max-width: 600px) {
+
+    .vg-auth-layout {
+
+        padding: 28px 20px;
+
+        gap: 20px;
+
+    }
+
+    .vg-auth-card {
+
+        padding: 24px;
+
+        border-radius: 18px;
+
+    }
+
+    .vg-auth-wave--top {
+
+        height: 155px;
+
+    }
+
+    .vg-auth-wave--bottom {
+
+        height: 105px;
+
+    }
+
+    .vg-brand__logo {
+
+        width: 62px;
+
+        height: 62px;
+
+    }
+
+    .vg-brand--compact .vg-brand__logo {
+
+        width: 44px;
+
+        height: 44px;
+
+    }
+
+    .vg-brand__title {
+
+        font-size: 25px;
+
+    }
+
+    .vg-brand__subtitle {
+
+        font-size: 19px;
+
+    }
+
+}
+
+@media (max-width: 350px) {
+
+    .vg-auth-layout {
+
+        padding: 24px 14px;
+
+    }
+
+    .vg-auth-card {
+
+        padding: 20px;
+
+    }
+
+    .vg-brand--horizontal .vg-brand__row {
+
+        flex-direction: column;
+
+    }
+
+    .vg-brand--horizontal .vg-brand__name {
+
+        text-align: center;
+
+    }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .vg-auth-card {
+
+        animation: none;
+
+    }
+
+}
+
+/* =====================================================
+   7. ICONOGRAFIA
+   ===================================================== */
+
+.vg-auth-icon {
+
+    display: block;
+
+    flex-shrink: 0;
+
+}
+
+.vg-auth-page .vg-sr-only {
+
+    position: absolute;
+
+    width: 1px;
+    height: 1px;
+
+    padding: 0;
+    margin: -1px;
+
+    overflow: hidden;
+
+    clip: rect(0, 0, 0, 0);
+
+    white-space: nowrap;
+
+    border: 0;
+
+}
+
+
+/* =====================================================
+   8. CAMPOS DE FORMULARIO
+   ===================================================== */
+
+.vg-form-field {
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 7px;
+
+    width: 100%;
+
+    min-width: 0;
+
+}
+
+.vg-form-field__label {
+
+    color: var(--vg-text);
+
+    font-size: 14px;
+    font-weight: 600;
+
+    line-height: 1.5;
+
+}
+
+.vg-form-field__required {
+
+    color: var(--vg-primary);
+
+}
+
+.vg-form-field__control {
+
+    display: flex;
+
+    align-items: center;
+
+    min-height: 52px;
+
+    width: 100%;
+
+    min-width: 0;
+
+    border: 1px solid var(--vg-border);
+
+    border-radius: var(--vg-radius-md);
+
+    background: var(--vg-white);
+
+    transition:
+        border-color 160ms ease,
+        box-shadow 160ms ease,
+        background-color 160ms ease;
+
+}
+
+.vg-form-field__control:focus-within {
+
+    border-color: var(--vg-primary);
+
+    box-shadow: 0 0 0 3px rgba(31, 111, 92, 0.11);
+
+}
+
+.vg-form-field__icon {
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    flex-shrink: 0;
+
+    padding-left: 14px;
+
+    color: var(--vg-text-secondary);
+
+}
+
+.vg-form-field__control:focus-within
+.vg-form-field__icon {
+
+    color: var(--vg-primary);
+
+}
+
+.vg-form-field__control .vg-form-field__input {
+
+    flex: 1;
+
+    min-width: 0;
+
+    width: 100%;
+
+    min-height: 50px;
+
+    padding: 12px;
+
+    margin: 0;
+
+    border: 0;
+
+    border-radius: var(--vg-radius-md);
+
+    outline: none;
+
+    box-shadow: none;
+
+    background: transparent;
+
+    color: var(--vg-text);
+
+    font-family: inherit;
+
+    font-size: 16px;
+
+    line-height: 1.5;
+
+}
+
+.vg-form-field__control .vg-form-field__input:focus {
+
+    border: 0;
+
+    outline: none;
+
+    box-shadow: none;
+
+}
+
+.vg-form-field__input::placeholder {
+
+    color: var(--vg-text-secondary);
+
+    opacity: 1;
+
+}
+
+.vg-form-field__action {
+
+    display: flex;
+
+    flex-shrink: 0;
+
+    align-items: center;
+
+    padding-right: 4px;
+
+}
+
+.vg-form-field__error {
+
+    display: flex;
+
+    align-items: flex-start;
+
+    gap: 6px;
+
+    color: var(--vg-error);
+
+    font-size: 13px;
+
+    line-height: 1.5;
+
+}
+
+.vg-form-field__error .vg-auth-icon {
+
+    margin-top: 2px;
+
+}
+
+.vg-form-field__helper {
+
+    margin: 0;
+
+    color: var(--vg-text-secondary);
+
+    font-size: 13px;
+
+    line-height: 1.5;
+
+}
+
+.vg-form-field--error .vg-form-field__control {
+
+    border-color: var(--vg-error);
+
+}
+
+.vg-form-field--error
+.vg-form-field__control:focus-within {
+
+    box-shadow: 0 0 0 3px rgba(185, 28, 28, 0.09);
+
+}
+
+.vg-form-field--disabled .vg-form-field__control {
+
+    background: #F3F5F4;
+
+}
+
+.vg-form-field--disabled .vg-form-field__input {
+
+    cursor: not-allowed;
+
+}
+
+
+/* =====================================================
+   9. VISIBILIDAD DE CONTRASENA
+   ===================================================== */
+
+.vg-auth-page .vg-password-toggle {
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 44px;
+    height: 44px;
+
+    min-width: 44px;
+
+    padding: 0;
+
+    border: 0;
+
+    border-radius: 8px;
+
+    background: transparent;
+
+    color: var(--vg-text-secondary);
+
+    cursor: pointer;
+
+    transition:
+        color 160ms ease,
+        background-color 160ms ease;
+
+}
+
+.vg-password-toggle:not(:disabled):hover {
+
+    color: var(--vg-primary);
+
+    background: var(--vg-primary-soft);
+
+}
+
+.vg-password-toggle:focus-visible {
+
+    outline: 2px solid var(--vg-primary);
+
+    outline-offset: 1px;
+
+}
+
+.vg-password-toggle:disabled {
+
+    opacity: 0.5;
+
+    cursor: not-allowed;
+
+}
+
+.vg-password-toggle .vg-auth-icon {
+
+    width: 21px;
+    height: 21px;
+
+}
+
+
+/* =====================================================
+   10. REQUISITOS DE CONTRASENA
+   ===================================================== */
+
+.vg-password-requirements {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 6px;
+
+    margin-top: 8px;
+
+}
+
+.vg-password-requirement {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 7px;
+
+    color: var(--vg-text-secondary);
+
+    font-size: 13px;
+
+    line-height: 1.5;
+
+    transition: color 160ms ease;
+
+}
+
+.vg-password-requirement--valid {
+
+    color: var(--vg-success);
+
+}
+
+
+/* =====================================================
+   11. ACCESIBILIDAD Y MOVIMIENTO REDUCIDO
+   ===================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+
+    .vg-form-field__control,
+    .vg-password-toggle,
+    .vg-password-requirement {
+
+        transition: none;
+
+    }
+
+}
+
+
+/* =====================================================
+   12. BOTONES DE AUTENTICACION
+   ===================================================== */
+
+.vg-auth-page .vg-auth-button {
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 10px;
+
+    width: 100%;
+
+    min-height: 50px;
+
+    padding: 13px 18px;
+
+    border: 1px solid transparent;
+    border-radius: var(--vg-radius-md);
+
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 650;
+
+    line-height: 1.4;
+    text-align: center;
+
+    cursor: pointer;
+
+    transition:
+        background-color 160ms ease,
+        border-color 160ms ease,
+        transform 160ms ease;
+
+}
+
+.vg-auth-button--primary {
+
+    background: var(--vg-primary);
+
+    color: var(--vg-white);
+
+}
+
+.vg-auth-button--primary:not(:disabled):hover {
+
+    background: var(--vg-primary-dark);
+
+}
+
+.vg-auth-page .vg-auth-button--secondary {
+
+    border-color: var(--vg-border);
+
+    background: var(--vg-white);
+
+    color: var(--vg-primary-dark);
+
+}
+
+.vg-auth-button--secondary:not(:disabled):hover {
+
+    border-color: var(--vg-primary);
+
+    background: var(--vg-primary-soft);
+
+}
+
+.vg-auth-button:not(:disabled):active {
+
+    transform: scale(0.985);
+
+}
+
+.vg-auth-button:focus-visible {
+
+    outline: 2px solid var(--vg-primary);
+
+    outline-offset: 3px;
+
+}
+
+.vg-auth-button:disabled {
+
+    opacity: 0.65;
+
+    cursor: not-allowed;
+
+}
+
+.vg-auth-button > .vg-auth-icon {
+
+    width: 20px;
+    height: 20px;
+
+    flex-shrink: 0;
+
+}
+
+
+/* =====================================================
+   13. INDICADORES DE PROCESAMIENTO
+   ===================================================== */
+
+.vg-auth-spinner {
+
+    display: inline-block;
+
+    width: 34px;
+    height: 34px;
+
+    flex-shrink: 0;
+
+    border: 3px solid currentColor;
+    border-right-color: transparent;
+
+    border-radius: 50%;
+
+    animation: vg-auth-spin 800ms linear infinite;
+
+}
+
+.vg-auth-spinner--small {
+
+    width: 19px;
+    height: 19px;
+
+    border-width: 2px;
+
+}
+
+@keyframes vg-auth-spin {
+
+    to {
+
+        transform: rotate(360deg);
+
+    }
+
+}
+
+
+/* =====================================================
+   14. ESTADOS DE AUTENTICACION
+   ===================================================== */
+
+.vg-auth-status {
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 24px;
+
+    width: 100%;
+
+    min-width: 0;
+
+    --vg-status-color: var(--vg-primary);
+    --vg-status-background: var(--vg-primary-soft);
+
+}
+
+.vg-auth-status--success {
+
+    --vg-status-color: #15803D;
+    --vg-status-background: #E8F6ED;
+
+}
+
+.vg-auth-status--warning {
+
+    --vg-status-color: #92400E;
+    --vg-status-background: #FFF4DB;
+
+}
+
+.vg-auth-status--error {
+
+    --vg-status-color: #B91C1C;
+    --vg-status-background: #FDECEC;
+
+}
+
+.vg-auth-status__header {
+
+    display: flex;
+    flex-direction: column;
+
+    align-items: center;
+
+    gap: 12px;
+
+    text-align: center;
+
+}
+
+.vg-auth-status__symbol {
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 76px;
+    height: 76px;
+
+    margin-bottom: 4px;
+
+    border-radius: 50%;
+
+    color: var(--vg-status-color);
+    background: var(--vg-status-background);
+
+}
+
+.vg-auth-status__symbol .vg-auth-icon {
+
+    width: 32px;
+    height: 32px;
+
+}
+
+.vg-auth-page .vg-auth-status__title {
+
+    margin: 0;
+
+    color: var(--vg-text);
+
+    font-family: inherit;
+    font-size: 25px;
+    font-weight: 750;
+
+    line-height: 1.25;
+    letter-spacing: -0.5px;
+
+    overflow-wrap: anywhere;
+
+}
+
+.vg-auth-status__description {
+
+    margin: 0;
+
+    color: var(--vg-text-secondary);
+
+    font-size: 15px;
+
+    line-height: 1.6;
+
+    overflow-wrap: anywhere;
+
+}
+
+.vg-auth-status__content {
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 16px;
+
+    width: 100%;
+
+}
+
+.vg-auth-status__actions {
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 12px;
+
+    width: 100%;
+
+}
+
+
+/* =====================================================
+   15. AVISOS CONTEXTUALES
+   ===================================================== */
+
+.vg-auth-notice {
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 8px;
+
+    padding: 14px 16px;
+
+    border: 1px solid transparent;
+    border-radius: var(--vg-radius-md);
+
+    font-size: 13px;
+    line-height: 1.6;
+
+    overflow-wrap: anywhere;
+
+}
+
+.vg-auth-notice--info {
+
+    color: var(--vg-primary-dark);
+
+    background: var(--vg-primary-soft);
+
+}
+
+.vg-auth-notice--success {
+
+    color: #166534;
+
+    background: #E8F6ED;
+
+}
+
+.vg-auth-notice--warning {
+
+    color: #78350F;
+
+    background: #FFF4DB;
+
+}
+
+.vg-auth-notice--error {
+
+    color: var(--vg-error);
+
+    border-color: #FECACA;
+
+    background: #FEF2F2;
+
+}
+
+.vg-auth-notice__header {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 9px;
+
+}
+
+.vg-auth-notice__title {
+
+    flex: 1;
+
+    font-size: 14px;
+    font-weight: 700;
+
+}
+
+.vg-auth-notice__content > p {
+
+    margin: 0;
+
+}
+
+.vg-auth-notice__content > p + p {
+
+    margin-top: 8px;
+
+}
+
+
+/* =====================================================
+   16. ESTRUCTURA DE FORMULARIOS
+   ===================================================== */
+
+.vg-auth-form {
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 18px;
+
+    width: 100%;
+
+    margin: 0;
+
+}
+
+.vg-auth-form__group {
+
+    display: flex;
+    flex-direction: column;
+
+    gap: 6px;
+
+}
+
+.vg-auth-divider {
+
+    width: 100%;
+    height: 1px;
+
+    border: 0;
+
+    background: var(--vg-border);
+
+}
+
+.vg-auth-support-text {
+
+    margin: 0;
+
+    color: var(--vg-text-secondary);
+
+    font-size: 13px;
+    line-height: 1.6;
+
+    text-align: center;
+
+}
+
+
+/* =====================================================
+   17. RESPONSIVE Y ACCESIBILIDAD
+   ===================================================== */
+
+@media (max-width: 600px) {
+
+    .vg-auth-status {
+
+        gap: 20px;
+
+    }
+
+    .vg-auth-page .vg-auth-status__title {
+
+        font-size: 23px;
+
+    }
+
+    .vg-auth-status__symbol {
+
+        width: 68px;
+        height: 68px;
+
+    }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .vg-auth-button {
+
+        transition: none;
+
+    }
+
+    .vg-auth-button:not(:disabled):active {
+
+        transform: none;
+
+    }
+
+    .vg-auth-spinner {
+
+        animation: none;
+
+    }
+
+}
+
+/* =====================================================
+   18. TRANSICIONES ENTRE ESTADOS
+   ===================================================== */
+
+.vg-auth-state-container,
+.vg-auth-state {
+
+    width: 100%;
+
+    min-width: 0;
+
+}
+
+.vg-auth-state {
+
+    animation: vg-auth-state-enter 200ms ease-out;
+
+}
+
+@keyframes vg-auth-state-enter {
+
+    from {
+
+        opacity: 0;
+
+        transform: translateY(5px);
+
+    }
+
+    to {
+
+        opacity: 1;
+
+        transform: translateY(0);
+
+    }
+
+}
+
+
+/* =====================================================
+   19. CONFIRMACION DE CONTRASENAS
+   ===================================================== */
+
+.vg-password-match {
+
+    margin: -10px 0 0;
+
+    color: var(--vg-success);
+
+    font-size: 13px;
+
+    font-weight: 500;
+
+    line-height: 1.5;
+
+}
+
+
+/* =====================================================
+   20. VIGENCIA DEL ENLACE
+   ===================================================== */
+
+.vg-auth-expiration {
+
+    margin-top: 12px;
+
+    padding-top: 12px;
+
+    border-top: 1px solid rgba(31, 111, 92, 0.16);
+
+}
+
+.vg-auth-expiration__text {
+
+    font-size: 12px;
+
+    line-height: 1.5;
+
+}
+
+
+/* =====================================================
+   21. ACCESIBILIDAD
+   ===================================================== */
+
+.vg-auth-status__title:focus {
+
+    outline: none;
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .vg-auth-state {
+
+        animation: none;
+
+    }
+
+}

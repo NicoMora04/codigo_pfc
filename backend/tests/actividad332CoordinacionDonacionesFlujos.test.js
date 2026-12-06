@@ -148,7 +148,7 @@ const coordinar = () =>
 
     ' Retirar el jueves por la tarde ',
 
-    ' +54 342 555-1234 '
+    ' +54 9 342 555-1234 '
 
   );
 
@@ -201,13 +201,11 @@ describe(
         ).toBe(
           'Retirar el jueves por la tarde'
         );
-
-        expect(
-          resultado.telefono_contacto
-        ).toBe(
-          '+54 342 555-1234'
-        );
-
+expect(
+  resultado.telefono_contacto
+).toBe(
+  '+5493425551234'
+);
         expect(
           notificaciones.crearPorDonacionCoordinada
         ).toHaveBeenCalledWith(
@@ -465,33 +463,71 @@ describe(
     );
 
 
-    test(
-      'valida el teléfono antes de comenzar la transacción',
-      async () => {
+  test.each([
 
-        clienteSimulado();
+  ['texto inválido', 'telefono invalido'],
 
-        await expect(
-          donacionService.coordinarDonacion(
+  ['número nacional sin prefijo', '3425551234'],
 
-            ID_DON,
+  ['número sin prefijo móvil argentino', '+543425551234'],
 
-            ID_USUARIO_ORG,
+  ['celular incompleto', '+549342555123'],
 
-            'Entregar el jueves',
+  ['celular demasiado largo', '+54934255512345'],
 
-            'telefono invalido'
+  ['celular vacío', ''],
 
-          )
-        ).rejects.toMatchObject({
-          status: 400
-        });
+  ['celular nulo', null],
 
-        expect(pool.connect)
-          .not.toHaveBeenCalled();
+  ['celular de otro país', '+15551234567'],
 
-      }
-    );
+  ['celular con tipo numérico', 3425551234],
+
+])(
+
+  'rechaza %s antes de comenzar la transacción',
+
+  async (descripcion, telefono) => {
+
+    clienteSimulado();
+
+    await expect(
+
+      donacionService.coordinarDonacion(
+
+        ID_DON,
+
+        ID_USUARIO_ORG,
+
+        'Entregar el jueves',
+
+        telefono
+
+      )
+
+    ).rejects.toMatchObject({
+
+      status: 400,
+
+    });
+
+
+    expect(pool.connect)
+      .not.toHaveBeenCalled();
+
+
+    expect(
+      notificaciones.crearPorDonacionCoordinada
+    ).not.toHaveBeenCalled();
+
+
+    expect(
+      push.crearPendientesPorNotificacion
+    ).not.toHaveBeenCalled();
+
+  }
+
+);
 
   }
 );

@@ -23,14 +23,28 @@ export const registrarUsuario = async (data) => {
 };
 
 export const recuperarPassword = async (email) => {
-  const response = await axios.post(
-    `${BASE_URL}/auth/forgot-password`,
-    {
-      email,
-    }
-  );
 
-  return response.data;
+    const response = await axios.post(
+
+        `${BASE_URL}/auth/forgot-password`,
+
+        {
+
+            email,
+
+        },
+
+        {
+
+            timeout: 20000,
+
+        }
+
+    );
+
+
+    return response.data;
+
 };
 
 export const obtenerPerfilProtegido = async (token) => {

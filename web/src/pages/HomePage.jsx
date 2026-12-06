@@ -10,6 +10,14 @@ import {
 } from '../services/publicPortalService.js'
 
 import {
+
+    PASSWORD_MIN_LENGTH,
+
+    validarPasswordNueva,
+
+} from '../utils/passwordPolicy.js'
+
+import {
   registrarVoluntario,
 } from '../services/authService.js'
 
@@ -227,17 +235,22 @@ const [
     }
 
 
-    if (
-      registroVoluntario.password.length < 6
-    ) {
+  const errorPassword = validarPasswordNueva(
 
-      setErrorRegistroVoluntario(
-        'La contraseña debe tener al menos 6 caracteres'
-      )
+    registroVoluntario.password
 
-      return
+)
 
-    }
+
+if (errorPassword) {
+
+    setErrorRegistroVoluntario(
+        errorPassword
+    )
+
+    return
+
+}
 
 
     try {
@@ -826,7 +839,7 @@ const [
           value={registroVoluntario.password}
           onChange={manejarCambioRegistro}
           required
-          minLength="6"
+          minLength={PASSWORD_MIN_LENGTH}
           disabled={registrandoVoluntario}
         />
 
@@ -848,7 +861,7 @@ const [
           }
           onChange={manejarCambioRegistro}
           required
-          minLength="6"
+          minLength={PASSWORD_MIN_LENGTH}
           disabled={registrandoVoluntario}
         />
 

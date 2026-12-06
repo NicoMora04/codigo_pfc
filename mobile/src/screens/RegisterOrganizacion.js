@@ -1,877 +1,2741 @@
 import React, {
-  useState,
-  useEffect
+
+    useEffect,
+
+    useLayoutEffect,
+
+    useRef,
+
+    useState,
+
 } from 'react';
+import {
+
+    PASSWORD_MIN_LENGTH,
+
+    validarPasswordNueva,
+
+} from '../utils/passwordPolicy';
 
 import {
-  obtenerTiposActividad
-} from '../services/oportunidadService';
-import { 
-  StyleSheet, Text, View, TextInput, TouchableOpacity, ActivityIndicator 
+
+    View,
+
+    StyleSheet,
+
+    ActivityIndicator,
+
+    Keyboard,
+
+    useWindowDimensions,
+
+    ScrollView,
+
+    KeyboardAvoidingView,
+
+    Platform,
+
 } from 'react-native';
+import {
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+
+
+// ======================================================
+// SERVICIOS
+// ======================================================
 
 import {
-  buscarUbicacionesPorTexto
+  obtenerTiposActividad,
+} from '../services/oportunidadService';
+
+import {
+  buscarUbicacionesPorTexto,
 } from '../services/ubicacionService';
 
-export default function RegisterOrganizacion({ onRegister, onBack, loading, showAlert }) {
-  const [razonSocial, setRazonSocial] = useState('');
-  const [cuit, setCuit] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [descripcion, setDescripcion] = useState('');
+
+// ======================================================
+// COMPONENTES REUTILIZABLES
+// ======================================================
+
+import AuthBackground
+  from '../components/auth/AuthBackground';
+
+import AuthFormHeader
+  from '../components/auth/AuthFormHeader';
+
+import FormInput
+  from '../components/forms/FormInput';
+
+import FormPhoneInput, {
+  PHONE_COUNTRIES,
+} from '../components/forms/FormPhoneInput';
+
+import FormStepIndicator
+  from '../components/forms/FormStepIndicator';
+
+import FormActivitySelector
+    from '../components/forms/FormActivitySelector';
+
+import FormSection
+  from '../components/forms/FormSection';
+
+import FormFooter
+  from '../components/forms/FormFooter';
+
+import PasswordRequirements
+  from '../components/forms/PasswordRequirements';
+
+import AppText
+  from '../components/ui/AppText';
+
+import AppIcon
+  from '../components/ui/AppIcon';
+
+import AppButton
+  from '../components/ui/AppButton';
+
+import AnimatedPressable
+  from '../components/motion/AnimatedPressable';
+
+import ScreenTransition
+  from '../components/motion/ScreenTransition';
+
+import ConfirmModal
+  from '../components/ConfirmModal';
+
+
+// ======================================================
+// UTILIDADES
+// ======================================================
+
+import {
+  construirTelefonoInternacional,
+  validarTelefonoArgentina,
+} from '../utils/telefono';
+
+import {
+  colors,
+  spacing,
+  radius,
+} from '../theme';
+
+
+// ======================================================
+// CONFIGURACIÓN
+// ======================================================
+
+const STEPS = [
+
+  'Datos',
+
+  'Perfil',
+
+  'Acceso',
+
+];
+
+const EMAIL_REGEX =
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const CUIT_REGEX =
+  /^\d{11}$/;
+
+
+
+const DESCRIPTION_MAX_LENGTH = 500;
+
+const INITIAL_VALUES = {
+
+  razonSocial: '',
+
+  cuit: '',
+
+  telefono: '',
+
+  descripcion: '',
+
+  email: '',
+
+  password: '',
+
+};
+
+const STEP_FIELDS = {
+
+  1: [
+    'razonSocial',
+    'cuit',
+    'telefono',
+    'ubicacion',
+  ],
+
+  2: [
+    'descripcion',
+    'tiposActividad',
+  ],
+
+  3: [
+    'email',
+    'password',
+  ],
+
+};
+
+
+// ======================================================
+// REGISTRO DE ORGANIZACIÓN
+// ======================================================
+
+export default function RegisterOrganizacion({
+
+  onRegister,
+
+  onBack,
+
+  nativeBackRef,
+
+  loading = false,
+
+  showAlert,
+
+}) {
+
+  // ====================================================
+  // ADAPTACIÓN AL DISPOSITIVO
+  // ====================================================
+
+  const {
+    height,
+    fontScale,
+  } = useWindowDimensions();
+
+  const insets = useSafeAreaInsets();
+
+  const availableHeight = Math.max(
+    0,
+    height - insets.top - insets.bottom
+  );
+
+  const compact =
+    availableHeight < 800 ||
+    fontScale > 1.2;
+
+
+  // ====================================================
+  // ESTADO DEL FORMULARIO
+  // ====================================================
+
+  const [step, setStep] =
+    useState(1);
+
+  const [values, setValues] =
+    useState(INITIAL_VALUES);
+
+  const [errors, setErrors] =
+    useState({});
+
+  const [touched, setTouched] =
+    useState({});
+
+  const [exitVisible, setExitVisible] =
+    useState(false);
+
+  const submittingRef = useRef(false);
+
+  const scrollRef = useRef(null);
+  const locationAutoScrollDoneRef = useRef(false);
+
+const previousStepRef = useRef(step);
+  // ====================================================
+  // REFERENCIAS
+  // ====================================================
+
+  const razonSocialRef = useRef(null);
+
+  const cuitRef = useRef(null);
+
+  const telefonoRef = useRef(null);
+
+  const ubicacionRef = useRef(null);
+
+  const emailRef = useRef(null);
+
+  const passwordRef = useRef(null);
+
+
+  const fieldRefs = {
+
+    razonSocial: razonSocialRef,
+
+    cuit: cuitRef,
+
+    telefono: telefonoRef,
+
+    ubicacion: ubicacionRef,
+
+    email: emailRef,
+
+    password: passwordRef,
+
+  };
+
+
+  // ====================================================
+  // ESTADO DE UBICACIÓN
+  // ====================================================
 
   const [
-  busquedaUbicacion,
-  setBusquedaUbicacion
-] = useState('');
-
-
-const [
-  resultadosUbicacion,
-  setResultadosUbicacion
-] = useState([]);
-
-
-const [
-  ubicacionSeleccionada,
-  setUbicacionSeleccionada
-] = useState(null);
-
-
-const [
-  buscandoUbicacion,
-  setBuscandoUbicacion
-] = useState(false);
-
-
-const [
-  tiposActividad,
-  setTiposActividad
-] = useState([]);
-
-
-const [
-  tiposSeleccionados,
-  setTiposSeleccionados
-] = useState([]);
-
-
-const [
-  cargandoTipos,
-  setCargandoTipos
-] = useState(false);
-
-  // RegEx de formato de correo y CUIT numérico
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  const cuitRegex = /^[0-9]{11}$/;
-
-  React.useEffect(() => {
-
-    if (
-      busquedaUbicacion
-        .trim()
-        .length < 3
-    ) {
-
-      setResultadosUbicacion(
-        []
-      );
-
-      return;
-
-    }
-
-
-    if (
-      ubicacionSeleccionada
-    ) {
-
-      return;
-
-    }
-
-
-    const timeout =
-      setTimeout(
-        async () => {
-
-          try {
-
-            setBuscandoUbicacion(
-              true
-            );
-
-
-            const data =
-              await buscarUbicacionesPorTexto(
-                null,
-                busquedaUbicacion.trim()
-              );
-
-
-            setResultadosUbicacion(
-              data.resultados || []
-            );
-
-          }
-          catch (error) {
-
-            console.log(
-              'Error buscando ubicación:',
-              error.response?.data ||
-              error.message
-            );
-
-
-            setResultadosUbicacion(
-              []
-            );
-
-          }
-          finally {
-
-            setBuscandoUbicacion(
-              false
-            );
-
-          }
-
-        },
-        600
-      );
-
-
-    return () =>
-      clearTimeout(
-        timeout
-      );
-
-  }, [
     busquedaUbicacion,
-    ubicacionSeleccionada
-  ]);
+    setBusquedaUbicacion,
+  ] = useState('');
 
+  const [
+    resultadosUbicacion,
+    setResultadosUbicacion,
+  ] = useState([]);
+
+  const [
+    ubicacionSeleccionada,
+    setUbicacionSeleccionada,
+  ] = useState(null);
+
+  const [
+    buscandoUbicacion,
+    setBuscandoUbicacion,
+  ] = useState(false);
+
+  const [
+    errorBusqueda,
+    setErrorBusqueda,
+  ] = useState(null);
+
+  const [
+    reintentoUbicacion,
+    setReintentoUbicacion,
+  ] = useState(0);
+
+  const [
+    busquedaRealizada,
+    setBusquedaRealizada,
+  ] = useState(false);
+
+
+  // ====================================================
+  // ESTADO DE TIPOS DE ACTIVIDAD
+  // ====================================================
+
+  const [
+    tiposActividad,
+    setTiposActividad,
+  ] = useState([]);
+
+  const [
+    tiposSeleccionados,
+    setTiposSeleccionados,
+  ] = useState([]);
+
+  const [
+    cargandoTipos,
+    setCargandoTipos,
+  ] = useState(true);
+
+  const [
+    errorTipos,
+    setErrorTipos,
+  ] = useState(null);
+
+  const [
+    reintentoTipos,
+    setReintentoTipos,
+  ] = useState(0);
+
+
+  // ====================================================
+// RESTABLECER DESPLAZAMIENTO AL CAMBIAR DE ETAPA
+// ====================================================
+
+useLayoutEffect(() => {
+
+    if (previousStepRef.current === step) {
+
+        return;
+
+    }
+
+    previousStepRef.current = step;
+
+
+    const frame = requestAnimationFrame(() => {
+
+        scrollRef.current?.scrollTo({
+
+            y: 0,
+
+            animated: false,
+
+        });
+
+    });
+
+
+    return () => {
+
+        cancelAnimationFrame(frame);
+
+    };
+
+}, [step]);
+
+  // ====================================================
+  // CARGAR TIPOS DE ACTIVIDAD
+  // ====================================================
 
   useEffect(() => {
 
-  const cargarTipos =
-    async () => {
+    let active = true;
+
+    const cargarTipos = async () => {
+
+      setCargandoTipos(true);
+
+      setErrorTipos(null);
 
       try {
-
-        setCargandoTipos(
-          true
-        );
-
 
         const data =
           await obtenerTiposActividad();
 
+        if (!active) {
+          return;
+        }
 
-        setTiposActividad(
-          Array.isArray(
-            data?.tiposActividad
-          )
+        const lista =
+          Array.isArray(data?.tiposActividad)
+
             ? data.tiposActividad
-            : []
-        );
+
+            : [];
+
+        setTiposActividad(lista);
+
+        if (lista.length === 0) {
+
+          setErrorTipos(
+            'No hay tipos de actividad disponibles.'
+          );
+
+        }
 
       }
+
       catch (error) {
 
-        console.log(
-          'Error cargando tipos de actividad:',
-          error.response?.data ||
-          error.message
-        );
+        if (!active) {
+          return;
+        }
 
-
-        showAlert(
-          'error',
-          'Error',
+        setErrorTipos(
           'No se pudieron cargar los tipos de actividad.'
         );
 
       }
+
       finally {
 
-        setCargandoTipos(
-          false
-        );
+        if (active) {
+          setCargandoTipos(false);
+        }
 
       }
 
     };
 
+    cargarTipos();
 
-  cargarTipos();
+    return () => {
+      active = false;
+    };
 
-}, []);
+  }, [reintentoTipos]);
 
-const alternarTipoActividad =
-  (idTipoActividad) => {
 
-    setTiposSeleccionados(
-      (actuales) => {
+  // ====================================================
+  // BUSCAR UBICACIONES
+  // ====================================================
 
-        if (
-          actuales.includes(
-            idTipoActividad
-          )
-        ) {
+  useEffect(() => {
 
-          return actuales.filter(
-            (id) =>
-              id !== idTipoActividad
+    let active = true;
+
+    if (
+
+      ubicacionSeleccionada ||
+
+      busquedaUbicacion.trim().length < 3
+
+    ) {
+
+      setResultadosUbicacion([]);
+
+      setBuscandoUbicacion(false);
+
+      setErrorBusqueda(null);
+
+      setBusquedaRealizada(false);
+
+      return;
+
+    }
+
+    setBuscandoUbicacion(true);
+
+    setErrorBusqueda(null);
+
+    setBusquedaRealizada(false);
+
+    const timeout = setTimeout(async () => {
+
+      try {
+
+        const data =
+          await buscarUbicacionesPorTexto(
+
+            null,
+
+            busquedaUbicacion.trim()
+
+          );
+
+        if (!active) {
+          return;
+        }
+
+        setResultadosUbicacion(
+
+          Array.isArray(data?.resultados)
+
+            ? data.resultados
+
+            : []
+
+        );
+
+        setBusquedaRealizada(true);
+
+      }
+
+      catch (error) {
+
+        if (!active) {
+          return;
+        }
+
+        setResultadosUbicacion([]);
+
+        setErrorBusqueda(
+          'No se pudo realizar la búsqueda de ubicación.'
+        );
+
+      }
+
+      finally {
+
+        if (active) {
+          setBuscandoUbicacion(false);
+        }
+
+      }
+
+    }, 600);
+
+    return () => {
+
+      active = false;
+
+      clearTimeout(timeout);
+
+    };
+
+  }, [
+    busquedaUbicacion,
+    ubicacionSeleccionada,
+    reintentoUbicacion,
+  ]);
+
+  // ======================================================
+// DESPLAZAMIENTO AUTOMÁTICO DE RESULTADOS DE UBICACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+useEffect(() => {
+
+    if (
+
+        step !== 1 ||
+
+        buscandoUbicacion ||
+
+        ubicacionSeleccionada ||
+
+        resultadosUbicacion.length === 0 ||
+
+        locationAutoScrollDoneRef.current
+
+    ) {
+
+        return;
+
+    }
+
+
+    const timeout = setTimeout(() => {
+
+        if (!scrollRef.current) {
+            return;
+        }
+
+        locationAutoScrollDoneRef.current = true;
+
+        scrollRef.current.scrollToEnd({
+
+            animated: true,
+
+        });
+
+    }, 150);
+
+
+    return () => clearTimeout(timeout);
+
+}, [
+
+    step,
+
+    buscandoUbicacion,
+
+    ubicacionSeleccionada,
+
+    resultadosUbicacion.length,
+
+]);
+
+  // ====================================================
+  // VALIDACIÓN DE CAMPOS
+  // ====================================================
+
+  const validateField = (field, value) => {
+
+    switch (field) {
+
+      case 'razonSocial':
+
+        if (!value.trim()) {
+          return 'Ingresá la razón social.';
+        }
+
+        if (value.trim().length < 3) {
+          return 'Ingresá al menos 3 caracteres.';
+        }
+
+        if (value.trim().length > 150) {
+          return 'Máximo 150 caracteres.';
+        }
+
+        return null;
+
+
+      case 'cuit':
+
+        if (!CUIT_REGEX.test(value.trim())) {
+
+          return 'El CUIT debe contener 11 dígitos.';
+
+        }
+
+        return null;
+
+
+      case 'telefono':
+
+        if (!value.trim()) {
+
+          return 'Ingresá el celular institucional.';
+
+        }
+
+        if (!validarTelefonoArgentina(value)) {
+
+          return (
+            'Ingresá los 10 dígitos del celular, ' +
+            'incluyendo el código de área.'
           );
 
         }
 
+        return null;
 
-        return [
-          ...actuales,
-          idTipoActividad
-        ];
 
-      }
+      case 'ubicacion':
+
+        if (!value) {
+
+          return 'Seleccioná una ubicación de la lista.';
+
+        }
+
+        return null;
+
+
+      case 'descripcion':
+
+        if (
+          value.trim().length >
+          DESCRIPTION_MAX_LENGTH
+        ) {
+
+          return 'Máximo 500 caracteres.';
+
+        }
+
+        return null;
+
+
+      case 'tiposActividad':
+
+        if (
+          !Array.isArray(value) ||
+          value.length === 0
+        ) {
+
+          return 'Seleccioná al menos un tipo de actividad.';
+
+        }
+
+        return null;
+
+
+      case 'email':
+
+        if (!value.trim()) {
+
+          return 'Ingresá el correo institucional.';
+
+        }
+
+        if (!EMAIL_REGEX.test(value.trim())) {
+
+          return 'Ingresá un correo electrónico válido.';
+
+        }
+
+        return null;
+
+
+     case 'password':
+
+    return validarPasswordNueva(value);
+
+
+      default:
+
+        return null;
+
+    }
+
+  };
+
+
+  // ====================================================
+  // ACTUALIZAR CAMPOS
+  // ====================================================
+
+  const handleChange = (field, value) => {
+
+    setValues(previous => ({
+
+      ...previous,
+
+      [field]: value,
+
+    }));
+
+    if (touched[field]) {
+
+      setErrors(previous => ({
+
+        ...previous,
+
+        [field]: validateField(field, value),
+
+      }));
+
+    }
+
+  };
+
+
+  const handleBlur = field => {
+
+    setTouched(previous => ({
+
+      ...previous,
+
+      [field]: true,
+
+    }));
+
+    setErrors(previous => ({
+
+      ...previous,
+
+      [field]: validateField(
+        field,
+        values[field]
+      ),
+
+    }));
+
+  };
+
+
+  // ====================================================
+  // ACTUALIZAR UBICACIÓN
+  // ====================================================
+
+ const cambiarBusquedaUbicacion = texto => {
+
+    const textoNormalizado = texto.trim();
+
+    if (textoNormalizado.length === 0) {
+
+        locationAutoScrollDoneRef.current = false;
+
+    }
+
+    setBusquedaUbicacion(texto);
+
+    setUbicacionSeleccionada(null);
+
+    // Limpiar únicamente cuando no se alcanza
+    // la cantidad mínima de caracteres.
+
+    if (textoNormalizado.length < 3) {
+
+        setResultadosUbicacion([]);
+
+    }
+
+    if (touched.ubicacion) {
+
+        setErrors(previous => ({
+
+            ...previous,
+
+            ubicacion:
+                'Seleccioná una ubicación de la lista.',
+
+        }));
+
+    }
+
+};
+
+  const seleccionarUbicacion = resultado => {
+
+    setUbicacionSeleccionada(resultado);
+
+    setBusquedaUbicacion(
+
+      resultado.detalle ||
+      resultado.nombre ||
+      ''
+
+    );
+
+    setResultadosUbicacion([]);
+
+    setErrorBusqueda(null);
+
+    setErrors(previous => ({
+
+      ...previous,
+
+      ubicacion: null,
+
+    }));
+
+    Keyboard.dismiss();
+
+  };
+
+
+  // ====================================================
+  // ACTUALIZAR TIPOS DE ACTIVIDAD
+  // ====================================================
+
+  const cambiarTiposActividad = nuevosTipos => {
+
+    setTiposSeleccionados(nuevosTipos);
+
+    if (touched.tiposActividad) {
+
+      setErrors(previous => ({
+
+        ...previous,
+
+        tiposActividad: validateField(
+
+          'tiposActividad',
+
+          nuevosTipos
+
+        ),
+
+      }));
+
+    }
+
+  };
+
+
+  // ====================================================
+  // OBTENER VALORES COMPLETOS
+  // ====================================================
+
+  const getAllValues = () => ({
+
+    ...values,
+
+    ubicacion: ubicacionSeleccionada,
+
+    tiposActividad: tiposSeleccionados,
+
+  });
+
+
+  // ====================================================
+  // VALIDAR ETAPAS
+  // ====================================================
+
+  const validateSteps = stepsToValidate => {
+
+    const allValues = getAllValues();
+
+    const nextErrors = {};
+
+    const nextTouched = {};
+
+    const fields = stepsToValidate.flatMap(
+
+      number => STEP_FIELDS[number] || []
+
+    );
+
+    fields.forEach(field => {
+
+      nextErrors[field] =
+        validateField(field, allValues[field]);
+
+      nextTouched[field] = true;
+
+    });
+
+    setErrors(previous => ({
+
+      ...previous,
+
+      ...nextErrors,
+
+    }));
+
+    setTouched(previous => ({
+
+      ...previous,
+
+      ...nextTouched,
+
+    }));
+
+    const firstInvalidField = fields.find(
+
+      field => Boolean(nextErrors[field])
+
+    );
+
+    return {
+
+      valid: !firstInvalidField,
+
+      firstInvalidField,
+
+    };
+
+  };
+
+
+  // ====================================================
+  // AVANZAR ENTRE ETAPAS
+  // ====================================================
+
+  const handleNext = () => {
+
+    if (loading || submittingRef.current) {
+      return;
+    }
+
+    const result = validateSteps([step]);
+
+    if (!result.valid) {
+
+      fieldRefs[result.firstInvalidField]
+        ?.current
+        ?.focus();
+
+      return;
+
+    }
+
+    Keyboard.dismiss();
+
+    setStep(previous =>
+      Math.min(3, previous + 1)
     );
 
   };
 
-  const handleSubmit = () => {
-    // 1. Validar Campos Obligatorios Vacíos
-    if (!razonSocial.trim() || !cuit.trim() || !email.trim() || !password) {
-      showAlert('error', 'Campos Incompletos', 'Por favor completá la Razón Social, CUIT, Correo y Contraseña.');
+
+  const handlePrevious = () => {
+
+    if (loading || submittingRef.current) {
       return;
     }
 
-    // 2. Validar Razón Social
-    if (razonSocial.trim().length < 3) {
-      showAlert('error', 'Razón Social Inválida', 'La Razón Social debe tener al menos 3 caracteres.');
-      return;
-    }
+    Keyboard.dismiss();
 
-    // 3. Validar CUIT (Exactamente 11 dígitos sin guiones)
-    if (!cuitRegex.test(cuit.trim())) {
-      showAlert('error', 'CUIT Inválido', 'El CUIT debe contener exactamente 11 dígitos numéricos sin guiones ni puntos.');
-      return;
-    }
+    setStep(previous =>
+      Math.max(1, previous - 1)
+    );
 
-    // 4. Validar Correo Institucional
-    if (!emailRegex.test(email.trim())) {
-      showAlert('error', 'Correo Inválido', 'Ingresá un correo institucional válido (ej. contacto@organizacion.org).');
-      return;
-    }
-
-    // 5. Validar Longitud de la Contraseña
-    if (password.length < 6) {
-      showAlert('error', 'Contraseña Débil', 'La contraseña institucional debe tener al menos 6 caracteres.');
-      return;
-    }
-
-    if (!ubicacionSeleccionada) {
-
-  showAlert(
-    'error',
-    'Ubicación requerida',
-    'Buscá y seleccioná la ubicación institucional de la organización.'
-  );
-
-  return;
-
-}
-
-if (
-  tiposSeleccionados.length === 0
-) {
-
-  showAlert(
-    'error',
-    'Tipo de actividad requerido',
-    'Seleccioná al menos un tipo de actividad que represente a la organización.'
-  );
-
-  return;
-
-}
-
-    // Envío de datos corregidos y limpios
-   onRegister({
-
-      razon_social:
-        razonSocial.trim(),
-
-      cuit:
-        cuit.trim(),
-
-      email:
-        email.trim(),
-
-      password:
-        password,
-
-      descripcion:
-        descripcion.trim(),
-
-      ubicacion: {
-
-        latitud:
-          ubicacionSeleccionada.latitud,
-
-        longitud:
-          ubicacionSeleccionada.longitud,
-
-        direccion:
-          ubicacionSeleccionada.detalle ||
-         ubicacionSeleccionada.nombre,
-
-        localidad:
-          ubicacionSeleccionada.localidad,
-
-        provincia:
-          ubicacionSeleccionada.provincia,
-      },
-
-       tipos_actividad:
-         tiposSeleccionados,
-
-      rol:
-        'ORGANIZACION'
-
-    });
   };
 
-  return (
-    <View style={styles.cardContainer}>
-      <View style={styles.backCardContainer}>
-        <TouchableOpacity style={styles.btnBack} onPress={onBack} activeOpacity={0.8}>
-          <View style={styles.btnBackCircle}>
-            <Text style={styles.btnBackArrow}>←</Text>
-          </View>
-          <Text style={styles.btnBackText}>Cambiar tipo de cuenta</Text>
-        </TouchableOpacity>
+
+  // ====================================================
+  // ABANDONAR REGISTRO
+  // ====================================================
+
+  const hasUnsavedChanges = () => {
+
+    return (
+
+      Object.values(values).some(
+        value => value.length > 0
+      ) ||
+
+      busquedaUbicacion.length > 0 ||
+
+      ubicacionSeleccionada !== null ||
+
+      tiposSeleccionados.length > 0
+
+    );
+
+  };
+
+
+  const handleBack = () => {
+
+    if (loading || submittingRef.current) {
+      return;
+    }
+
+    Keyboard.dismiss();
+
+    if (step > 1) {
+
+      handlePrevious();
+
+      return;
+
+    }
+
+    if (hasUnsavedChanges()) {
+
+      setExitVisible(true);
+
+      return;
+
+    }
+
+    onBack?.();
+
+  };
+
+
+  // INT-M01: el botón Android comparte la lógica del botón visual.
+  // Actualizar el callback tras cada render para usar los datos y etapa vigentes.
+  useLayoutEffect(() => {
+    if (!nativeBackRef) return;
+    const onNativeBack = () => {
+      if (loading || submittingRef.current || exitVisible) return;
+      if (Keyboard.isVisible?.()) {
+        Keyboard.dismiss();
+        return;
+      }
+      handleBack();
+    };
+    nativeBackRef.current = onNativeBack;
+    return () => {
+      if (nativeBackRef.current === onNativeBack) nativeBackRef.current = null;
+    };
+  });
+
+  const confirmExit = () => {
+
+    if (loading || submittingRef.current) {
+      return;
+    }
+
+    setExitVisible(false);
+
+    onBack?.();
+
+  };
+
+
+  // ====================================================
+  // REGISTRAR ORGANIZACIÓN
+  // ====================================================
+
+  const handleSubmit = async () => {
+
+    if (loading || submittingRef.current) {
+      return;
+    }
+
+    const result = validateSteps([1, 2, 3]);
+
+    if (!result.valid) {
+
+      const invalidStep = [1, 2, 3].find(
+
+        number => STEP_FIELDS[number].includes(
+          result.firstInvalidField
+        )
+
+      );
+
+      if (invalidStep !== step) {
+
+        Keyboard.dismiss();
+
+        setStep(invalidStep || 1);
+
+      } else {
+
+        fieldRefs[result.firstInvalidField]
+          ?.current
+          ?.focus();
+
+      }
+
+      return;
+
+    }
+
+    const telefonoCompleto =
+      construirTelefonoInternacional(
+
+        PHONE_COUNTRIES[0].dialCode,
+
+        values.telefono
+
+      );
+
+    submittingRef.current = true;
+
+    Keyboard.dismiss();
+
+    try {
+
+      await onRegister({
+
+        razon_social:
+          values.razonSocial.trim(),
+
+        cuit:
+          values.cuit.trim(),
+
+      telefono:
+    telefonoCompleto,
+
+contacto_institucional_visible:
+    true,
+
+email:
+    values.email.trim(),
+
+        password:
+          values.password,
+
+        descripcion:
+          values.descripcion.trim(),
+
+        ubicacion: {
+
+          latitud:
+            ubicacionSeleccionada.latitud,
+
+          longitud:
+            ubicacionSeleccionada.longitud,
+
+          direccion:
+            ubicacionSeleccionada.detalle ||
+            ubicacionSeleccionada.nombre,
+
+          localidad:
+            ubicacionSeleccionada.localidad,
+
+          provincia:
+            ubicacionSeleccionada.provincia,
+
+        },
+
+        tipos_actividad:
+          tiposSeleccionados,
+
+        rol:
+          'ORGANIZACION',
+
+      });
+
+    }
+
+    catch (error) {
+
+      showAlert?.(
+
+        'error',
+
+        'No se pudo completar el registro',
+
+        'Ocurrió un error inesperado. Intentá nuevamente.'
+
+      );
+
+    }
+
+    finally {
+
+      submittingRef.current = false;
+
+    }
+
+  };
+
+
+  // ====================================================
+  // MENSAJE DE ERROR REUTILIZABLE
+  // ====================================================
+
+  const renderError = message => {
+
+    if (!message) {
+      return null;
+    }
+
+    return (
+
+      <View
+
+        style={styles.errorRow}
+
+        accessibilityLiveRegion="polite"
+
+      >
+
+        <AppIcon
+
+          name="alert-circle-outline"
+
+          size={15}
+
+          color={colors.error}
+
+        />
+
+        <AppText
+
+          variant="caption"
+
+          color={colors.error}
+
+          style={styles.flexText}
+
+        >
+
+          {message}
+
+        </AppText>
+
       </View>
 
-      <View style={styles.formCard}>
-        <Text style={styles.title}>Registrar organización</Text>
-        <Text style={styles.subtitle}>Ingresá los datos institucionales</Text>
+    );
 
-        <View style={styles.form}>
-          <View style={styles.field}>
-            <Text style={styles.label}>Razón Social *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Ingresá la Razón Social o Nombre Oficial"
-              placeholderTextColor="#9CA3AF"
-              value={razonSocial}
-              onChangeText={setRazonSocial}
+  };
+
+
+  // ====================================================
+  // ETAPA 1 — DATOS INSTITUCIONALES
+  // ====================================================
+
+  const renderInstitutionalData = () => (
+
+    <FormSection
+
+      titulo="Datos institucionales"
+
+      icono="business-outline"
+
+      mostrarIcono
+
+      separadorInferior={false}
+
+      style={styles.section}
+
+      contentStyle={styles.sectionContent}
+
+    >
+
+      <FormInput
+
+        ref={razonSocialRef}
+
+        label="Razón social"
+
+        required
+
+        icon="business-outline"
+
+        placeholder="Nombre oficial"
+
+        value={values.razonSocial}
+
+        onChangeText={value =>
+          handleChange('razonSocial', value)
+        }
+
+        onBlur={() =>
+          handleBlur('razonSocial')
+        }
+
+        error={errors.razonSocial}
+
+        maxLength={150}
+
+        autoCapitalize="words"
+
+        returnKeyType="next"
+
+        submitBehavior="submit"
+
+        onSubmitEditing={() =>
+          cuitRef.current?.focus()
+        }
+
+        disabled={loading}
+
+      />
+
+
+      <FormInput
+
+        ref={cuitRef}
+
+        label="CUIT"
+
+        required
+
+        icon="card-outline"
+
+        placeholder="30712345678"
+
+        value={values.cuit}
+
+        onChangeText={value =>
+          handleChange(
+            'cuit',
+            value.replace(/\D/g, '')
+          )
+        }
+
+        onBlur={() =>
+          handleBlur('cuit')
+        }
+
+        error={errors.cuit}
+
+        keyboardType="number-pad"
+
+        maxLength={11}
+
+        helperText={
+          'Se utilizará para verificar la cuenta institucional.'
+        }
+
+        returnKeyType="next"
+
+        submitBehavior="submit"
+
+        onSubmitEditing={() =>
+          telefonoRef.current?.focus()
+        }
+
+        disabled={loading}
+
+      />
+
+
+      <FormPhoneInput
+
+        ref={telefonoRef}
+
+        label="Celular institucional (WhatsApp)"
+
+        required
+
+        country={PHONE_COUNTRIES[0]}
+
+        value={values.telefono}
+
+        onChangeText={value =>
+          handleChange('telefono', value)
+        }
+
+        onBlur={() =>
+          handleBlur('telefono')
+        }
+
+        error={errors.telefono}
+
+      helperText={
+    'Ingresá un celular con WhatsApp activo. Será visible para los voluntarios registrados una vez verificada tu organización.'
+}
+        returnKeyType="next"
+
+        onSubmitEditing={() =>
+          ubicacionRef.current?.focus()
+        }
+
+        disabled={loading}
+
+      />
+
+
+      {/* UBICACIÓN INSTITUCIONAL */}
+
+      <View style={styles.locationContainer}>
+
+        <FormInput
+
+          ref={ubicacionRef}
+
+          label="Ubicación institucional"
+
+          required
+
+          icon="location-outline"
+
+          placeholder="Buscá una dirección o localidad"
+
+          value={busquedaUbicacion}
+
+          onChangeText={cambiarBusquedaUbicacion}
+
+          error={errors.ubicacion}
+
+          clearable
+
+          returnKeyType="search"
+
+          disabled={loading}
+
+        />
+
+
+        {!ubicacionSeleccionada && (
+
+          <AppText
+
+            variant="caption"
+
+            color={colors.textSecondary}
+
+          >
+
+            Buscá y seleccioná una ubicación.
+
+          </AppText>
+
+        )}
+
+
+       {buscandoUbicacion &&
+    resultadosUbicacion.length === 0 && (
+
+          <View style={styles.loadingRow}>
+
+            <ActivityIndicator
+
+              size="small"
+
+              color={colors.primary}
+
             />
+
+            <AppText variant="caption">
+
+              Buscando ubicaciones...
+
+            </AppText>
+
           </View>
 
-          <View style={styles.field}>
-            <Text style={styles.label}>CUIT (11 dígitos) *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Ej: 30712345678 (sin guiones)"
-              placeholderTextColor="#9CA3AF"
-              value={cuit}
-              onChangeText={setCuit}
-              keyboardType="numeric"
-              maxLength={11}
-            />
-            <Text style={styles.helperText}>Se utilizará para verificar la cuenta institucional.</Text>
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Correo Institucional *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="contacto@organizacion.org"
-              placeholderTextColor="#9CA3AF"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Contraseña *</Text>
-            <TextInput
-              style={styles.input}
-              placeholder="Mínimo 6 caracteres"
-              placeholderTextColor="#9CA3AF"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-            />
-          </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Descripción institucional</Text>
-            <TextInput
-              style={[styles.input, styles.textArea]}
-              placeholder="Contanos brevemente las actividades que realizan..."
-              placeholderTextColor="#9CA3AF"
-              value={descripcion}
-              onChangeText={setDescripcion}
-              multiline
-              numberOfLines={3}
-              maxLength={500}
-            />
-          </View>
-
-          <View style={styles.field}>
-
-          <Text style={styles.label}>
-            Tipos de actividad *
-          </Text>
+        )}
 
 
-          <Text style={styles.helperText}>
-            Seleccioná uno o más tipos que representen las actividades de la organización.
-          </Text>
+        {!!errorBusqueda && (
 
+          <View style={styles.feedbackCard}>
 
-          {
-            cargandoTipos ? (
+            {renderError(errorBusqueda)}
 
-              <ActivityIndicator
-                size="small"
-                color="#1F6F5C"
-                style={{
-                  marginTop: 10
-                }}
-              />
+            <AppButton
 
-            ) : (
+              title="Reintentar"
 
-              <View style={styles.typesContainer}>
+              variant="ghost"
 
-                {
-                  tiposActividad.map(
-                    (tipo) => {
+              size="small"
 
-                      const seleccionado =
-                        tiposSeleccionados.includes(
-                          tipo.id_tipo_actividad
-                        );
-
-
-                      return (
-
-                        <TouchableOpacity
-
-                          key={
-                            tipo.id_tipo_actividad
-                          }
-
-                          style={[
-                            styles.typeChip,
-                            seleccionado &&
-                              styles.typeChipSelected
-                          ]}
-
-                          onPress={() =>
-                            alternarTipoActividad(
-                              tipo.id_tipo_actividad
-                            )
-                          }
-
-                        >
-
-                          <Text
-                            style={[
-                              styles.typeChipText,
-                              seleccionado &&
-                                styles.typeChipTextSelected
-                            ]}
-                          >
-                            {
-                              seleccionado
-                                ? `✓ ${tipo.nombre}`
-                                : tipo.nombre
-                            }
-                          </Text>
-
-                        </TouchableOpacity>
-
-                      );
-
-                    }
-                  )
-                }
-
-              </View>
-
-            )
-          }
-
-        </View>
-
-
-          <View style={styles.field}>
-
-            <Text style={styles.label}>
-              Ubicación institucional *
-            </Text>
-
-
-            <TextInput
-
-              style={styles.input}
-
-              placeholder="Buscá una dirección o localidad..."
-
-              placeholderTextColor="#9CA3AF"
-
-              value={
-                busquedaUbicacion
+              onPress={() =>
+                setReintentoUbicacion(
+                  previous => previous + 1
+                )
               }
 
-              onChangeText={(texto) => {
-
-                setBusquedaUbicacion(
-                  texto
-                );
-
-                setUbicacionSeleccionada(
-                  null
-                );
-
-              }}
-
             />
 
+          </View>
 
-            <Text style={styles.helperText}>
-              Seleccioná una ubicación de la lista para asociarla a la organización.
-            </Text>
+        )}
 
 
-            {buscandoUbicacion && (
+        {!buscandoUbicacion &&
+          !errorBusqueda &&
+          busquedaRealizada &&
+          !ubicacionSeleccionada &&
+          resultadosUbicacion.length === 0 && (
 
-              <ActivityIndicator
+            <AppText
 
-                size="small"
+              variant="caption"
 
-                color="#1F6F5C"
+              color={colors.textSecondary}
 
-                style={styles.locationLoader}
+            >
+
+              No encontramos ubicaciones. Probá otra búsqueda.
+
+            </AppText>
+
+          )}
+
+
+        {!ubicacionSeleccionada &&
+    resultadosUbicacion.map(resultado => (
+
+            <AnimatedPressable
+
+              key={String(resultado.placeId)}
+
+              onPress={() =>
+                seleccionarUbicacion(resultado)
+              }
+
+              accessibilityRole="button"
+
+              style={[
+    styles.locationResult,
+
+    buscandoUbicacion &&
+        styles.locationResultUpdating,
+]}
+              disabled={buscandoUbicacion}
+
+accessibilityState={{
+    disabled: buscandoUbicacion,
+}}
+
+            >
+
+              <AppIcon
+
+                name="location-outline"
+
+                size={20}
+
+                color={colors.primary}
 
               />
 
-            )}
+              <View style={styles.flexText}>
 
+                <AppText variant="label">
 
-            {!buscandoUbicacion &&
-              resultadosUbicacion.map(
-                (resultado) => (
+                  {resultado.nombre}
 
-                  <TouchableOpacity
+                </AppText>
 
-                    key={
-                      resultado.placeId
-                    }
+                {!!resultado.detalle && (
 
-                    style={
-                      styles.locationResult
-                    }
+                  <AppText
 
-                    onPress={() => {
+                    variant="caption"
 
-                      setUbicacionSeleccionada(
-                        resultado
-                      );
-
-
-                      setBusquedaUbicacion(
-                        resultado.detalle ||
-                        resultado.nombre
-                      );
-
-
-                      setResultadosUbicacion(
-                        []
-                      );
-
-                    }}
+                    color={colors.textSecondary}
 
                   >
 
-                    <Text style={styles.locationResultTitle}>
+                    {resultado.detalle}
 
-                      {
-                        resultado.nombre
-                      }
+                  </AppText>
 
-                    </Text>
-
-
-                    {
-                      resultado.detalle && (
-
-                        <Text style={styles.locationResultDetail}>
-
-                          {
-                            resultado.detalle
-                          }
-
-                        </Text>
-
-                      )
-                    }
-
-                  </TouchableOpacity>
-
-                )
-              )
-            }
-
-
-            {ubicacionSeleccionada && (
-
-              <View style={styles.locationSelected}>
-
-                <Text style={styles.locationSelectedTitle}>
-                  ✓ Ubicación seleccionada
-                </Text>
-
-
-                <Text style={styles.locationSelectedText}>
-                  {
-                    ubicacionSeleccionada.detalle ||
-                    ubicacionSeleccionada.nombre
-                  }
-                </Text>
-
-
-                <Text style={styles.locationSelectedSecondary}>
-                  {
-                    [
-                      ubicacionSeleccionada.localidad,
-                      ubicacionSeleccionada.provincia
-                    ]
-                      .filter(Boolean)
-                      .join(', ')
-                  }
-                </Text>
+                )}
 
               </View>
 
-            )}
+              <AppIcon
+
+                name="chevron-forward-outline"
+
+                size={17}
+
+                color={colors.textSecondary}
+
+              />
+
+            </AnimatedPressable>
+
+          ))}
+
+
+        {!!ubicacionSeleccionada && (
+
+          <View style={styles.selectedLocation}>
+
+            <AppIcon
+
+              name="checkmark-circle"
+
+              size={23}
+
+              color={colors.primary}
+
+            />
+
+            <View style={styles.flexText}>
+
+              <AppText
+
+                variant="label"
+
+                color={colors.primaryDark}
+
+              >
+
+                Ubicación seleccionada
+
+              </AppText>
+
+              <AppText variant="caption">
+
+                {
+
+                  ubicacionSeleccionada.detalle ||
+
+                  ubicacionSeleccionada.nombre
+
+                }
+
+              </AppText>
+
+              <AppText
+
+                variant="caption"
+
+                color={colors.textSecondary}
+
+              >
+
+                {
+
+                  [
+
+                    ubicacionSeleccionada.localidad,
+
+                    ubicacionSeleccionada.provincia,
+
+                  ]
+
+                    .filter(Boolean)
+
+                    .join(', ')
+
+                }
+
+              </AppText>
+
+            </View>
+
+            <AnimatedPressable
+
+              onPress={() =>
+                cambiarBusquedaUbicacion('')
+              }
+
+              accessibilityRole="button"
+
+              accessibilityLabel="Cambiar ubicación"
+
+              style={styles.locationClear}
+
+            >
+
+              <AppIcon
+
+                name="close-outline"
+
+                size={22}
+
+                color={colors.primaryDark}
+
+              />
+
+            </AnimatedPressable>
 
           </View>
 
-          <TouchableOpacity 
-            style={styles.btnPrimary} 
-            onPress={handleSubmit} 
-            disabled={loading}
-            activeOpacity={0.8}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.btnPrimaryText}>Registrar Organización</Text>
-            )}
-          </TouchableOpacity>
-        </View>
+        )}
+
       </View>
-    </View>
+
+    </FormSection>
+
   );
+
+
+  // ====================================================
+  // ETAPA 2 — PERFIL INSTITUCIONAL
+  // ====================================================
+
+  const renderInstitutionalProfile = () => (
+
+    <FormSection
+
+      titulo="Perfil institucional"
+
+      icono="people-outline"
+
+      mostrarIcono
+
+      separadorInferior={false}
+
+      style={styles.section}
+
+      contentStyle={styles.sectionContent}
+
+    >
+
+      <FormInput
+
+        label="Descripción institucional"
+
+        optional
+
+        placeholder={
+          'Contanos brevemente qué actividades realiza tu organización...'
+        }
+
+        value={values.descripcion}
+
+        onChangeText={value =>
+          handleChange('descripcion', value)
+        }
+
+        multiline
+
+        minHeight={compact ? 85 : 112}
+
+        maxLength={DESCRIPTION_MAX_LENGTH}
+
+        showCounter
+
+        error={errors.descripcion}
+
+        disabled={loading}
+
+      />
+
+
+      <View style={styles.activitiesContainer}>
+
+        <AppText
+
+          variant="body"
+
+          color={colors.textStrong}
+
+          style={styles.fieldLabel}
+
+        >
+
+          Tipos de actividad
+
+          <AppText color={colors.error}>
+
+            {' *'}
+
+          </AppText>
+
+        </AppText>
+
+
+        <AppText
+
+          variant="caption"
+
+          color={colors.textSecondary}
+
+        >
+
+          Seleccioná una o más categorías que representen las actividades de tu organización.
+
+        </AppText>
+
+
+        {cargandoTipos ? (
+
+          <View style={styles.loadingRow}>
+
+            <ActivityIndicator
+
+              color={colors.primary}
+
+              size="small"
+
+            />
+
+            <AppText variant="caption">
+
+              Cargando actividades...
+
+            </AppText>
+
+          </View>
+
+        ) : errorTipos ? (
+
+          <View style={styles.feedbackCard}>
+
+            {renderError(errorTipos)}
+
+            <AppButton
+
+              title="Reintentar"
+
+              variant="ghost"
+
+              size="small"
+
+              onPress={() =>
+                setReintentoTipos(
+                  previous => previous + 1
+                )
+              }
+
+            />
+
+          </View>
+
+        ) : (
+
+         <FormActivitySelector
+
+    options={tiposActividad}
+
+    value={tiposSeleccionados}
+
+    onChange={cambiarTiposActividad}
+
+    disabled={loading}
+
+    compact={compact}
+
+/>
+
+        )}
+
+
+        {tiposSeleccionados.length > 0 && (
+
+          <AppText
+
+            variant="caption"
+
+            color={colors.primary}
+
+          >
+
+            {
+
+              tiposSeleccionados.length === 1
+
+                ? '1 actividad seleccionada'
+
+                : `${tiposSeleccionados.length} actividades seleccionadas`
+
+            }
+
+          </AppText>
+
+        )}
+
+
+        {renderError(errors.tiposActividad)}
+
+      </View>
+
+    </FormSection>
+
+  );
+
+
+  // ====================================================
+  // ETAPA 3 — DATOS DE ACCESO
+  // ====================================================
+
+  const renderAccessData = () => (
+
+    <FormSection
+
+      titulo="Datos de acceso"
+
+      icono="lock-closed-outline"
+
+      mostrarIcono
+
+      separadorInferior={false}
+
+      style={styles.section}
+
+      contentStyle={styles.sectionContent}
+
+    >
+
+      <FormInput
+
+        ref={emailRef}
+
+        label="Correo institucional"
+
+        required
+
+        icon="mail-outline"
+
+        placeholder="contacto@organizacion.org"
+
+        value={values.email}
+
+        onChangeText={value =>
+          handleChange('email', value)
+        }
+
+        onBlur={() =>
+          handleBlur('email')
+        }
+
+        error={errors.email}
+
+        keyboardType="email-address"
+
+        autoCapitalize="none"
+
+        autoCorrect={false}
+
+        autoComplete="email"
+
+        returnKeyType="next"
+
+        submitBehavior="submit"
+
+        onSubmitEditing={() =>
+          passwordRef.current?.focus()
+        }
+
+        disabled={loading}
+
+      />
+
+
+      <AppText
+
+        variant="caption"
+
+        color={colors.textSecondary}
+
+        style={styles.emailNotice}
+
+      >
+
+        Utilizarás este correo para iniciar sesión y estará disponible como contacto para los voluntarios registrados una vez verificada tu organización.
+
+      </AppText>
+
+
+      <View style={styles.passwordContainer}>
+
+        <FormInput
+
+          ref={passwordRef}
+
+          label="Contraseña"
+
+          required
+
+          icon="lock-closed-outline"
+
+          placeholder="Creá tu contraseña"
+
+          value={values.password}
+
+          onChangeText={value =>
+            handleChange('password', value)
+          }
+
+          onBlur={() =>
+            handleBlur('password')
+          }
+
+          error={errors.password}
+
+          secureTextEntry
+
+          togglePasswordVisibility
+
+          autoCapitalize="none"
+
+          autoCorrect={false}
+
+          autoComplete="new-password"
+
+          returnKeyType="done"
+
+          onSubmitEditing={handleSubmit}
+
+          disabled={loading}
+
+        />
+
+        <PasswordRequirements
+
+          password={values.password}
+
+          minLength={PASSWORD_MIN_LENGTH}
+
+        />
+
+      </View>
+
+
+      {/* VERIFICACIÓN INSTITUCIONAL */}
+
+      <View style={styles.verificationCard}>
+
+        <View style={styles.verificationIcon}>
+
+          <AppIcon
+
+            name="shield-checkmark-outline"
+
+            size={25}
+
+            color={colors.primary}
+
+          />
+
+        </View>
+
+        <View style={styles.flexText}>
+
+          <AppText
+
+            variant="label"
+
+            color={colors.primaryDark}
+
+          >
+
+            Verificación institucional
+
+          </AppText>
+
+          <AppText
+
+            variant="caption"
+
+            color={colors.textSecondary}
+
+            style={styles.verificationText}
+
+          >
+
+            Una vez registrada, tu cuenta deberá pasar por un proceso de verificación para operar como organización en la plataforma.
+
+          </AppText>
+
+        </View>
+
+      </View>
+
+    </FormSection>
+
+  );
+
+
+  // ====================================================
+  // PRESENTACIÓN PRINCIPAL
+  // ====================================================
+
+ return (
+
+    <KeyboardAvoidingView
+
+        style={styles.screen}
+
+        behavior={
+            Platform.OS === 'ios'
+                ? 'padding'
+                : undefined
+        }
+
+    >
+
+        {/* ============================================== */}
+        {/* ENCABEZADO FIJO                                */}
+        {/* ============================================== */}
+
+        <View style={styles.stickyHeader}>
+
+            <View
+
+                style={[
+
+                    styles.headerContent,
+
+                    compact && styles.headerContentCompact,
+
+                ]}
+
+            >
+
+                <AuthFormHeader
+
+                    navigationTitle="Crear cuenta"
+
+                    onBack={handleBack}
+
+                    backLabel={
+                        step === 1
+                            ? 'Volver a la selección de rol'
+                            : 'Volver a la etapa anterior'
+                    }
+
+                    backDisabled={loading}
+
+                    showNavigation
+
+                    showBrand={false}
+
+                    showHeading={false}
+
+                    compact={compact}
+
+                />
+
+
+                <FormStepIndicator
+
+                    steps={STEPS}
+
+                    currentStep={step}
+                    variant="auth"
+
+                    completedSteps={
+
+                        Array.from(
+
+                            { length: step - 1 },
+
+                            (_, index) => index + 1
+
+                        )
+
+                    }
+
+                    style={styles.stepIndicator}
+
+                />
+
+            </View>
+
+        </View>
+
+
+        {/* ============================================== */}
+        {/* CONTENIDO DESPLAZABLE                          */}
+        {/* ============================================== */}
+
+        <ScrollView
+
+            ref={scrollRef}
+
+            style={styles.scrollArea}
+
+            contentContainerStyle={
+                styles.scrollContent
+            }
+
+            keyboardShouldPersistTaps="handled"
+
+            keyboardDismissMode="on-drag"
+
+            showsVerticalScrollIndicator={false}
+
+            overScrollMode="never"
+
+            bounces={false}
+
+        >
+
+            <AuthBackground showBottom={false}>
+
+                <View
+
+                    style={[
+
+                        styles.container,
+
+                        compact &&
+                            styles.containerCompact,
+
+                    ]}
+
+                >
+
+                    {/* IDENTIDAD Y TÍTULO */}
+
+                    <AuthFormHeader
+
+                        title="Registro de organización"
+
+                        subtitle="Conectá tu organización con la comunidad."
+
+                        showNavigation={false}
+
+                        showBrand
+
+                        showHeading
+
+                        compact={compact}
+
+                        style={styles.formHeading}
+
+                    />
+
+
+                    {/* CONTENIDO DE LA ETAPA */}
+
+                    <ScreenTransition
+
+                        transitionKey={
+                            `registro-organizacion-${step}`
+                        }
+
+                        direction="up"
+
+                        duration={220}
+
+                        offset={8}
+
+                    >
+
+                        {step === 1 &&
+                            renderInstitutionalData()}
+
+                        {step === 2 &&
+                            renderInstitutionalProfile()}
+
+                        {step === 3 &&
+                            renderAccessData()}
+
+                    </ScreenTransition>
+
+                </View>
+
+            </AuthBackground>
+
+        </ScrollView>
+
+
+        {/* ============================================== */}
+        {/* NAVEGACIÓN INFERIOR FIJA                       */}
+        {/* ============================================== */}
+
+        <FormFooter
+
+            primaryLabel={
+                step === 3
+                    ? 'Crear cuenta'
+                    : 'Continuar'
+            }
+
+            primaryIcon={
+                step === 3
+                    ? 'checkmark-circle-outline'
+                    : 'arrow-forward-outline'
+            }
+
+            primaryIconPosition={
+                step === 3
+                    ? 'left'
+                    : 'right'
+            }
+
+            onPrimary={
+                step === 3
+                    ? handleSubmit
+                    : handleNext
+            }
+
+            primaryDisabled={
+                step === 2 &&
+                (cargandoTipos || Boolean(errorTipos))
+            }
+
+            secondaryLabel="Anterior"
+
+            secondaryIcon="arrow-back-outline"
+
+            onSecondary={handlePrevious}
+
+            showSecondary={step > 1}
+
+            loading={loading}
+
+            loadingTitle="Creando cuenta..."
+
+            style={styles.footer}
+
+        />
+
+
+        {/* ============================================== */}
+        {/* CONFIRMACIÓN DE SALIDA                         */}
+        {/* ============================================== */}
+
+        <ConfirmModal
+
+            visible={exitVisible}
+
+            title="¿Querés salir del registro?"
+
+            message={
+                'Los datos que ingresaste se perderán si abandonás el formulario.'
+            }
+
+            cancelText="Continuar"
+
+            confirmText="Salir"
+
+            destructive
+
+            icon="alert-circle-outline"
+
+            onCancel={() =>
+                setExitVisible(false)
+            }
+
+            onConfirm={confirmExit}
+
+        />
+
+    </KeyboardAvoidingView>
+
+);
 }
 
+
+// ======================================================
+// ESTILOS
+// ======================================================
+
 const styles = StyleSheet.create({
-  cardContainer: { width: '100%', maxWidth: 400, alignItems: 'center' },
-  backCardContainer: {
-    width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    marginBottom: 12,
-    elevation: 3,
-    shadowColor: '#164C40',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.12,
-    shadowRadius: 6,
-    borderWidth: 1,
-    borderColor: '#E6F2EF',
-  },
-  btnBack: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start' },
-  btnBackCircle: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#E6F2EF', alignItems: 'center', justifyContent: 'center', marginRight: 10 },
-  btnBackArrow: { color: '#1F6F5C', fontSize: 16, fontWeight: 'bold' },
-  btnBackText: { color: '#1F6F5C', fontSize: 14, fontWeight: '700' },
 
-  formCard: {
+container: {
+
+    flexGrow: 1,
+
     width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
+
+    maxWidth: 520,
+
+    alignSelf: 'center',
+
+    paddingHorizontal: 22,
+
+    paddingTop: 8,
+
+    paddingBottom: 20,
+
+},
+
+
+ containerCompact: {
+
+    paddingHorizontal: 20,
+
+    paddingTop: 4,
+
+    paddingBottom: 16,
+
+},
+stepIndicator: {
+
+    marginTop: 10,
+
+},
+
+
+  section: {
+
+    paddingTop: 4,
+
+    paddingBottom: 4,
+
+    gap: 8,
+
+    backgroundColor: 'transparent',
+
+  },
+
+
+  sectionContent: {
+
+    gap: 10,
+
+  },
+
+
+  locationContainer: {
+
+    gap: 6,
+
+  },
+
+
+  activitiesContainer: {
+
+    gap: spacing.sm,
+
+    marginTop: 4,
+
+  },
+
+
+  fieldLabel: {
+
+    fontSize: 14,
+
+    fontWeight: '600',
+
+  },
+
+
+  flexText: {
+
+    flex: 1,
+
+    minWidth: 0,
+
+  },
+
+
+  loadingRow: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+    gap: 8,
+
+    paddingVertical: spacing.sm,
+
+  },
+
+
+  errorRow: {
+
+    flexDirection: 'row',
+
+    alignItems: 'flex-start',
+
+    gap: spacing.xxs,
+
+  },
+
+
+  feedbackCard: {
+
+    backgroundColor: colors.surfaceSecondary,
+
+    borderRadius: radius.lg,
+
+    padding: spacing.sm,
+
+    gap: spacing.xs,
+
+  },
+  locationResultUpdating: {
+
+    opacity: 0.55,
+
+},
+
+
+  locationResult: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    backgroundColor: colors.surface,
+
+    borderWidth: 1,
+
+    borderColor: colors.border,
+
+    borderRadius: radius.lg,
+
+    padding: spacing.sm,
+
+    gap: spacing.sm,
+
+  },
+
+
+  selectedLocation: {
+
+    flexDirection: 'row',
+
+    alignItems: 'center',
+
+    backgroundColor: colors.primarySoft,
+
+    borderRadius: radius.lg,
+
+    padding: spacing.sm,
+
+    gap: spacing.sm,
+
+  },
+
+
+  locationClear: {
+
+    minWidth: 44,
+
+    minHeight: 44,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
+  },
+
+
+  emailNotice: {
+
+    marginTop: -4,
+
+    lineHeight: 17,
+
+  },
+
+
+  passwordContainer: {
+
+    gap: 6,
+
+  },
+
+
+  verificationCard: {
+
+    flexDirection: 'row',
+
+    alignItems: 'flex-start',
+
+    padding: spacing.md,
+
+    backgroundColor: colors.primarySoft,
+
+    borderRadius: radius.lg,
+
+    gap: spacing.sm,
+
+    marginTop: spacing.xs,
+
+  },
+
+
+  verificationIcon: {
+
+    width: 40,
+
+    height: 40,
+
     borderRadius: 20,
-    padding: 20,
-    elevation: 4,
-    shadowColor: '#164C40',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E6F2EF',
+
+    backgroundColor: colors.white,
+
+    alignItems: 'center',
+
+    justifyContent: 'center',
+
   },
-  title: { fontSize: 22, fontWeight: 'bold', color: '#164C40', textAlign: 'center' },
-  subtitle: { fontSize: 13, color: '#5F6B76', marginBottom: 18, textAlign: 'center' },
-  form: { width: '100%' },
-  field: { marginBottom: 14 },
-  label: { fontSize: 13, fontWeight: '700', color: '#1F2937', marginBottom: 5 },
-  helperText: { fontSize: 11, color: '#5F6B76', marginTop: 3 },
-  input: { width: '100%', height: 48, backgroundColor: '#F9FAFB', borderRadius: 10, paddingHorizontal: 14, borderWidth: 1, borderColor: '#D7DEDA', fontSize: 14, color: '#1F2937' },
-  textArea: { height: 80, paddingVertical: 10, textAlignVertical: 'top' },
-  btnPrimary: { width: '100%', height: 48, backgroundColor: '#1F6F5C', borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 10 },
-  btnPrimaryText: { color: '#FFFFFF', fontSize: 15, fontWeight: 'bold' },
-  locationLoader: {
 
-  marginTop: 10,
+
+  verificationText: {
+
+    marginTop: 4,
+
+    lineHeight: 18,
+
+  },
+
+footer: {
+
+    width: '100%',
+
+    flexShrink: 0,
+
+    backgroundColor: colors.white,
+
+    borderTopWidth: 1,
+
+    borderTopColor: colors.divider,
+
+},
+footerCompact: {
+
+    marginHorizontal: -20,
+
+},
+// ======================================================
+// CONTENEDOR GENERAL
+// ======================================================
+
+screen: {
+
+    flex: 1,
+
+    width: '100%',
+
+    backgroundColor: colors.white,
 
 },
 
 
-locationResult: {
+// ======================================================
+// ENCABEZADO FIJO
+// ======================================================
 
-  backgroundColor: '#FFFFFF',
+stickyHeader: {
 
-  borderWidth: 1,
-  borderColor: '#D7DEDA',
+    width: '100%',
 
-  borderRadius: 10,
+    flexShrink: 0,
 
-  paddingHorizontal: 12,
-  paddingVertical: 10,
+    backgroundColor: '#CFE5DF',
 
-  marginTop: 6,
+    borderBottomWidth: 1,
+
+    borderBottomColor: colors.border,
+
+},
+
+headerContent: {
+
+    width: '100%',
+
+    maxWidth: 520,
+
+    alignSelf: 'center',
+
+    paddingHorizontal: 22,
+
+    paddingTop: 6,
+
+    paddingBottom: 12,
+
+},
+
+headerContentCompact: {
+
+    paddingHorizontal: 20,
+
+    paddingTop: 4,
+
+    paddingBottom: 8,
 
 },
 
 
-locationResultTitle: {
+// ======================================================
+// ÁREA DESPLAZABLE
+// ======================================================
 
-  fontSize: 13,
+scrollArea: {
 
-  fontWeight: '700',
+    flex: 1,
 
-  color: '#1F2937',
-
-},
-
-
-locationResultDetail: {
-
-  fontSize: 11,
-
-  color: '#5F6B76',
-
-  marginTop: 3,
-
-  lineHeight: 16,
+    width: '100%',
 
 },
 
+scrollContent: {
 
-locationSelected: {
-
-  backgroundColor: '#EAF5F2',
-
-  borderWidth: 1,
-  borderColor: '#CFE4DE',
-
-  borderRadius: 10,
-
-  padding: 11,
-
-  marginTop: 8,
+    flexGrow: 1,
 
 },
 
+formHeading: {
 
-locationSelectedTitle: {
-
-  fontSize: 12,
-
-  fontWeight: '700',
-
-  color: '#1F6F5C',
+    marginBottom: 16,
 
 },
 
-
-locationSelectedText: {
-
-  fontSize: 12,
-
-  color: '#374151',
-
-  marginTop: 3,
-
-},
-
-typesContainer: {
-
-  flexDirection: 'row',
-
-  flexWrap: 'wrap',
-
-  gap: 8,
-
-  marginTop: 10,
-
-},
-
-
-typeChip: {
-
-  paddingHorizontal: 12,
-
-  paddingVertical: 8,
-
-  borderRadius: 18,
-
-  borderWidth: 1,
-
-  borderColor: '#D7DEDA',
-
-  backgroundColor: '#F9FAFB',
-
-},
-
-
-typeChipSelected: {
-
-  backgroundColor: '#E6F2EF',
-
-  borderColor: '#1F6F5C',
-
-},
-
-
-typeChipText: {
-
-  fontSize: 12,
-
-  color: '#4B5563',
-
-  fontWeight: '600',
-
-},
-
-
-typeChipTextSelected: {
-
-  color: '#164C40',
-
-  fontWeight: '700',
-
-},
-locationSelectedSecondary: {
-  fontSize: 11,
-  color: '#6B7280',
-  marginTop: 2,
-},
 });

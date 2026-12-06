@@ -19,6 +19,15 @@ import BASE_URL
 import {
   formatearUbicacion
 } from '../utils/formatearUbicacion';
+
+import FormPhoneInput
+  from '../components/forms/FormPhoneInput';
+
+import {
+  validarTelefonoArgentina,
+  construirTelefonoInternacional,
+} from '../utils/telefono';
+
 export default function DetalleDonacionRecibidaScreen({
   donacion,
   loading,
@@ -52,6 +61,18 @@ const [
   telefonoContacto,
   setTelefonoContacto
 ] = useState('');
+
+// ======================================================
+// VALIDACIÓN DEL CELULAR DE COORDINACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+const telefonoContactoValido =
+  validarTelefonoArgentina(telefonoContacto);
+
+const coordinacionValida =
+  detalleCoordinacion.trim().length > 0 &&
+  telefonoContactoValido;
 
   // ======================================================
   // ESTADO
@@ -184,12 +205,20 @@ const [
 
 
       const accion =
-        accionPendiente;
+  accionPendiente;
 
+if (loadingAccion) {
+  return;
+}
 
-      setAccionPendiente(
-        null
-      );
+if (
+  accion === 'COORDINAR' &&
+  !coordinacionValida
+) {
+  return;
+}
+
+setAccionPendiente(null);
 
 
       if (
@@ -223,27 +252,31 @@ const [
       }
 
 
-      if (
-        accion === 'COORDINAR'
-      ) {
+  if (accion === 'COORDINAR') {
 
-          await onCoordinar?.(
-          donacion,
-          detalleCoordinacion,
-          telefonoContacto
-        );
+  const telefonoInternacional =
+    construirTelefonoInternacional(
+      '+549',
+      telefonoContacto
+    );
 
-        setDetalleCoordinacion(
-          ''
-        );
+  if (!telefonoInternacional) {
+    return;
+  }
 
-        setTelefonoContacto(
-          ''
-        );
+  await onCoordinar?.(
+    donacion,
+    detalleCoordinacion.trim(),
+    telefonoInternacional
+  );
 
-        return;
+  setDetalleCoordinacion('');
 
-      }
+  setTelefonoContacto('');
+
+  return;
+
+}
 
 
       if (
@@ -699,61 +732,60 @@ const [
               />
 
 
-              <Text style={styles.fieldLabel}>
-                Teléfono de contacto *
-              </Text>
+          <FormPhoneInput
 
-              <TextInput
-                style={styles.textInput}
-                placeholder="+54 9 342 512-3456"
-                placeholderTextColor="#8A9692"
-                keyboardType="phone-pad"
-                maxLength={30}
-                value={
-                  telefonoContacto
-                }
-                onChangeText={
-                  setTelefonoContacto
-                }
-                editable={
-                  !loadingAccion
-                }
-              />
+  label="Celular de contacto"
+
+  required
+
+  value={telefonoContacto}
+
+  onChangeText={setTelefonoContacto}
+
+  disabled={loadingAccion}
+
+  error={
+    telefonoContacto.length > 0 &&
+    !telefonoContactoValido
+      ? 'Ingresá un celular válido de 10 dígitos.'
+      : undefined
+  }
+
+  helperText="Ingresá un celular con WhatsApp activo. Será visible para el donante para facilitar la coordinación de la entrega."
+
+  style={{
+    marginTop: 14,
+  }}
+
+/>
 
 
-              <Text style={styles.fieldHelp}>
-                Este teléfono será visible para el donante únicamente para facilitar la coordinación de la entrega.
-              </Text>
+            <TouchableOpacity
 
+  style={[
+    styles.actionButton,
+    styles.acceptButton,
 
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  styles.acceptButton,
+    !coordinacionValida &&
+      styles.disabledButton,
+  ]}
 
-                  (
-                    !detalleCoordinacion.trim() ||
-                    !telefonoContacto.trim()
-                  ) &&
-                    styles.disabledButton,
-                ]}
-                disabled={
-                  loadingAccion ||
-                  !detalleCoordinacion.trim() ||
-                  !telefonoContacto.trim()
-                }
-                onPress={() =>
-                  setAccionPendiente(
-                    'COORDINAR'
-                  )
-                }
-              >
+  disabled={
+    loadingAccion ||
+    !coordinacionValida
+  }
 
-                <Text style={styles.actionButtonText}>
-                  Coordinar entrega
-                </Text>
+  onPress={() =>
+    setAccionPendiente('COORDINAR')
+  }
 
-              </TouchableOpacity>
+>
+
+  <Text style={styles.actionButtonText}>
+    Coordinar entrega
+  </Text>
+
+</TouchableOpacity>
 
             </View>
 

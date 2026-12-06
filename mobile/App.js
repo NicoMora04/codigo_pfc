@@ -18,9 +18,14 @@ import AdminCommunityHeader
   from './src/components/navigation/AdminCommunityHeader';
 
 
+import ConfirmModal
+  from './src/components/ConfirmModal';
 
 import AdminHomeHeader
   from './src/components/home/AdminHomeHeader';
+
+import RegistrationSuccessModal
+  from './src/components/auth/RegistrationSuccessModal';
 
 // ======================================================
 // SISTEMA DE DISEÑO - TIPOGRAFÍA
@@ -42,7 +47,7 @@ import * as Notifications from 'expo-notifications';
 
 import ScreenTransition
   from './src/components/motion/ScreenTransition';
-  
+
 import {
   registrarDispositivoPush,
   desactivarDispositivoPush
@@ -75,8 +80,7 @@ import { colors } from './src/theme/colors';
 import LoginScreen
   from './src/screens/LoginScreen';
 
-import RoleSelectionScreen
-  from './src/screens/RoleSelectionScreen';
+
 
 import RegisterVoluntario
   from './src/screens/RegisterVoluntario';
@@ -84,8 +88,6 @@ import RegisterVoluntario
 import RegisterOrganizacion
   from './src/screens/RegisterOrganizacion';
 
-import ForgotPasswordScreen
-  from './src/screens/ForgotPasswordScreen';
 
 import MisOportunidadesScreen
   from './src/screens/MisOportunidadesScreen';
@@ -106,9 +108,9 @@ import DetalleOrganizacionPublicaScreen
   from './src/screens/DetalleOrganizacionPublicaScreen';
 
 import {
-  listarOrganizacionesPublicas,
+  listarOrganizacionesInstitucionales,
   obtenerFichaInstitucionalOrganizacion
-} from './src/services/publicPortalService';
+} from './src/services/organizacionInstitucionalService';
 
 import MisInscripcionesScreen from './src/screens/MisInscripcionesScreen';
 
@@ -134,7 +136,7 @@ import AdminBottomNav
   from './src/components/AdminBottomNav';
 
 import InicioAdminScreen
-  from './src/screens/InicioAdminScreen';  
+  from './src/screens/InicioAdminScreen';
 
 import OrganizacionesPendientesScreen
   from './src/screens/OrganizacionesPendientesScreen';
@@ -157,7 +159,7 @@ import MiOrganizacionScreen
   from './src/screens/MiOrganizacionScreen';
 
 import MiReputacionOrganizacionScreen
-  from './src/screens/MiReputacionOrganizacionScreen';  
+  from './src/screens/MiReputacionOrganizacionScreen';
 
 
 import MiPerfilVoluntarioScreen
@@ -242,7 +244,7 @@ import {
   rechazarDonacionRecibida,
   coordinarDonacionRecibida,
   marcarDonacionComoRecibida
-} from './src/services/donacionService';  
+} from './src/services/donacionService';
 
 import RegistrarDonacionScreen
   from './src/screens/RegistrarDonacionScreen';
@@ -258,7 +260,7 @@ import DonacionesRecibidasScreen
   from './src/screens/DonacionesRecibidasScreen';
 
 import DetalleDonacionRecibidaScreen
-  from './src/screens/DetalleDonacionRecibidaScreen';  
+  from './src/screens/DetalleDonacionRecibidaScreen';
 
 import * as Location
   from 'expo-location';
@@ -368,6 +370,19 @@ export default function App() {
   ] = useState('A01');
 
   // ======================================================
+// SELECCIÓN DE ROL MEDIANTE PANEL EMERGENTE
+// MEJORAS UI/UX - ACTIVIDAD 5.2
+// ======================================================
+
+const [
+  roleSelectionVisible,
+  setRoleSelectionVisible,
+] = useState(false);
+
+// INT-M01: delegar el retroceso nativo al formulario de registro activo.
+const registroBackRef = useRef(null);
+
+  // ======================================================
 // CONTEXTO DE TRANSICIONES ENTRE PANTALLAS
 // SISTEMA DE NAVEGACIÓN UI/UX
 // ======================================================
@@ -425,6 +440,45 @@ const [
 const inscripcionEnCurso =
   React.useRef(false);
 
+// ======================================================
+// CONFIRMACIÓN PREVIA A LA INSCRIPCIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
+
+const [
+  confirmacionInscripcion,
+  setConfirmacionInscripcion,
+] = useState(null);
+
+const confirmacionInscripcionRef =
+  useRef(null);
+
+
+// ======================================================
+// INVALIDAR CONFIRMACIONES DE OTRAS PANTALLAS
+// ======================================================
+
+useEffect(() => {
+
+  const confirmacion =
+    confirmacionInscripcionRef.current;
+
+
+  if (
+
+    confirmacion &&
+
+    confirmacion.pantalla !== currentScreen
+
+  ) {
+
+    confirmacionInscripcionRef.current = null;
+
+    setConfirmacionInscripcion(null);
+
+  }
+
+}, [currentScreen]);
   // Identificar la oportunidad cuya inscripción
 // se está procesando actualmente.
 
@@ -745,7 +799,7 @@ const [
 // Bloqueo inmediato de solicitudes simultáneas.
 
 const accionInscripcionEnCurso =
-  React.useRef(null);  
+  React.useRef(null);
 
    // ======================================================
 // INSCRIPCIONES CONFIRMADAS PENDIENTES DE SINCRONIZACIÓN
@@ -815,7 +869,7 @@ const inscripcionesParaOportunidades = React.useMemo(() => {
   inscripcionesRecientes,
 
 ]);
- 
+
   const [
   inscripcionesOrganizacion,
   setInscripcionesOrganizacion
@@ -1111,7 +1165,7 @@ const [
 const [
   loadingNotificaciones,
   setLoadingNotificaciones
-] = useState(false);  
+] = useState(false);
 
 // ======================================================
 // ESTADOS ADICIONALES DE NOTIFICACIONES
@@ -1676,7 +1730,7 @@ const [
 
 const solicitudVoluntariosAdminRef =
   useRef(0);
-  
+
 const [
   loadingAdmin,
   setLoadingAdmin
@@ -1942,7 +1996,7 @@ const sincronizarLecturasAdmin = pendientes => {
 
 
             await cargarTiposActividad();
-            
+
             await cargarInteresesVoluntario();
             await cargarDatosVoluntario();
 
@@ -2024,7 +2078,22 @@ const sincronizarLecturasAdmin = pendientes => {
 
   }, []);
 
+// ======================================================
+// CONFIRMACIÓN DE REGISTRO EXITOSO
+// MEJORAS UI/UX - ACTIVIDAD 5.5
+// ======================================================
 
+const [
+  registroExitosoRol,
+  setRegistroExitosoRol,
+] = useState(null);
+
+
+const cerrarConfirmacionRegistro = () => {
+
+  setRegistroExitosoRol(null);
+
+};
   // ======================================================
   // MODAL DE ALERTA FLOTANTE
   // ======================================================
@@ -2368,17 +2437,7 @@ const sincronizarLecturasAdmin = pendientes => {
           false
         );
 
-
-        showAlert(
-
-          'success',
-
-          '¡Cuenta Creada!',
-
-          'Tu registro como voluntario se completó con éxito. Ya podés iniciar sesión.'
-
-        );
-
+setRegistroExitosoRol('VOLUNTARIO');
 
         setCurrentScreen(
           'A01'
@@ -2532,15 +2591,7 @@ const sincronizarLecturasAdmin = pendientes => {
         );
 
 
-        showAlert(
-
-          'success',
-
-          '¡Organización Registrada!',
-
-          'Tu cuenta fue creada con éxito. Su estado de verificación es PENDIENTE hasta ser revisada.'
-
-        );
+       setRegistroExitosoRol('ORGANIZACION');
 
 
         setCurrentScreen(
@@ -2583,79 +2634,101 @@ const sincronizarLecturasAdmin = pendientes => {
     };
 
 
-  // ======================================================
-  // 4. RECUPERAR CONTRASEÑA
-  // ======================================================
+ // ======================================================
+// RECUPERAR CONTRASEÑA
+// MEJORAS UI/UX - ACTIVIDAD 5.7
+// ======================================================
 
-  const handleForgotPassword =
-    async (
-      email
-    ) => {
+const handleForgotPassword = async (email) => {
 
-      setLoading(
-        true
-      );
+  try {
 
+   const data = await recuperarPassword(
 
-      try {
+    email.trim()
 
-        const data =
-          await recuperarPassword(
-            email
-          );
+);
 
 
-        setLoading(
-          false
-        );
+const vigencia = data?.vigencia_minutos;
 
 
-        showAlert(
+return {
 
-          'success',
+    ok: true,
 
-          'Solicitud Enviada',
+    vigenciaMinutos:
 
-          data.message
+        Number.isSafeInteger(vigencia) &&
+        vigencia > 0
 
-        );
+            ? vigencia
 
+            : null,
 
-        setCurrentScreen(
-          'A01'
-        );
+};
 
-      }
-      catch (error) {
+  }
 
-        setLoading(
-          false
-        );
+  catch (error) {
 
-
-        const errorMsg =
-
-          error.response
-            ?.data
-            ?.error ||
-
-          'No se pudo procesar la solicitud.';
+    const status =
+      error.response?.status;
 
 
-        showAlert(
+    let mensaje;
 
-          'error',
 
-          'Error',
+    if (status === 429) {
 
-          errorMsg
+      mensaje =
+        'Realizaste demasiadas solicitudes. Esperá unos minutos antes de volver a intentarlo.';
 
-        );
+    }
 
-      }
+    else if (
+      error.code === 'ECONNABORTED' ||
+      error.code === 'ETIMEDOUT'
+    ) {
+
+      mensaje =
+        'No pudimos confirmar la solicitud. Revisá tu correo antes de volver a intentarlo.';
+
+    }
+
+    else if (!error.response) {
+
+      mensaje =
+        'No pudimos conectar con el servidor. Verificá tu conexión e intentá nuevamente.';
+
+    }
+
+    else if (status === 400) {
+
+      mensaje =
+        'Revisá el correo electrónico ingresado e intentá nuevamente.';
+
+    }
+
+    else {
+
+      mensaje =
+        'No pudimos procesar la solicitud. Intentá nuevamente más tarde.';
+
+    }
+
+
+    return {
+
+      ok: false,
+
+      error: mensaje,
 
     };
 
+  }
+
+};
 
   // ======================================================
   // OPORTUNIDADES ORGANIZACIÓN
@@ -2889,7 +2962,7 @@ const abrirGestionInscripciones =
 
     }
 
-  };  
+  };
 
   // ======================================================
 // CONSULTAR PERFIL DE VOLUNTARIO DESDE UNA INSCRIPCIÓN
@@ -4719,7 +4792,7 @@ useEffect(() => {
     solicitudPerfilAdminRef.current += 1;
   }
 }, [currentScreen]);
-  
+
 // ======================================================
 // ADMIN - GESTIONAR ESTADO DE CUENTA
 // MEJORAS UI/UX - ACTIVIDAD 4.8
@@ -5663,8 +5736,6 @@ const resolverSolicitudOrganizacionAdmin =
 
             estado_verificacion: 'VERIFICADA',
 
-            motivo_rechazo: null,
-
           };
 
         });
@@ -5819,6 +5890,10 @@ const finalizarSolicitudOrganizacionAdmin =
 
 versionSesionRef.current += 1;
 limpiarContextoAdmin();
+confirmacionInscripcionRef.current = null;
+
+setConfirmacionInscripcion(null);
+
 
 consultaReputacionVoluntarioRef.current = {
 
@@ -5828,7 +5903,7 @@ consultaReputacionVoluntarioRef.current = {
   activa: false,
 
 };
-      
+
        // ==================================================
     // DESACTIVAR NOTIFICACIONES PUSH
     // ACTIVIDAD 3.3.1
@@ -5984,7 +6059,7 @@ operacionNotificacionesRef.current = null;
       setLoadingDetalle(
         false
       );
-    
+
       setDatosVoluntario(null);
 
     setLoadingDatosVoluntario(false);
@@ -6002,7 +6077,7 @@ setErrorReputacionVoluntario(null);
       setFiltrosVoluntario(
         {}
 
-     
+
       );
 
 
@@ -7574,13 +7649,20 @@ const cargarOrganizacionesPublicas =
     // ==================================================
 
     const idSolicitud =
-      ++solicitudOrganizacionesPublicas.current;
+  ++solicitudOrganizacionesPublicas.current;
 
-    const solicitudVigente = () =>
 
-      idSolicitud ===
-        solicitudOrganizacionesPublicas.current;
+const versionSesion =
+  versionSesionRef.current;
 
+
+const solicitudVigente = () =>
+
+  idSolicitud ===
+    solicitudOrganizacionesPublicas.current &&
+
+  versionSesion ===
+    versionSesionRef.current;
 
     // ==================================================
     // IDENTIFICAR FILTROS DE LA CONSULTA
@@ -7629,24 +7711,90 @@ const cargarOrganizacionesPublicas =
     }
 
 
-    try {
-
-      // ================================================
-      // CONSULTAR ORGANIZACIONES
-      // ================================================
-
-      const organizaciones =
-        await listarOrganizacionesPublicas(
-          filtros
-        );
+let token = null;
 
 
-      if (!solicitudVigente()) {
+try {
 
-        return false;
+  // ================================================
+  // RECUPERAR SESIÓN
+  // ================================================
 
-      }
+  token = await obtenerToken();
 
+
+  if (!solicitudVigente()) {
+
+    return false;
+
+  }
+
+
+  if (!token) {
+
+    setOrganizacionesPublicas([]);
+
+    claveResultadosOrganizaciones.current = null;
+
+    setCurrentScreen('A01');
+
+
+    showAlert(
+
+      'error',
+
+      'Sesión finalizada',
+
+      'Tu sesión no es válida. Iniciá sesión nuevamente.'
+
+    );
+
+
+    return false;
+
+  }
+
+
+  // ================================================
+  // CONSULTAR ORGANIZACIONES INSTITUCIONALES
+  // ================================================
+
+  const organizaciones =
+    await listarOrganizacionesInstitucionales(
+
+      token,
+
+      filtros
+
+    );
+
+
+  if (!solicitudVigente()) {
+
+    return false;
+
+  }
+
+
+  // ================================================
+  // COMPROBAR SESIÓN VIGENTE
+  // ================================================
+
+  const tokenActual =
+    await obtenerToken();
+
+
+  if (
+
+    !solicitudVigente() ||
+
+    tokenActual !== token
+
+  ) {
+
+    return false;
+
+  }
 
       // ================================================
       // VALIDAR RESPUESTA
@@ -7674,16 +7822,99 @@ const cargarOrganizacionesPublicas =
 
     }
 
-    catch (error) {
+   catch (error) {
 
-      if (!solicitudVigente()) {
+  if (!solicitudVigente()) {
 
-        return false;
+    return false;
 
-      }
+  }
 
 
-      console.warn(
+  if (token) {
+
+    const tokenActual =
+      await obtenerToken();
+
+
+    if (
+
+      !solicitudVigente() ||
+
+      tokenActual !== token
+
+    ) {
+
+      return false;
+
+    }
+
+  }
+
+
+  // ================================================
+  // SESIÓN VENCIDA
+  // ================================================
+
+  if (error.response?.status === 401) {
+
+    await eliminarToken();
+
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    setOrganizacionesPublicas([]);
+
+    claveResultadosOrganizaciones.current = null;
+
+    setCurrentScreen('A01');
+
+
+    showAlert(
+
+      'error',
+
+      'Sesión finalizada',
+
+      'Tu sesión venció. Iniciá sesión nuevamente.'
+
+    );
+
+
+    return false;
+
+  }
+
+
+  // ================================================
+  // ACCESO NO AUTORIZADO
+  // ================================================
+
+  if (error.response?.status === 403) {
+
+    setOrganizacionesPublicas([]);
+
+    claveResultadosOrganizaciones.current = null;
+
+
+    setErrorOrganizacionesPublicas(
+
+      'Tu cuenta no tiene permisos para consultar las organizaciones.'
+
+    );
+
+
+    return false;
+
+  }
+
+
+  console.warn(
 
         'ERROR AL BUSCAR ORGANIZACIONES:',
 
@@ -7981,10 +8212,17 @@ const cargarDetalleOrganizacionPublica =
       idSolicitud;
 
 
-    const solicitudVigente = () =>
+    const versionSesion =
+  versionSesionRef.current;
 
-      idSolicitud ===
-        solicitudDetalleOrganizacionPublica.current;
+
+const solicitudVigente = () =>
+
+  idSolicitud ===
+    solicitudDetalleOrganizacionPublica.current &&
+
+  versionSesion ===
+    versionSesionRef.current;
 
 
     // ==================================================
@@ -8039,19 +8277,90 @@ if (
     // CONSULTAR INFORMACIÓN INSTITUCIONAL
     // ==================================================
 
-    try {
-
-      const organizacion =
-        await obtenerFichaInstitucionalOrganizacion(
-          idOrganizacion
-        );
+  let token = null;
 
 
-      if (!solicitudVigente()) {
+try {
 
-        return false;
+  // ================================================
+  // RECUPERAR SESIÓN
+  // ================================================
 
-      }
+  token = await obtenerToken();
+
+
+  if (!solicitudVigente()) {
+
+    return false;
+
+  }
+
+
+  if (!token) {
+
+    setOrganizacionPublicaSeleccionada(null);
+
+    setLoadingOportunidadesOrganizacionPublica(false);
+
+    setCurrentScreen('A01');
+
+
+    showAlert(
+
+      'error',
+
+      'Sesión finalizada',
+
+      'Tu sesión no es válida. Iniciá sesión nuevamente.'
+
+    );
+
+
+    return false;
+
+  }
+
+
+  // ================================================
+  // CONSULTAR FICHA INSTITUCIONAL AUTENTICADA
+  // ================================================
+
+  const organizacion =
+    await obtenerFichaInstitucionalOrganizacion(
+
+      token,
+
+      idOrganizacion
+
+    );
+
+
+  if (!solicitudVigente()) {
+
+    return false;
+
+  }
+
+
+  // ================================================
+  // VERIFICAR SESIÓN VIGENTE
+  // ================================================
+
+  const tokenActual =
+    await obtenerToken();
+
+
+  if (
+
+    !solicitudVigente() ||
+
+    tokenActual !== token
+
+  ) {
+
+    return false;
+
+  }
 
 
       // ================================================
@@ -8105,20 +8414,80 @@ if (
 
     }
 
-    catch (error) {
+   catch (error) {
 
-      if (!solicitudVigente()) {
+  if (!solicitudVigente()) {
 
-        return false;
+    return false;
 
-      }
-
-
-      setLoadingOportunidadesOrganizacionPublica(false);
+  }
 
 
-      const status =
-        error.response?.status;
+  if (token) {
+
+    const tokenActual =
+      await obtenerToken();
+
+
+    if (
+
+      !solicitudVigente() ||
+
+      tokenActual !== token
+
+    ) {
+
+      return false;
+
+    }
+
+  }
+
+
+  setLoadingOportunidadesOrganizacionPublica(false);
+
+
+  const status =
+    error.response?.status;
+
+
+  // ================================================
+  // SESIÓN VENCIDA
+  // ================================================
+
+  if (status === 401) {
+
+    await eliminarToken();
+
+
+    if (!solicitudVigente()) {
+
+      return false;
+
+    }
+
+
+    setOrganizacionPublicaSeleccionada(null);
+
+    setOportunidadesOrganizacionPublica([]);
+
+    setCurrentScreen('A01');
+
+
+    showAlert(
+
+      'error',
+
+      'Sesión finalizada',
+
+      'Tu sesión venció. Iniciá sesión nuevamente.'
+
+    );
+
+
+    return false;
+
+  }
 
 
       // ================================================
@@ -8702,8 +9071,185 @@ const handleEliminarOportunidad = async (
     // ======================================================
 // INSCRIPCIÓN DE VOLUNTARIO
 // ======================================================
+// ======================================================
+// SOLICITAR CONFIRMACIÓN DE INSCRIPCIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
 
-const handleInscribirse =
+const handleInscribirse = (
+  idOportunidad
+) => {
+
+  if (
+
+    idOportunidad == null ||
+
+    confirmacionInscripcionRef.current !== null ||
+
+    inscripcionEnCurso.current ||
+
+    accionInscripcionEnCurso.current !== null ||
+
+    loadingCalificacionOrganizacion ||
+
+    logoutVisible ||
+
+    modalVisible
+
+  ) {
+
+    return false;
+
+  }
+
+
+  // Identificar la oportunidad desde cualquiera
+  // de los contextos disponibles.
+
+  const oportunidadesDisponibles = [
+
+    oportunidadSeleccionada,
+
+    ...oportunidadesVoluntario,
+
+    ...oportunidadesOrganizacionPublica,
+
+    ...oportunidadesInicioVoluntario,
+
+    ...recomendacionesVoluntario,
+
+  ];
+
+
+  const oportunidad =
+    oportunidadesDisponibles.find(item =>
+
+      item?.id_oportunidad != null &&
+
+      String(item.id_oportunidad) ===
+        String(idOportunidad)
+
+    );
+
+
+  const titulo =
+
+    typeof oportunidad?.titulo === 'string' &&
+    oportunidad.titulo.trim()
+
+      ? oportunidad.titulo.trim()
+
+      : null;
+
+
+  const confirmacion = {
+
+    idOportunidad,
+
+    titulo,
+
+    pantalla: currentScreen,
+
+    versionSesion: versionSesionRef.current,
+
+  };
+
+
+  confirmacionInscripcionRef.current =
+    confirmacion;
+
+  setConfirmacionInscripcion(
+    confirmacion
+  );
+
+
+  return true;
+
+};
+// ======================================================
+// CANCELAR CONFIRMACIÓN DE INSCRIPCIÓN
+// ======================================================
+
+const cancelarConfirmacionInscripcion = () => {
+
+  if (inscripcionEnCurso.current) {
+
+    return false;
+
+  }
+
+
+  confirmacionInscripcionRef.current = null;
+
+  setConfirmacionInscripcion(null);
+
+
+  return true;
+
+};
+// ======================================================
+// CONFIRMAR SOLICITUD DE INSCRIPCIÓN
+// ======================================================
+
+const confirmarSolicitudInscripcion = async () => {
+
+  const confirmacion =
+    confirmacionInscripcionRef.current;
+
+
+  if (
+
+    !confirmacion ||
+
+    inscripcionEnCurso.current
+
+  ) {
+
+    return false;
+
+  }
+
+
+  // Comprobar que la confirmación todavía
+  // corresponda a la sesión y pantalla originales.
+
+  if (
+
+    confirmacion.versionSesion !==
+      versionSesionRef.current ||
+
+    confirmacion.pantalla !== currentScreen ||
+
+    logoutVisible ||
+
+    modalVisible
+
+  ) {
+
+    cancelarConfirmacionInscripcion();
+
+    return false;
+
+  }
+
+
+  // Consumir la confirmación inmediatamente
+  // para impedir solicitudes duplicadas.
+
+  confirmacionInscripcionRef.current = null;
+
+  setConfirmacionInscripcion(null);
+
+
+  // Ejecutar el procedimiento existente.
+
+  return await ejecutarInscripcion(
+    confirmacion.idOportunidad
+  );
+
+};
+
+const ejecutarInscripcion =
   async (
     idOportunidad
   ) => {
@@ -8833,7 +9379,7 @@ if (
   ]);
 
 }
- 
+
       if (
 
         inscripcionDesdeDetalle &&
@@ -9103,7 +9649,7 @@ const cargarMisInscripciones = async ({
 
   setLoadingMisInscripciones(true);
 
- 
+
 
   let token = null;
 
@@ -9347,7 +9893,7 @@ setErrorMisInscripciones(null);
     setErrorMisInscripciones(mensaje);
 
 
-    
+
 
     return false;
 
@@ -10013,7 +10559,7 @@ const actualizado =
 const handleCancelarInscripcion = async (
   idInscripcion
 ) => {
-  
+
 
   // ====================================================
   // 1. INICIAR PROCESAMIENTO
@@ -15416,25 +15962,8 @@ useEffect(() => {
 }, [fontError]);
 
 // MOD-65: reutilizar exactamente los callbacks visuales de regreso.
-const volverNativo_A02 = () =>
-                setCurrentScreen(
-                  'A01'
-                );
-
-const volverNativo_A04 = () =>
-                setCurrentScreen(
-                  'A01'
-                );
-
-const volverNativo_A05 = () =>
-                setCurrentScreen(
-                  'A04'
-                );
-
-const volverNativo_A06 = () =>
-                setCurrentScreen(
-                  'A04'
-                );
+const volverNativo_A05 = () => volverSeleccionRol();
+const volverNativo_A06 = () => volverSeleccionRol();
 
 const volverNativo_ORGANIZACION_REPUTACION = () => {
   restauracionScrollVoluntario.current = { pantalla: 'ORGANIZACION_PERFIL', posicion: 0 };
@@ -15666,8 +16195,6 @@ const volverNativo_OPORTUNIDAD_DETALLE = async () => {
               };
 
 const callbacksRetroceso = {
-  A02: volverNativo_A02,
-  A04: volverNativo_A04,
   A05: volverNativo_A05,
   A06: volverNativo_A06,
   ORGANIZACION_REPUTACION: volverNativo_ORGANIZACION_REPUTACION,
@@ -16016,6 +16543,65 @@ const accionesPestanasSwipe = {
 }
 };
 
+// ======================================================
+// ABRIR SELECCIÓN DE ROL
+// MEJORAS UI/UX - ACTIVIDAD 5.2
+// ======================================================
+
+const abrirSeleccionRol = () => {
+
+  setRoleSelectionVisible(true);
+
+};
+
+
+// ======================================================
+// CERRAR SELECCIÓN DE ROL
+// ======================================================
+
+const cerrarSeleccionRol = () => {
+
+  setRoleSelectionVisible(false);
+
+};
+
+
+// ======================================================
+// NAVEGAR AL FORMULARIO DE REGISTRO
+// ======================================================
+
+const navegarRegistroPorRol = screen => {
+
+  if (
+    screen !== 'A05' &&
+    screen !== 'A06'
+  ) {
+
+    return;
+
+  }
+
+  setRoleSelectionVisible(false);
+
+  setCurrentScreen(screen);
+
+};
+
+
+// ======================================================
+// REGRESAR A LA SELECCIÓN DE ROL
+// ======================================================
+
+const volverSeleccionRol = () => {
+
+  setCurrentScreen('A01');
+
+  setRoleSelectionVisible(true);
+
+};
+
+
+
 const esPerfilPrincipalSwipe = currentScreen === 'VOLUNTARIO_PERFIL' || currentScreen === 'ORGANIZACION_PERFIL';
 const edicionBloqueaSwipe = esPerfilPrincipalSwipe && perfilSwipeBloqueado;
 const puedeNavegarSwipe = () => {
@@ -16024,7 +16610,7 @@ const puedeNavegarSwipe = () => {
       pantallaAdminRef.current !== currentScreen) return false;
   if (currentScreen.startsWith('ADMIN_') && !contextoAdminVigente()) return false;
   if (esPerfilPrincipalSwipe && perfilSwipeBloqueadoRef.current) return false;
-  return !(modalVisible || logoutVisible || loading || loadingInscripcion ||
+  return !(modalVisible || logoutVisible || roleSelectionVisible || registroExitosoRol !== null || confirmacionInscripcionRef.current !== null || loading || loadingInscripcion ||
     inscripcionEnCurso.current || accionInscripcionEnCurso.current ||
     loadingCalificacion || loadingCalificacionOrganizacion ||
     loadingRegistroDonacion || registroDonacionEnCurso.current ||
@@ -16053,11 +16639,18 @@ useAndroidBackNavigation({
   onBack: () => {
     if (logoutVisible) { setLogoutVisible(false); return true; }
     if (modalVisible) { setModalVisible(false); return true; }
+    if (registroExitosoRol !== null) { cerrarConfirmacionRegistro(); return true; }
+    if (confirmacionInscripcionRef.current !== null) { cancelarConfirmacionInscripcion(); return true; }
+    if (roleSelectionVisible) { cerrarSeleccionRol(); return true; }
     if (loading || loadingInscripcion || inscripcionEnCurso.current || loadingRegistroDonacion || loadingAccionDonacion || loadingAccionAdmin || registroDonacionEnCurso.current || verificacionAdminEnCurso.current || gestionCuentaAdminEnCurso.current || moderacionPerfilAdminEnCurso.current) return true;
     if (currentScreen === 'MIS_DONACIONES' && detalleDonacionExpandido) { cerrarDetalleDonacionExpandida(); return true; }
+    if (currentScreen === 'A05' || currentScreen === 'A06') {
+      registroBackRef.current?.();
+      return true;
+    }
     const volver = callbacksRetroceso[currentScreen];
     if (volver) {
-      if (['A05','A06','OPORTUNIDAD_FORM','REGISTRAR_DONACION'].includes(currentScreen)) return { confirm: 'Descartar los cambios del formulario y volver?', action: volver };
+      if (['OPORTUNIDAD_FORM','REGISTRAR_DONACION'].includes(currentScreen)) return { confirm: 'Descartar los cambios del formulario y volver?', action: volver };
       return { action: volver };
     }
     const destino = destinosRetroceso[currentScreen];
@@ -16074,7 +16667,11 @@ useAndroidBackNavigation({
     return true; // Nunca regresar a una pantalla protegida mediante historial genérico.
   },
 });
-useSystemBars();
+// INT-M02: mantener el contraste de las barras en las pantallas claras de acceso.
+const pantallaAuthActiva = ['A01', 'A05', 'A06'].includes(currentScreen);
+const fondoSuperiorAuth = '#CFE5DF';
+const fondoInferiorAuth = currentScreen === 'A01' ? '#CFE5DF' : colors.white;
+useSystemBars(pantallaAuthActiva ? 'dark' : 'light');
 const regresoPestanaVisitada = useTabMotion(currentScreen, versionSesionRef.current, getSwipeNeighbors(currentScreen).available);
 
 // El contenido original se renderiza con el identificador y ref de cada panel.
@@ -16085,11 +16682,7 @@ const renderizarPantalla = (currentScreen, panelScrollRef) => {
       <ImageBackground
 
         source={
-  currentScreen === 'A01'
-    ? require(
-        './assets/fondo.png'
-      )
-    : null
+  null
 }
 
         style={
@@ -16215,6 +16808,7 @@ const renderizarPantalla = (currentScreen, panelScrollRef) => {
           currentScreen !== 'DETALLE_ORGANIZACION_DONACION'&&
 
        currentScreen !== 'REGISTRAR_DONACION' &&
+       currentScreen !== 'A06' &&
 
 currentScreen !== 'MIS_DONACIONES' &&
   currentScreen !== 'ADMIN_ESTADISTICAS' &&
@@ -16234,9 +16828,52 @@ currentScreen !== 'MIS_DONACIONES' &&
             true
           }
 
-         contentContainerStyle={[
+keyboardShouldPersistTaps={
+    (
+        currentScreen === 'A01' ||
+        currentScreen === 'A05'
+    )
+        ? 'handled'
+        : 'never'
+}
 
-          styles.scrollContainer,
+keyboardDismissMode={
+    (
+        currentScreen === 'A01' ||
+        currentScreen === 'A05'
+    )
+        ? 'on-drag'
+        : 'none'
+}
+
+showsVerticalScrollIndicator={
+    currentScreen !== 'A01' &&
+    currentScreen !== 'A05'
+}
+
+overScrollMode={
+    (
+        currentScreen === 'A01' ||
+        currentScreen === 'A05'
+    )
+        ? 'never'
+        : 'auto'
+}
+
+bounces={
+    currentScreen !== 'A01' &&
+    currentScreen !== 'A05'
+}
+
+  contentContainerStyle={[
+
+    styles.scrollContainer,
+
+(
+    currentScreen === 'A01' ||
+    currentScreen === 'A05'
+) &&
+    styles.scrollContainerLogin,
           // ======================================================
 // COMUNIDAD ADMINISTRATIVA
 // MEJORAS UI/UX - ACTIVIDAD 4.3
@@ -16278,7 +16915,7 @@ currentScreen !== 'MIS_DONACIONES' &&
            styles.scrollContainerDonaciones,
             currentScreen === 'ADMIN_HOME' &&
             styles.scrollContainerAdminDashboard,
-                    
+
 
         ]}
           onScroll={(
@@ -16367,7 +17004,7 @@ currentScreen !== 'MIS_DONACIONES' &&
                   y
                 );
 
-              } 
+              }
 
           }}
 
@@ -16385,22 +17022,28 @@ currentScreen !== 'MIS_DONACIONES' &&
           {currentScreen ===
             'A01' && (
 
-            <LoginScreen
+           <LoginScreen
 
               onLogin={
                 handleLogin
               }
 
-              onNavigateRegister={() =>
-                setCurrentScreen(
-                  'A04'
-                )
+              onNavigateRegister={
+                navegarRegistroPorRol
               }
 
-              onNavigateForgotPassword={() =>
-                setCurrentScreen(
-                  'A02'
-                )
+              onSendResetLink={handleForgotPassword}
+
+              roleSelectionVisible={
+                roleSelectionVisible
+              }
+
+              onOpenRoleSelection={
+                abrirSeleccionRol
+              }
+
+              onCloseRoleSelection={
+                cerrarSeleccionRol
               }
 
               loading={
@@ -16411,57 +17054,6 @@ currentScreen !== 'MIS_DONACIONES' &&
 
           )}
 
-
-          {/* ==================================================
-              A02
-          ================================================== */}
-
-          {currentScreen ===
-            'A02' && (
-
-            <ForgotPasswordScreen
-
-              onSendResetLink={
-                handleForgotPassword
-              }
-
-              onBack={volverNativo_A02}
-
-              loading={
-                loading
-              }
-
-              showAlert={
-                showAlert
-              }
-
-            />
-
-          )}
-
-
-          {/* ==================================================
-              A04
-          ================================================== */}
-
-          {currentScreen ===
-            'A04' && (
-
-            <RoleSelectionScreen
-
-              onSelectRole={(
-                screen
-              ) =>
-                setCurrentScreen(
-                  screen
-                )
-              }
-
-              onBack={volverNativo_A04}
-
-            />
-
-          )}
 
 
           {/* ==================================================
@@ -16473,11 +17065,15 @@ currentScreen !== 'MIS_DONACIONES' &&
 
             <RegisterVoluntario
 
+              nativeBackRef={registroBackRef}
+
               onRegister={
                 handleRegisterVoluntario
               }
 
-              onBack={volverNativo_A05}
+              onBack={
+  volverSeleccionRol
+}
 
               loading={
                 loading
@@ -16491,33 +17087,6 @@ currentScreen !== 'MIS_DONACIONES' &&
 
           )}
 
-
-          {/* ==================================================
-              A06
-          ================================================== */}
-
-          {currentScreen ===
-            'A06' && (
-
-            <RegisterOrganizacion
-
-              onRegister={
-                handleRegisterOrganizacion
-              }
-
-              onBack={volverNativo_A06}
-
-              loading={
-                loading
-              }
-
-              showAlert={
-                showAlert
-              }
-
-            />
-
-          )}
 
 {/* ==================================================
     MI PERFIL - VOLUNTARIO
@@ -16602,9 +17171,9 @@ onCargarReputacion={
 
 
 
-          
 
-      
+
+
 
           {/* ==================================================
                 INICIO VOLUNTARIO
@@ -16814,7 +17383,7 @@ onCargarReputacion={
                 }}
 
               />
-              
+
              </ScreenTransition>
             )}
 
@@ -16998,7 +17567,7 @@ onCargarReputacion={
                 buscarUbicaciones
               }
 
-          
+
               onVerDetalleOportunidad={async (
                 idOportunidad
               ) => {
@@ -17118,7 +17687,7 @@ onCargarReputacion={
 
           )}
 
-          
+
 
           {/* ======================================================
               MIS INSCRIPCIONES
@@ -17383,7 +17952,7 @@ onCargarReputacion={
 )}
 
 
-   
+
           {/* ==================================================
               INICIO ORGANIZACIÓN
           ================================================== */}
@@ -18922,6 +19491,29 @@ onRehabilitarOrganizacion={organizacion =>
 )}
 
 {/* ==================================================
+    REGISTRO DE ORGANIZACIÓN - A06
+    MEJORAS UI/UX - ACTIVIDAD 5.4
+================================================== */}
+
+{currentScreen === 'A06' && (
+
+    <RegisterOrganizacion
+
+        nativeBackRef={registroBackRef}
+
+        onRegister={handleRegisterOrganizacion}
+
+        onBack={volverSeleccionRol}
+
+        loading={loading}
+
+        showAlert={showAlert}
+
+    />
+
+)}
+
+{/* ==================================================
     ADMIN - DASHBOARD DE ESTADÍSTICAS
     MEJORAS UI/UX - ACTIVIDAD 4.11
 ================================================== */}
@@ -19018,7 +19610,7 @@ onCargarMas={() =>
 
     onVerDonacion={async (notificacion) => {
 
-       
+
 
         if (!notificacion.id_donacion) {
           showAlert(
@@ -19053,7 +19645,7 @@ onCargarMas={() =>
 
       onGestionarInscripciones={async (notificacion) => {
 
-        
+
 
         if (!notificacion.id_oportunidad) {
           showAlert(
@@ -19146,7 +19738,7 @@ onCargarMas={() =>
           {currentScreen ===
             'VOLUNTARIO_NOTIFICACIONES' && (
 
-            
+
             <ScreenTransition
 
     transitionKey="notificaciones-voluntario"
@@ -19214,7 +19806,7 @@ onCargarMas={() =>
 
               onVerDonaciones={async (notificacion) => {
 
-                
+
                 // Cargar donaciones actualizadas.
                 const cargadas = await cargarMisDonaciones(null);
 
@@ -19239,7 +19831,7 @@ onCargarMas={() =>
 
               onVerInscripciones={async (notificacion) => {
 
-              
+
                 // Cargar inscripciones actualizadas.
                 const cargadas = await cargarMisInscripciones();
 
@@ -19588,7 +20180,7 @@ onReintentarDetalle={
         loadingCategorias={
           loadingCategoriasDonacion
         }
-        
+
 
         error={
           errorDetalleOrganizacionDonacion
@@ -20010,7 +20602,7 @@ if (!fontsLoaded && !fontError) {
 <StatusBar
 
   style={
-    encabezadoVerdeActivo
+    !pantallaAuthActiva && encabezadoVerdeActivo
       ? 'light'
       : 'dark'
   }
@@ -20049,6 +20641,7 @@ edges={
   flex: 1,
 backgroundColor:
 
+  pantallaAuthActiva ? fondoSuperiorAuth :
   encabezadoVerdeActivo
 
     ? colors.primary
@@ -20147,7 +20740,7 @@ backgroundColor:
 
             )}
 
-            
+
 
             {/* ======================================================
                 Barra de navegación inferior para la organización
@@ -20254,9 +20847,67 @@ backgroundColor:
   /></SystemBarContent>
 
 )}
-            
 
-      
+{/* ======================================================
+    CONFIRMACIÓN PREVIA A LA INSCRIPCIÓN
+    MEJORAS UI/UX - ACTIVIDAD 5.4
+====================================================== */}
+
+<ConfirmModal
+
+  visible={
+
+    confirmacionInscripcion !== null &&
+
+    confirmacionInscripcion.pantalla === currentScreen &&
+
+    confirmacionInscripcion.versionSesion ===
+      versionSesionRef.current &&
+
+    !modalVisible &&
+
+    !logoutVisible
+
+  }
+
+  title="¿Confirmás tu inscripción?"
+
+  message={
+
+    confirmacionInscripcion?.titulo
+
+      ? `Estás por enviar una solicitud de inscripción a la oportunidad «${confirmacionInscripcion.titulo}».\n\nLa organización evaluará tu solicitud de participación.`
+
+      : 'Estás por enviar una solicitud de inscripción a esta oportunidad.\n\nLa organización evaluará tu solicitud de participación.'
+
+  }
+
+  icon="heart-outline"
+
+  confirmText="Confirmar"
+
+  cancelText="Cancelar"
+
+  onConfirm={confirmarSolicitudInscripcion}
+
+  onCancel={cancelarConfirmacionInscripcion}
+
+/>
+{/* ======================================================
+    CONFIRMACIÓN DE REGISTRO EXITOSO
+    MEJORAS UI/UX - ACTIVIDAD 5.5
+====================================================== */}
+
+<RegistrationSuccessModal
+
+  visible={registroExitosoRol !== null}
+
+  role={registroExitosoRol}
+
+  onClose={cerrarConfirmacionRegistro}
+
+/>
+
     {/* ======================================================
     MODAL GENERAL
     MEJORAS UI/UX - ACTIVIDAD 1.14
@@ -20406,7 +21057,7 @@ backgroundColor:
 
     </View>
     </SafeAreaView>
-    <SystemBarInset />
+    <SystemBarInset backgroundColor={pantallaAuthActiva ? fondoInferiorAuth : undefined} />
     </SafeAreaProvider>
 
   );
@@ -20438,29 +21089,47 @@ const styles =
 
       width: '100%',
 
-      
+
 
     },
 
 
-    scrollContainer: {
+ scrollContainer: {
 
-      flexGrow: 1,
+  flexGrow: 1,
 
-      justifyContent:
-        'center',
+  justifyContent:
+    'center',
 
-      alignItems:
-        'center',
+  alignItems:
+    'center',
 
-      paddingVertical:
-        40,
+  paddingVertical:
+    40,
 
-      paddingHorizontal:
-        20
+  paddingHorizontal:
+    20
 
-    },
+},
 
+// ======================================================
+// CONTENEDOR DE AUTENTICACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.1
+// ======================================================
+
+scrollContainerLogin: {
+
+  flexGrow: 1,
+
+  justifyContent: 'flex-start',
+
+  alignItems: 'stretch',
+
+  paddingVertical: 0,
+
+  paddingHorizontal: 0,
+
+},
 
     scrollContainerOrganizacion: {
 

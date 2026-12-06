@@ -1,5 +1,9 @@
 const pool = require('../config/db');
 
+
+
+
+
 // ======================================================
 // LISTAR TODAS LAS ORGANIZACIONES - ADMIN
 // MEJORAS UI/UX - ACTIVIDAD 4.3
@@ -22,12 +26,12 @@ exports.listarOrganizaciones = async () => {
       o.razon_social,
 
       o.cuit,
+      o.telefono,
 
       o.descripcion,
 
       o.estado_verificacion,
 
-      o.motivo_rechazo,
 
       o.creado_en,
 
@@ -120,19 +124,19 @@ exports.listarOrganizaciones = async () => {
       ) AS tipos_actividad,
 
 
-      -- ================================================
-      -- IDENTIDAD VISUAL
-      -- ================================================
+-- ================================================
+-- IDENTIDAD VISUAL INSTITUCIONAL
+-- ================================================
 
-      logo.url AS logo_url,
+o.foto_perfil_url,
 
-      logo.texto_alternativo
-        AS logo_texto_alternativo,
+o.foto_perfil_url AS logo_url,
 
-      portada.url AS portada_url,
+NULL::text AS logo_texto_alternativo,
 
-      portada.texto_alternativo
-        AS portada_texto_alternativo
+o.portada_url,
+
+NULL::text AS portada_texto_alternativo
 
 
     FROM organizacion o
@@ -187,61 +191,6 @@ exports.listarOrganizaciones = async () => {
 
     ) p ON TRUE
 
-
-    -- ================================================
-    -- LOGO
-    -- ================================================
-
-    LEFT JOIN LATERAL (
-
-      SELECT
-
-        i.url,
-
-        i.texto_alternativo
-
-      FROM imagen_perfil_organizacion i
-
-      WHERE i.id_perfil_publico =
-        p.id_perfil_publico
-
-        AND i.visible = TRUE
-
-        AND i.tipo = 'LOGO'
-
-      ORDER BY i.orden ASC
-
-      LIMIT 1
-
-    ) logo ON TRUE
-
-
-    -- ================================================
-    -- PORTADA
-    -- ================================================
-
-    LEFT JOIN LATERAL (
-
-      SELECT
-
-        i.url,
-
-        i.texto_alternativo
-
-      FROM imagen_perfil_organizacion i
-
-      WHERE i.id_perfil_publico =
-        p.id_perfil_publico
-
-        AND i.visible = TRUE
-
-        AND i.tipo = 'PORTADA'
-
-      ORDER BY i.orden ASC
-
-      LIMIT 1
-
-    ) portada ON TRUE
 
 
     -- ================================================

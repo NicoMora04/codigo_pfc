@@ -61,6 +61,18 @@ import {
   normalizarResumenReputacion,
 } from '../components/reputation/ReputationSummary';
 
+import FormPhoneInput, {
+
+    PHONE_COUNTRIES,
+
+} from '../components/forms/FormPhoneInput';
+
+import {
+
+    formatearCelularArgentina,
+
+} from '../utils/telefono';
+
 import {
   colors,
   spacing,
@@ -651,38 +663,38 @@ if (!voluntario) {
 
     <View style={styles.phoneEditContainer}>
 
-      <FormInput
+     <FormPhoneInput
 
-        label="Teléfono"
+    label="Celular"
 
-        icon="call-outline"
+    country={PHONE_COUNTRIES[0]}
 
-        value={formulario.datos.telefono}
+    value={formulario.datos.telefono}
 
-        onChangeText={texto =>
-          formulario.actualizarCampo(
+    onChangeText={texto =>
+
+        formulario.actualizarCampo(
+
             'telefono',
+
             texto
-          )
-        }
 
-        keyboardType="phone-pad"
+        )
 
-        maxLength={15}
+    }
 
-        optional
+    optional
 
-        autoFocus
+    error={formulario.errores.telefono}
 
-        error={formulario.errores.telefono}
+    disabled={formulario.estaGuardando}
 
-       helperText={
-          'Entre 7 y 15 dígitos, sin espacios ni símbolos.' 
-        }
+    returnKeyType="done"
 
-        disabled={formulario.estaGuardando}
+    onSubmitEditing={guardarTelefono}
 
-      />
+/>
+
       <View style={styles.phonePrivacyInfo}>
 
   <AppIcon
@@ -696,8 +708,8 @@ if (!voluntario) {
     color={colors.textSecondary}
     style={styles.phonePrivacyText}
   >
-    Las organizaciones podrán consultar tu teléfono
-    para gestionar tus inscripciones y coordinar las actividades.
+    Las organizaciones podrán consultar tu celular
+para gestionar tus inscripciones y coordinar las actividades.
   </AppText>
 
 </View>
@@ -835,9 +847,13 @@ if (!voluntario) {
 
     icon="call-outline"
 
-    label="Teléfono"
+    label="Celular"
 
-    value={voluntario.telefono}
+value={
+    formatearCelularArgentina(
+        voluntario.telefono
+    )
+}
 
     divider={false}
 

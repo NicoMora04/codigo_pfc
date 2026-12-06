@@ -1019,11 +1019,25 @@ describe(
             id,
             idUsuarioOrganizacion,
             'Entrega acordada para el jueves',
-            '+54 342 5551234'
+            '+54 9 342 5551234'
           );
 
         expect(resultado.estado)
           .toBe('COORDINADA');
+          // Verificar la persistencia del celular normalizado.
+
+const contactoGuardado = await pool.query(
+  `
+    SELECT telefono_contacto
+    FROM donacion
+    WHERE id_donacion = $1
+  `,
+  [id]
+);
+
+expect(
+  contactoGuardado.rows[0].telefono_contacto
+).toBe('+5493425551234');
 
         const avisos =
           await leerNotificaciones(
@@ -1086,7 +1100,7 @@ describe(
               id,
               idUsuarioOrganizacion,
               'Entrega acordada para el jueves',
-              '+54 342 5551234'
+              '+54 9 342 5551234'
             )
           ).rejects.toThrow(
             'Fallo push simulado'
@@ -1098,17 +1112,25 @@ describe(
 
         }
 
-        const resultado = await pool.query(
-          `
-          SELECT estado
-          FROM donacion
-          WHERE id_donacion = $1
-          `,
-          [id]
-        );
+       const resultado = await pool.query(
+  `
+    SELECT
+      estado,
+      detalle_coordinacion,
+      telefono_contacto
+    FROM donacion
+    WHERE id_donacion = $1
+  `,
+  [id]
+);
 
-        expect(resultado.rows[0].estado)
-          .toBe('ACEPTADA');
+      expect(
+  resultado.rows[0].detalle_coordinacion
+).toBeNull();
+
+expect(
+  resultado.rows[0].telefono_contacto
+).toBeNull();
 
         const historial = await pool.query(
           `

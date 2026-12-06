@@ -3,7 +3,11 @@ const voluntarioRepository =
     '../repositories/voluntarioRepository'
   );
 
+const {
 
+    normalizarTelefonoVoluntario,
+
+} = require('../utils/telefono');
 // ======================================================
 // OBTENER INTERESES
 // ======================================================
@@ -221,37 +225,41 @@ const actualizarDatosPersonales = async (
   }
 
 
-  // ==================================================
-  // 5. NORMALIZAR TELÉFONO
-  // ==================================================
+ // ==================================================
+// 5. NORMALIZAR TELEFONO
+// ==================================================
 
-  const telefonoNormalizado =
-    telefono === null
-
-      ? null
-
-      : telefono.trim() || null;
+const telefonoNormalizado =
+    normalizarTelefonoVoluntario(
+        telefono
+    );
 
 
-  // ==================================================
-  // 6. VALIDAR FORMATO
-  // ==================================================
+// ==================================================
+// 6. VALIDAR FORMATO
+// ==================================================
 
-  if (
-    telefonoNormalizado !== null &&
-    !/^\d{7,15}$/.test(telefonoNormalizado)
-  ) {
+if (
+
+    telefono !== null &&
+
+    telefono.trim() !== '' &&
+
+    !telefonoNormalizado
+
+) {
 
     const error = new Error(
-      'El teléfono debe contener entre 7 y 15 dígitos numéricos'
+
+        'Ingresá un número de teléfono válido'
+
     );
 
     error.status = 400;
+
     throw error;
 
-  }
-
-
+}
   // ==================================================
   // 7. ACTUALIZAR TELÉFONO
   // ==================================================

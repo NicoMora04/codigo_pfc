@@ -1,363 +1,1130 @@
-import React, { useState } from 'react';
+import React, {
+  useRef,
+  useState,
+} from 'react';
+
 import {
-  StyleSheet,
-  Text,
   View,
-  TextInput,
-  TouchableOpacity,
-  ActivityIndicator
+  StyleSheet,
+  Keyboard,
+  Pressable,
+  useWindowDimensions,
 } from 'react-native';
 
+import {
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+
+import ForgotPasswordSheet
+  from '../components/auth/ForgotPasswordSheet';
+
+import PasswordRecoverySuccessModal
+  from '../components/auth/PasswordRecoverySuccessModal';
+
+// ======================================================
+// COMPONENTES REUTILIZABLES
+// ======================================================
+
+import AuthBackground
+  from '../components/auth/AuthBackground';
+
+import AuthHeader
+  from '../components/auth/AuthHeader';
+
+  import RoleSelectionSheet
+  from '../components/auth/RoleSelectionSheet';
+
+import FormInput
+  from '../components/forms/FormInput';
+
+import AppButton
+  from '../components/ui/AppButton';
+
+import AppText
+  from '../components/ui/AppText';
+
+import AnimatedEntrance
+  from '../components/motion/AnimatedEntrance';
+
+
+// ======================================================
+// SISTEMA DE DISEÑO
+// ======================================================
+
+import {
+  colors,
+  spacing,
+} from '../theme';
+
+
+// ======================================================
+// VALIDACIONES
+// ======================================================
+
+const EMAIL_REGEX =
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+
+const validarEmail = value => {
+
+  const email = value.trim();
+
+  if (!email) {
+
+    return 'Ingresá tu correo electrónico.';
+
+  }
+
+  if (!EMAIL_REGEX.test(email)) {
+
+    return 'Ingresá un correo electrónico válido.';
+
+  }
+
+  return null;
+
+};
+
+
+const validarPassword = value => {
+
+  if (!value) {
+
+    return 'Ingresá tu contraseña.';
+
+  }
+
+  return null;
+
+};
+
+
+// ======================================================
+// PANTALLA DE INICIO DE SESIÓN
+// MEJORAS UI/UX - ACTIVIDAD 5.1
+// ======================================================
+
 export default function LoginScreen({
+
   onLogin,
+
   onNavigateRegister,
-  onNavigateForgotPassword,
-  loading
+
+  onSendResetLink,
+
+  roleSelectionVisible = false,
+
+  onOpenRoleSelection,
+
+  onCloseRoleSelection,
+
+  loading = false,
+
 }) {
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = () => {
-    onLogin(email, password);
+  // ====================================================
+  // DIMENSIONES DEL DISPOSITIVO
+  // ====================================================
+
+  const {
+    height,
+    width,
+    fontScale,
+  } = useWindowDimensions();
+
+
+const insets = useSafeAreaInsets();
+
+
+// Altura disponible descontando las áreas seguras.
+
+const availableHeight = Math.max(
+
+  0,
+
+  height - insets.top - insets.bottom
+
+);
+
+
+// Dispositivos de altura reducida.
+
+const smallScreen =
+
+  availableHeight < 660;
+
+
+// Distribución compacta.
+
+const compactScreen =
+
+  availableHeight < 800 ||
+
+  width < 360 ||
+
+  fontScale > 1.25;
+
+
+// Altura adaptable de la ilustración.
+
+const illustrationHeight =
+
+  smallScreen
+
+    ? 75
+
+    : compactScreen
+
+      ? 95
+
+      : Math.min(
+
+          145,
+
+          availableHeight * 0.15
+
+        );
+
+
+  // ====================================================
+  // ESTADOS DEL FORMULARIO
+  // ====================================================
+
+  const [email, setEmail] = useState('');
+
+  const [password, setPassword] = useState('');
+
+
+  const [errors, setErrors] = useState({
+
+    email: null,
+
+    password: null,
+
+  });
+
+
+  const [touched, setTouched] = useState({
+
+    email: false,
+
+    password: false,
+
+  });
+
+
+  const submittingRef = useRef(false);
+
+// ======================================================
+// RECUPERACIÓN DE CONTRASEÑA
+// MEJORAS UI/UX - ACTIVIDAD 5.7
+// ======================================================
+
+const [
+  forgotPasswordVisible,
+  setForgotPasswordVisible,
+] = useState(false);
+
+
+const [
+  recoveryInitialEmail,
+  setRecoveryInitialEmail,
+] = useState('');
+
+
+const [
+  recoverySuccessVisible,
+  setRecoverySuccessVisible,
+] = useState(false);
+
+const [
+
+    recoveryValidityMinutes,
+
+    setRecoveryValidityMinutes,
+
+] = useState(null);
+
+const recoveryPendingRef =
+  useRef(false);
+
+
+const recoveryPanelActiveRef =
+  useRef(false);
+  // ====================================================
+  // REFERENCIAS
+  // ====================================================
+
+  const emailRef = useRef(null);
+
+  const passwordRef = useRef(null);
+
+
+  // ====================================================
+  // ACTUALIZACIÓN DEL CORREO
+  // ====================================================
+
+  const handleEmailChange = value => {
+
+    setEmail(value);
+
+    if (touched.email) {
+
+      setErrors(previous => ({
+
+        ...previous,
+
+        email: validarEmail(value),
+
+      }));
+
+    }
+
   };
 
-  return (
-    <View style={styles.cardContainer}>
-      <View style={styles.formCard}>
 
-        <View style={styles.brandMark}>
-          <Text style={styles.brandIcon}>♥</Text>
-        </View>
+  // ====================================================
+  // ACTUALIZACIÓN DE CONTRASEÑA
+  // ====================================================
 
-        <Text style={styles.title}>
-          Voluntariado
-        </Text>
+  const handlePasswordChange = value => {
 
-        <Text style={styles.subtitle}>
-          Encontrá oportunidades para ayudar
-        </Text>
+    setPassword(value);
 
-        <View style={styles.form}>
+    if (touched.password) {
 
-          {/* CORREO */}
-          <View style={styles.field}>
-            <Text style={styles.label}>
-              Correo electrónico
-            </Text>
+      setErrors(previous => ({
 
-            <TextInput
-              style={styles.input}
-              placeholder="Ingresá tu correo electrónico"
-              placeholderTextColor="#9CA3AF"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-            />
-          </View>
+        ...previous,
 
-          {/* CONTRASEÑA */}
-          <View style={styles.field}>
-            <Text style={styles.label}>
-              Contraseña
-            </Text>
+        password: validarPassword(value),
 
-            <View style={styles.passwordContainer}>
-              <TextInput
-                style={styles.passwordInput}
-                placeholder="Ingresá tu contraseña"
-                placeholderTextColor="#9CA3AF"
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-              />
+      }));
 
-              <TouchableOpacity
-                style={styles.eyeButton}
-                onPress={() => setShowPassword(!showPassword)}
-                activeOpacity={0.7}
-              >
-                <View
-                  style={
-                    showPassword
-                      ? styles.googleEyeOpen
-                      : styles.googleEyeClosed
-                  }
-                >
-                  <View style={styles.googlePupil} />
+    }
 
-                  {!showPassword && (
-                    <View style={styles.googleStrike} />
-                  )}
-                </View>
-              </TouchableOpacity>
-            </View>
-          </View>
+  };
 
-          {/* INICIAR SESIÓN */}
-          <TouchableOpacity
-            style={styles.btnPrimary}
-            onPress={handleSubmit}
-            disabled={loading}
-          >
-            {loading ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.btnPrimaryText}>
-                Iniciar sesión
-              </Text>
-            )}
-          </TouchableOpacity>
 
-          {/* RECUPERAR CONTRASEÑA */}
-          <TouchableOpacity
-            style={styles.forgotPasswordButton}
-            onPress={onNavigateForgotPassword}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.forgotPasswordText}>
-              ¿Olvidaste tu contraseña?
-            </Text>
-          </TouchableOpacity>
+  // ====================================================
+  // VALIDACIÓN CONTEXTUAL
+  // ====================================================
 
-          {/* DIVISOR */}
-          <View style={styles.divider}>
-            <View style={styles.line} />
+  const handleEmailBlur = () => {
 
-            <Text style={styles.dividerText}>
-              o
-            </Text>
+    setTouched(previous => ({
 
-            <View style={styles.line} />
-          </View>
+      ...previous,
 
-          {/* CREAR CUENTA */}
-          <TouchableOpacity
-            style={styles.btnSecondary}
-            onPress={onNavigateRegister}
-          >
-            <Text style={styles.btnSecondaryText}>
-              Crear una cuenta
-            </Text>
-          </TouchableOpacity>
+      email: true,
 
-        </View>
-      </View>
-    </View>
+    }));
+
+    setErrors(previous => ({
+
+      ...previous,
+
+      email: validarEmail(email),
+
+    }));
+
+  };
+
+
+  const handlePasswordBlur = () => {
+
+    setTouched(previous => ({
+
+      ...previous,
+
+      password: true,
+
+    }));
+
+    setErrors(previous => ({
+
+      ...previous,
+
+      password: validarPassword(password),
+
+    }));
+
+  };
+
+
+  // ====================================================
+  // INICIAR SESIÓN
+  // ====================================================
+
+  const handleSubmit = async () => {
+
+    if (loading || submittingRef.current) {
+
+      return;
+
+    }
+
+
+    const normalizedEmail = email.trim();
+
+
+    const nextErrors = {
+
+      email: validarEmail(normalizedEmail),
+
+      password: validarPassword(password),
+
+    };
+
+
+    setTouched({
+
+      email: true,
+
+      password: true,
+
+    });
+
+
+    setErrors(nextErrors);
+
+
+    // Priorizar el primer campo incorrecto.
+
+    if (nextErrors.email) {
+
+      emailRef.current?.focus();
+
+      return;
+
+    }
+
+
+    if (nextErrors.password) {
+
+      passwordRef.current?.focus();
+
+      return;
+
+    }
+
+
+    // Evitar solicitudes simultáneas.
+
+    submittingRef.current = true;
+
+
+    Keyboard.dismiss();
+
+
+    try {
+
+      await onLogin(
+
+        normalizedEmail,
+
+        password
+
+      );
+
+    } finally {
+
+      submittingRef.current = false;
+
+    }
+
+  };
+
+
+//====================================
+// ABRIR PANEL DE RECUPERACIÓN
+// ======================================================
+
+const handleForgotPassword = () => {
+
+  if (
+
+    loading ||
+
+    submittingRef.current ||
+
+    roleSelectionVisible ||
+
+    recoveryPanelActiveRef.current ||
+
+    recoverySuccessVisible
+
+  ) {
+
+    return;
+
+  }
+
+
+  Keyboard.dismiss();
+
+  recoveryPendingRef.current = false;
+  setRecoveryValidityMinutes(null);
+
+  recoveryPanelActiveRef.current = true;
+
+  setRecoveryInitialEmail(
+    email.trim()
   );
+
+  setForgotPasswordVisible(true);
+
+};
+// ======================================================
+// CERRAR PANEL DE RECUPERACIÓN
+// ======================================================
+
+const handleCloseForgotPassword = () => {
+
+  recoveryPendingRef.current = false;
+
+  setForgotPasswordVisible(false);
+
+};
+
+
+// ======================================================
+// PROCESAR SOLICITUD DE RECUPERACIÓN
+// ======================================================
+
+const handleSendRecoveryLink = async (
+    recoveryEmail
+) => {
+
+    const result =
+        await onSendResetLink(recoveryEmail);
+
+
+    if (result?.ok) {
+
+        setRecoveryValidityMinutes(
+
+            result.vigenciaMinutos ?? null
+
+        );
+
+
+        // Mostrar la confirmacion despues
+        // del cierre del BottomSheet.
+
+        recoveryPendingRef.current = true;
+
+        setForgotPasswordVisible(false);
+
+    }
+
+
+    return result;
+
+};
+
+// ======================================================
+// FINALIZAR CIERRE DEL PANEL
+// ======================================================
+
+const handleRecoverySheetClosed = () => {
+
+  recoveryPanelActiveRef.current = false;
+
+  if (recoveryPendingRef.current) {
+
+    recoveryPendingRef.current = false;
+
+    setRecoverySuccessVisible(true);
+
+  }
+
+};
+
+
+// ======================================================
+// CERRAR CONFIRMACIÓN
+// ======================================================
+
+const handleCloseRecoverySuccess = () => {
+
+  setRecoverySuccessVisible(false);
+
+};
+  // ====================================================
+  // NAVEGACIÓN A REGISTRO
+  // ====================================================
+
+const handleRegister = () => {
+
+ if (
+
+  loading ||
+
+  submittingRef.current ||
+
+  recoveryPanelActiveRef.current ||
+
+  recoverySuccessVisible ||
+
+  roleSelectionVisible
+
+) {
+
+  return;
+
+}
+
+  Keyboard.dismiss();
+
+  onOpenRoleSelection?.();
+
+};
+
+  // ====================================================
+  // PRESENTACIÓN
+  // ====================================================
+
+  return (
+
+    <AuthBackground>
+
+     <View
+  style={[
+
+    styles.container,
+
+    compactScreen &&
+      styles.containerCompact,
+
+    smallScreen &&
+      styles.containerSmall,
+
+  ]}
+>
+        {/* ============================================== */}
+        {/* IDENTIDAD Y BIENVENIDA                         */}
+        {/* ============================================== */}
+
+        <AnimatedEntrance index={0}>
+
+       <AuthHeader
+
+          title="¡Bienvenido!"
+
+          subtitle="Ingresá a tu cuenta para seguir haciendo la diferencia."
+
+          showBrand
+
+          showSlogan
+
+          showIllustration
+
+          illustrationHeight={illustrationHeight}
+
+          compact={compactScreen}
+
+          centered
+
+        />
+        </AnimatedEntrance>
+
+
+        {/* ============================================== */}
+        {/* FORMULARIO                                     */}
+        {/* ============================================== */}
+
+      <AnimatedEntrance
+
+  index={1}
+
+  style={[
+
+    styles.form,
+
+    compactScreen && styles.formCompact,
+
+  ]}
+
+>
+
+          {/* Correo electrónico */}
+
+          <FormInput
+
+            ref={emailRef}
+
+            label="Correo electrónico"
+
+            icon="mail-outline"
+
+            placeholder="Ingresá tu correo"
+
+            value={email}
+
+            onChangeText={handleEmailChange}
+
+            onBlur={handleEmailBlur}
+
+            error={errors.email}
+
+            keyboardType="email-address"
+
+            autoCapitalize="none"
+
+            autoCorrect={false}
+
+            autoComplete="email"
+
+            returnKeyType="next"
+
+            submitBehavior="submit"
+
+            onSubmitEditing={() => {
+
+              passwordRef.current?.focus();
+
+            }}
+
+            disabled={loading}
+
+          />
+
+
+          {/* Contraseña */}
+
+          <FormInput
+
+            ref={passwordRef}
+
+            label="Contraseña"
+
+            icon="lock-closed-outline"
+
+            placeholder="Ingresá tu contraseña"
+
+            value={password}
+
+            onChangeText={handlePasswordChange}
+
+            onBlur={handlePasswordBlur}
+
+            error={errors.password}
+
+            secureTextEntry
+
+            togglePasswordVisibility
+
+            autoCapitalize="none"
+
+            autoCorrect={false}
+
+            autoComplete="current-password"
+
+            returnKeyType="go"
+
+            onSubmitEditing={handleSubmit}
+
+            disabled={loading}
+
+           style={[
+
+  styles.passwordField,
+
+  compactScreen && styles.passwordFieldCompact,
+
+]}
+
+          />
+
+
+          {/* Recuperación de contraseña */}
+
+          <Pressable
+
+            accessibilityRole="button"
+
+            accessibilityLabel={
+              'Recuperar contraseña'
+            }
+
+            accessibilityState={{
+              disabled: loading,
+            }}
+
+            disabled={loading}
+
+            onPress={handleForgotPassword}
+
+            style={({ pressed }) => [
+
+              styles.forgotPassword,
+
+              pressed && styles.linkPressed,
+
+              loading && styles.linkDisabled,
+
+            ]}
+
+          >
+
+            <AppText
+
+              variant="buttonSmall"
+
+              color={colors.primary}
+
+              align="right"
+
+            >
+
+              ¿Olvidaste tu contraseña?
+
+            </AppText>
+
+          </Pressable>
+
+
+          {/* Iniciar sesión */}
+
+          <AppButton
+
+            title="Iniciar sesión"
+
+            iconRight="arrow-forward-outline"
+
+            variant="primary"
+
+            size="large"
+
+            fullWidth
+
+            loading={loading}
+
+            loadingTitle="Iniciando sesión..."
+
+            onPress={handleSubmit}
+
+            style={styles.loginButton}
+
+          />
+
+        </AnimatedEntrance>
+
+
+        {/* ============================================== */}
+        {/* REGISTRO                                       */}
+        {/* ============================================== */}
+
+    <AnimatedEntrance
+
+  index={2}
+
+  style={[
+
+    styles.registerSection,
+
+    compactScreen && styles.registerSectionCompact,
+
+  ]}
+
+>
+
+          <View style={styles.divider}>
+
+            <View style={styles.dividerLine} />
+
+            <AppText
+
+              variant="secondary"
+
+              color={colors.textSecondary}
+
+              align="center"
+
+              style={styles.dividerText}
+
+            >
+
+              ¿Todavía no tenés cuenta?
+
+            </AppText>
+
+            <View style={styles.dividerLine} />
+
+          </View>
+
+
+          <AppButton
+
+            title="Crear una cuenta"
+
+            iconLeft="person-add-outline"
+
+            variant="outline"
+
+            size="large"
+
+            fullWidth
+
+            disabled={loading}
+
+            onPress={handleRegister}
+
+            style={styles.registerButton}
+
+          />
+
+        </AnimatedEntrance>
+
+      </View>
+
+
+      {/* ============================================== */}
+      {/* PANEL EMERGENTE DE SELECCIÓN DE ROL            */}
+      {/* MEJORAS UI/UX - ACTIVIDAD 5.2                  */}
+      {/* ============================================== */}
+
+      <RoleSelectionSheet
+
+        visible={roleSelectionVisible}
+
+        onClose={onCloseRoleSelection}
+
+        onSelectRole={onNavigateRegister}
+
+      />
+
+      {/* ==============================================
+    PANEL DE RECUPERACIÓN DE CONTRASEÑA
+    MEJORAS UI/UX - ACTIVIDAD 5.7
+============================================== */}
+
+<ForgotPasswordSheet
+
+  visible={forgotPasswordVisible}
+
+  initialEmail={recoveryInitialEmail}
+
+  onClose={handleCloseForgotPassword}
+
+  onClosed={handleRecoverySheetClosed}
+
+  onSendResetLink={handleSendRecoveryLink}
+
+/>
+
+
+{/* ==============================================
+    CONFIRMACIÓN DE SOLICITUD DE RECUPERACIÓN
+============================================== */}
+
+<PasswordRecoverySuccessModal
+
+    visible={recoverySuccessVisible}
+
+    vigenciaMinutos={recoveryValidityMinutes}
+
+    onClose={handleCloseRecoverySuccess}
+
+/>
+
+    </AuthBackground>
+
+  );
+
 }
 
 
+// ======================================================
+// ESTILOS
+// ======================================================
+
 const styles = StyleSheet.create({
 
-  cardContainer: {
-    width: '100%',
-    maxWidth: 400,
-    alignItems: 'center'
-  },
+  // ====================================================
+  // CONTENEDOR PRINCIPAL
+  // ====================================================
 
-  formCard: {
-    width: '100%',
-    backgroundColor: 'rgba(255, 255, 255, 0.96)',
-    borderRadius: 20,
-    padding: 22,
-    alignItems: 'center',
-    elevation: 4,
-    shadowColor: '#164C40',
-    shadowOffset: {
-      width: 0,
-      height: 4
-    },
-    shadowOpacity: 0.15,
-    shadowRadius: 10,
-    borderWidth: 1,
-    borderColor: '#E6F2EF'
-  },
+  container: {
 
-  brandMark: {
-    width: 64,
-    height: 64,
-    backgroundColor: '#1F6F5C',
-    borderRadius: 18,
-    alignItems: 'center',
+    flexGrow: 1,
+
+    width: '100%',
+
+    maxWidth: 460,
+
+    alignSelf: 'center',
+
+    paddingHorizontal: 24,
+
+    paddingTop: 20,
+
+    paddingBottom: 28,
+
     justifyContent: 'center',
-    marginBottom: 10,
-    elevation: 4
+
   },
 
-  brandIcon: {
-    color: '#FFFFFF',
-    fontSize: 32,
-    fontWeight: 'bold'
+
+  containerCompact: {
+
+    paddingHorizontal: 22,
+
+    paddingTop: 14,
+
+    paddingBottom: 20,
+
   },
 
-  title: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#164C40',
-    textAlign: 'center'
+
+  containerSmall: {
+
+    paddingHorizontal: 20,
+
+    paddingTop: 8,
+
+    paddingBottom: 14,
+
   },
 
-  subtitle: {
-    fontSize: 13,
-    color: '#5F6B76',
-    marginBottom: 20,
-    textAlign: 'center'
-  },
+
+  // ====================================================
+  // FORMULARIO
+  // ====================================================
 
   form: {
-    width: '100%'
-  },
 
-  field: {
-    marginBottom: 14
-  },
-
-  label: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#1F2937',
-    marginBottom: 5
-  },
-
-  input: {
     width: '100%',
-    height: 48,
-    backgroundColor: '#F9FAFB',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    borderWidth: 1,
-    borderColor: '#D7DEDA',
-    fontSize: 14,
-    color: '#1F2937'
+
+    marginTop: 20,
+
   },
 
-  passwordContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F9FAFB',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#D7DEDA'
+
+  formCompact: {
+
+    marginTop: 12,
+
   },
 
-  passwordInput: {
-    flex: 1,
-    height: 48,
-    paddingHorizontal: 14,
-    fontSize: 14,
-    color: '#1F2937'
-  },
 
-  eyeButton: {
-    paddingHorizontal: 14,
-    height: 48,
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
+  passwordField: {
 
-  googleEyeOpen: {
-    width: 20,
-    height: 12,
-    borderRadius: 10,
-    borderWidth: 1.8,
-    borderColor: '#5F6B76',
-    justifyContent: 'center',
-    alignItems: 'center'
-  },
-
-  googleEyeClosed: {
-    width: 20,
-    height: 12,
-    borderRadius: 10,
-    borderWidth: 1.8,
-    borderColor: '#9CA3AF',
-    justifyContent: 'center',
-    alignItems: 'center',
-    position: 'relative'
-  },
-
-  googlePupil: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: '#5F6B76'
-  },
-
-  googleStrike: {
-    position: 'absolute',
-    width: 22,
-    height: 1.8,
-    backgroundColor: '#5F6B76',
-    transform: [
-      {
-        rotate: '-45deg'
-      }
-    ]
-  },
-
-  btnPrimary: {
-    width: '100%',
-    height: 48,
-    backgroundColor: '#1F6F5C',
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 10
-  },
-
-  btnPrimaryText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: 'bold'
-  },
-
-  forgotPasswordButton: {
     marginTop: 14,
-    alignItems: 'center'
+
   },
 
-  forgotPasswordText: {
-    color: '#1F6F5C',
-    fontSize: 13,
-    fontWeight: '600'
+
+  passwordFieldCompact: {
+
+    marginTop: 8,
+
   },
+
+
+  // ====================================================
+  // RECUPERACIÓN DE CONTRASEÑA
+  // ====================================================
+
+  forgotPassword: {
+
+    alignSelf: 'flex-end',
+
+    minHeight: 44,
+
+    justifyContent: 'center',
+
+    paddingVertical: 4,
+
+  },
+
+
+  linkPressed: {
+
+    opacity: 0.6,
+
+  },
+
+
+  linkDisabled: {
+
+    opacity: 0.5,
+
+  },
+
+
+  // ====================================================
+  // BOTONES
+  // ====================================================
+
+  loginButton: {
+
+    marginTop: 2,
+
+    backgroundColor: colors.primaryDark,
+
+    borderColor: colors.primaryDark,
+
+  },
+
+
+  registerSection: {
+
+    width: '100%',
+
+    marginTop: 18,
+
+  },
+
+
+  registerSectionCompact: {
+
+    marginTop: 12,
+
+  },
+
+
+  registerButton: {
+
+    backgroundColor: colors.white,
+
+  },
+
+
+  // ====================================================
+  // DIVISOR
+  // ====================================================
 
   divider: {
+
     flexDirection: 'row',
+
     alignItems: 'center',
-    marginVertical: 16
+
+    marginBottom: 10,
+
+    gap: spacing.sm,
+
   },
 
-  line: {
+
+  dividerLine: {
+
     flex: 1,
+
     height: 1,
-    backgroundColor: '#D7DEDA'
+
+    backgroundColor: colors.divider,
+
   },
+
 
   dividerText: {
-    marginHorizontal: 10,
-    color: '#5F6B76',
-    fontSize: 12
-  },
 
-  btnSecondary: {
-    width: '100%',
-    height: 48,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#1F6F5C',
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
+    flexShrink: 1,
 
-  btnSecondaryText: {
-    color: '#164C40',
-    fontSize: 15,
-    fontWeight: 'bold'
-  }
+  },
 
 });

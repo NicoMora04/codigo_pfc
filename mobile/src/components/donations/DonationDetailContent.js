@@ -35,6 +35,9 @@ import {
   formatearUbicacion,
 } from '../../utils/formatearUbicacion';
 
+import ContactInfoField
+  from '../contact/ContactInfoField';
+
 
 // ======================================================
 // TÍTULO INTERNO
@@ -431,15 +434,33 @@ export default function DonationDetailContent({
 
           />
 
-          <DetailField
+       {esVoluntario ? (
 
-            label="Teléfono de contacto"
+  <ContactInfoField
 
-            value={
-              donacion.telefono_contacto
-            }
+    type="phone"
 
-          />
+    label="Celular de contacto"
+
+    value={donacion.telefono_contacto}
+
+    allowWhatsApp
+
+    fallback="No informado"
+
+  />
+
+) : (
+
+  <DetailField
+
+    label="Teléfono de contacto"
+
+    value={donacion.telefono_contacto}
+
+  />
+
+)}
 
           {esVoluntario && (
 

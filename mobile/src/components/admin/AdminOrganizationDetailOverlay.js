@@ -44,6 +44,11 @@ import ExpandableCardOverlay
 import OrganizationCard
   from '../cards/OrganizationCard';
 
+  import OrganizationIdentityHeader
+    from '../detail/OrganizationIdentityHeader';
+
+import ContactInfoField
+    from '../contact/ContactInfoField';
 
 import {
 
@@ -933,22 +938,16 @@ const confirmarAccion = async () => {
 
     'Organización';
 
+  // ======================================================
+// IDENTIDAD VISUAL DEL PERFIL ADMINISTRATIVO
+// MEJORAS UI/UX - ACTIVIDAD 5.4
+// ======================================================
 
-  const localidad = [
+const mostrarIdentidadInstitucional =
+    organizacion.estado_verificacion === 'VERIFICADA';
 
-    ...new Set(
 
-      [
 
-        organizacion.localidad,
-
-        organizacion.provincia,
-
-      ].filter(Boolean)
-
-    ),
-
-  ].join(', ');
 
 
   const categorias =
@@ -1091,6 +1090,7 @@ closeDuration={320}
               ENCABEZADO FIJO
           ========================================== */}
 
+          {!mostrarIdentidadInstitucional && (
           <View
 
             style={[
@@ -1214,54 +1214,17 @@ closeDuration={320}
             </View>
 
 
-            <AppText
+           {!mostrarIdentidadInstitucional && (
 
-              variant="screenTitle"
+    <AppText
+        variant="screenTitle"
+        color={visual.iconColor}
+        style={styles.title}
+    >
+        {nombre}
+    </AppText>
 
-              color={visual.iconColor}
-
-              style={styles.title}
-
-            >
-
-              {nombre}
-
-            </AppText>
-
-
-            {!!localidad && (
-
-              <View style={styles.locationRow}>
-
-                <AppIcon
-
-                  name="location-outline"
-
-                  size={17}
-
-                  color={colors.textSecondary}
-
-                />
-
-
-                <AppText
-
-                  variant="secondary"
-
-                  color={colors.textSecondary}
-
-                  style={styles.flexText}
-
-                >
-
-                  {localidad}
-
-                </AppText>
-
-              </View>
-
-            )}
-
+)}
 
             <View
 
@@ -1306,7 +1269,7 @@ closeDuration={320}
             </View>
 
           </View>
-
+          )}
 
           {/* ==========================================
               CONTENIDO DESPLAZABLE
@@ -1347,7 +1310,74 @@ closeDuration={320}
               keyboardShouldPersistTaps="handled"
 
             >
+              {/* IDENTIDAD VISUAL INSTITUCIONAL */}
+{/* IDENTIDAD VISUAL INSTITUCIONAL */}
 
+{mostrarIdentidadInstitucional && (
+
+    <OrganizationIdentityHeader
+
+        organizacion={organizacion}
+
+        variante="admin"
+
+
+        statusContent={(
+
+            <View
+
+                style={[
+
+                    styles.verificationBadge,
+
+                    {
+
+                        backgroundColor:
+                            verificacion.backgroundColor,
+
+                    },
+
+                ]}
+
+            >
+
+                <AppIcon
+
+                    name={verificacion.icon}
+
+                    size={17}
+
+                    color={verificacion.color}
+
+                />
+
+                <AppText
+
+                    variant="caption"
+
+                    color={verificacion.color}
+
+                >
+
+                    {verificacion.label}
+
+                </AppText>
+
+            </View>
+
+        )}
+
+    />
+
+)}
+
+             {/* SEPARADOR DE IDENTIDAD INSTITUCIONAL */}
+
+{mostrarIdentidadInstitucional && (
+
+    <View style={styles.identityDivider} />
+
+)}
               <DetailSection title="Información institucional">
 
                 <DetailField
@@ -1390,14 +1420,31 @@ closeDuration={320}
 
               <DetailSection title="Información de contacto">
 
-                <DetailField
+    <ContactInfoField
 
-                  label="Correo electrónico"
+        type="email"
 
-                  value={organizacion.email}
+        label="Correo institucional"
 
-                />
+        value={organizacion.email}
 
+        fallback="No informado"
+
+    />
+
+    <ContactInfoField
+
+        type="phone"
+
+        label="Celular institucional"
+
+        value={organizacion.telefono}
+
+        allowWhatsApp
+
+        fallback="No informado"
+
+    />
 
                 <DetailField
 
@@ -1932,6 +1979,55 @@ closeDuration={320}
             </ScrollView>
 
           )}
+
+
+          {/* CIERRE DEL PERFIL INSTITUCIONAL */}
+
+{mostrarIdentidadInstitucional && (
+
+    <Pressable
+
+        accessibilityRole="button"
+
+        accessibilityLabel="Cerrar detalle de organización"
+
+        disabled={
+
+            !interactionReady ||
+
+            ocupado ||
+
+            !!accionConfirmando ||
+
+            !!resultadoExitoso
+
+        }
+
+        onPress={requestClose}
+
+        style={[
+
+            styles.closeButton,
+
+            styles.floatingCloseButton,
+
+        ]}
+
+    >
+
+        <AppIcon
+
+            name="close-outline"
+
+            size={25}
+
+            color={colors.textSecondary}
+
+        />
+
+    </Pressable>
+
+)}
 
 {configuracionAccion && (
 
@@ -2657,6 +2753,12 @@ statusText: {
     lineHeight: 19,
 
   },
+identityDivider: {
+    alignSelf: 'stretch',
+    height: 1,
+    backgroundColor: colors.border,
+    marginHorizontal: spacing.lg,
+},
   // ======================================================
 // ACCIONES ADMINISTRATIVAS
 // ======================================================
@@ -2891,6 +2993,23 @@ confirmationScrollContent: {
   justifyContent: 'center',
 
   alignItems: 'center',
+
+},
+floatingCloseButton: {
+
+    position: 'absolute',
+
+    top: spacing.md,
+
+    right: spacing.md,
+
+    zIndex: 10,
+
+    backgroundColor: colors.white,
+
+    borderWidth: 1,
+
+    borderColor: colors.border,
 
 },
 
