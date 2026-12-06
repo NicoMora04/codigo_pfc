@@ -21,6 +21,8 @@ import {
   typography,
   dimensions,
 } from '../../theme';
+import { SwipeExcludedTextInput } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -411,7 +413,7 @@ const FormInput = forwardRef(function FormInput({
 
         {/* CAMPO DE TEXTO */}
 
-        <TextInput
+        <SwipeExcludedTextInput
 
           {...rest}
 

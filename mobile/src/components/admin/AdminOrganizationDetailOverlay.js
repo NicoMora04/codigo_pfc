@@ -56,6 +56,8 @@ import {
   getCategoryVisual,
 
 } from '../../theme';
+import { SwipeExcludedTextInput } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -2118,7 +2120,7 @@ closeDuration={320}
 
     </AppText>
 
-    <TextInput
+    <SwipeExcludedTextInput
 
       value={motivoAccion}
 

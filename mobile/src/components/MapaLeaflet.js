@@ -65,6 +65,8 @@ import {
 import {
   mapPopupStyles,
 } from './map/mapPopupStyles';
+import { SwipeExcludedView } from './navigation/SwipeGestureExclusion';
+
 
 // ======================================================
 // VALORES PREDETERMINADOS ESTABLES
@@ -2821,7 +2823,7 @@ const controlarNavegacionMapa = useCallback(
 
   return (
 
-  <View
+  <SwipeExcludedView
 
     style={[
 
@@ -2946,7 +2948,7 @@ const controlarNavegacionMapa = useCallback(
 
     )}
 
-  </View>
+  </SwipeExcludedView>
 
 );
 

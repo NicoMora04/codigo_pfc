@@ -32,6 +32,8 @@ import {
 
 import CarouselHint
   from '../ui/CarouselHint';
+import { SwipeExcludedScrollView } from '../navigation/SwipeGestureExclusion';
+
 
 // ======================================================
 // COMPONENTE PRINCIPAL
@@ -198,7 +200,7 @@ const mostrarIndicadorDesplazamiento =
       </AppText>
 
 
-     <ScrollView
+     <SwipeExcludedScrollView
 
   ref={scrollRef}
 
@@ -355,7 +357,7 @@ const mostrarIndicadorDesplazamiento =
 
         })}
 
-         </ScrollView>
+         </SwipeExcludedScrollView>
 
       {/* ===============================================
           INDICADOR INFERIOR DE DESPLAZAMIENTO

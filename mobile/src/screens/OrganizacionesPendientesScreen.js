@@ -53,6 +53,8 @@ import {
   radius,
 
 } from '../theme';
+import { SwipeExcludedScrollView, SwipeExcludedTextInput } from '../components/navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -467,7 +469,7 @@ const cerrarDetalleExpandido = () => {
         />
 
 
-        <TextInput
+        <SwipeExcludedTextInput
 
           value={busqueda}
 
@@ -525,7 +527,7 @@ const cerrarDetalleExpandido = () => {
           FILTROS POR ESTADO
       ============================================== */}
 
-    <ScrollView
+    <SwipeExcludedScrollView
 
   horizontal
 
@@ -631,7 +633,7 @@ const cerrarDetalleExpandido = () => {
         })}
         
 
-      </ScrollView>
+      </SwipeExcludedScrollView>
 
       {/* ==============================================
     INDICADOR DE DESPLAZAMIENTO HORIZONTAL

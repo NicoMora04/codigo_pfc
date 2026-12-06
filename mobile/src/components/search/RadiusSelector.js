@@ -19,6 +19,8 @@ import {
   radius,
   dimensions,
 } from '../../theme';
+import { SwipeExcludedTextInput } from '../navigation/SwipeGestureExclusion';
+
 
 
 const RADIOS_RAPIDOS = [5, 10, 25, 50];
@@ -117,7 +119,7 @@ export default function RadiusSelector({
 
       ]}>
 
-        <TextInput
+        <SwipeExcludedTextInput
 
           value={String(value)}
 

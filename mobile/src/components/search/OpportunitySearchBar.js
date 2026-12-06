@@ -21,6 +21,8 @@ import {
   radius,
   animationScale,
 } from '../../theme';
+import { SwipeExcludedTextInput } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -78,7 +80,7 @@ export default function OpportunitySearchBar({
           />
 
 
-          <TextInput
+          <SwipeExcludedTextInput
 
             value={value}
 

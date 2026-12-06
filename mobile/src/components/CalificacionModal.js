@@ -29,6 +29,8 @@ import {
   radius,
   shadows,
 } from '../theme';
+import { SwipeExcludedTextInput, SwipeExcludedView } from './navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -326,7 +328,7 @@ export default function CalificacionModal({
 
         >
 
-          <View
+          <SwipeExcludedView
 
             style={styles.modalCard}
 
@@ -538,7 +540,7 @@ export default function CalificacionModal({
               </AppText>
 
 
-              <TextInput
+              <SwipeExcludedTextInput
 
                 style={[
 
@@ -677,7 +679,7 @@ export default function CalificacionModal({
 
             </View>
 
-          </View>
+          </SwipeExcludedView>
 
         </ScrollView>
 

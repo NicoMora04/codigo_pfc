@@ -31,6 +31,8 @@ import {
   dimensions,
   animationScale,
 } from '../../theme';
+import { SwipeExcludedTextInput } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -552,7 +554,7 @@ export default function OrganizationFiltersSheet({
           />
 
 
-          <TextInput
+          <SwipeExcludedTextInput
 
             style={styles.input}
 

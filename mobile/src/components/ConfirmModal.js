@@ -19,6 +19,8 @@ import {
   radius,
   shadows,
 } from '../theme';
+import { SwipeExcludedView } from './navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -147,7 +149,7 @@ export default function ConfirmModal({
 
     >
 
-      <View style={styles.overlay}>
+      <SwipeExcludedView style={styles.overlay}>
 
         <ScrollView
 
@@ -309,7 +311,7 @@ export default function ConfirmModal({
 
         </ScrollView>
 
-      </View>
+      </SwipeExcludedView>
 
     </Modal>
 

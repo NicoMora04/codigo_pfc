@@ -29,6 +29,8 @@ import {
   spacing,
   radius,
 } from '../../theme';
+import { SwipeExcludedSafeAreaView } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -190,7 +192,7 @@ export default function AlertModal({
 
     >
 
-      <SafeAreaView
+      <SwipeExcludedSafeAreaView
 
         style={styles.overlay}
 
@@ -349,7 +351,7 @@ export default function AlertModal({
 
         </View>
 
-      </SafeAreaView>
+      </SwipeExcludedSafeAreaView>
 
     </Modal>
 

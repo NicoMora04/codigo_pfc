@@ -58,6 +58,8 @@ import {
   spacing,
   radius,
 } from '../../theme';
+import { SwipeExcludedTextInput } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -2088,7 +2090,7 @@ onClose={onClose}
               </AppText>
 
 
-              <TextInput
+              <SwipeExcludedTextInput
 
                 value={motivoAccion}
 

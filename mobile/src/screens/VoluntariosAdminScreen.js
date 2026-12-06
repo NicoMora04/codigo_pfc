@@ -42,6 +42,8 @@ import {
   radius,
   dimensions
 } from '../theme';
+import { SwipeExcludedScrollView, SwipeExcludedTextInput } from '../components/navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -659,7 +661,7 @@ const cerrarDetalleExpandido = () => {
         />
 
 
-        <TextInput
+        <SwipeExcludedTextInput
 
           value={busqueda}
 
@@ -717,7 +719,7 @@ const cerrarDetalleExpandido = () => {
           FILTROS
       ============================================= */}
 
-      <ScrollView
+      <SwipeExcludedScrollView
 
         horizontal
 
@@ -827,7 +829,7 @@ const cerrarDetalleExpandido = () => {
 
         })}
 
-      </ScrollView>
+      </SwipeExcludedScrollView>
 
 
       <CarouselHint

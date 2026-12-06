@@ -32,6 +32,8 @@ import {
   shadows,
 
 } from '../../theme';
+import { SwipeExcludedTextInput } from '../navigation/SwipeGestureExclusion';
+
 
 export default function SearchBar({
 
@@ -115,7 +117,7 @@ export default function SearchBar({
 
           />
 
-          <TextInput
+          <SwipeExcludedTextInput
 
             value={String(value ?? '')}
 

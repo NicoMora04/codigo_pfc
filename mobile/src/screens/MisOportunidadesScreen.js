@@ -8,6 +8,8 @@ import {
   TextInput,
 } from 'react-native';
 import ConfirmModal from '../components/ConfirmModal';
+import { SwipeExcludedTextInput } from '../components/navigation/SwipeGestureExclusion';
+
 
 export default function MisOportunidadesScreen({
   oportunidades,
@@ -118,7 +120,7 @@ export default function MisOportunidadesScreen({
         Buscar oportunidad por título
       </Text>
 
-      <TextInput
+      <SwipeExcludedTextInput
         style={styles.searchInput}
         placeholder="Ej. Jornada solidaria"
         placeholderTextColor="#6B7280"

@@ -24,6 +24,8 @@ import {
   animationScale,
   getCategoryVisual,
 } from '../../theme';
+import { SwipeExcludedScrollView } from '../navigation/SwipeGestureExclusion';
+
 
 
 export default function CategoryCarousel({
@@ -209,7 +211,7 @@ const hayMasCategorias =
       />
 
 
-      <ScrollView
+      <SwipeExcludedScrollView
 
         horizontal
 
@@ -273,7 +275,7 @@ const hayMasCategorias =
 
         ))}
 
-      </ScrollView>
+      </SwipeExcludedScrollView>
 
 
       <View style={styles.hintContainer}>

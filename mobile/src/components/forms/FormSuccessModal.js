@@ -19,6 +19,8 @@ import {
   spacing,
   radius,
 } from '../../theme';
+import { SwipeExcludedView } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -121,7 +123,7 @@ export default function FormSuccessModal({
 
       >
 
-        <View
+        <SwipeExcludedView
 
           style={styles.card}
 
@@ -268,7 +270,7 @@ export default function FormSuccessModal({
 
           </View>
 
-        </View>
+        </SwipeExcludedView>
 
       </ScrollView>
 

@@ -38,6 +38,8 @@ import {
   animationEasing,
   animationScale,
 } from '../../theme';
+import { SwipeExcludedView } from '../navigation/SwipeGestureExclusion';
+
 
 
 export default function BottomSheet({
@@ -212,7 +214,7 @@ const handleClose = () => {
 
     >
 
-      <View style={styles.container}>
+      <SwipeExcludedView style={styles.container}>
 
         {/* FONDO OSCURECIDO */}
 
@@ -391,7 +393,7 @@ const handleClose = () => {
 
         </Animated.View>
 
-      </View>
+      </SwipeExcludedView>
 
     </Modal>
 

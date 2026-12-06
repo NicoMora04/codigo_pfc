@@ -110,6 +110,7 @@ onGuardarIntereses,
   onGuardarDatosPersonales,
 
   guardandoDatosPersonales = false,
+  onSwipeBlockedChange,
 
 }) {
 
@@ -477,6 +478,14 @@ const renderHeader = () => (
   />
 
 );
+
+// MOD-71: evitar descartar cambios al cambiar de pestaña por gesto.
+const bloquearSwipePerfil = editandoTelefono || interesesVisibles ||
+  (interesesCargados && hayCambiosIntereses) || guardandoDatosPersonales || formulario.estaGuardando || procesandoIntereses;
+React.useLayoutEffect(() => {
+  onSwipeBlockedChange?.(bloquearSwipePerfil);
+}, [onSwipeBlockedChange, bloquearSwipePerfil]);
+React.useLayoutEffect(() => () => onSwipeBlockedChange?.(false), [onSwipeBlockedChange]);
 
 // ====================================================
 // CARGA INICIAL

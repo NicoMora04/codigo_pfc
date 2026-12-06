@@ -31,6 +31,8 @@ import {
   DONATION_STATES,
   obtenerEstadoDonacion,
 } from '../../utils/donationUtils';
+import { SwipeExcludedScrollView } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -222,7 +224,7 @@ export default function DonationFilters({
 
       {/* FILTROS HORIZONTALES */}
 
-      <ScrollView
+      <SwipeExcludedScrollView
 
         ref={scrollRef}
 
@@ -395,7 +397,7 @@ export default function DonationFilters({
 
         })}
 
-      </ScrollView>
+      </SwipeExcludedScrollView>
 
 
       {/* INDICACIÓN DE DESPLAZAMIENTO */}

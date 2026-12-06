@@ -26,6 +26,8 @@ import {
 import {
   FILTROS_INSCRIPCIONES,
 } from '../../utils/enrollmentUtils';
+import { SwipeExcludedScrollView } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -348,7 +350,7 @@ export default function EnrollmentFilters({
 
     <View style={[styles.container, style]}>
 
-      <ScrollView
+      <SwipeExcludedScrollView
 
         ref={scrollRef}
 
@@ -440,7 +442,7 @@ export default function EnrollmentFilters({
 
         ))}
 
-      </ScrollView>
+      </SwipeExcludedScrollView>
 
 
       {/* INDICACIÓN DE DESPLAZAMIENTO */}

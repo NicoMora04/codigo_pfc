@@ -46,6 +46,8 @@ import {
   radius,
 
 } from '../../theme';
+import { SwipeExcludedAnimatedView, SwipeExcludedSafeAreaView } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -900,7 +902,7 @@ export default function ExpandableCardOverlay({
 
         {/* FONDO SUPERPUESTO */}
 
-        <Animated.View
+        <SwipeExcludedAnimatedView
 
           pointerEvents="none"
 
@@ -919,7 +921,7 @@ export default function ExpandableCardOverlay({
 
         {/* RESPETAR BARRAS DEL SISTEMA */}
 
-        <SafeAreaView
+        <SwipeExcludedSafeAreaView
 
           edges={[
             'top',
@@ -1094,7 +1096,7 @@ export default function ExpandableCardOverlay({
 
           </View>
 
-        </SafeAreaView>
+        </SwipeExcludedSafeAreaView>
 
       </SafeAreaProvider>
 

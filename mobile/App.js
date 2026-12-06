@@ -4,6 +4,11 @@ import React, {
   useRef,
 } from 'react';
 
+// MOD-69 a MOD-71: navegación horizontal entre pestañas principales.
+import useSwipeNavigation from './src/hooks/useSwipeNavigation';
+import SwipeScreenContainer from './src/components/navigation/SwipeScreenContainer';
+import { getSwipeNeighbors } from './src/utils/swipeNavigationUtils';
+
 import AdminCommunityHeader
   from './src/components/navigation/AdminCommunityHeader';
 
@@ -1255,6 +1260,15 @@ const consultaReputacionVoluntarioRef =
     id: 0,
     activa: false,
   });
+  // MOD-71: proteger edición local de los perfiles y aperturas asíncronas.
+  const perfilSwipeBloqueadoRef = useRef(false);
+  const [perfilSwipeBloqueado, setPerfilSwipeBloqueado] = useState(false);
+  const actualizarBloqueoPerfilSwipe = React.useCallback((bloqueado) => {
+    const valor = Boolean(bloqueado);
+    perfilSwipeBloqueadoRef.current = valor;
+    setPerfilSwipeBloqueado(valor);
+  }, []);
+  const cargaTiposParaSwipeRef = useRef(0);
   const versionSesionRef = useRef(0);
   const transicionSesionRef = useRef(false);
   const inicioSesionEnCursoRef = useRef(false);
@@ -6080,6 +6094,7 @@ setFiltroEstadoOrganizacion('TODAS');
   const cargarTiposActividad =
     async () => {
 
+      cargaTiposParaSwipeRef.current += 1;
       try {
 
         const token =
@@ -6230,6 +6245,8 @@ setFiltroEstadoOrganizacion('TODAS');
 
         return false;
 
+      } finally {
+        cargaTiposParaSwipeRef.current = Math.max(0, cargaTiposParaSwipeRef.current - 1);
       }
 
     };
@@ -15728,6 +15745,374 @@ const destinosRetroceso = {
   "ADMIN_VOLUNTARIOS": "ADMIN_HOME",
   "ADMIN_ESTADISTICAS": "ADMIN_HOME"
 };
+// ======================================================
+// MOD-71: ACCIONES COMPARTIDAS ENTRE BARRA INFERIOR Y SWIPE
+// Las funciones son las mismas que antes estaban en las props onPress.
+// ======================================================
+const accionesPestanasSwipe = {
+  VOLUNTARIO_INICIO: async () => {
+
+            const navegacionRealizada =
+              navegarPantallaPrincipalVoluntario(
+
+                'VOLUNTARIO_INICIO',
+
+                scrollYInicioVoluntario
+
+              );
+
+            if (!navegacionRealizada) {
+
+              return;
+
+            }
+
+            // Actualizar ambas secciones independientemente.
+
+            await Promise.all([
+
+              cargarOportunidadesInicioVoluntario(),
+
+              cargarRecomendacionesVoluntario(
+                ubicacionRecomendaciones
+              ),
+
+            ]);
+
+          },
+  VOLUNTARIO_HOME: async () => {
+
+            const esOrganizaciones =
+
+              modoBusquedaVoluntario ===
+                'ORGANIZACIONES';
+
+
+            const posicion =
+
+              esOrganizaciones
+
+                ? scrollYOrganizacionesPublicas
+
+                : scrollYVoluntario;
+
+
+            const navegacionRealizada =
+
+              navegarPantallaPrincipalVoluntario(
+
+                'VOLUNTARIO_HOME',
+
+                posicion
+
+              );
+
+
+            if (!navegacionRealizada) {
+
+              return;
+
+            }
+
+
+            // Actualizar únicamente la modalidad visible.
+
+            if (esOrganizaciones) {
+
+              await cargarOrganizacionesPublicas(
+
+                filtrosOrganizacionesPublicas
+
+              );
+
+            } else {
+
+              await cargarOportunidadesVoluntario(
+
+                filtrosVoluntario
+
+              );
+
+            }
+
+          },
+  VOLUNTARIO_DONAR: async () => {
+    const versionNavegacion = versionSesionRef.current;
+
+
+                setCurrentScreen(
+                  'VOLUNTARIO_DONAR'
+                );
+
+
+                await cargarOrganizacionesDonacion(
+                  filtrosDonacion
+                );
+
+
+                setTimeout(
+                  () => {
+                      if (versionNavegacion !== versionSesionRef.current ||
+                          pantallaAdminRef.current !== 'VOLUNTARIO_DONAR') return;
+
+
+                    scrollRef.current
+                      ?.scrollTo({
+                        y: 0,
+                        animated: false
+                      });
+
+                  },
+                  0.1
+                );
+
+              },
+  MIS_INSCRIPCIONES: async () => {
+
+                const navegacionRealizada =
+                  navegarPantallaPrincipalVoluntario(
+
+                    'MIS_INSCRIPCIONES',
+
+                    scrollYInscripciones
+
+                  );
+
+                if (!navegacionRealizada) {
+
+                  return;
+
+                }
+
+                await cargarMisInscripciones();
+
+              },
+  VOLUNTARIO_PERFIL: async () => {
+    const versionNavegacion = versionSesionRef.current;
+
+
+              // Mostrar pantalla de perfil
+
+              setCurrentScreen(
+                'VOLUNTARIO_PERFIL'
+              );
+
+
+              // Posicionar pantalla al inicio
+
+              setTimeout(() => {
+                      if (versionNavegacion !== versionSesionRef.current ||
+                          pantallaAdminRef.current !== 'VOLUNTARIO_PERFIL') return;
+
+
+                scrollRef.current?.scrollTo({
+                  y: 0,
+                  animated: false
+                });
+
+              }, 0);
+
+
+              // Recuperar datos del voluntario
+              await Promise.all([
+
+                cargarDatosVoluntario(),
+
+                cargarReputacionVoluntario(),
+
+              ]);
+
+            },
+  ORGANIZACION_INICIO: async () => {
+
+                  setCurrentScreen(
+                    'ORGANIZACION_INICIO'
+                  );
+
+
+                  await cargarOportunidades();
+
+                },
+  ORGANIZACION_HOME: async () => {
+
+                  setCurrentScreen(
+                    'ORGANIZACION_HOME'
+                  );
+
+
+                  await cargarOportunidades();
+
+                },
+  ORGANIZACION_DONACIONES: async () => {
+    const versionNavegacion = versionSesionRef.current;
+
+
+                  setEstadoFiltroDonacionesRecibidas(
+                    'TODAS'
+                  );
+
+                  setScrollYDonacionesRecibidas(
+                    0
+                  );
+
+
+                  setCurrentScreen(
+                    'ORGANIZACION_DONACIONES'
+                  );
+
+
+                  await cargarDonacionesRecibidas(
+                    'TODAS'
+                  );
+
+
+                  setTimeout(
+                    () => {
+                      if (versionNavegacion !== versionSesionRef.current ||
+                          pantallaAdminRef.current !== 'ORGANIZACION_DONACIONES') return;
+
+
+                      scrollRef.current
+                        ?.scrollTo({
+                          y: 0,
+                          animated: false
+                        });
+
+                    },
+                    0.1
+                  );
+
+                },
+  ORGANIZACION_PERFIL: async () => {
+    const versionNavegacion = versionSesionRef.current;
+
+
+                  setCurrentScreen(
+                    'ORGANIZACION_PERFIL'
+                  );
+
+
+                  await Promise.all([
+                    cargarDatosOrganizacion(),
+                    cargarPerfilPublicoOrganizacion()
+                  ]);
+
+
+                  setTimeout(() => {
+                      if (versionNavegacion !== versionSesionRef.current ||
+                          pantallaAdminRef.current !== 'ORGANIZACION_PERFIL') return;
+
+
+                    scrollRef.current?.scrollTo({
+                      y: 0,
+                      animated: false
+                    });
+
+                  }, 0);
+
+                },
+  ORGANIZACION_ESTADISTICAS: async () => {
+    const versionNavegacion = versionSesionRef.current;
+
+
+                setCurrentScreen(
+                  'ORGANIZACION_ESTADISTICAS'
+                );
+
+
+                await cargarEstadisticasOrganizacion();
+
+
+                setTimeout(
+                  () => {
+                      if (versionNavegacion !== versionSesionRef.current ||
+                          pantallaAdminRef.current !== 'ORGANIZACION_ESTADISTICAS') return;
+
+
+                    scrollRef.current
+                      ?.scrollTo({
+                        y: 0,
+                        animated: false
+                      });
+
+                  },
+                  0.1
+                );
+
+              },
+  ADMIN_HOME: () => {
+    const versionNavegacion = versionSesionRef.current;
+
+
+      setCurrentScreen(
+        'ADMIN_HOME'
+      );
+
+      setTimeout(() => {
+                      if (versionNavegacion !== versionSesionRef.current ||
+                          pantallaAdminRef.current !== 'ADMIN_HOME') return;
+
+
+        scrollRef.current?.scrollTo({
+
+          y: 0,
+
+          animated: false,
+
+        });
+
+      }, 0);
+
+    },
+  ADMIN_ORGANIZACIONES: () =>
+
+      navegarComunidadAdmin(
+        'ADMIN_ORGANIZACIONES'
+      ),
+  ADMIN_ESTADISTICAS: () => {
+
+  if (
+    currentScreen === 'ADMIN_ESTADISTICAS'
+  ) {
+    return;
+  }
+
+  setCurrentScreen(
+    'ADMIN_ESTADISTICAS'
+  );
+
+}
+};
+
+const esPerfilPrincipalSwipe = currentScreen === 'VOLUNTARIO_PERFIL' || currentScreen === 'ORGANIZACION_PERFIL';
+const edicionBloqueaSwipe = esPerfilPrincipalSwipe && perfilSwipeBloqueado;
+const puedeNavegarSwipe = () => {
+  if (!getSwipeNeighbors(currentScreen).available || Platform.OS !== 'android') return false;
+  if (transicionSesionRef.current || inicioSesionEnCursoRef.current ||
+      pantallaAdminRef.current !== currentScreen) return false;
+  if (currentScreen.startsWith('ADMIN_') && !contextoAdminVigente()) return false;
+  if (esPerfilPrincipalSwipe && perfilSwipeBloqueadoRef.current) return false;
+  return !(modalVisible || logoutVisible || loading || loadingInscripcion ||
+    inscripcionEnCurso.current || accionInscripcionEnCurso.current ||
+    loadingCalificacion || loadingCalificacionOrganizacion ||
+    loadingRegistroDonacion || registroDonacionEnCurso.current ||
+    loadingAccionDonacion || loadingDetalleDonacionRecibida ||
+    loadingAccionAdmin || verificacionAdminEnCurso.current ||
+    gestionCuentaAdminEnCurso.current || moderacionPerfilAdminEnCurso.current ||
+    guardandoDatosPersonales || guardandoDescripcionInstitucional ||
+    guardandoTiposActividad || guardandoUbicacionInstitucional ||
+    solicitudUbicacionEnCurso.current || cargaTiposParaSwipeRef.current > 0 ||
+    aperturaOrganizacionEnCurso.current !== null ||
+    aperturaDonacionEnCurso.current !== null || preparacionDonacionEnCurso.current !== null);
+};
+const swipe = useSwipeNavigation({
+  screen: currentScreen,
+  sessionVersion: versionSesionRef,
+  enabled: Platform.OS === 'android' && getSwipeNeighbors(currentScreen).available && !edicionBloqueaSwipe,
+  canNavigate: puedeNavegarSwipe,
+  onNavigate: destino => accionesPestanasSwipe[destino]?.(),
+});
+
 useAndroidBackNavigation({
   screen: currentScreen,
   sessionVersion: versionSesionRef,
@@ -15873,6 +16258,13 @@ backgroundColor:
     },
   ]}
 >
+      <SwipeScreenContainer
+        translateX={swipe.translateX}
+        panHandlers={swipe.panHandlers}
+        enabled={swipe.enabled}
+        onExcludeTouch={swipe.excludeTouch}
+        touchHandlers={swipe.touchHandlers}
+      >
       <ImageBackground
 
         source={
@@ -15928,7 +16320,7 @@ backgroundColor:
       }}
 
     />
-    
+
   </View>
 
 )}
@@ -15962,6 +16354,7 @@ backgroundColor:
 
 ) && (
 
+  <View style={{ width: '100%' }}>
   <AdminCommunityHeader
 
     activeTab={
@@ -15993,6 +16386,7 @@ backgroundColor:
 
 
   />
+  </View>
 
 )}
         {(
@@ -16310,6 +16704,8 @@ currentScreen !== 'MIS_DONACIONES' &&
 {currentScreen === 'VOLUNTARIO_PERFIL' && (
 
   <MiPerfilVoluntarioScreen
+              onSwipeBlockedChange={actualizarBloqueoPerfilSwipe}
+
 
   voluntario={
     datosVoluntario
@@ -16405,6 +16801,7 @@ onCargarReputacion={
             >
 
               <InicioVoluntarioScreen
+
                 oportunidades={
                   oportunidadesInicioVoluntario
                 }
@@ -16610,6 +17007,7 @@ onCargarReputacion={
             >
 
               <BuscarVoluntarioScreen
+
 
               modoBusqueda={
                 modoBusquedaVoluntario
@@ -18145,6 +18543,8 @@ onCargarReputacion={
   'ORGANIZACION_PERFIL' && (
 
   <MiOrganizacionScreen
+              onSwipeBlockedChange={actualizarBloqueoPerfilSwipe}
+
 
     organizacion={
       datosOrganizacion
@@ -19741,6 +20141,8 @@ onReintentarDetalle={
           )}
 
       </ImageBackground>
+      </SwipeScreenContainer>
+
 
 
       {(
@@ -19749,7 +20151,7 @@ onReintentarDetalle={
         currentScreen === 'VOLUNTARIO_DONAR' ||
         currentScreen === 'MIS_DONACIONES'||
         currentScreen === 'MIS_INSCRIPCIONES'||
-        currentScreen === 'VOLUNTARIO_PERFIL' 
+        currentScreen === 'VOLUNTARIO_PERFIL'
       ) && (
 
             <SystemBarContent><VoluntarioBottomNav
@@ -19778,176 +20180,18 @@ onReintentarDetalle={
             }
 
 
-              onInicio={async () => {
+              onInicio={accionesPestanasSwipe.VOLUNTARIO_INICIO}
 
-            const navegacionRealizada =
-              navegarPantallaPrincipalVoluntario(
 
-                'VOLUNTARIO_INICIO',
+           onBuscar={accionesPestanasSwipe.VOLUNTARIO_HOME}
 
-                scrollYInicioVoluntario
 
-              );
+              onDonar={accionesPestanasSwipe.VOLUNTARIO_DONAR}
 
-            if (!navegacionRealizada) {
 
-              return;
+             onMisInscripciones={accionesPestanasSwipe.MIS_INSCRIPCIONES}
 
-            }
-
-            // Actualizar ambas secciones independientemente.
-
-            await Promise.all([
-
-              cargarOportunidadesInicioVoluntario(),
-
-              cargarRecomendacionesVoluntario(
-                ubicacionRecomendaciones
-              ),
-
-            ]);
-
-          }}
-
-
-           onBuscar={async () => {
-
-            const esOrganizaciones =
-
-              modoBusquedaVoluntario ===
-                'ORGANIZACIONES';
-
-
-            const posicion =
-
-              esOrganizaciones
-
-                ? scrollYOrganizacionesPublicas
-
-                : scrollYVoluntario;
-
-
-            const navegacionRealizada =
-
-              navegarPantallaPrincipalVoluntario(
-
-                'VOLUNTARIO_HOME',
-
-                posicion
-
-              );
-
-
-            if (!navegacionRealizada) {
-
-              return;
-
-            }
-
-
-            // Actualizar únicamente la modalidad visible.
-
-            if (esOrganizaciones) {
-
-              await cargarOrganizacionesPublicas(
-
-                filtrosOrganizacionesPublicas
-
-              );
-
-            } else {
-
-              await cargarOportunidadesVoluntario(
-
-                filtrosVoluntario
-
-              );
-
-            }
-
-          }}
-
-
-              onDonar={async () => {
-
-                setCurrentScreen(
-                  'VOLUNTARIO_DONAR'
-                );
-
-
-                await cargarOrganizacionesDonacion(
-                  filtrosDonacion
-                );
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-                        y: 0,
-                        animated: false
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
-
-
-             onMisInscripciones={async () => {
-
-                const navegacionRealizada =
-                  navegarPantallaPrincipalVoluntario(
-
-                    'MIS_INSCRIPCIONES',
-
-                    scrollYInscripciones
-
-                  );
-
-                if (!navegacionRealizada) {
-
-                  return;
-
-                }
-
-                await cargarMisInscripciones();
-
-              }}
-
-            onPerfil={async () => {
-
-              // Mostrar pantalla de perfil
-
-              setCurrentScreen(
-                'VOLUNTARIO_PERFIL'
-              );
-
-
-              // Posicionar pantalla al inicio
-
-              setTimeout(() => {
-
-                scrollRef.current?.scrollTo({
-                  y: 0,
-                  animated: false
-                });
-
-              }, 0);
-
-
-              // Recuperar datos del voluntario
-              await Promise.all([
-
-                cargarDatosVoluntario(),
-
-                cargarReputacionVoluntario(),
-
-              ]);
-
-            }}
+            onPerfil={accionesPestanasSwipe.VOLUNTARIO_PERFIL}
 
             /></SystemBarContent>
 
@@ -19997,115 +20241,18 @@ onReintentarDetalle={
                 }
 
 
-                onInicio={async () => {
-
-                  setCurrentScreen(
-                    'ORGANIZACION_INICIO'
-                  );
+                onInicio={accionesPestanasSwipe.ORGANIZACION_INICIO}
 
 
-                  await cargarOportunidades();
-
-                }}
+                onMisOportunidades={accionesPestanasSwipe.ORGANIZACION_HOME}
 
 
-                onMisOportunidades={async () => {
-
-                  setCurrentScreen(
-                    'ORGANIZACION_HOME'
-                  );
+                onDonaciones={accionesPestanasSwipe.ORGANIZACION_DONACIONES}
 
 
-                  await cargarOportunidades();
+                onMiOrganizacion={accionesPestanasSwipe.ORGANIZACION_PERFIL}
 
-                }}
-
-
-                onDonaciones={async () => {
-
-                  setEstadoFiltroDonacionesRecibidas(
-                    'TODAS'
-                  );
-
-                  setScrollYDonacionesRecibidas(
-                    0
-                  );
-
-
-                  setCurrentScreen(
-                    'ORGANIZACION_DONACIONES'
-                  );
-
-
-                  await cargarDonacionesRecibidas(
-                    'TODAS'
-                  );
-
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-                          y: 0,
-                          animated: false
-                        });
-
-                    },
-                    0.1
-                  );
-
-                }}
-
-
-                onMiOrganizacion={async () => {
-
-                  setCurrentScreen(
-                    'ORGANIZACION_PERFIL'
-                  );
-
-
-                  await Promise.all([
-                    cargarDatosOrganizacion(),
-                    cargarPerfilPublicoOrganizacion()
-                  ]);
-
-
-                  setTimeout(() => {
-
-                    scrollRef.current?.scrollTo({
-                      y: 0,
-                      animated: false
-                    });
-
-                  }, 0);
-
-                }}
-
-              onEstadisticas={async () => {
-
-                setCurrentScreen(
-                  'ORGANIZACION_ESTADISTICAS'
-                );
-
-
-                await cargarEstadisticasOrganizacion();
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-                        y: 0,
-                        animated: false
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
+              onEstadisticas={accionesPestanasSwipe.ORGANIZACION_ESTADISTICAS}
 
               /></SystemBarContent>
 
@@ -20144,49 +20291,15 @@ onReintentarDetalle={
     }
 
 
-    onInicio={() => {
-
-      setCurrentScreen(
-        'ADMIN_HOME'
-      );
-
-      setTimeout(() => {
-
-        scrollRef.current?.scrollTo({
-
-          y: 0,
-
-          animated: false,
-
-        });
-
-      }, 0);
-
-    }}
+    onInicio={accionesPestanasSwipe.ADMIN_HOME}
 
 
-    onComunidad={() =>
-
-      navegarComunidadAdmin(
-        'ADMIN_ORGANIZACIONES'
-      )
+    onComunidad={accionesPestanasSwipe.ADMIN_ORGANIZACIONES
 
     }
 
 
-    onEstadisticas={() => {
-
-  if (
-    currentScreen === 'ADMIN_ESTADISTICAS'
-  ) {
-    return;
-  }
-
-  setCurrentScreen(
-    'ADMIN_ESTADISTICAS'
-  );
-
-}}
+    onEstadisticas={accionesPestanasSwipe.ADMIN_ESTADISTICAS}
 
   /></SystemBarContent>
 

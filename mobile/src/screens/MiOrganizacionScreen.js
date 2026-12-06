@@ -26,6 +26,8 @@ import {
 
 import PerfilOcultoNotice
   from '../components/feedback/PerfilOcultoNotice';
+import { SwipeExcludedTextInput } from '../components/navigation/SwipeGestureExclusion';
+
 
 export default function MiOrganizacionScreen({
   organizacion,
@@ -40,6 +42,7 @@ export default function MiOrganizacionScreen({
   guardandoTiposActividad = false,
   onGuardarUbicacion,
   guardandoUbicacion = false,
+  onSwipeBlockedChange,
 
 }) {
 
@@ -633,6 +636,16 @@ const obtenerUrlImagen = (url) => {
 
 const logoUrl = obtenerUrlImagen(logo?.url);
 
+// MOD-71: bloquear el swipe durante edición en línea o guardado.
+const bloquearSwipePerfil = editandoDescripcion || editandoTiposActividad ||
+  editandoUbicacion || cargandoTiposActividad || guardandoDescripcion ||
+  guardandoTiposActividad || guardandoUbicacion;
+React.useLayoutEffect(() => {
+  onSwipeBlockedChange?.(bloquearSwipePerfil);
+}, [onSwipeBlockedChange, bloquearSwipePerfil]);
+React.useLayoutEffect(() => () => onSwipeBlockedChange?.(false), [onSwipeBlockedChange]);
+
+
   return (
 
     <View style={styles.container}>
@@ -1192,7 +1205,7 @@ const logoUrl = obtenerUrlImagen(logo?.url);
 
       {/* CAMPO DE BÚSQUEDA */}
 
-      <TextInput
+      <SwipeExcludedTextInput
 
         style={styles.ubicacionInput}
 
@@ -1450,7 +1463,7 @@ const logoUrl = obtenerUrlImagen(logo?.url);
 
     <View>
 
-      <TextInput
+      <SwipeExcludedTextInput
 
         style={styles.descripcionInput}
 

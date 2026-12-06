@@ -30,6 +30,8 @@ import {
   radius,
   spacing,
 } from '../../theme';
+import { SwipeExcludedView } from '../navigation/SwipeGestureExclusion';
+
 
 
 // ======================================================
@@ -463,7 +465,7 @@ export default function InfoPopover({
 
       >
 
-        <View
+        <SwipeExcludedView
 
           ref={modalRef}
 
@@ -687,7 +689,7 @@ export default function InfoPopover({
 
           </Animated.View>
 
-        </View>
+        </SwipeExcludedView>
 
       </Modal>
 
