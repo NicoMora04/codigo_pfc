@@ -34,8 +34,6 @@ export default function AdminCommunityHeader({
 
   onVoluntarios,
 
-  onConfiguracion,
-
 }) {
 
   const tabs = [

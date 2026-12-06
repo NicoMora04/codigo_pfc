@@ -24,6 +24,9 @@
       },
       "edgeToEdgeEnabled": true
     },
+    "androidNavigationBar": {
+      "barStyle": "light-content"
+    },
     "web": {
       "favicon": "./assets/favicon.png"
     },
@@ -31,11 +34,15 @@
       "expo-secure-store",
       "@react-native-community/datetimepicker",
       "expo-notifications",
-      "expo-font"
+      "expo-font",
+      "expo-navigation-bar"
     ],
     "extra": {
       "eas": {
         "projectId": "a00c6af2-2c49-499b-ba50-3cf8211b7f38"
+      },
+      "expo-navigation-bar": {
+        "barStyle": "light"
       }
     },
     "owner": "nicomora04"

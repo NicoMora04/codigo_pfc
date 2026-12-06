@@ -44,6 +44,10 @@ import VolunteerHomeHeader
   from './src/components/home/VolunteerHomeHeader';
 
 import { StatusBar } from 'expo-status-bar';
+import { BackHandler, Platform } from 'react-native';
+import useAndroidBackNavigation from './src/hooks/useAndroidBackNavigation';
+import useSystemBars from './src/hooks/useSystemBars';
+import { SystemBarContent, SystemBarInset } from './src/components/navigation/SystemBarFrame';
 
 import {
   StyleSheet,
@@ -1252,6 +1256,19 @@ const consultaReputacionVoluntarioRef =
     activa: false,
   });
   const versionSesionRef = useRef(0);
+  const transicionSesionRef = useRef(false);
+  const inicioSesionEnCursoRef = useRef(false);
+  const sesionAdminActivaRef = useRef(false);
+  const versionContextoAdminRender = versionSesionRef.current;
+  const pantallaAdminRef = useRef(currentScreen);
+  React.useLayoutEffect(() => {
+    pantallaAdminRef.current = currentScreen;
+  }, [currentScreen]);
+
+  const contextoAdminVigente = () =>
+    sesionAdminActivaRef.current &&
+    !transicionSesionRef.current &&
+    versionContextoAdminRender === versionSesionRef.current;
 const [
   loadingDatosOrganizacion,
   setLoadingDatosOrganizacion
@@ -1551,6 +1568,15 @@ const [
 ] = useState([]);
 
 // ======================================================
+// CONTROL DE SOLICITUDES DE ORGANIZACIONES
+// MEJORAS UI/UX - ACTIVIDAD 4.12
+// MOD-60.1
+// ======================================================
+
+const solicitudOrganizacionesAdminRef =
+  useRef(0);
+
+// ======================================================
 // FILTRO INICIAL DE ORGANIZACIONES ADMINISTRATIVAS
 // ======================================================
 
@@ -1663,6 +1689,139 @@ const [
 const solicitudEstadisticasAdminRef =
   useRef(0);
 
+const solicitudPerfilAdminRef = useRef(0);
+const lecturasAdminEnCursoRef = useRef({
+  organizaciones: null,
+  voluntarios: null,
+  estadisticas: null,
+});
+
+  // ======================================================
+// LIMPIAR CONTEXTO ADMINISTRATIVO DE LA SESIÓN
+// MEJORAS UI/UX - ACTIVIDAD 4.12
+// MOD-59
+// ======================================================
+
+const limpiarContextoAdmin = () => {
+
+    // Invalidar solicitudes pendientes.
+
+  solicitudPerfilAdminRef.current += 1;
+
+  solicitudOrganizacionesAdminRef.current += 1;
+
+  solicitudVoluntariosAdminRef.current += 1;
+
+  solicitudEstadisticasAdminRef.current += 1;
+
+
+  lecturasAdminEnCursoRef.current = {
+    organizaciones: null, voluntarios: null, estadisticas: null,
+  };
+
+  // Limpiar listado de organizaciones.
+
+  setOrganizacionesPendientes([]);
+
+  setLoadingAdmin(false);
+
+  setFiltroInicialOrganizacionesAdmin('TODAS');
+
+
+  // Limpiar listado de voluntarios.
+
+  setVoluntariosAdmin([]);
+
+  setLoadingVoluntariosAdmin(false);
+
+  setErrorVoluntariosAdmin(null);
+
+
+  // Limpiar estadísticas administrativas.
+
+  setEstadisticasAdmin(null);
+
+  setLoadingEstadisticasAdmin(false);
+
+  setErrorEstadisticasAdmin(null);
+
+
+  // Restablecer controles de operaciones administrativas.
+
+  verificacionAdminEnCurso.current = false;
+
+  gestionCuentaAdminEnCurso.current = false;
+
+  moderacionPerfilAdminEnCurso.current = false;
+
+  setLoadingAccionAdmin(false);
+
+};
+
+// MOD-60.3: una sola transición administrativa de expiración.
+// El token se verifica antes de adquirir el bloqueo; login y logout
+// respetan el mismo bloqueo hasta terminar la operación de almacenamiento.
+const finalizarSesionAdmin = async (versionSesion, tokenEsperado, mensaje) => {
+  const vigente = () =>
+    versionSesion === versionSesionRef.current &&
+    sesionAdminActivaRef.current &&
+    !transicionSesionRef.current;
+
+  if (!vigente()) return false;
+
+  const tokenActual = await obtenerToken();
+  if (!vigente() || tokenActual !== tokenEsperado) return false;
+
+  transicionSesionRef.current = true;
+  sesionAdminActivaRef.current = false;
+  versionSesionRef.current += 1;
+  limpiarContextoAdmin();
+
+  try {
+    if (tokenActual) await eliminarToken();
+    setCurrentScreen('A01');
+    showAlert('error', 'Sesión finalizada', mensaje);
+    return true;
+  } catch (error) {
+    setCurrentScreen('A01');
+    showAlert('error', 'Sesión finalizada',
+      'No se pudo limpiar el token almacenado. Iniciá sesión nuevamente.');
+    return false;
+  } finally {
+    transicionSesionRef.current = false;
+  }
+};
+
+// MOD-60.2: impedir que una lectura iniciada antes de una mutación
+// confirmada vuelva a mostrar el estado anterior.
+const invalidarLecturasAdmin = () => {
+  const pendientes = { ...lecturasAdminEnCursoRef.current };
+  lecturasAdminEnCursoRef.current = {
+    organizaciones: null, voluntarios: null, estadisticas: null,
+  };
+  solicitudOrganizacionesAdminRef.current += 1;
+  solicitudVoluntariosAdminRef.current += 1;
+  solicitudEstadisticasAdminRef.current += 1;
+  solicitudPerfilAdminRef.current += 1;
+  setLoadingAdmin(false);
+  setLoadingVoluntariosAdmin(false);
+  setLoadingEstadisticasAdmin(false);
+  setEstadisticasAdmin(null);
+  setErrorEstadisticasAdmin(null);
+  return pendientes;
+};
+
+const sincronizarLecturasAdmin = pendientes => {
+  if (!contextoAdminVigente()) return;
+  // Recuperar lecturas desplazadas por una mutación confirmada.
+  if (pendientes.organizaciones !== null) void cargarOrganizacionesPendientes();
+  if (pendientes.voluntarios !== null) void cargarVoluntariosAdmin();
+  if (pendientes.estadisticas !== null ||
+      ['ADMIN_HOME', 'ADMIN_ESTADISTICAS'].includes(pantallaAdminRef.current)) {
+    void cargarEstadisticasAdmin();
+  }
+};
+
   // ======================================================
   // VERIFICAR SESIÓN GUARDADA
   // ======================================================
@@ -1676,12 +1835,14 @@ const solicitudEstadisticasAdminRef =
           await obtenerToken();
 
 
-        if (!token) {
+        if (!token || inicioSesionEnCursoRef.current || transicionSesionRef.current) {
 
           return;
 
         }
 
+
+        const versionSesion = versionSesionRef.current;
 
         try {
 
@@ -1690,6 +1851,14 @@ const solicitudEstadisticasAdminRef =
               token
             );
 
+
+          if (versionSesion !== versionSesionRef.current ||
+              inicioSesionEnCursoRef.current || transicionSesionRef.current) return;
+
+          const tokenActual = await obtenerToken();
+          if (versionSesion !== versionSesionRef.current ||
+              tokenActual !== token || inicioSesionEnCursoRef.current ||
+              transicionSesionRef.current) return;
 
           const rol =
             data.usuario.rol;
@@ -1739,6 +1908,7 @@ const solicitudEstadisticasAdminRef =
             rol === 'ADMIN'
           ) {
 
+            sesionAdminActivaRef.current = true;
             setCurrentScreen(
               'ADMIN_HOME'
             );
@@ -1746,27 +1916,34 @@ const solicitudEstadisticasAdminRef =
           }
           else {
 
-            await eliminarToken();
-
-            setCurrentScreen(
-              'A01'
-            );
+            transicionSesionRef.current = true;
+            try {
+              await eliminarToken();
+              setCurrentScreen('A01');
+            } finally {
+              transicionSesionRef.current = false;
+            }
 
           }
 
         }
         catch (error) {
 
+          if (versionSesion !== versionSesionRef.current ||
+              inicioSesionEnCursoRef.current || transicionSesionRef.current) return;
+
           if (
             error.response
               ?.status === 401
           ) {
 
-            await eliminarToken();
-
-            setCurrentScreen(
-              'A01'
-            );
+            transicionSesionRef.current = true;
+            try {
+              await eliminarToken();
+              setCurrentScreen('A01');
+            } finally {
+              transicionSesionRef.current = false;
+            }
 
           }
 
@@ -1890,6 +2067,12 @@ const solicitudEstadisticasAdminRef =
       }
 
 
+      if (transicionSesionRef.current || inicioSesionEnCursoRef.current) return;
+      inicioSesionEnCursoRef.current = true;
+      sesionAdminActivaRef.current = false;
+      versionSesionRef.current += 1;
+      limpiarContextoAdmin();
+
       setLoading(
         true
       );
@@ -1958,6 +2141,7 @@ const solicitudEstadisticasAdminRef =
           rol === 'ADMIN'
         ) {
 
+          sesionAdminActivaRef.current = true;
           setCurrentScreen(
             'ADMIN_HOME'
           );
@@ -2056,6 +2240,8 @@ const solicitudEstadisticasAdminRef =
 
 }
       finally {
+
+        inicioSesionEnCursoRef.current = false;
 
         setLoading(
           false
@@ -3565,159 +3751,214 @@ const cargarEstadisticasOrganizacion =
 
   };
 
+
 // ======================================================
-// ADMIN - ORGANIZACIONES PENDIENTES
+// CARGAR ORGANIZACIONES PARA ADMINISTRACIÓN
+// MEJORAS UI/UX - ACTIVIDAD 4.12
+// MOD-60.1
 // ======================================================
 
-const cargarOrganizacionesPendientes =
-  async () => {
+const cargarOrganizacionesPendientes = async () => {
 
-    setLoadingAdmin(
-      true
-    );
+  if (!contextoAdminVigente()) return false;
 
+  // ====================================================
+  // IDENTIFICAR SOLICITUD Y SESIÓN
+  // ====================================================
 
-    try {
+  const idSolicitud =
+    ++solicitudOrganizacionesAdminRef.current;
 
-      const token =
-        await obtenerToken();
-
-
-      if (!token) {
-
-        await eliminarToken();
-
-        setOrganizacionesPendientes(
-          []
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
+  const versionSesion =
+    versionSesionRef.current;
 
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+  const consultaVigente = () =>
+
+    idSolicitud ===
+      solicitudOrganizacionesAdminRef.current &&
+
+    versionSesion ===
+      versionSesionRef.current;
 
 
-        return false;
+  lecturasAdminEnCursoRef.current.organizaciones = idSolicitud;
+  setLoadingAdmin(true);
 
-      }
-
-
-      const data =
-  await obtenerOrganizacionesAdmin(
-    token
-  );
-
-      const organizaciones =
-        data?.organizaciones;
+  let token = null;
 
 
-      if (
-        !Array.isArray(
-          organizaciones
-        )
-      ) {
+  try {
 
-        setOrganizacionesPendientes(
-          []
-        );
+    // ==================================================
+    // RECUPERAR TOKEN
+    // ==================================================
 
+    token = await obtenerToken();
 
-        showAlert(
-          'error',
-          'Error',
-          'La respuesta de organizaciones pendientes no es válida.'
-        );
-
-
-        return false;
-
-      }
-
-
-      setOrganizacionesPendientes(
-        organizaciones
-      );
-
-
-      return true;
-
+    if (!consultaVigente()) {
+      return false;
     }
-    catch (error) {
-
-      if (
-        error.response?.status ===
-        401
-      ) {
-
-        await eliminarToken();
-
-        setOrganizacionesPendientes(
-          []
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
 
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
+    if (!token) {
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+      return false;
+    }
 
 
-        return false;
+    // ==================================================
+    // CONSULTAR ORGANIZACIONES
+    // ==================================================
 
-      }
-
-
-      if (
-        error.response?.status ===
-        403
-      ) {
-
-        showAlert(
-          'error',
-          'Acceso no autorizado',
-          'Tu cuenta no tiene permisos de administrador.'
-        );
+    const data =
+      await obtenerOrganizacionesAdmin(token);
 
 
-        return false;
+    // ==================================================
+    // COMPROBAR VIGENCIA DE LA CONSULTA
+    // ==================================================
 
-      }
+    if (!consultaVigente()) {
+      return false;
+    }
 
+    const tokenActual =
+      await obtenerToken();
+
+    if (
+      !consultaVigente() ||
+      tokenActual !== token
+    ) {
+      return false;
+    }
+
+
+    // ==================================================
+    // VALIDAR RESPUESTA
+    // ==================================================
+
+    const organizaciones =
+      data?.organizaciones;
+
+
+    if (!Array.isArray(organizaciones)) {
+
+      setOrganizacionesPendientes([]);
 
       showAlert(
         'error',
         'Error',
-        error.response
-          ?.data
-          ?.error ||
-        'No se pudieron obtener las organizaciones pendientes.'
+        'La respuesta de organizaciones no es válida.'
       );
-
 
       return false;
 
     }
-    finally {
 
-      setLoadingAdmin(
-        false
-      );
+
+    // ==================================================
+    // ACTUALIZAR LISTADO
+    // ==================================================
+
+    setOrganizacionesPendientes(
+      organizaciones
+    );
+
+    return true;
+
+  }
+
+
+  catch (error) {
+
+    // ==================================================
+    // DESCARTAR RESPUESTAS OBSOLETAS
+    // ==================================================
+
+    if (!consultaVigente()) {
+      return false;
+    }
+
+
+    if (token) {
+
+      const tokenActual =
+        await obtenerToken();
+
+      if (
+        !consultaVigente() ||
+        tokenActual !== token
+      ) {
+        return false;
+      }
 
     }
 
-  };
 
+    const status =
+      error.response?.status;
+
+
+    // ==================================================
+    // SESIÓN VENCIDA
+    // ==================================================
+
+    if (status === 401) {
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+      return false;
+    }
+
+
+    // ==================================================
+    // ACCESO NO AUTORIZADO
+    // ==================================================
+
+    if (status === 403) {
+
+      setOrganizacionesPendientes([]);
+
+      showAlert(
+        'error',
+        'Acceso no autorizado',
+        'Tu cuenta no tiene permisos de administrador.'
+      );
+
+      return false;
+
+    }
+
+
+    // ==================================================
+    // ERROR DE CONEXIÓN O DEL SERVIDOR
+    // ==================================================
+
+    showAlert(
+      'error',
+      'Error',
+      error.response?.data?.error ||
+      'No se pudieron obtener las organizaciones.'
+    );
+
+    return false;
+
+  }
+
+
+  finally {
+
+    if (lecturasAdminEnCursoRef.current.organizaciones === idSolicitud) {
+      lecturasAdminEnCursoRef.current.organizaciones = null;
+    }
+    if (consultaVigente()) {
+
+      setLoadingAdmin(false);
+
+    }
+
+  }
+
+};
 
 // ======================================================
 // CARGAR VOLUNTARIOS PARA ADMINISTRACIÓN
@@ -3725,6 +3966,8 @@ const cargarOrganizacionesPendientes =
 // ======================================================
 
 const cargarVoluntariosAdmin = async () => {
+
+  if (!contextoAdminVigente()) return false;
 
   const idSolicitud =
     ++solicitudVoluntariosAdminRef.current;
@@ -3742,6 +3985,7 @@ const cargarVoluntariosAdmin = async () => {
       versionSesionRef.current;
 
 
+  lecturasAdminEnCursoRef.current.voluntarios = idSolicitud;
   setLoadingVoluntariosAdmin(true);
 
   setErrorVoluntariosAdmin(null);
@@ -3767,36 +4011,8 @@ const cargarVoluntariosAdmin = async () => {
 
 
     if (!token) {
-
-      await eliminarToken();
-
-
-      if (!consultaVigente()) {
-
-        return false;
-
-      }
-
-
-      setVoluntariosAdmin([]);
-
-      setErrorVoluntariosAdmin(null);
-
-      setCurrentScreen('A01');
-
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
       return false;
-
     }
 
 
@@ -3912,36 +4128,8 @@ const cargarVoluntariosAdmin = async () => {
     // ==================================================
 
     if (status === 401) {
-
-      await eliminarToken();
-
-
-      if (!consultaVigente()) {
-
-        return false;
-
-      }
-
-
-      setVoluntariosAdmin([]);
-
-      setErrorVoluntariosAdmin(null);
-
-      setCurrentScreen('A01');
-
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
       return false;
-
     }
 
 
@@ -3996,6 +4184,9 @@ const cargarVoluntariosAdmin = async () => {
 
   finally {
 
+    if (lecturasAdminEnCursoRef.current.voluntarios === idSolicitud) {
+      lecturasAdminEnCursoRef.current.voluntarios = null;
+    }
     if (consultaVigente()) {
 
       setLoadingVoluntariosAdmin(false);
@@ -4022,6 +4213,9 @@ const consultarPerfilDesdeRanking = async (
   id
 ) => {
 
+  if (!contextoAdminVigente() || pantallaAdminRef.current !== 'ADMIN_ESTADISTICAS') return null;
+  const idSolicitud = ++solicitudPerfilAdminRef.current;
+
   if (
     !id ||
     !['ORGANIZACIONES', 'VOLUNTARIOS'].includes(tipo)
@@ -4037,7 +4231,9 @@ const consultarPerfilDesdeRanking = async (
     versionSesionRef.current;
 
   const sesionVigente = () =>
-    versionSesion === versionSesionRef.current;
+    versionSesion === versionSesionRef.current &&
+    idSolicitud === solicitudPerfilAdminRef.current &&
+    pantallaAdminRef.current === 'ADMIN_ESTADISTICAS';
 
   let token = null;
 
@@ -4054,11 +4250,8 @@ const consultarPerfilDesdeRanking = async (
     }
 
     if (!token) {
-
-      throw new Error(
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+      return null;
     }
 
 
@@ -4167,24 +4360,9 @@ const consultarPerfilDesdeRanking = async (
     // SESIÓN VENCIDA
     // ==================================================
 
-    if (status === 401 || !token) {
-
-      await eliminarToken();
-
-      if (!sesionVigente()) {
-        return null;
-      }
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Iniciá sesión nuevamente.'
-      );
-
+    if (status === 401) {
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
       return null;
-
     }
 
 
@@ -4223,6 +4401,8 @@ const consultarPerfilDesdeRanking = async (
 
 const cargarEstadisticasAdmin = async () => {
 
+  if (!contextoAdminVigente()) return false;
+
   // ====================================================
   // IDENTIFICAR LA SOLICITUD Y LA SESIÓN
   // ====================================================
@@ -4242,10 +4422,13 @@ const cargarEstadisticasAdmin = async () => {
       versionSesion;
 
 
+  lecturasAdminEnCursoRef.current.estadisticas = idSolicitud;
   setLoadingEstadisticasAdmin(true);
 
   setErrorEstadisticasAdmin(null);
 
+
+  let token = null;
 
   try {
 
@@ -4253,8 +4436,7 @@ const cargarEstadisticasAdmin = async () => {
     // RECUPERAR TOKEN
     // ==================================================
 
-    const token =
-      await obtenerToken();
+    token = await obtenerToken();
 
     if (!solicitudVigente()) {
       return false;
@@ -4262,29 +4444,8 @@ const cargarEstadisticasAdmin = async () => {
 
 
     if (!token) {
-
-      await eliminarToken();
-
-      if (!solicitudVigente()) {
-        return false;
-      }
-
-      setEstadisticasAdmin(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
       return false;
-
     }
 
 
@@ -4357,6 +4518,11 @@ const cargarEstadisticasAdmin = async () => {
     }
 
 
+    if (token) {
+      const tokenActual = await obtenerToken();
+      if (!solicitudVigente() || tokenActual !== token) return false;
+    }
+
     const status =
       error.response?.status;
 
@@ -4366,29 +4532,8 @@ const cargarEstadisticasAdmin = async () => {
     // ==================================================
 
     if (status === 401) {
-
-      await eliminarToken();
-
-      if (!solicitudVigente()) {
-        return false;
-      }
-
-      setEstadisticasAdmin(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
       return false;
-
     }
 
 
@@ -4450,6 +4595,9 @@ const cargarEstadisticasAdmin = async () => {
 
   finally {
 
+    if (lecturasAdminEnCursoRef.current.estadisticas === idSolicitud) {
+      lecturasAdminEnCursoRef.current.estadisticas = null;
+    }
     if (solicitudVigente()) {
 
       setLoadingEstadisticasAdmin(false);
@@ -4480,6 +4628,12 @@ useEffect(() => {
   }
 
 }, [currentScreen]);
+
+useEffect(() => {
+  if (currentScreen !== 'ADMIN_ESTADISTICAS') {
+    solicitudPerfilAdminRef.current += 1;
+  }
+}, [currentScreen]);
   
 // ======================================================
 // ADMIN - GESTIONAR ESTADO DE CUENTA
@@ -4496,6 +4650,8 @@ const gestionarEstadoCuentaAdmin = async (
 
 ) => {
 
+  if (!contextoAdminVigente()) return { ok: false };
+
   // ====================================================
   // 1. VALIDACIONES PREVIAS
   // ====================================================
@@ -4503,8 +4659,7 @@ const gestionarEstadoCuentaAdmin = async (
  if (
   gestionCuentaAdminEnCurso.current ||
   verificacionAdminEnCurso.current ||
-  moderacionPerfilAdminEnCurso.current ||
-  loadingAccionAdmin
+  moderacionPerfilAdminEnCurso.current
 ) {
 
   return {
@@ -4595,23 +4750,8 @@ const gestionarEstadoCuentaAdmin = async (
 
 
     if (!token) {
-
-      await eliminarToken();
-
-      setVoluntariosAdmin([]);
-
-      setOrganizacionesPendientes([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
       return { ok: false };
-
     }
 
 
@@ -4702,6 +4842,8 @@ const gestionarEstadoCuentaAdmin = async (
     // 7. ACTUALIZAR LISTADOS LOCALES
     // ==================================================
 
+    const lecturasPendientes = invalidarLecturasAdmin();
+
     const actualizarCuenta = actuales =>
 
       actuales.map(item => {
@@ -4753,9 +4895,13 @@ const gestionarEstadoCuentaAdmin = async (
     // 8. DEVOLVER RESULTADO
     // ==================================================
 
+    sincronizarLecturasAdmin(lecturasPendientes);
+
     return {
 
       ok: true,
+
+      versionSesion,
 
       accion,
 
@@ -4831,23 +4977,8 @@ const gestionarEstadoCuentaAdmin = async (
     // ==================================================
 
     if (status === 401) {
-
-      await eliminarToken();
-
-      setVoluntariosAdmin([]);
-
-      setOrganizacionesPendientes([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
       return { ok: false };
-
     }
 
 
@@ -4887,10 +5018,9 @@ const gestionarEstadoCuentaAdmin = async (
 
   finally {
 
-    gestionCuentaAdminEnCurso.current = false;
+  if (sesionVigente()) {
 
-
-    if (sesionVigente()) {
+      gestionCuentaAdminEnCurso.current = false;
 
       setLoadingAccionAdmin(false);
 
@@ -4911,6 +5041,8 @@ const gestionarPerfilPublicoAdmin = async (
   motivo = ''
 ) => {
 
+  if (!contextoAdminVigente()) return { ok: false };
+
   // ====================================================
   // 1. VALIDACIONES PREVIAS
   // ====================================================
@@ -4918,8 +5050,7 @@ const gestionarPerfilPublicoAdmin = async (
   if (
     moderacionPerfilAdminEnCurso.current ||
     gestionCuentaAdminEnCurso.current ||
-    verificacionAdminEnCurso.current ||
-    loadingAccionAdmin
+    verificacionAdminEnCurso.current
   ) {
 
     return {
@@ -5027,21 +5158,8 @@ const gestionarPerfilPublicoAdmin = async (
     }
 
     if (!token) {
-
-      await eliminarToken();
-
-      setOrganizacionesPendientes([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
       return { ok: false };
-
     }
 
     // ==================================================
@@ -5116,6 +5234,8 @@ const gestionarPerfilPublicoAdmin = async (
     // 7. ACTUALIZIZAR LISTADO ADMINISTRATIVO
     // ==================================================
 
+    const lecturasPendientes = invalidarLecturasAdmin();
+
     setOrganizacionesPendientes(actuales =>
 
       actuales.map(org => {
@@ -5161,9 +5281,13 @@ const gestionarPerfilPublicoAdmin = async (
     // 8. DEVOLVER RESULTADO AL DETALLE
     // ==================================================
 
+    sincronizarLecturasAdmin(lecturasPendientes);
+
     return {
 
       ok: true,
+
+      versionSesion,
 
       accion,
 
@@ -5217,21 +5341,8 @@ const gestionarPerfilPublicoAdmin = async (
       error.response?.status;
 
     if (status === 401) {
-
-      await eliminarToken();
-
-      setOrganizacionesPendientes([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
+      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
       return { ok: false };
-
     }
 
     return {
@@ -5257,15 +5368,15 @@ const gestionarPerfilPublicoAdmin = async (
 
   finally {
 
+  if (sesionVigente()) {
+
     moderacionPerfilAdminEnCurso.current = false;
 
-    if (sesionVigente()) {
-
-      setLoadingAccionAdmin(false);
-
-    }
+    setLoadingAccionAdmin(false);
 
   }
+
+}
 
 };
 
@@ -5281,11 +5392,12 @@ const resolverSolicitudOrganizacionAdmin =
     accion
   ) => {
 
+  if (!contextoAdminVigente()) return { ok: false };
+
     if (
   verificacionAdminEnCurso.current ||
   gestionCuentaAdminEnCurso.current ||
-  moderacionPerfilAdminEnCurso.current ||
-  loadingAccionAdmin
+  moderacionPerfilAdminEnCurso.current
 ) {
 
   return {
@@ -5333,33 +5445,34 @@ const resolverSolicitudOrganizacionAdmin =
 
     setLoadingAccionAdmin(true);
 
+
+    // ======================================================
+    // CONTROL DE SESIÓN
+    // MOD-60.2
+    // ======================================================
+
+    const versionSesion =
+      versionSesionRef.current;
+
+    const sesionVigente = () =>
+      versionSesion === versionSesionRef.current;
+
+    let token = null;
+
+
     try {
 
       // ==================================================
       // 1. VALIDAR SESIÓN
       // ==================================================
 
-      const token =
-        await obtenerToken();
+      token = await obtenerToken();
+
+      if (!sesionVigente()) return { ok: false };
 
       if (!token) {
-
-        await eliminarToken();
-
-        setOrganizacionesPendientes([]);
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-        return {
-          ok: false,
-        };
-
+        await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+        return { ok: false };
       }
 
       // ==================================================
@@ -5381,6 +5494,25 @@ const resolverSolicitudOrganizacionAdmin =
             idOrganizacion
           );
 
+      // ======================================================
+      // COMPROBAR VIGENCIA DE LA SESIÓN
+      // MOD-60.2
+      // ======================================================
+
+      if (!sesionVigente()) {
+        return { ok: false };
+      }
+
+      const tokenActual =
+        await obtenerToken();
+
+      if (
+        !sesionVigente() ||
+        tokenActual !== token
+      ) {
+        return { ok: false };
+      }
+
       // ==================================================
       // 3. VALIDAR RESPUESTA
       // ==================================================
@@ -5398,7 +5530,8 @@ const resolverSolicitudOrganizacionAdmin =
 
       if (
         !esRechazo &&
-        data?.organizacion?.estado_verificacion !== 'VERIFICADA'
+        (data?.organizacion?.estado_verificacion !== 'VERIFICADA' ||
+          String(data?.organizacion?.id_organizacion) !== String(idOrganizacion))
       ) {
 
         throw new Error(
@@ -5410,6 +5543,8 @@ const resolverSolicitudOrganizacionAdmin =
       // ==================================================
       // 4. ACTUALIZIZACIÓN LOCAL DEL LISTADO
       // ==================================================
+
+    const lecturasPendientes = invalidarLecturasAdmin();
 
       setOrganizacionesPendientes(actuales => {
 
@@ -5455,9 +5590,13 @@ const resolverSolicitudOrganizacionAdmin =
       // 5. DEVOLVER RESULTADO AL DETALLE
       // ==================================================
 
+      sincronizarLecturasAdmin(lecturasPendientes);
+
       return {
 
         ok: true,
+
+        versionSesion,
 
         accion,
 
@@ -5476,28 +5615,18 @@ const resolverSolicitudOrganizacionAdmin =
     }
 
     catch (error) {
+      if (!sesionVigente()) return { ok: false };
+      if (token) {
+        const tokenActual = await obtenerToken();
+        if (!sesionVigente() || tokenActual !== token) return { ok: false };
+      }
 
       const status =
         error.response?.status;
 
       if (status === 401) {
-
-        await eliminarToken();
-
-        setOrganizacionesPendientes([]);
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return {
-          ok: false,
-        };
-
+        await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+        return { ok: false };
       }
 
       if (status === 403) {
@@ -5539,11 +5668,10 @@ const resolverSolicitudOrganizacionAdmin =
     }
 
     finally {
-
-      verificacionAdminEnCurso.current = false;
-
-      setLoadingAccionAdmin(false);
-
+      if (sesionVigente()) {
+        verificacionAdminEnCurso.current = false;
+        setLoadingAccionAdmin(false);
+      }
     }
 
   };
@@ -5555,7 +5683,8 @@ const resolverSolicitudOrganizacionAdmin =
 const finalizarSolicitudOrganizacionAdmin =
   async (resultado) => {
 
-    if (!resultado?.ok) {
+    if (!resultado?.ok || !contextoAdminVigente() ||
+        resultado.versionSesion !== versionSesionRef.current) {
       return;
     }
 
@@ -5593,12 +5722,18 @@ const finalizarSolicitudOrganizacionAdmin =
   const confirmarLogout =
     async () => {
 
+      if (transicionSesionRef.current) return;
+      transicionSesionRef.current = true;
+      sesionAdminActivaRef.current = false;
+
+      try {
+
       // ==================================================
 // INVALIDAR SOLICITUDES DE LA SESIÓN ANTERIOR
 // ==================================================
 
 versionSesionRef.current += 1;
-
+limpiarContextoAdmin();
 
 consultaReputacionVoluntarioRef.current = {
 
@@ -5703,16 +5838,6 @@ operacionNotificacionesRef.current = null;
         setFiltroEstadoInscripciones('TODAS');
 
         setDatosOrganizacion(null);
-
-        solicitudVoluntariosAdminRef.current += 1;
-
-setVoluntariosAdmin([]);
-
-setLoadingVoluntariosAdmin(false);
-
-setErrorVoluntariosAdmin(null);
-
-      
 
       setOportunidadesVoluntario(
         []
@@ -5926,22 +6051,6 @@ setFiltroEstadoOrganizacion('TODAS');
           0
         );
 
-        setOrganizacionesPendientes(
-          []
-        );
-
-        setLoadingAdmin(
-          false
-        );
-
-   setFiltroInicialOrganizacionesAdmin('TODAS');
-
-verificacionAdminEnCurso.current = false;
-
-        setLoadingAccionAdmin(
-          false
-        );
-
 
       setLogoutVisible(
         false
@@ -5951,6 +6060,15 @@ verificacionAdminEnCurso.current = false;
       setCurrentScreen(
         'A01'
       );
+
+      } catch (error) {
+        setLogoutVisible(false);
+        setCurrentScreen('A01');
+        showAlert('error', 'Cierre de sesión',
+          'No se pudo completar la limpieza de la sesión. Iniciá sesión nuevamente.');
+      } finally {
+        transicionSesionRef.current = false;
+      }
 
     };
 
@@ -6453,20 +6571,21 @@ const cargarRecomendacionesVoluntario =
 
 const cargarInteresesVoluntario = async () => {
 
+  const versionSesion = versionSesionRef.current;
+  const sesionVigente = () => versionSesion === versionSesionRef.current;
+  let token = null;
   setLoadingInteresesVoluntario(true);
   setErrorInteresesVoluntario(null);
 
   try {
 
-    const token = await obtenerToken();
+    token = await obtenerToken();
 
-    // ==================================================
-    // 1. VALIDAR SESIÓN
-    // ==================================================
+    if (!sesionVigente()) {
+      return false;
+    }
 
     if (!token) {
-
-      await eliminarToken();
 
       setInteresesVoluntario([]);
 
@@ -6495,6 +6614,9 @@ const cargarInteresesVoluntario = async () => {
     // 3. VALIDAR RESPUESTA
     // ==================================================
 
+    const tokenActual = await obtenerToken();
+    if (!sesionVigente() || tokenActual !== token) return false;
+
     if (!Array.isArray(data?.intereses)) {
 
       throw new Error(
@@ -6518,6 +6640,11 @@ const cargarInteresesVoluntario = async () => {
   }
 
   catch (error) {
+    if (!sesionVigente()) return false;
+    if (token) {
+      const tokenActual = await obtenerToken();
+      if (!sesionVigente() || tokenActual !== token) return false;
+    }
 
     // ==================================================
     // 5. SESIÓN VENCIDA
@@ -6526,6 +6653,7 @@ const cargarInteresesVoluntario = async () => {
     if (error.response?.status === 401) {
 
       await eliminarToken();
+      if (!sesionVigente()) return false;
 
       setInteresesVoluntario([]);
 
@@ -6563,7 +6691,7 @@ return false;
 
   finally {
 
-    setLoadingInteresesVoluntario(false);
+    if (sesionVigente()) setLoadingInteresesVoluntario(false);
 
   }
 
@@ -7122,17 +7250,16 @@ useEffect(() => {
 
   if (currentScreen === 'A01') {
 
-    // ======================================================
-// LIMPIAR CONTEXTO ADMINISTRATIVO DE VOLUNTARIOS
+// ======================================================
+// INVALIDAR SESIÓN Y LIMPIAR CONTEXTO ADMINISTRATIVO
+// MEJORAS UI/UX - ACTIVIDAD 4.12
 // ======================================================
 
-solicitudVoluntariosAdminRef.current += 1;
+sesionAdminActivaRef.current = false;
+versionSesionRef.current += 1;
 
-setVoluntariosAdmin([]);
-
-setLoadingVoluntariosAdmin(false);
-
-setErrorVoluntariosAdmin(null);
+limpiarContextoAdmin();
+setLoadingInteresesVoluntario(false);
 
     // ======================================================
 // LIMPIAR BÚSQUEDA DE ORGANIZACIONES
@@ -15164,6 +15291,467 @@ useEffect(() => {
 
 }, [fontError]);
 
+// MOD-65: reutilizar exactamente los callbacks visuales de regreso.
+const volverNativo_A02 = () =>
+                setCurrentScreen(
+                  'A01'
+                );
+
+const volverNativo_A04 = () =>
+                setCurrentScreen(
+                  'A01'
+                );
+
+const volverNativo_A05 = () =>
+                setCurrentScreen(
+                  'A04'
+                );
+
+const volverNativo_A06 = () =>
+                setCurrentScreen(
+                  'A04'
+                );
+
+const volverNativo_ORGANIZACION_REPUTACION = () => {
+
+      // Regresar al perfil institucional
+
+      setCurrentScreen(
+        'ORGANIZACION_PERFIL'
+      );
+
+
+      // Posicionar al inicio
+
+      setTimeout(() => {
+
+        scrollRef.current?.scrollTo({
+          y: 0,
+          animated: false
+        });
+
+      }, 0);
+
+    };
+
+const volverNativo_ORGANIZACION_DONACION_DETALLE = () => {
+
+                  setCurrentScreen(
+                    'ORGANIZACION_DONACIONES'
+                  );
+
+
+                  setTimeout(
+                    () => {
+
+                      scrollRef.current
+                        ?.scrollTo({
+
+                          y:
+                            scrollYDonacionesRecibidas,
+
+                          animated:
+                            true
+
+                        });
+
+                    },
+                    0.1
+                  );
+
+                };
+
+const volverNativo_GESTION_INSCRIPCIONES = () => {
+
+                  setInscripcionesOrganizacion(
+                    []
+                  );
+
+                  setOportunidadGestionando(
+                    null
+                  );
+
+                  setCurrentScreen(
+                    'ORGANIZACION_HOME'
+                  );
+
+                  setTimeout(
+                    () => {
+
+                      scrollRef.current
+                        ?.scrollTo({
+                          y: scrollYOrganizacionGuardado,
+                          animated: true
+                        });
+
+                    },
+                    0.1
+                  );
+
+                };
+
+const volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION = () => {
+
+      // Limpiar los datos del perfil consultado
+
+      setPerfilVoluntarioOrganizacion(null);
+
+
+      // Regresar a la gestión de inscripciones
+
+      setCurrentScreen(
+        'GESTION_INSCRIPCIONES'
+      );
+
+
+      // Posicionar la pantalla al inicio
+
+      setTimeout(() => {
+
+        scrollRef.current?.scrollTo({
+          y: 0,
+          animated: false
+        });
+
+      }, 0);
+
+    };
+
+const volverNativo_OPORTUNIDAD_FORM = () => {
+
+                setOportunidadEditando(
+                  null
+                );
+
+
+                setCurrentScreen(
+                  'ORGANIZACION_HOME'
+                );
+
+
+                setTimeout(
+                  () => {
+
+                    scrollRef.current
+                      ?.scrollTo({
+
+                        y: 0,
+
+                        animated:
+                          true
+
+                      });
+
+                  },
+                  0.1
+                );
+
+              };
+
+const volverNativo_ORGANIZACION_NOTIFICACIONES = async () => {
+
+      setCurrentScreen(
+        'ORGANIZACION_INICIO'
+      );
+
+      await cargarCantidadNoLeidas();
+
+      scrollRef.current?.scrollTo({
+        y: 0,
+        animated: false
+      });
+
+    };
+
+const volverNativo_VOLUNTARIO_NOTIFICACIONES = () => {
+
+  setScrollYInicioVoluntario(0);
+
+  navegarPantallaPrincipalVoluntario(
+    'VOLUNTARIO_INICIO',
+    0
+  );
+
+};
+
+const volverNativo_MIS_DONACIONES = () => {
+
+      navegarPantallaPrincipalVoluntario(
+
+        'VOLUNTARIO_DONAR',
+
+        scrollYDonacion
+
+      );
+
+    };
+
+const volverNativo_REGISTRAR_DONACION = () => {
+
+        if (!loadingRegistroDonacion) {
+
+          volverDesdeFormularioDonacion();
+
+        }
+
+      };
+
+const volverNativo_DETALLE_ORGANIZACION_DONACION = () => {
+
+          // Invalidar solicitudes pendientes y
+          // limpiar la ficha seleccionada.
+
+          invalidarAperturaOrganizacionDonacion();
+
+
+          // Recuperar la posición anterior del listado.
+
+          restauracionScrollVoluntario.current = {
+
+            pantalla: 'VOLUNTARIO_DONAR',
+
+            posicion: scrollYDonacion,
+
+          };
+
+
+          // Los filtros aplicados se conservan.
+
+          setCurrentScreen(
+            'VOLUNTARIO_DONAR'
+          );
+
+        };
+
+const volverNativo_ORGANIZACION_PUBLICA_DETALLE = () => {
+
+                // Invalidar cualquier consulta pendiente.
+
+                invalidarAperturaOrganizacionPublica();
+
+
+                // Restaurar el contexto de búsqueda.
+
+                setModoBusquedaVoluntario(
+                  'ORGANIZACIONES'
+                );
+
+
+                restauracionScrollVoluntario.current = {
+
+                  pantalla: 'VOLUNTARIO_HOME',
+
+                  posicion: scrollYOrganizacionesPublicas,
+
+                };
+
+
+                setCurrentScreen(
+                  'VOLUNTARIO_HOME'
+                );
+
+              };
+
+const volverNativo_OPORTUNIDAD_DETALLE = async () => {
+
+                 limpiarConsultaDetalleVoluntario();
+
+                // ======================================================
+                // VOLVER AL CENTRO DE NOTIFICACIONES
+                // ======================================================
+
+                if (
+                  origenDetalleVoluntario ===
+                  'NOTIFICACIONES'
+                ) {
+
+                  setCurrentScreen(
+                    'VOLUNTARIO_NOTIFICACIONES'
+                  );
+
+                  await cargarNotificacionesVoluntario();
+
+                  scrollRef.current?.scrollTo({
+                    y: 0,
+                    animated: false
+                  });
+
+                  return;
+
+                }
+
+                if (
+                  origenDetalleVoluntario ===
+                  'INICIO'
+                ) {
+
+                  setCurrentScreen(
+                    'VOLUNTARIO_INICIO'
+                  );
+
+
+                  await cargarOportunidadesInicioVoluntario();
+                  await cargarRecomendacionesVoluntario(
+                    ubicacionRecomendaciones
+                  );
+
+
+                  setTimeout(
+                    () => {
+
+                      scrollRef.current
+                        ?.scrollTo({
+
+                          y:
+                            scrollYInicioVoluntario,
+
+                          animated:
+                            true
+
+                        });
+
+                    },
+                    0.1
+                  );
+
+
+                  return;
+
+                }
+                if (
+                    origenDetalleVoluntario ===
+                    'MIS_INSCRIPCIONES'
+                  ) {
+
+                    setCurrentScreen(
+                      'MIS_INSCRIPCIONES'
+                    );
+
+                     setTimeout(
+                          () => {
+
+                            scrollRef.current
+                              ?.scrollTo({
+
+                                y:
+                                  scrollYInscripciones,
+
+                                animated:
+                                  true
+
+                              });
+
+                          },
+                          0.1
+                        );
+
+                    return;
+
+                  }
+                if (
+                  origenDetalleVoluntario ===
+                    'ORGANIZACION_PUBLICA'
+                ) {
+
+                  setModoBusquedaVoluntario(
+                    'ORGANIZACIONES'
+                  );
+
+                  setCurrentScreen(
+                    'ORGANIZACION_PUBLICA_DETALLE'
+                  );
+
+                  return;
+
+                }
+
+
+
+                setCurrentScreen(
+                  'VOLUNTARIO_HOME'
+                );
+
+
+                await cargarOportunidadesVoluntario(
+                  filtrosVoluntario
+                );
+
+
+                setTimeout(
+                  () => {
+
+                    scrollRef.current
+                      ?.scrollTo({
+
+                        y:
+                          scrollYVoluntario,
+
+                        animated:
+                          true
+
+                      });
+
+                  },
+                  0.1
+                );
+
+              };
+
+const callbacksRetroceso = {
+  A02: volverNativo_A02,
+  A04: volverNativo_A04,
+  A05: volverNativo_A05,
+  A06: volverNativo_A06,
+  ORGANIZACION_REPUTACION: volverNativo_ORGANIZACION_REPUTACION,
+  ORGANIZACION_DONACION_DETALLE: volverNativo_ORGANIZACION_DONACION_DETALLE,
+  GESTION_INSCRIPCIONES: volverNativo_GESTION_INSCRIPCIONES,
+  PERFIL_VOLUNTARIO_ORGANIZACION: volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION,
+  OPORTUNIDAD_FORM: volverNativo_OPORTUNIDAD_FORM,
+  ORGANIZACION_NOTIFICACIONES: volverNativo_ORGANIZACION_NOTIFICACIONES,
+  VOLUNTARIO_NOTIFICACIONES: volverNativo_VOLUNTARIO_NOTIFICACIONES,
+  MIS_DONACIONES: volverNativo_MIS_DONACIONES,
+  REGISTRAR_DONACION: volverNativo_REGISTRAR_DONACION,
+  DETALLE_ORGANIZACION_DONACION: volverNativo_DETALLE_ORGANIZACION_DONACION,
+  ORGANIZACION_PUBLICA_DETALLE: volverNativo_ORGANIZACION_PUBLICA_DETALLE,
+  OPORTUNIDAD_DETALLE: volverNativo_OPORTUNIDAD_DETALLE,
+};
+const destinosRetroceso = {
+  "VOLUNTARIO_HOME": "VOLUNTARIO_INICIO",
+  "VOLUNTARIO_DONAR": "VOLUNTARIO_INICIO",
+  "MIS_INSCRIPCIONES": "VOLUNTARIO_INICIO",
+  "VOLUNTARIO_PERFIL": "VOLUNTARIO_INICIO",
+  "ORGANIZACION_HOME": "ORGANIZACION_INICIO",
+  "ORGANIZACION_DONACIONES": "ORGANIZACION_INICIO",
+  "ORGANIZACION_ESTADISTICAS": "ORGANIZACION_INICIO",
+  "ORGANIZACION_PERFIL": "ORGANIZACION_INICIO",
+  "ADMIN_ORGANIZACIONES": "ADMIN_HOME",
+  "ADMIN_VOLUNTARIOS": "ADMIN_HOME",
+  "ADMIN_ESTADISTICAS": "ADMIN_HOME"
+};
+useAndroidBackNavigation({
+  screen: currentScreen,
+  sessionVersion: versionSesionRef,
+  onBack: () => {
+    if (logoutVisible) { setLogoutVisible(false); return true; }
+    if (modalVisible) { setModalVisible(false); return true; }
+    if (loading || loadingInscripcion || inscripcionEnCurso.current || loadingRegistroDonacion || loadingAccionDonacion || loadingAccionAdmin || registroDonacionEnCurso.current || verificacionAdminEnCurso.current || gestionCuentaAdminEnCurso.current || moderacionPerfilAdminEnCurso.current) return true;
+    if (currentScreen === 'MIS_DONACIONES' && detalleDonacionExpandido) { cerrarDetalleDonacionExpandida(); return true; }
+    const volver = callbacksRetroceso[currentScreen];
+    if (volver) {
+      if (['A05','A06','OPORTUNIDAD_FORM','REGISTRAR_DONACION'].includes(currentScreen)) return { confirm: 'Descartar los cambios del formulario y volver?', action: volver };
+      return { action: volver };
+    }
+    const destino = destinosRetroceso[currentScreen];
+    if (destino) return { action: () => {
+      if (destino === 'VOLUNTARIO_INICIO') navegarPantallaPrincipalVoluntario(destino, scrollYInicioVoluntario);
+      else { setCurrentScreen(destino); requestAnimationFrame(() => scrollRef.current?.scrollTo({y:0, animated:false})); }
+    }};
+    if (['A01','VOLUNTARIO_INICIO','ORGANIZACION_INICIO','ADMIN_HOME'].includes(currentScreen)) return { confirm: '¿Querés salir de la aplicación?', action: () => BackHandler.exitApp() };
+    return true; // Nunca regresar a una pantalla protegida mediante historial genérico.
+  },
+});
+useSystemBars();
+
 if (!fontsLoaded && !fontError) {
 
   return (
@@ -15231,6 +15819,7 @@ if (!fontsLoaded && !fontError) {
 
    <SafeAreaView
 edges={
+  Platform.OS === 'android' ? ['top', 'left', 'right'] :
 
   pantallaNotificacionesActiva
 
@@ -15619,11 +16208,7 @@ currentScreen !== 'MIS_DONACIONES' &&
                 handleForgotPassword
               }
 
-              onBack={() =>
-                setCurrentScreen(
-                  'A01'
-                )
-              }
+              onBack={volverNativo_A02}
 
               loading={
                 loading
@@ -15655,11 +16240,7 @@ currentScreen !== 'MIS_DONACIONES' &&
                 )
               }
 
-              onBack={() =>
-                setCurrentScreen(
-                  'A01'
-                )
-              }
+              onBack={volverNativo_A04}
 
             />
 
@@ -15679,11 +16260,7 @@ currentScreen !== 'MIS_DONACIONES' &&
                 handleRegisterVoluntario
               }
 
-              onBack={() =>
-                setCurrentScreen(
-                  'A04'
-                )
-              }
+              onBack={volverNativo_A05}
 
               loading={
                 loading
@@ -15711,11 +16288,7 @@ currentScreen !== 'MIS_DONACIONES' &&
                 handleRegisterOrganizacion
               }
 
-              onBack={() =>
-                setCurrentScreen(
-                  'A04'
-                )
-              }
+              onBack={volverNativo_A06}
 
               loading={
                 loading
@@ -17666,27 +18239,7 @@ onCargarReputacion={
       loadingReputacionOrganizacion
     }
 
-    onVolver={() => {
-
-      // Regresar al perfil institucional
-
-      setCurrentScreen(
-        'ORGANIZACION_PERFIL'
-      );
-
-
-      // Posicionar al inicio
-
-      setTimeout(() => {
-
-        scrollRef.current?.scrollTo({
-          y: 0,
-          animated: false
-        });
-
-      }, 0);
-
-    }}
+    onVolver={volverNativo_ORGANIZACION_REPUTACION}
 
   />
 
@@ -17762,32 +18315,7 @@ onCargarReputacion={
                   loadingAccionDonacion
                 }
 
-                onVolver={() => {
-
-                  setCurrentScreen(
-                    'ORGANIZACION_DONACIONES'
-                  );
-
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-
-                          y:
-                            scrollYDonacionesRecibidas,
-
-                          animated:
-                            true
-
-                        });
-
-                    },
-                    0.1
-                  );
-
-                }}
+                onVolver={volverNativo_ORGANIZACION_DONACION_DETALLE}
 
                 onAceptar={
                   handleAceptarDonacionRecibida
@@ -17851,34 +18379,7 @@ onCargarReputacion={
                 }
                 onVerPerfil={cargarPerfilVoluntarioOrganizacion}
 
-                onVolver={() => {
-
-                  setInscripcionesOrganizacion(
-                    []
-                  );
-
-                  setOportunidadGestionando(
-                    null
-                  );
-
-                  setCurrentScreen(
-                    'ORGANIZACION_HOME'
-                  );
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-                          y: scrollYOrganizacionGuardado,
-                          animated: true
-                        });
-
-                    },
-                    0.1
-                  );
-
-                }}
+                onVolver={volverNativo_GESTION_INSCRIPCIONES}
 
               />
 
@@ -17901,32 +18402,7 @@ onCargarReputacion={
       loadingPerfilVoluntarioOrganizacion
     }
 
-    onVolver={() => {
-
-      // Limpiar los datos del perfil consultado
-
-      setPerfilVoluntarioOrganizacion(null);
-
-
-      // Regresar a la gestión de inscripciones
-
-      setCurrentScreen(
-        'GESTION_INSCRIPCIONES'
-      );
-
-
-      // Posicionar la pantalla al inicio
-
-      setTimeout(() => {
-
-        scrollRef.current?.scrollTo({
-          y: 0,
-          animated: false
-        });
-
-      }, 0);
-
-    }}
+    onVolver={volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION}
 
   />
 
@@ -17950,36 +18426,7 @@ onCargarReputacion={
               }
 
 
-              onVolver={() => {
-
-                setOportunidadEditando(
-                  null
-                );
-
-
-                setCurrentScreen(
-                  'ORGANIZACION_HOME'
-                );
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-
-                        y: 0,
-
-                        animated:
-                          true
-
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
+              onVolver={volverNativo_OPORTUNIDAD_FORM}
 
 
               onGuardado={
@@ -18360,20 +18807,7 @@ onCargarMas={() =>
   cargarNotificacionesVoluntario(true)
 }
 
-    onVolver={async () => {
-
-      setCurrentScreen(
-        'ORGANIZACION_INICIO'
-      );
-
-      await cargarCantidadNoLeidas();
-
-      scrollRef.current?.scrollTo({
-        y: 0,
-        animated: false
-      });
-
-    }}
+    onVolver={volverNativo_ORGANIZACION_NOTIFICACIONES}
 
     onVerDonacion={async (notificacion) => {
 
@@ -18569,16 +19003,7 @@ onCargarMas={() =>
   cargarNotificacionesVoluntario(true)
 }
 
-            onVolver={() => {
-
-  setScrollYInicioVoluntario(0);
-
-  navegarPantallaPrincipalVoluntario(
-    'VOLUNTARIO_INICIO',
-    0
-  );
-
-}}
+            onVolver={volverNativo_VOLUNTARIO_NOTIFICACIONES}
 
               onVerDonaciones={async (notificacion) => {
 
@@ -18775,17 +19200,7 @@ onCargarMas={() =>
     }
 
 
-    onVolver={() => {
-
-      navegarPantallaPrincipalVoluntario(
-
-        'VOLUNTARIO_DONAR',
-
-        scrollYDonacion
-
-      );
-
-    }}
+    onVolver={volverNativo_MIS_DONACIONES}
 
 
  onVerDetalle={
@@ -18843,7 +19258,7 @@ onReintentarDetalle={
 
   >
 
-    <RegistrarDonacionScreen
+    <SystemBarContent><RegistrarDonacionScreen
 
       key={
         organizacionDonacionSeleccionada
@@ -18871,15 +19286,7 @@ onReintentarDetalle={
         showAlert
       }
 
-      onVolver={() => {
-
-        if (!loadingRegistroDonacion) {
-
-          volverDesdeFormularioDonacion();
-
-        }
-
-      }}
+      onVolver={volverNativo_REGISTRAR_DONACION}
 
       onRegistrar={
         handleRegistrarDonacion
@@ -18927,7 +19334,7 @@ onReintentarDetalle={
 
       }}
 
-    />
+    /></SystemBarContent>
 
   </ScreenTransition>
 
@@ -19020,32 +19427,7 @@ onReintentarDetalle={
 
         }}
 
-        onVolver={() => {
-
-          // Invalidar solicitudes pendientes y
-          // limpiar la ficha seleccionada.
-
-          invalidarAperturaOrganizacionDonacion();
-
-
-          // Recuperar la posición anterior del listado.
-
-          restauracionScrollVoluntario.current = {
-
-            pantalla: 'VOLUNTARIO_DONAR',
-
-            posicion: scrollYDonacion,
-
-          };
-
-
-          // Los filtros aplicados se conservan.
-
-          setCurrentScreen(
-            'VOLUNTARIO_DONAR'
-          );
-
-        }}
+        onVolver={volverNativo_DETALLE_ORGANIZACION_DONACION}
 
         onDonar={() =>
 
@@ -19176,34 +19558,7 @@ onReintentarDetalle={
 
 }}
 
-              onVolver={() => {
-
-                // Invalidar cualquier consulta pendiente.
-
-                invalidarAperturaOrganizacionPublica();
-
-
-                // Restaurar el contexto de búsqueda.
-
-                setModoBusquedaVoluntario(
-                  'ORGANIZACIONES'
-                );
-
-
-                restauracionScrollVoluntario.current = {
-
-                  pantalla: 'VOLUNTARIO_HOME',
-
-                  posicion: scrollYOrganizacionesPublicas,
-
-                };
-
-
-                setCurrentScreen(
-                  'VOLUNTARIO_HOME'
-                );
-
-              }}
+              onVolver={volverNativo_ORGANIZACION_PUBLICA_DETALLE}
 
 
               onVerOportunidad={async (
@@ -19379,150 +19734,7 @@ onReintentarDetalle={
 
                   }}
 
-              onVolver={async () => {
-
-                 limpiarConsultaDetalleVoluntario();
-
-                // ======================================================
-                // VOLVER AL CENTRO DE NOTIFICACIONES
-                // ======================================================
-
-                if (
-                  origenDetalleVoluntario ===
-                  'NOTIFICACIONES'
-                ) {
-
-                  setCurrentScreen(
-                    'VOLUNTARIO_NOTIFICACIONES'
-                  );
-
-                  await cargarNotificacionesVoluntario();
-
-                  scrollRef.current?.scrollTo({
-                    y: 0,
-                    animated: false
-                  });
-
-                  return;
-
-                }
-                
-                if (
-                  origenDetalleVoluntario ===
-                  'INICIO'
-                ) {
-
-                  setCurrentScreen(
-                    'VOLUNTARIO_INICIO'
-                  );
-
-
-                  await cargarOportunidadesInicioVoluntario();
-                  await cargarRecomendacionesVoluntario(
-                    ubicacionRecomendaciones
-                  );
-
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-
-                          y:
-                            scrollYInicioVoluntario,
-
-                          animated:
-                            true
-
-                        });
-
-                    },
-                    0.1
-                  );
-
-
-                  return;
-
-                }
-                if (
-                    origenDetalleVoluntario ===
-                    'MIS_INSCRIPCIONES'
-                  ) {
-
-                    setCurrentScreen(
-                      'MIS_INSCRIPCIONES'
-                    );
-
-                     setTimeout(
-                          () => {
-
-                            scrollRef.current
-                              ?.scrollTo({
-
-                                y:
-                                  scrollYInscripciones,
-
-                                animated:
-                                  true
-
-                              });
-
-                          },
-                          0.1
-                        );
-
-                    return;
-
-                  }
-                if (
-                  origenDetalleVoluntario ===
-                    'ORGANIZACION_PUBLICA'
-                ) {
-
-                  setModoBusquedaVoluntario(
-                    'ORGANIZACIONES'
-                  );
-
-                  setCurrentScreen(
-                    'ORGANIZACION_PUBLICA_DETALLE'
-                  );
-
-                  return;
-
-                }
-
-
-
-                setCurrentScreen(
-                  'VOLUNTARIO_HOME'
-                );
-
-
-                await cargarOportunidadesVoluntario(
-                  filtrosVoluntario
-                );
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-
-                        y:
-                          scrollYVoluntario,
-
-                        animated:
-                          true
-
-                      });
-
-                  },
-                  0.1
-                );
-
-              }}
+              onVolver={volverNativo_OPORTUNIDAD_DETALLE}
 
             />
      </ScreenTransition>
@@ -19540,7 +19752,7 @@ onReintentarDetalle={
         currentScreen === 'VOLUNTARIO_PERFIL' 
       ) && (
 
-            <VoluntarioBottomNav
+            <SystemBarContent><VoluntarioBottomNav
 
               opcionActiva={
 
@@ -19737,7 +19949,7 @@ onReintentarDetalle={
 
             }}
 
-            />
+            /></SystemBarContent>
 
             )}
 
@@ -19756,7 +19968,7 @@ onReintentarDetalle={
               currentScreen === 'ORGANIZACION_REPUTACION'
             ) && (
 
-              <OrganizacionBottomNav
+              <SystemBarContent><OrganizacionBottomNav
 
                 opcionActiva={
 
@@ -19895,7 +20107,7 @@ onReintentarDetalle={
 
               }}
 
-              />
+              /></SystemBarContent>
 
             )}
 
@@ -19915,7 +20127,7 @@ onReintentarDetalle={
   currentScreen === 'ADMIN_ESTADISTICAS'
 
 ) && (
-  <AdminBottomNav
+  <SystemBarContent><AdminBottomNav
 
     opcionActiva={
 
@@ -19976,7 +20188,7 @@ onReintentarDetalle={
 
 }}
 
-  />
+  /></SystemBarContent>
 
 )}
             
@@ -20131,6 +20343,7 @@ onReintentarDetalle={
 
     </View>
     </SafeAreaView>
+    <SystemBarInset />
     </SafeAreaProvider>
 
   );

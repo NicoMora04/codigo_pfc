@@ -1685,3 +1685,81 @@ describe('Actividad 4.7 - Repositorio de voluntarios', () => {
   });
 
 });
+
+// ======================================================
+// ACTIVIDAD 4.12 - PROTECCIÓN DE CUENTAS ADMINISTRATIVAS
+// MOD-58.3
+// ======================================================
+
+describe('Actividad 4.12 - Restricciones de roles administrativos', () => {
+
+  test('restringe el bloqueo a voluntarios y organizaciones', async () => {
+
+    pool.query.mockResolvedValue({
+      rows: [],
+      rowCount: 0,
+    });
+
+    const resultado = await adminRepository
+      .bloquearUsuario(
+        ID_USUARIO,
+        'Motivo de prueba'
+      );
+
+    expect(pool.query)
+      .toHaveBeenCalledTimes(1);
+
+    const [sql, parametros] =
+      pool.query.mock.calls[0];
+
+    const consulta = sql
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    expect(consulta).toMatch(
+      /AND rol IN \('VOLUNTARIO',\s*'ORGANIZACION'\)/i
+    );
+
+    expect(parametros).toEqual([
+      ID_USUARIO,
+      'Motivo de prueba',
+    ]);
+
+    expect(resultado).toBeUndefined();
+
+  });
+
+
+  test('restringe la rehabilitación a voluntarios y organizaciones', async () => {
+
+    pool.query.mockResolvedValue({
+      rows: [],
+      rowCount: 0,
+    });
+
+    const resultado = await adminRepository
+      .rehabilitarUsuario(ID_USUARIO);
+
+    expect(pool.query)
+      .toHaveBeenCalledTimes(1);
+
+    const [sql, parametros] =
+      pool.query.mock.calls[0];
+
+    const consulta = sql
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    expect(consulta).toMatch(
+      /AND rol IN \('VOLUNTARIO',\s*'ORGANIZACION'\)/i
+    );
+
+    expect(parametros).toEqual([
+      ID_USUARIO,
+    ]);
+
+    expect(resultado).toBeUndefined();
+
+  });
+
+});

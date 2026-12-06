@@ -3,15 +3,31 @@ const adminRepository =
 
 
 // ======================================================
-// LISTAR ORGANIZACIONES PENDIENTES
+// VALIDACIÓN DE IDENTIFICADORES ADMINISTRATIVOS
+// MEJORAS UI/UX - ACTIVIDAD 4.12
 // ======================================================
 
-exports.listarOrganizacionesPendientes = async () => {
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-  return await adminRepository
-    .listarOrganizacionesPendientes();
+function validarIdentificador(id, entidad) {
 
-};
+  if (
+    typeof id !== 'string' ||
+    !UUID_REGEX.test(id)
+  ) {
+
+    const error = new Error(
+      `El identificador de ${entidad} no es válido`
+    );
+
+    error.status = 400;
+
+    throw error;
+
+  }
+
+}
 
 // ======================================================
 // LISTAR TODAS LAS ORGANIZACIONES
@@ -151,6 +167,11 @@ exports.listarOrganizaciones = async () => {
 exports.aprobarOrganizacion =
   async (idOrganizacion) => {
 
+      validarIdentificador(
+        idOrganizacion,
+        'la organización'
+      );
+
     const organizacion =
       await adminRepository
         .aprobarOrganizacion(
@@ -186,30 +207,10 @@ exports.rechazarOrganizacion =
     // 1. VALIDAR IDENTIFICADOR
     // ==================================================
 
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-
-    if (
-
-      typeof idOrganizacion !== 'string' ||
-
-      !uuidRegex.test(idOrganizacion)
-
-    ) {
-
-      const error = new Error(
-
-        'El identificador de la organización no es válido'
-
-      );
-
-      error.status = 400;
-
-      throw error;
-
-    }
-
+    validarIdentificador(
+      idOrganizacion,
+      'la organización'
+    );
 
     // ==================================================
     // 2. EJECUTAR RECHAZO DEFINITIVO
@@ -332,6 +333,11 @@ exports.bloquearUsuario =
     motivo
   ) => {
 
+    validarIdentificador(
+  idUsuario,
+  'la cuenta'
+);
+
     if (
   typeof motivo !== 'string' ||
   motivo.trim() === ''
@@ -381,6 +387,11 @@ exports.bloquearUsuario =
 exports.rehabilitarUsuario =
   async (idUsuario) => {
 
+    validarIdentificador(
+  idUsuario,
+  'la cuenta'
+);
+
     const usuario =
       await adminRepository
         .rehabilitarUsuario(
@@ -403,17 +414,6 @@ exports.rehabilitarUsuario =
     return usuario;
 
   };
-
-  // ======================================================
-// LISTAR USUARIOS
-// ======================================================
-
-exports.listarUsuarios = async () => {
-
-  return await adminRepository
-    .listarUsuarios();
-
-};
 
 // ======================================================
 // LISTAR VOLUNTARIOS - ADMIN
@@ -605,6 +605,11 @@ exports.ocultarPerfilPublico =
     motivo
   ) => {
 
+    validarIdentificador(
+  idPerfilPublico,
+  'el perfil público'
+);
+
     const motivoLimpio =
   typeof motivo === 'string'
     ? motivo.trim()
@@ -680,6 +685,11 @@ exports.rehabilitarPerfilPublico =
     idAdmin
   ) => {
 
+    validarIdentificador(
+  idPerfilPublico,
+  'el perfil público'
+);
+
     const resultado =
       await adminRepository
         .rehabilitarPerfilPublico(
@@ -735,63 +745,5 @@ exports.rehabilitarPerfilPublico =
 
 
     return resultado.perfil
-
-  }
-
-// ======================================================
-// LISTAR PERFILES PÚBLICOS PARA MODERACIÓN
-// ACTIVIDAD 3.6.4
-// ======================================================
-
-exports.listarPerfilesPublicos =
-  async (
-    estado
-  ) => {
-
-    let estadoNormalizado =
-      null
-
-
-    if (
-      estado !== undefined &&
-      estado !== null &&
-      String(estado).trim() !== ''
-    ) {
-
-      estadoNormalizado =
-        String(
-          estado
-        )
-          .trim()
-          .toUpperCase()
-
-
-      if (
-        ![
-          'PUBLICADO',
-          'OCULTO'
-        ].includes(
-          estadoNormalizado
-        )
-      ) {
-
-        const error =
-          new Error(
-            'El estado debe ser PUBLICADO u OCULTO'
-          )
-
-        error.status = 400
-
-        throw error
-
-      }
-
-    }
-
-
-    return await adminRepository
-      .listarPerfilesPublicos(
-        estadoNormalizado
-      )
 
   }

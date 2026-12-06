@@ -1,7 +1,7 @@
 import React, {
   useState,
   useRef,
-  useEffect,
+  useLayoutEffect,
 } from 'react';
 
 import {
@@ -877,12 +877,20 @@ const solicitudPerfilRankingRef =
 const consultaPerfilEnCursoRef =
   useRef(false);
 
+// MOD-60.4: invalidar callbacks de medición antes de iniciar una consulta.
+const contextoRankingRef = useRef(0);
+const contextoRankingRender = contextoRankingRef.current;
+const pantallaMontadaRef = useRef(false);
+
 
 // Invalidar solicitudes cuando se desmonta Estadísticas.
 
-useEffect(() => {
+useLayoutEffect(() => {
+  pantallaMontadaRef.current = true;
 
   return () => {
+    pantallaMontadaRef.current = false;
+    contextoRankingRef.current += 1;
 
     solicitudPerfilRankingRef.current += 1;
 
@@ -939,6 +947,9 @@ const abrirPerfilRanking = async (
 
   if (
 
+    !pantallaMontadaRef.current ||
+    activeTab !== 'RANKINGS' ||
+    contextoRankingRender !== contextoRankingRef.current ||
     consultaPerfilEnCursoRef.current ||
 
     perfilRanking ||
@@ -1078,6 +1089,9 @@ const cerrarPerfilRanking = () => {
 // ======================================================
 
 const invalidarConsultaPerfilRanking = () => {
+
+  contextoRankingRef.current += 1;
+  setPerfilRanking(null);
 
   solicitudPerfilRankingRef.current += 1;
 

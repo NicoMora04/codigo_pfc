@@ -2,46 +2,6 @@ const adminService =
   require('../services/adminService');
 
 
-// ======================================================
-// 1. LISTAR ORGANIZACIONES PENDIENTES
-// ======================================================
-
-exports.listarOrganizacionesPendientes =
-  async (req, res) => {
-
-    try {
-
-      const organizaciones =
-        await adminService
-          .listarOrganizacionesPendientes();
-
-
-      return res.status(200).json({
-        organizaciones
-      });
-
-    }
-    catch (error) {
-
-      console.error(
-        'ERROR AL LISTAR ORGANIZACIONES PENDIENTES:',
-        error
-      );
-
-
-      return res.status(
-        error.status || 500
-      ).json({
-        error:
-          error.status
-            ? error.message
-            : 'No se pudieron obtener las organizaciones pendientes'
-      });
-
-    }
-
-  };
-
   // ======================================================
 // LISTAR TODAS LAS ORGANIZACIONES
 // MEJORAS UI/UX - ACTIVIDAD 4.3
@@ -235,8 +195,8 @@ exports.bloquearUsuario =
 
 
     const {
-      motivo
-    } = req.body;
+  motivo
+} = req.body ?? {};
 
 
     try {
@@ -333,42 +293,6 @@ exports.rehabilitarUsuario =
 
   };
 
-  // ======================================================
-// LISTAR USUARIOS
-// ======================================================
-
-exports.listarUsuarios =
-  async (req, res) => {
-
-    try {
-
-      const usuarios =
-        await adminService
-          .listarUsuarios();
-
-
-      return res.status(200).json({
-        usuarios
-      });
-
-    }
-    catch (error) {
-
-      console.error(
-        'ERROR AL LISTAR USUARIOS:',
-        error
-      );
-
-
-      return res.status(500).json({
-        error:
-          'No se pudieron obtener los usuarios'
-      });
-
-    }
-
-  };
-
 
 // ======================================================
 // LISTAR VOLUNTARIOS - ADMIN
@@ -439,8 +363,8 @@ exports.ocultarPerfilPublico =
 
 
       const {
-        motivo
-      } = req.body
+  motivo
+} = req.body ?? {};
 
 
       const perfil =
@@ -548,61 +472,6 @@ exports.rehabilitarPerfilPublico =
             error.status
               ? error.message
               : 'No se pudo rehabilitar el perfil'
-
-        })
-
-    }
-
-  }
-
-// ======================================================
-// LISTAR PERFILES PÚBLICOS PARA MODERACIÓN
-// ACTIVIDAD 3.6.4
-// ======================================================
-
-exports.listarPerfilesPublicos =
-  async (
-    req,
-    res
-  ) => {
-
-    try {
-
-      const perfiles =
-        await adminService
-          .listarPerfilesPublicos(
-            req.query.estado
-          )
-
-
-      return res
-        .status(200)
-        .json({
-
-          perfiles
-
-        })
-
-    }
-    catch (error) {
-
-      console.error(
-        'ERROR AL LISTAR PERFILES PÚBLICOS:',
-        error
-      )
-
-
-      return res
-        .status(
-          error.status ||
-          500
-        )
-        .json({
-
-          error:
-            error.status
-              ? error.message
-              : 'No se pudieron obtener los perfiles públicos'
 
         })
 

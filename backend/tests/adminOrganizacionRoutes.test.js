@@ -19,15 +19,12 @@ jest.mock('../src/config/db', () => ({
 // ======================================================
 
 jest.mock('../src/repositories/adminRepository', () => ({
-  listarOrganizacionesPendientes: jest.fn(),
   listarOrganizaciones: jest.fn(),
   aprobarOrganizacion: jest.fn(),
   rechazarOrganizacion: jest.fn(),
-  listarUsuarios: jest.fn(),
   listarVoluntarios: jest.fn(),
   bloquearUsuario: jest.fn(),
   rehabilitarUsuario: jest.fn(),
-  listarPerfilesPublicos: jest.fn(),
   ocultarPerfilPublico: jest.fn(),
   rehabilitarPerfilPublico: jest.fn(),
 }));
@@ -1668,5 +1665,251 @@ describe('Actividad 4.7 - GET /api/admin/voluntarios', () => {
     ).not.toHaveBeenCalled();
 
   });
+
+});
+
+// ======================================================
+// ACTIVIDAD 4.12 - SEGURIDAD Y VALIDACIONES ADMINISTRATIVAS
+// MOD-58.3
+// ======================================================
+
+describe('Actividad 4.12 - Validaciones administrativas', () => {
+
+  const ID_PERFIL =
+    '33333333-3333-4333-8333-333333333333';
+
+  const ID_INVALIDO = 'identificador-invalido';
+
+  const MOTIVO_VALIDO = 'Motivo de prueba';
+
+  const peticionAdmin = ruta =>
+    request(app)
+      .patch(`/api/admin/${ruta}`)
+      .set('Authorization', `Bearer ${tokenAdmin}`);
+
+
+  // ====================================================
+  // 1. VALIDACIÓN DE IDENTIFICADORES
+  // ====================================================
+
+  test.each([
+    [
+      `organizaciones/${ID_INVALIDO}/aprobar`,
+      'aprobarOrganizacion',
+    ],
+    [
+      `organizaciones/${ID_INVALIDO}/rechazar`,
+      'rechazarOrganizacion',
+    ],
+    [
+      `usuarios/${ID_INVALIDO}/bloquear`,
+      'bloquearUsuario',
+    ],
+    [
+      `usuarios/${ID_INVALIDO}/rehabilitar`,
+      'rehabilitarUsuario',
+    ],
+    [
+      `perfiles/${ID_INVALIDO}/ocultar`,
+      'ocultarPerfilPublico',
+    ],
+    [
+      `perfiles/${ID_INVALIDO}/rehabilitar`,
+      'rehabilitarPerfilPublico',
+    ],
+  ])(
+    'rechaza un identificador inválido en %s',
+    async (ruta, metodoRepositorio) => {
+
+      const response = await peticionAdmin(ruta)
+        .send({ motivo: MOTIVO_VALIDO });
+
+      expect(response.status).toBe(400);
+
+      expect(response.body.error)
+        .toMatch(/identificador/i);
+
+      expect(
+        adminRepository[metodoRepositorio]
+      ).not.toHaveBeenCalled();
+
+    }
+  );
+
+
+  // ====================================================
+  // 2. TIPOS DE DATOS INVÁLIDOS - BLOQUEO
+  // ====================================================
+
+  test.each([
+    ['numérico', 123],
+    ['booleano', true],
+    ['objeto', { texto: 'Motivo' }],
+    ['arreglo', ['Motivo']],
+    ['nulo', null],
+  ])(
+    'rechaza un motivo de bloqueo %s',
+    async (_, motivo) => {
+
+      const response = await peticionAdmin(
+        `usuarios/${ID_USUARIO}/bloquear`
+      ).send({ motivo });
+
+      expect(response.status).toBe(400);
+
+      expect(response.body.error)
+        .toBe('El motivo del bloqueo es obligatorio');
+
+      expect(
+        adminRepository.bloquearUsuario
+      ).not.toHaveBeenCalled();
+
+    }
+  );
+
+
+  // ====================================================
+  // 3. TIPOS DE DATOS INVÁLIDOS - OCULTAMIENTO
+  // ====================================================
+
+  test.each([
+    ['numérico', 123],
+    ['booleano', true],
+    ['objeto', { texto: 'Motivo' }],
+    ['arreglo', ['Motivo']],
+  ])(
+    'rechaza un motivo de ocultamiento %s',
+    async (_, motivo) => {
+
+      const response = await peticionAdmin(
+        `perfiles/${ID_PERFIL}/ocultar`
+      ).send({ motivo });
+
+      expect(response.status).toBe(400);
+
+      expect(response.body.error)
+        .toBe('El motivo de ocultamiento es obligatorio');
+
+      expect(
+        adminRepository.ocultarPerfilPublico
+      ).not.toHaveBeenCalled();
+
+    }
+  );
+
+
+  // ====================================================
+  // 4. SOLICITUDES SIN CUERPO
+  // ====================================================
+
+  test.each([
+    [
+      `usuarios/${ID_USUARIO}/bloquear`,
+      'bloquearUsuario',
+    ],
+    [
+      `perfiles/${ID_PERFIL}/ocultar`,
+      'ocultarPerfilPublico',
+    ],
+  ])(
+    'devuelve 400 cuando la solicitud no tiene cuerpo: %s',
+    async (ruta, metodoRepositorio) => {
+
+      const response = await peticionAdmin(ruta);
+
+      expect(response.status).toBe(400);
+
+      expect(
+        adminRepository[metodoRepositorio]
+      ).not.toHaveBeenCalled();
+
+    }
+  );
+
+
+  // ====================================================
+  // 5. CUENTAS NO SUSCEPTIBLES DE MODERACIÓN
+  // ====================================================
+
+  test.each([
+    ['bloquear', 'bloquearUsuario'],
+    ['rehabilitar', 'rehabilitarUsuario'],
+  ])(
+    'devuelve 404 cuando no puede %s la cuenta',
+    async (accion, metodoRepositorio) => {
+
+      adminRepository[metodoRepositorio]
+        .mockResolvedValue(undefined);
+
+      const response = await peticionAdmin(
+        `usuarios/${ID_USUARIO}/${accion}`
+      ).send({ motivo: MOTIVO_VALIDO });
+
+      expect(response.status).toBe(404);
+
+      expect(
+        adminRepository[metodoRepositorio]
+      ).toHaveBeenCalledTimes(1);
+
+    }
+  );
+
+
+  // ====================================================
+  // 6. PROTECCIÓN DE ENDPOINTS ADMINISTRATIVOS
+  // ====================================================
+
+  test.each([
+    [`usuarios/${ID_USUARIO}/bloquear`, 'bloquearUsuario'],
+    [`usuarios/${ID_USUARIO}/rehabilitar`, 'rehabilitarUsuario'],
+  ])(
+    'impide que una organización utilice %s',
+    async (ruta, metodoRepositorio) => {
+
+      const response = await request(app)
+        .patch(`/api/admin/${ruta}`)
+        .set(
+          'Authorization',
+          `Bearer ${tokenOrganizacion}`
+        )
+        .send({ motivo: MOTIVO_VALIDO });
+
+      expect(response.status).toBe(403);
+
+      expect(
+        adminRepository[metodoRepositorio]
+      ).not.toHaveBeenCalled();
+
+    }
+  );
+
+});
+
+// ======================================================
+// ACTIVIDAD 4.12 - LIMPIEZA DE ENDPOINTS OBSOLETOS
+// MOD-55.6
+// ======================================================
+
+describe('Actividad 4.12 - Endpoints administrativos eliminados', () => {
+
+  test.each([
+    '/api/admin/usuarios',
+    '/api/admin/organizaciones/pendientes',
+    '/api/admin/perfiles-publicos',
+  ])(
+    'devuelve 404 para el endpoint obsoleto %s',
+    async ruta => {
+
+      const response = await request(app)
+        .get(ruta)
+        .set(
+          'Authorization',
+          `Bearer ${tokenAdmin}`
+        );
+
+      expect(response.status).toBe(404);
+
+    }
+  );
 
 });

@@ -20,9 +20,18 @@ yarn-error.*
 # Sistema
 .DS_Store
 
-
 .postman/
 Usuarios.txt
 Pendientes.txt
 modificaciones.txt
 trabajo a futuro y cosas a tener en cuenta.txt
+
+# MOD-61: respaldos y credenciales privadas
+/Backups/
+*.backup
+*.dump
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore

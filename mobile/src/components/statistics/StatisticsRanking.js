@@ -1,5 +1,6 @@
 import React, {
   useRef,
+  useLayoutEffect,
 } from 'react';
 
 import {
@@ -160,61 +161,57 @@ loadingProfileId = null,
 }) {
 
   const rowRefs = useRef(new Map());
+  const medicionPendienteRef = useRef(null);
+  const montadoRef = useRef(false);
 
+  // MOD-60.4: cancelar mediciones nativas al desmontar el ranking.
+  useLayoutEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+      const pendiente = medicionPendienteRef.current;
+      if (pendiente) clearTimeout(pendiente.timer);
+      medicionPendienteRef.current = null;
+    };
+  }, []);
 
-// ======================================================
-// ABRIR PERFIL DESDE LA FILA DEL RANKING
-// ======================================================
+  const handleViewProfile = item => {
+    if (!montadoRef.current || medicionPendienteRef.current ||
+        typeof onViewProfile !== 'function' || loadingProfileId !== null) {
+      return;
+    }
 
-const handleViewProfile = item => {
+    const row = rowRefs.current.get(item.id);
+    const pendiente = { timer: null };
+    medicionPendienteRef.current = pendiente;
 
-  if (
-    typeof onViewProfile !== 'function' ||
-    loadingProfileId !== null
-  ) {
+    const finalizar = origin => {
+      if (!montadoRef.current || medicionPendienteRef.current !== pendiente) return;
+      clearTimeout(pendiente.timer);
+      medicionPendienteRef.current = null;
+      // Una fila retirada o reemplazada ya no representa la selección original.
+      if (rowRefs.current.get(item.id) !== row) return;
+      onViewProfile(item, origin);
+    };
 
-    return;
+    if (!row || typeof row.measureInWindow !== 'function') {
+      finalizar(null);
+      return;
+    }
 
-  }
-
-  const row = rowRefs.current.get(item.id);
-
-  if (
-    !row ||
-    typeof row.measureInWindow !== 'function'
-  ) {
-
-    onViewProfile(item, null);
-
-    return;
-
-  }
-
-  row.measureInWindow((x, y, width, height) => {
-
-    const originValido =
-
-      [x, y, width, height].every(Number.isFinite) &&
-
-      width > 0 &&
-
-      height > 0;
-
-    onViewProfile(
-
-      item,
-
-      originValido
-
-        ? { x, y, width, height }
-
-        : null
-
-    );
-
-  });
-
-};
+    // Si Android no entrega la medición, abrir sin animación de origen.
+    // El callback nativo tardío será descartado por identidad de solicitud.
+    pendiente.timer = setTimeout(() => finalizar(null), 500);
+    try {
+      row.measureInWindow((x, y, width, height) => {
+        const originValido = [x, y, width, height].every(Number.isFinite) &&
+          width > 0 && height > 0;
+        finalizar(originValido ? { x, y, width, height } : null);
+      });
+    } catch (error) {
+      finalizar(null);
+    }
+  };
 
   const items =
     prepararRanking(data);

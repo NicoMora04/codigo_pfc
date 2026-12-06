@@ -1,50 +1,5 @@
 const pool = require('../config/db');
 
-
-// ======================================================
-// LISTAR ORGANIZACIONES PENDIENTES
-// ======================================================
-
-exports.listarOrganizacionesPendientes = async () => {
-
-  const result = await pool.query(
-    `
-    SELECT
-      o.id_organizacion,
-      o.razon_social,
-      o.cuit,
-      o.descripcion,
-      o.estado_verificacion,
-      u.email,
-      o.creado_en,
-
-      ub.direccion,
-      ub.localidad,
-      ub.provincia,
-      ub.es_aproximada
-
-    FROM organizacion o
-
-    INNER JOIN usuario u
-      ON u.id_usuario =
-        o.id_usuario
-
-    LEFT JOIN ubicacion ub
-      ON ub.id_ubicacion =
-        o.id_ubicacion
-WHERE
-  o.estado_verificacion = 'PENDIENTE'
-
-ORDER BY
-  o.creado_en ASC
-    `
-  );
-
-  return result.rows;
-
-};
-
-
 // ======================================================
 // LISTAR TODAS LAS ORGANIZACIONES - ADMIN
 // MEJORAS UI/UX - ACTIVIDAD 4.3
@@ -411,38 +366,6 @@ exports.rehabilitarUsuario = async (idUsuario) => {
   return result.rows[0];
 
 };
-
-
-// ======================================================
-// LISTAR USUARIOS
-// ======================================================
-
-exports.listarUsuarios = async () => {
-
-  const result = await pool.query(
-    `
-    SELECT
-      id_usuario,
-      email,
-      rol,
-      estado_cuenta,
-      motivo_bloqueo,
-      creado_en,
-      actualizado_en
-
-    FROM usuario
-
-    WHERE rol <> 'ADMIN'
-
-    ORDER BY
-      creado_en DESC
-    `
-  );
-
-  return result.rows;
-
-};
-
 
 // ======================================================
 // LISTAR VOLUNTARIOS - ADMIN
@@ -1273,95 +1196,5 @@ exports.rehabilitarPerfilPublico =
       client.release()
 
     }
-
-  }
-
-// ======================================================
-// LISTAR PERFILES PÚBLICOS PARA MODERACIÓN
-// ACTIVIDAD 3.6.4
-// ======================================================
-
-exports.listarPerfilesPublicos =
-  async (
-    estado = null
-  ) => {
-
-    const valores = []
-
-    const condiciones = [
-      `
-      p.estado_publicacion IN (
-        'PUBLICADO',
-        'OCULTO'
-      )
-      `
-    ]
-
-
-    if (estado) {
-
-      valores.push(estado)
-
-      condiciones.push(
-        `p.estado_publicacion = $${valores.length}`
-      )
-
-    }
-
-
-    const result =
-      await pool.query(
-        `
-        SELECT
-          p.id_perfil_publico,
-          p.id_organizacion,
-          p.nombre_visible,
-          p.slug,
-          p.estado_publicacion,
-          p.estado_publicacion_anterior,
-          p.publicado_en,
-          p.ocultado_en,
-          p.motivo_ocultamiento,
-
-          o.razon_social,
-          o.estado_verificacion,
-
-          u.estado_cuenta,
-
-          ub.localidad,
-          ub.provincia
-
-        FROM perfil_publico_organizacion p
-
-        INNER JOIN organizacion o
-          ON o.id_organizacion =
-            p.id_organizacion
-
-        INNER JOIN usuario u
-          ON u.id_usuario =
-            o.id_usuario
-
-        LEFT JOIN ubicacion ub
-          ON ub.id_ubicacion =
-            o.id_ubicacion
-
-        WHERE
-          ${condiciones.join('\n AND ')}
-
-        ORDER BY
-          CASE
-            WHEN p.estado_publicacion =
-              'PUBLICADO'
-              THEN 0
-            ELSE 1
-          END,
-
-          p.nombre_visible ASC
-        `,
-        valores
-      )
-
-
-    return result.rows
 
   }

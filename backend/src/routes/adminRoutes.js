@@ -8,18 +8,6 @@ const verificarToken = require('../middleware/authMiddleware');
 
 const verificarRol = require('../middleware/roleMiddleware');
 
-
-// ======================================================
-// ORGANIZACIONES PENDIENTES
-// ======================================================
-
-router.get(
-  '/organizaciones/pendientes',
-  verificarToken,
-  verificarRol('ADMIN'),
-  adminController.listarOrganizacionesPendientes
-);
-
 // ======================================================
 // LISTAR TODAS LAS ORGANIZACIONES
 // MEJORAS UI/UX - ACTIVIDAD 4.3
@@ -37,16 +25,6 @@ router.get(
 
 );
 
-// ======================================================
-// LISTAR USUARIOS
-// ======================================================
-
-router.get(
-  '/usuarios',
-  verificarToken,
-  verificarRol('ADMIN'),
-  adminController.listarUsuarios
-);
 
 // ======================================================
 // LISTAR VOLUNTARIOS - ADMIN
@@ -114,19 +92,6 @@ router.patch(
   verificarRol('ADMIN'),
   adminController
     .rehabilitarPerfilPublico
-)
-
-// ======================================================
-// LISTADO DE PERFILES PARA MODERACIÓN
-// ACTIVIDAD 3.6.4
-// ======================================================
-
-router.get(
-  '/perfiles-publicos',
-  verificarToken,
-  verificarRol('ADMIN'),
-  adminController
-    .listarPerfilesPublicos
 )
 
 module.exports = router;

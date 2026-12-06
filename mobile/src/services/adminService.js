@@ -7,24 +7,6 @@ const authHeaders = (token) => ({
   },
 });
 
-
-// ======================================================
-// OBTENER ORGANIZACIONES PENDIENTES
-// ======================================================
-
-export const obtenerOrganizacionesPendientes =
-  async (token) => {
-
-    const response =
-      await axios.get(
-        `${BASE_URL}/admin/organizaciones/pendientes`,
-        authHeaders(token)
-      );
-
-    return response.data;
-
-  };
-
   // ======================================================
 // OBTENER TODAS LAS ORGANIZACIONES - ADMIN
 // MEJORAS UI/UX - ACTIVIDAD 4.3
