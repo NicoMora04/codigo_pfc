@@ -1,3 +1,4 @@
+import useTabActive from '../navigation/TabActivityContext';
 import React, {
   useRef,
   useLayoutEffect,
@@ -160,20 +161,21 @@ loadingProfileId = null,
 
 }) {
 
+  const tabActive = useTabActive();
   const rowRefs = useRef(new Map());
   const medicionPendienteRef = useRef(null);
   const montadoRef = useRef(false);
 
   // MOD-60.4: cancelar mediciones nativas al desmontar el ranking.
   useLayoutEffect(() => {
-    montadoRef.current = true;
+    montadoRef.current = tabActive;
     return () => {
       montadoRef.current = false;
       const pendiente = medicionPendienteRef.current;
       if (pendiente) clearTimeout(pendiente.timer);
       medicionPendienteRef.current = null;
     };
-  }, []);
+  }, [tabActive]);
 
   const handleViewProfile = item => {
     if (!montadoRef.current || medicionPendienteRef.current ||

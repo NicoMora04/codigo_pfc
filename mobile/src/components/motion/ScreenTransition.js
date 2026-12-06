@@ -1,4 +1,5 @@
 import React, {
+  useContext,
   useLayoutEffect,
   useRef,
 } from 'react';
@@ -7,6 +8,8 @@ import {
   Animated,
   StyleSheet,
 } from 'react-native';
+
+import { TabMotionContext } from './TabMotionContext';
 
 import useReducedMotion
   from '../../hooks/useReducedMotion';
@@ -31,6 +34,7 @@ export default function ScreenTransition({
 }) {
 
   const reduceMotion = useReducedMotion();
+  const returningToTab = useContext(TabMotionContext).revisit;
 
   const progress = useRef(
     new Animated.Value(1)
@@ -45,7 +49,7 @@ export default function ScreenTransition({
 
     progress.stopAnimation();
 
-    if (!enabled || reduceMotion) {
+    if (!enabled || reduceMotion || returningToTab) {
 
       progress.setValue(1);
 
@@ -84,6 +88,7 @@ export default function ScreenTransition({
     transitionKey,
     enabled,
     reduceMotion,
+    returningToTab,
     duration,
     progress,
   ]);

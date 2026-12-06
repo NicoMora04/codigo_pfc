@@ -4,12 +4,13 @@ import { SwipeExclusionContext } from './SwipeGestureExclusion';
 
 // Un solo responder por pantalla principal. No se cambia el árbol de las
 // pantallas, el scroll, las barras del sistema ni la navegación inferior.
-export default function SwipeScreenContainer({ children, translateX, panHandlers, enabled, onExcludeTouch, touchHandlers }) {
+export default function SwipeScreenContainer({ children, translateX, panHandlers, enabled, onExcludeTouch, touchHandlers, trackWidth, onViewportLayout }) {
+  // Nunca aplicar una transformación de la pista a una pantalla secundaria.
   if (Platform.OS !== 'android') return children;
   return (
     <SwipeExclusionContext.Provider value={enabled ? onExcludeTouch : null}>
-      <View style={styles.viewport} {...(enabled ? panHandlers : {})} {...(enabled ? touchHandlers : {})}>
-        <Animated.View style={[styles.screen, { transform: [{ translateX }] }]}>
+      <View collapsable={false} onLayout={onViewportLayout} style={styles.viewport} {...(enabled ? panHandlers : {})} {...(enabled ? touchHandlers : {})}>
+        <Animated.View collapsable={false} style={[styles.screen, trackWidth ? { width: trackWidth } : null, { transform: [{ translateX }] }]}>
           {children}
         </Animated.View>
       </View>
@@ -19,5 +20,5 @@ export default function SwipeScreenContainer({ children, translateX, panHandlers
 
 const styles = StyleSheet.create({
   viewport: { flex: 1, width: '100%', overflow: 'hidden' },
-  screen: { flex: 1, width: '100%' },
+  screen: { flex: 1, width: '100%', alignSelf: 'flex-start', flexShrink: 0 },
 });

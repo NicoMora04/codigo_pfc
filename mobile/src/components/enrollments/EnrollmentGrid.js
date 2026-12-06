@@ -129,50 +129,21 @@ export default function EnrollmentGrid({
   // VALIDAR INSCRIPCIONES
   // ====================================================
 
-  const inscripcionesValidas =
-
-    Array.isArray(inscripciones)
-
-      ? inscripciones.filter(
-
-          inscripcion =>
-
-            inscripcion?.id_inscripcion != null
-
-        )
-
-      : [];
+  const inscripcionesValidas = React.useMemo(() => Array.isArray(inscripciones)
+    ? inscripciones.filter(item => item?.id_inscripcion != null) : [], [inscripciones]);
 
 
   // ====================================================
   // CONSTRUIR FILAS
   // ====================================================
 
-  const filas = [];
-
-  for (
-
-    let i = 0;
-
-    i < inscripcionesValidas.length;
-
-    i += cantidadColumnas
-
-  ) {
-
-    filas.push(
-
-      inscripcionesValidas.slice(
-
-        i,
-
-        i + cantidadColumnas
-
-      )
-
-    );
-
-  }
+  const filas = React.useMemo(() => {
+    const resultado = [];
+    for (let i = 0; i < inscripcionesValidas.length; i += cantidadColumnas) {
+      resultado.push(inscripcionesValidas.slice(i, i + cantidadColumnas));
+    }
+    return resultado;
+  }, [inscripcionesValidas, cantidadColumnas]);
 
 
   // ====================================================

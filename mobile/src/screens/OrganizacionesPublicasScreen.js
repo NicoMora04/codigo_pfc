@@ -1,3 +1,4 @@
+import useTabActive from '../components/navigation/TabActivityContext';
 import React from 'react';
 
 import {
@@ -81,6 +82,9 @@ const [nombreBusqueda, setNombreBusqueda] =
 
 const [filtrosVisibles, setFiltrosVisibles] =
   React.useState(false);
+const tabActive = useTabActive();
+React.useLayoutEffect(() => { if (!tabActive) { setFiltrosVisibles(false); setNombreBusqueda(filtrosGuardados.nombre ?? ''); } }, [tabActive, filtrosGuardados.nombre]);
+
 
 
 // ======================================================

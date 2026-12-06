@@ -1,68 +1,42 @@
-import { useEffect, useState } from 'react';
-
+import { useSyncExternalStore } from 'react';
 import { AccessibilityInfo } from 'react-native';
-
-/**
- * Detecta las preferencias de movimiento reducido
- * configuradas por el usuario.
- */
-
-export default function useReducedMotion(
-  initialValue = true
-) {
-
-  const [reduceMotion, setReduceMotion] =
-    useState(initialValue);
-
-  useEffect(() => {
-
-    let mounted = true;
+let value;
+let subscription = null;
+let generation = 0;
+const listeners = new Set();
+const snapshot = () => value;
+function publish(next) {
+  if (Object.is(value, next)) return;
+  value = next;
+  for (const listener of [...listeners]) listener();
+}
+function subscribe(listener) {
+  listeners.add(listener);
+  if (!subscription) {
+    const current = ++generation;
     let eventReceived = false;
-
-    const subscription =
-      AccessibilityInfo.addEventListener(
-        'reduceMotionChanged',
-        (enabled) => {
-
-          eventReceived = true;
-
-          if (mounted) {
-            setReduceMotion(enabled);
-          }
-
-        }
-      );
-
-    AccessibilityInfo.isReduceMotionEnabled()
-
-      .then((enabled) => {
-
-        if (mounted && !eventReceived) {
-          setReduceMotion(enabled);
-        }
-
-      })
-
-      .catch(() => {
-
-       if (mounted && !eventReceived) {
-
-          setReduceMotion(true);
-
-        }
-
-      });
-
-    return () => {
-
-      mounted = false;
-
-      subscription.remove();
-
-    };
-
-  }, []);
-
-  return reduceMotion;
-
+    subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', enabled => {
+      if (current !== generation) return;
+      eventReceived = true;
+      publish(enabled);
+    });
+    Promise.resolve().then(() => AccessibilityInfo.isReduceMotionEnabled()).then(enabled => {
+      if (current === generation && !eventReceived) publish(enabled);
+    }).catch(() => {
+      if (current === generation && !eventReceived) publish(true);
+    });
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) {
+      ++generation;
+      subscription?.remove();
+      subscription = null;
+      value = undefined;
+    }
+  };
+}
+export default function useReducedMotion(initialValue = true) {
+  const preference = useSyncExternalStore(subscribe, snapshot, snapshot);
+  return preference === undefined ? initialValue : preference;
 }

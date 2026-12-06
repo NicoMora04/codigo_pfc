@@ -1,3 +1,4 @@
+import TabScopedModal from './navigation/TabScopedModal';
 import React, {
   useEffect,
   useState,
@@ -5,8 +6,7 @@ import React, {
 
 import {
   KeyboardAvoidingView,
-  Modal,
-  Platform,
+    Platform,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -290,7 +290,7 @@ export default function CalificacionModal({
 
   return (
 
-    <Modal
+    <TabScopedModal
 
       visible={visible}
 
@@ -685,7 +685,7 @@ export default function CalificacionModal({
 
       </KeyboardAvoidingView>
 
-    </Modal>
+    </TabScopedModal>
 
   );
 

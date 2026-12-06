@@ -1,7 +1,7 @@
+import useTabActive from '../components/navigation/TabActivityContext';
 import React, {
   useState,
   useMemo,
-  useEffect,
 } from 'react';
 
 import {
@@ -135,12 +135,16 @@ export default function OrganizacionesPendientesScreen({
   organizaciones = [],
 
   loading = false,
+  conservarResultados = false,
 
   error = null,
 
   onRetry,
 
-  filtroInicial = 'TODAS',
+  filtroActivo = 'TODAS',
+  busqueda = '',
+  onCambiarFiltro = () => {},
+  onCambiarBusqueda = () => {},
 
   loadingAccion = false,
 
@@ -157,31 +161,11 @@ onOcultarPerfil,
 onRehabilitarPerfil,
 
 }) {
+  const tabActive = useTabActive();
 
-  const [
+  const setBusqueda = onCambiarBusqueda;
+  const setFiltroActivo = onCambiarFiltro;
 
-    busqueda,
-
-    setBusqueda,
-
-  ] = useState('');
-  
-
-
-  const [
-
-  filtroActivo,
-
-  setFiltroActivo,
-
-] = useState(filtroInicial);
-
-
-useEffect(() => {
-
-  setFiltroActivo(filtroInicial);
-
-}, [filtroInicial]);
   // ======================================================
 // ORGANIZACIÓN EXPANDIDA
 // MEJORAS UI/UX - ACTIVIDAD 4.4
@@ -194,6 +178,8 @@ const [
   setDetalleExpandido,
 
 ] = useState(null);
+React.useLayoutEffect(() => { if (!tabActive) { setDetalleExpandido(null); } }, [tabActive]);
+
 
 // ======================================================
 // SINCRONIZAR ORGANIZACIÓN EXPANDIDA
@@ -702,7 +688,7 @@ const cerrarDetalleExpandido = () => {
 
         transitionKey={
 
-          loading
+          loading && !conservarResultados
 
             ? 'CARGANDO'
 
@@ -722,7 +708,7 @@ const cerrarDetalleExpandido = () => {
 
       >
 
-        {loading ? (
+        {loading && !conservarResultados ? (
 
           <SkeletonLoader
 

@@ -1,3 +1,5 @@
+import useTabActive from '../components/navigation/TabActivityContext';
+import useDeferredSkeleton from '../hooks/useDeferredSkeleton';
 import React, {
   useState,
   useMemo,
@@ -174,6 +176,7 @@ function VolunteerCardSkeleton() {
 
 
 function VolunteerGridSkeleton() {
+  const visible = useDeferredSkeleton();
 
   const { width, fontScale } =
     useWindowDimensions();
@@ -209,6 +212,8 @@ function VolunteerGridSkeleton() {
   const cantidadFilas =
     Math.ceil(4 / cantidadColumnas);
 
+
+  if (!visible) return null;
 
   return (
 
@@ -290,6 +295,7 @@ export default function VoluntariosAdminScreen({
   voluntarios = [],
 
   loading = false,
+  conservarResultados = false,
 
   error = null,
 
@@ -300,6 +306,10 @@ export default function VoluntariosAdminScreen({
   onBloquearVoluntario,
 
   onRehabilitarVoluntario,
+  filtroActivo = 'TODOS',
+  busqueda = '',
+  onCambiarFiltro = () => {},
+  onCambiarBusqueda = () => {},
 
 }) {
 
@@ -307,22 +317,8 @@ export default function VoluntariosAdminScreen({
   // ESTADOS DE BÚSQUEDA Y FILTRADO
   // ====================================================
 
-  const [
-
-    busqueda,
-
-    setBusqueda,
-
-  ] = useState('');
-
-
-  const [
-
-    filtroActivo,
-
-    setFiltroActivo,
-
-  ] = useState('TODOS');
+  const setBusqueda = onCambiarBusqueda;
+  const setFiltroActivo = onCambiarFiltro;
 
  // ======================================================
 // VOLUNTARIO EXPANDIDO
@@ -334,7 +330,10 @@ const [
 
   setDetalleExpandido,
 
-] = useState(null); 
+] = useState(null);
+const tabActive = useTabActive();
+React.useLayoutEffect(() => { if (!tabActive) { setDetalleExpandido(null); } }, [tabActive]);
+
 
 
   // ====================================================
@@ -895,7 +894,7 @@ const cerrarDetalleExpandido = () => {
 
         transitionKey={
 
-          loading
+          loading && !conservarResultados
 
             ? 'CARGANDO'
 
@@ -915,7 +914,7 @@ const cerrarDetalleExpandido = () => {
 
       >
 
-        {loading ? (
+        {loading && !conservarResultados ? (
 
           <VolunteerGridSkeleton />
 

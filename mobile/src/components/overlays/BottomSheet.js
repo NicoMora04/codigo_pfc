@@ -1,3 +1,4 @@
+import TabScopedModal from '../navigation/TabScopedModal';
 import React, {
   useEffect,
   useRef,
@@ -6,8 +7,7 @@ import React, {
 
 import {
   View,
-  Modal,
-  Animated,
+    Animated,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -200,7 +200,7 @@ const handleClose = () => {
 
   return (
 
-    <Modal
+    <TabScopedModal
 
       visible={mounted}
 
@@ -395,7 +395,7 @@ const handleClose = () => {
 
       </SwipeExcludedView>
 
-    </Modal>
+    </TabScopedModal>
 
   );
 

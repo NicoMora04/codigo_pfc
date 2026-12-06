@@ -1,3 +1,4 @@
+import useTabActive, { useTabActivityRef } from '../components/navigation/TabActivityContext';
 import {
   useEffect,
   useRef,
@@ -17,6 +18,8 @@ export default function useDebouncedSearch({
 
 }) {
 
+  const active = useTabActive();
+  const activity = useTabActivityRef();
   const timeoutRef = useRef(null);
 
   const onSearchRef = useRef(onSearch);
@@ -56,9 +59,10 @@ export default function useDebouncedSearch({
 
     cancelarBusqueda();
 
+    if (!activity.current.active) return;
     return onSearchRef.current?.(valor);
 
-  }, [cancelarBusqueda]);
+  }, [cancelarBusqueda, activity]);
 
 
   // ====================================================
@@ -69,17 +73,20 @@ export default function useDebouncedSearch({
 
     cancelarBusqueda();
 
+    if (!activity.current.active) return;
+    const generation = activity.current.generation;
     timeoutRef.current = setTimeout(() => {
 
       timeoutRef.current = null;
 
-      onSearchRef.current?.(valor);
+      if (activity.current.active && activity.current.generation === generation) onSearchRef.current?.(valor);
 
     }, delay);
 
   }, [
 
     delay,
+    activity,
 
     cancelarBusqueda,
 
@@ -91,10 +98,10 @@ export default function useDebouncedSearch({
   // ====================================================
 
   useEffect(() => {
-
+    if (!active) cancelarBusqueda();
     return cancelarBusqueda;
 
-  }, [cancelarBusqueda]);
+  }, [cancelarBusqueda, active]);
 
 
   return {

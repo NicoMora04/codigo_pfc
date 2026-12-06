@@ -5,6 +5,11 @@ import React, {
 } from 'react';
 
 // MOD-69 a MOD-71: navegación horizontal entre pestañas principales.
+import useTabMotion from './src/hooks/useTabMotion';
+import RetainedTabDeck from './src/components/navigation/RetainedTabDeck';
+import useRetainedTabs from './src/hooks/useRetainedTabs';
+import { makeTabDeck, shareJsonRead, canRunDeferredTabRead, TAB_READ_DELAY_MS } from './src/utils/tabDeckUtils';
+import { readKey, hasReusableRead } from './src/utils/navigationPerformance';
 import useSwipeNavigation from './src/hooks/useSwipeNavigation';
 import SwipeScreenContainer from './src/components/navigation/SwipeScreenContainer';
 import { getSwipeNeighbors } from './src/utils/swipeNavigationUtils';
@@ -49,7 +54,7 @@ import VolunteerHomeHeader
   from './src/components/home/VolunteerHomeHeader';
 
 import { StatusBar } from 'expo-status-bar';
-import { BackHandler, Platform } from 'react-native';
+import { BackHandler, Platform, useWindowDimensions } from 'react-native';
 import useAndroidBackNavigation from './src/hooks/useAndroidBackNavigation';
 import useSystemBars from './src/hooks/useSystemBars';
 import { SystemBarContent, SystemBarInset } from './src/components/navigation/SystemBarFrame';
@@ -1270,12 +1275,43 @@ const consultaReputacionVoluntarioRef =
   }, []);
   const cargaTiposParaSwipeRef = useRef(0);
   const versionSesionRef = useRef(0);
+  const [lecturasConfirmadas, setLecturasConfirmadas] = useState({});
+  const confirmarLectura = (nombre, version, consulta = null) => {
+    if (version !== versionSesionRef.current) return;
+    const clave = readKey(version, consulta);
+    setLecturasConfirmadas(prev => prev[nombre] === clave ? prev : { ...prev, [nombre]: clave });
+  };
+  const lecturaDisponible = (nombre, consulta = null) => hasReusableRead(lecturasConfirmadas[nombre], versionSesionRef.current, consulta);
+  const [consultaBusquedaActiva, setConsultaBusquedaActiva] = useState(null);
+  const [consultaDonacionActiva, setConsultaDonacionActiva] = useState(null);
+  const [consultaDonacionesRecibidasActiva, setConsultaDonacionesRecibidasActiva] = useState(null);
+  const [loadingConsultaOportunidadesOrg, setLoadingConsultaOportunidadesOrg] = useState(false);
+  const solicitudOportunidadesOrgRef = useRef(0);
+  const solicitudDonacionesRecibidasRef = useRef(0);
+  const solicitudEstadisticasOrgRef = useRef(0);
+  const solicitudPerfilPublicoOrgRef = useRef(0);
+  const solicitudDatosOrgRef = useRef(0);
   const transicionSesionRef = useRef(false);
   const inicioSesionEnCursoRef = useRef(false);
   const sesionAdminActivaRef = useRef(false);
   const versionContextoAdminRender = versionSesionRef.current;
   const pantallaAdminRef = useRef(currentScreen);
+  const navegacionEpochRef = useRef(0);
+  const origenFormularioOportunidadRef = useRef(null);
+  const scrollInicioOrganizacionRef = useRef(0);
+  const capturarOrigenFormularioOportunidad = origen => ({
+    origen, session: versionSesionRef.current, epoch: navegacionEpochRef.current,
+    posicion: origen === 'ORGANIZACION_INICIO' ? scrollInicioOrganizacionRef.current : scrollYOrganizacion,
+  });
+  const confirmarOrigenFormularioOportunidad = contexto => {
+    if (transicionSesionRef.current || contexto.session !== versionSesionRef.current ||
+        contexto.epoch !== navegacionEpochRef.current || contexto.origen !== pantallaAdminRef.current ||
+        !['ORGANIZACION_INICIO','ORGANIZACION_HOME'].includes(contexto.origen)) return false;
+    origenFormularioOportunidadRef.current = contexto;
+    return true;
+  };
   React.useLayoutEffect(() => {
+    if (pantallaAdminRef.current !== currentScreen) navegacionEpochRef.current += 1;
     pantallaAdminRef.current = currentScreen;
   }, [currentScreen]);
 
@@ -1601,6 +1637,16 @@ const [
   setFiltroInicialOrganizacionesAdmin,
 
 ] = useState('TODAS');
+const [busquedaOrganizacionesAdmin, setBusquedaOrganizacionesAdmin] = useState('');
+const [filtroVoluntariosAdmin, setFiltroVoluntariosAdmin] = useState('TODOS');
+const [busquedaVoluntariosAdmin, setBusquedaVoluntariosAdmin] = useState('');
+const [subvistaComunidadAdmin, setSubvistaComunidadAdmin] = useState('ADMIN_ORGANIZACIONES');
+const scrollComunidadAdminRef = useRef({ ADMIN_ORGANIZACIONES: 0, ADMIN_VOLUNTARIOS: 0 });
+React.useLayoutEffect(() => {
+  if (currentScreen === 'ADMIN_ORGANIZACIONES' || currentScreen === 'ADMIN_VOLUNTARIOS') {
+    setSubvistaComunidadAdmin(currentScreen);
+  }
+}, [currentScreen]);
 
 const [
   voluntariosAdmin,
@@ -1740,6 +1786,13 @@ const limpiarContextoAdmin = () => {
   setLoadingAdmin(false);
 
   setFiltroInicialOrganizacionesAdmin('TODAS');
+  setBusquedaOrganizacionesAdmin('');
+  setFiltroVoluntariosAdmin('TODOS');
+  setBusquedaVoluntariosAdmin('');
+  setSubvistaComunidadAdmin('ADMIN_ORGANIZACIONES');
+  scrollComunidadAdminRef.current = { ADMIN_ORGANIZACIONES: 0, ADMIN_VOLUNTARIOS: 0 };
+  origenFormularioOportunidadRef.current = null;
+  scrollInicioOrganizacionRef.current = 0;
 
 
   // Limpiar listado de voluntarios.
@@ -1809,6 +1862,7 @@ const finalizarSesionAdmin = async (versionSesion, tokenEsperado, mensaje) => {
 // MOD-60.2: impedir que una lectura iniciada antes de una mutación
 // confirmada vuelva a mostrar el estado anterior.
 const invalidarLecturasAdmin = () => {
+  setLecturasConfirmadas(prev => ({ ...prev, cargarOrganizacionesPendientes: null, cargarVoluntariosAdmin: null }));
   const pendientes = { ...lecturasAdminEnCursoRef.current };
   lecturasAdminEnCursoRef.current = {
     organizaciones: null, voluntarios: null, estadisticas: null,
@@ -2610,21 +2664,23 @@ const sincronizarLecturasAdmin = pendientes => {
   const cargarOportunidades =
     async () => {
 
-      setLoading(
-        true
-      );
+      const versionLectura = versionSesionRef.current;
+      const solicitud = ++solicitudOportunidadesOrgRef.current;
+      const vigente = () => versionLectura === versionSesionRef.current && solicitud === solicitudOportunidadesOrgRef.current && !transicionSesionRef.current;
+      setLoadingConsultaOportunidadesOrg(true);
 
 
       try {
 
         const token =
           await obtenerToken();
+        if (!vigente()) return;
 
 
         if (!token) {
 
           await eliminarToken();
-
+          if (!vigente()) return;
 
           setOportunidades(
             []
@@ -2658,12 +2714,14 @@ const sincronizarLecturasAdmin = pendientes => {
           );
 
 
-        setOportunidades(
-          data.oportunidades
-        );
+        if (!vigente()) return;
+        if (!Array.isArray(data?.oportunidades)) throw new Error('Respuesta de oportunidades inválida');
+        setOportunidades(previous => shareJsonRead(previous, data.oportunidades));
+        confirmarLectura('cargarOportunidades', versionLectura);
 
       }
       catch (error) {
+      if (!vigente()) return;
 
       if (
         error.response
@@ -2671,6 +2729,7 @@ const sincronizarLecturasAdmin = pendientes => {
       ) {
 
         await eliminarToken();
+        if (!vigente()) return;
 
         setOportunidades(
           []
@@ -2706,10 +2765,8 @@ const sincronizarLecturasAdmin = pendientes => {
           ?.status === 403
       ) {
 
-        setOportunidades(
-          []
-        );
-
+        setOportunidades([]);
+        confirmarLectura('cargarOportunidades', versionLectura);
         return;
 
       }
@@ -2733,9 +2790,7 @@ const sincronizarLecturasAdmin = pendientes => {
     }
       finally {
 
-        setLoading(
-          false
-        );
+        if (vigente()) setLoadingConsultaOportunidadesOrg(false);
 
       }
 
@@ -3648,6 +3703,9 @@ showAlert(
 const cargarEstadisticasOrganizacion =
   async () => {
 
+    const versionLectura = versionSesionRef.current;
+    const solicitud = ++solicitudEstadisticasOrgRef.current;
+    const vigente = () => versionLectura === versionSesionRef.current && solicitud === solicitudEstadisticasOrgRef.current && !transicionSesionRef.current;
     setLoadingEstadisticasOrganizacion(
       true
     );
@@ -3657,11 +3715,13 @@ const cargarEstadisticasOrganizacion =
 
       const token =
         await obtenerToken();
+      if (!vigente()) return false;
 
 
       if (!token) {
 
         await eliminarToken();
+        if (!vigente()) return false;
 
         setEstadisticasOrganizacion(
           null
@@ -3690,21 +3750,23 @@ const cargarEstadisticasOrganizacion =
         );
 
 
-      setEstadisticasOrganizacion(
-        data?.estadisticas || null
-      );
+      if (!vigente()) return false;
+      setEstadisticasOrganizacion(previous => shareJsonRead(previous, data?.estadisticas || null));
+      confirmarLectura('cargarEstadisticasOrganizacion', versionLectura);
 
 
       return true;
 
     }
     catch (error) {
+      if (!vigente()) return false;
 
       if (
         error.response?.status === 401
       ) {
 
         await eliminarToken();
+        if (!vigente()) return false;
 
         setEstadisticasOrganizacion(
           null
@@ -3730,6 +3792,8 @@ const cargarEstadisticasOrganizacion =
       if (
         error.response?.status === 403
       ) {
+        setEstadisticasOrganizacion(null);
+        setLecturasConfirmadas(prev => ({...prev, cargarEstadisticasOrganizacion: null}));
 
         showAlert(
           'error',
@@ -3757,9 +3821,7 @@ const cargarEstadisticasOrganizacion =
     }
     finally {
 
-      setLoadingEstadisticasOrganizacion(
-        false
-      );
+      if (vigente()) setLoadingEstadisticasOrganizacion(false);
 
     }
 
@@ -3875,9 +3937,8 @@ const cargarOrganizacionesPendientes = async () => {
     // ACTUALIZAR LISTADO
     // ==================================================
 
-    setOrganizacionesPendientes(
-      organizaciones
-    );
+    setOrganizacionesPendientes(previous => shareJsonRead(previous, organizaciones));
+    confirmarLectura('cargarOrganizacionesPendientes', versionSesion);
 
     return true;
 
@@ -4089,7 +4150,8 @@ const cargarVoluntariosAdmin = async () => {
     // ACTUALIZAR LISTADO
     // ==================================================
 
-    setVoluntariosAdmin(voluntarios);
+    setVoluntariosAdmin(previous => shareJsonRead(previous, voluntarios));
+    confirmarLectura('cargarVoluntariosAdmin', versionSesion);
 
     setErrorVoluntariosAdmin(null);
 
@@ -4515,9 +4577,7 @@ const cargarEstadisticasAdmin = async () => {
     // ACTUALIZAR INFORMACIÓN
     // ==================================================
 
-    setEstadisticasAdmin(
-      data.estadisticas
-    );
+    setEstadisticasAdmin(previous => shareJsonRead(previous, data.estadisticas));
 
     setErrorEstadisticasAdmin(null);
 
@@ -4637,6 +4697,17 @@ useEffect(() => {
 
   ) {
 
+    if (Platform.OS === 'android' && retainedTabs.warm && estadisticasAdmin != null) {
+      const session = versionSesionRef.current;
+      const revision = solicitudEstadisticasAdminRef.current;
+      const timer = setTimeout(() => {
+        if (pantallaAdminRef.current === currentScreen && versionSesionRef.current === session &&
+            solicitudEstadisticasAdminRef.current === revision && !transicionSesionRef.current) {
+          void cargarEstadisticasAdmin();
+        }
+      }, TAB_READ_DELAY_MS);
+      return () => clearTimeout(timer);
+    }
     cargarEstadisticasAdmin();
 
   }
@@ -6270,6 +6341,7 @@ const cargarOportunidadesInicioVoluntario =
     const solicitudVigente = () =>
       idSolicitud === solicitudInicioVoluntario.current;
 
+    const versionLectura = versionSesionRef.current;
     setLoadingInicioVoluntario(true);
 
     setErrorInicioVoluntario(null);
@@ -6339,9 +6411,8 @@ const cargarOportunidadesInicioVoluntario =
 
       }
 
-      setOportunidadesInicioVoluntario(
-        data.oportunidades
-      );
+      setOportunidadesInicioVoluntario(previous => shareJsonRead(previous, data.oportunidades));
+      confirmarLectura('cargarOportunidadesInicioVoluntario', versionLectura, null);
 
       return true;
 
@@ -6434,6 +6505,7 @@ const cargarRecomendacionesVoluntario =
       idSolicitud ===
         solicitudRecomendacionesVoluntario.current;
 
+    const versionLectura = versionSesionRef.current;
     setLoadingRecomendaciones(true);
 
     setErrorRecomendaciones(null);
@@ -6503,9 +6575,8 @@ const cargarRecomendacionesVoluntario =
 
       }
 
-      setRecomendacionesVoluntario(
-        data.recomendaciones
-      );
+      setRecomendacionesVoluntario(previous => shareJsonRead(previous, data.recomendaciones));
+      confirmarLectura('cargarRecomendacionesVoluntario', versionLectura, ubicacion);
 
       return true;
 
@@ -7011,6 +7082,8 @@ const cargarOportunidadesVoluntario =
     const idSolicitud =
       ++solicitudBusquedaVoluntario.current;
 
+    const versionLectura = versionSesionRef.current;
+    setConsultaBusquedaActiva(readKey(versionLectura, filtros));
     setLoadingBusquedaVoluntario(true);
 
     setErrorBusquedaVoluntario(null);
@@ -7083,9 +7156,8 @@ const cargarOportunidadesVoluntario =
       // GUARDAR RESULTADOS
       // ==================================================
 
-      setOportunidadesVoluntario(
-        data.oportunidades
-      );
+      setOportunidadesVoluntario(previous => shareJsonRead(previous, data.oportunidades));
+      confirmarLectura('cargarOportunidadesVoluntario', versionLectura, filtros);
 
       return true;
 
@@ -7266,6 +7338,26 @@ const buscarOportunidadesPorCategoria = async (
 useEffect(() => {
 
   if (currentScreen === 'A01') {
+    setLecturasConfirmadas({});
+    setConsultaBusquedaActiva(null);
+    setConsultaDonacionActiva(null);
+    setConsultaDonacionesRecibidasActiva(null);
+    solicitudOportunidadesOrgRef.current += 1;
+    solicitudDonacionesRecibidasRef.current += 1;
+    solicitudEstadisticasOrgRef.current += 1;
+    solicitudPerfilPublicoOrgRef.current += 1;
+    solicitudDatosOrgRef.current += 1;
+    setLoadingDatosOrganizacion(false);
+    setLoadingPerfilPublicoOrganizacion(false);
+    setOportunidades([]);
+    setDonacionesRecibidas([]);
+    setEstadoFiltroDonacionesRecibidas('TODAS');
+    setDatosOrganizacion(null);
+    setPerfilPublicoOrganizacion(null);
+    setLoadingConsultaOportunidadesOrg(false);
+    setLoadingDonacionesRecibidas(false);
+    setEstadisticasOrganizacion(null);
+    setLoadingEstadisticasOrganizacion(false);
 
 // ======================================================
 // INVALIDAR SESIÓN Y LIMPIAR CONTEXTO ADMINISTRATIVO
@@ -7576,9 +7668,7 @@ const cargarOrganizacionesPublicas =
       claveResultadosOrganizaciones.current =
         claveFiltros;
 
-      setOrganizacionesPublicas(
-        organizaciones
-      );
+      setOrganizacionesPublicas(previous => shareJsonRead(previous, organizaciones));
 
       return true;
 
@@ -9110,7 +9200,7 @@ const cargarMisInscripciones = async ({
     // 5. GUARDAR INSCRIPCIONES
     // ==================================================
 
-   setInscripcionesVoluntario(data);
+   setInscripcionesVoluntario(previous => shareJsonRead(previous, data));
 
 setMisInscripcionesCargadas(true);
 
@@ -10773,6 +10863,9 @@ const guardarTiposActividadInstitucional =
       // 5. ACTUALIZAR ESTADO LOCAL
       // ================================================
 
+      // Una respuesta iniciada antes de guardar no debe revertir esta edición.
+      solicitudDatosOrgRef.current += 1;
+      setLoadingDatosOrganizacion(false);
       setDatosOrganizacion(
         datosActuales => ({
 
@@ -10885,6 +10978,9 @@ const guardarDescripcionInstitucional =
       // 4. ACTUALIZAR ESTADO LOCAL
       // ================================================
 
+      // Una respuesta iniciada antes de guardar no debe revertir esta edición.
+      solicitudDatosOrgRef.current += 1;
+      setLoadingDatosOrganizacion(false);
       setDatosOrganizacion(
         datosActuales => ({
 
@@ -11079,6 +11175,9 @@ const guardarUbicacionInstitucional =
       // 6. ACTUALIZAR INFORMACIÓN LOCAL
       // ================================================
 
+      // Una respuesta iniciada antes de guardar no debe revertir esta edición.
+      solicitudDatosOrgRef.current += 1;
+      setLoadingDatosOrganizacion(false);
       setDatosOrganizacion(
         datosActuales => ({
 
@@ -11142,6 +11241,9 @@ const guardarUbicacionInstitucional =
   const cargarDatosOrganizacion =
   async () => {
 
+    const versionLectura = versionSesionRef.current;
+    const solicitud = ++solicitudDatosOrgRef.current;
+    const vigente = () => versionLectura === versionSesionRef.current && solicitud === solicitudDatosOrgRef.current && !transicionSesionRef.current;
     setLoadingDatosOrganizacion(
       true
     );
@@ -11151,6 +11253,7 @@ const guardarUbicacionInstitucional =
 
       const token =
         await obtenerToken();
+      if (!vigente()) return false;
 
 
       if (!token) {
@@ -11166,15 +11269,15 @@ const guardarUbicacionInstitucional =
         );
 
 
-      setDatosOrganizacion(
-        data.organizacion
-      );
+      if (!vigente()) return false;
+      setDatosOrganizacion(data.organizacion);
 
 
       return true;
 
     }
     catch (error) {
+      if (!vigente()) return false;
 
       showAlert(
 
@@ -11196,9 +11299,7 @@ const guardarUbicacionInstitucional =
     }
     finally {
 
-      setLoadingDatosOrganizacion(
-        false
-      );
+      if (vigente()) setLoadingDatosOrganizacion(false);
 
     }
 
@@ -11212,6 +11313,9 @@ const guardarUbicacionInstitucional =
 const cargarPerfilPublicoOrganizacion =
   async () => {
 
+    const versionLectura = versionSesionRef.current;
+    const solicitud = ++solicitudPerfilPublicoOrgRef.current;
+    const vigente = () => versionLectura === versionSesionRef.current && solicitud === solicitudPerfilPublicoOrgRef.current && !transicionSesionRef.current;
     setLoadingPerfilPublicoOrganizacion(
       true
     );
@@ -11220,10 +11324,12 @@ const cargarPerfilPublicoOrganizacion =
 
       const token =
         await obtenerToken();
+      if (!vigente()) return false;
 
       if (!token) {
 
         await eliminarToken();
+        if (!vigente()) return false;
 
         setPerfilPublicoOrganizacion(
           null
@@ -11243,21 +11349,24 @@ const cargarPerfilPublicoOrganizacion =
         );
 
 
-      setPerfilPublicoOrganizacion(
-        data.perfil || null
-      );
+      if (!vigente()) return false;
+      setPerfilPublicoOrganizacion(data.perfil || null);
+      confirmarLectura('cargarPerfilPublicoOrganizacion', versionLectura);
 
 
       return true;
 
     }
     catch (error) {
+      if (!vigente()) return false;
+      setLecturasConfirmadas(prev => ({...prev, cargarPerfilPublicoOrganizacion: null}));
 
       if (
         error.response?.status === 401
       ) {
 
         await eliminarToken();
+        if (!vigente()) return false;
 
         setDatosOrganizacion(
           null
@@ -11299,9 +11408,7 @@ const cargarPerfilPublicoOrganizacion =
     }
     finally {
 
-      setLoadingPerfilPublicoOrganizacion(
-        false
-      );
+      if (vigente()) setLoadingPerfilPublicoOrganizacion(false);
 
     }
 
@@ -11448,6 +11555,8 @@ const cargarOrganizacionesDonacion =
     // 2. PREPARAR ESTADO DE CARGA
     // ==================================================
 
+    const versionLectura = versionSesionRef.current;
+    setConsultaDonacionActiva(readKey(versionLectura, filtros));
     setLoadingDonacion(true);
 
     setErrorOrganizacionesDonacion(null);
@@ -11542,13 +11651,12 @@ const cargarOrganizacionesDonacion =
       // 6. GUARDAR RESULTADOS Y FILTROS
       // ================================================
 
-      setOrganizacionesDonacion(
-        data.organizaciones
-      );
+      setOrganizacionesDonacion(previous => shareJsonRead(previous, data.organizaciones));
 
       setFiltrosDonacion(filtros);
 
       setOrganizacionesDonacionCargadas(true);
+      confirmarLectura('cargarOrganizacionesDonacion', versionLectura, filtros);
 
       setErrorOrganizacionesDonacion(null);
 
@@ -11707,6 +11815,10 @@ const cargarDonacionesRecibidas =
       estadoFiltroDonacionesRecibidas
   ) => {
 
+    const versionLectura = versionSesionRef.current;
+    const solicitud = ++solicitudDonacionesRecibidasRef.current;
+    const vigente = () => versionLectura === versionSesionRef.current && solicitud === solicitudDonacionesRecibidasRef.current && !transicionSesionRef.current;
+    setConsultaDonacionesRecibidasActiva(readKey(versionLectura, estado));
     try {
 
       setLoadingDonacionesRecibidas(
@@ -11716,6 +11828,7 @@ const cargarDonacionesRecibidas =
 
       const token =
         await obtenerToken();
+      if (!vigente()) return;
 
 
       if (!token) {
@@ -11732,9 +11845,10 @@ const cargarDonacionesRecibidas =
         );
 
 
-      setDonacionesRecibidas(
-        data.donaciones || []
-      );
+      if (!vigente()) return;
+      if (!Array.isArray(data?.donaciones)) throw new Error('Respuesta de donaciones inválida');
+      setDonacionesRecibidas(previous => shareJsonRead(previous, data.donaciones));
+      confirmarLectura('cargarDonacionesRecibidas', versionLectura, estado);
 
 
       setEstadoFiltroDonacionesRecibidas(
@@ -11743,6 +11857,7 @@ const cargarDonacionesRecibidas =
 
     }
     catch (error) {
+      if (!vigente()) return;
 
       console.error(
         'ERROR AL CARGAR DONACIONES RECIBIDAS:',
@@ -11756,6 +11871,7 @@ const cargarDonacionesRecibidas =
       ) {
 
         await eliminarToken();
+        if (!vigente()) return;
 
         setCurrentScreen(
           'A01'
@@ -11773,6 +11889,10 @@ const cargarDonacionesRecibidas =
       }
 
 
+      if (error.response?.status === 403) {
+        setDonacionesRecibidas([]);
+        setLecturasConfirmadas(prev => ({ ...prev, cargarDonacionesRecibidas: null }));
+      }
       showAlert(
         'error',
         'No se pudieron cargar las donaciones',
@@ -11785,9 +11905,7 @@ const cargarDonacionesRecibidas =
     }
     finally {
 
-      setLoadingDonacionesRecibidas(
-        false
-      );
+      if (vigente()) setLoadingDonacionesRecibidas(false);
 
     }
 
@@ -15209,9 +15327,10 @@ const navegarComunidadAdmin = async (
 
   destino = 'ADMIN_ORGANIZACIONES',
 
-  filtroInicial = 'TODAS'
+  filtroInicial = null
 
 ) => {
+  if (!contextoAdminVigente()) return false;
 
   if (
 
@@ -15226,30 +15345,18 @@ const navegarComunidadAdmin = async (
   }
 
 
-  if (destino === 'ADMIN_ORGANIZACIONES') {
-
-    setFiltroInicialOrganizacionesAdmin(
-      filtroInicial
-    );
-
+  if (destino === 'ADMIN_ORGANIZACIONES' && filtroInicial !== null) {
+    setFiltroInicialOrganizacionesAdmin(filtroInicial);
+    setBusquedaOrganizacionesAdmin('');
+    scrollComunidadAdminRef.current[destino] = 0;
   }
-
-
+  const posicion = scrollComunidadAdminRef.current[destino] || 0;
+  if (pantallaAdminRef.current === destino) {
+    if (filtroInicial !== null) scrollRef.current?.scrollTo({ y: posicion, animated: false });
+  } else {
+    restauracionScrollVoluntario.current = { pantalla: destino, posicion };
+  }
   setCurrentScreen(destino);
-
-
-  setTimeout(() => {
-
-    scrollRef.current?.scrollTo({
-
-      y: 0,
-
-      animated: false,
-
-    });
-
-  }, 0);
-
 
   if (destino === 'ADMIN_ORGANIZACIONES') {
 
@@ -15330,140 +15437,42 @@ const volverNativo_A06 = () =>
                 );
 
 const volverNativo_ORGANIZACION_REPUTACION = () => {
-
-      // Regresar al perfil institucional
-
-      setCurrentScreen(
-        'ORGANIZACION_PERFIL'
-      );
-
-
-      // Posicionar al inicio
-
-      setTimeout(() => {
-
-        scrollRef.current?.scrollTo({
-          y: 0,
-          animated: false
-        });
-
-      }, 0);
-
-    };
+  restauracionScrollVoluntario.current = { pantalla: 'ORGANIZACION_PERFIL', posicion: 0 };
+  setCurrentScreen('ORGANIZACION_PERFIL');
+};
 
 const volverNativo_ORGANIZACION_DONACION_DETALLE = () => {
-
-                  setCurrentScreen(
-                    'ORGANIZACION_DONACIONES'
-                  );
-
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-
-                          y:
-                            scrollYDonacionesRecibidas,
-
-                          animated:
-                            true
-
-                        });
-
-                    },
-                    0.1
-                  );
-
-                };
+  restauracionScrollVoluntario.current = { pantalla: 'ORGANIZACION_DONACIONES', posicion: scrollYDonacionesRecibidas };
+  setCurrentScreen('ORGANIZACION_DONACIONES');
+};
 
 const volverNativo_GESTION_INSCRIPCIONES = () => {
-
-                  setInscripcionesOrganizacion(
-                    []
-                  );
-
-                  setOportunidadGestionando(
-                    null
-                  );
-
-                  setCurrentScreen(
-                    'ORGANIZACION_HOME'
-                  );
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-                          y: scrollYOrganizacionGuardado,
-                          animated: true
-                        });
-
-                    },
-                    0.1
-                  );
-
-                };
+  setInscripcionesOrganizacion([]);
+  setOportunidadGestionando(null);
+  restauracionScrollVoluntario.current = { pantalla: 'ORGANIZACION_HOME', posicion: scrollYOrganizacionGuardado };
+  setCurrentScreen('ORGANIZACION_HOME');
+};
 
 const volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION = () => {
-
-      // Limpiar los datos del perfil consultado
-
-      setPerfilVoluntarioOrganizacion(null);
-
-
-      // Regresar a la gestión de inscripciones
-
-      setCurrentScreen(
-        'GESTION_INSCRIPCIONES'
-      );
-
-
-      // Posicionar la pantalla al inicio
-
-      setTimeout(() => {
-
-        scrollRef.current?.scrollTo({
-          y: 0,
-          animated: false
-        });
-
-      }, 0);
-
-    };
+  setPerfilVoluntarioOrganizacion(null);
+  restauracionScrollVoluntario.current = { pantalla: 'GESTION_INSCRIPCIONES', posicion: 0 };
+  setCurrentScreen('GESTION_INSCRIPCIONES');
+};
 
 const volverNativo_OPORTUNIDAD_FORM = () => {
-
-                setOportunidadEditando(
-                  null
-                );
-
-
-                setCurrentScreen(
-                  'ORGANIZACION_HOME'
-                );
-
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-
-                        y: 0,
-
-                        animated:
-                          true
-
-                      });
-
-                  },
-                  0.1
-                );
-
-              };
+  const contexto = origenFormularioOportunidadRef.current;
+  if (transicionSesionRef.current || pantallaAdminRef.current !== 'OPORTUNIDAD_FORM') return;
+  if (contexto && contexto.session !== versionSesionRef.current) {
+    origenFormularioOportunidadRef.current = null;
+    return;
+  }
+  const vigente = !!contexto;
+  const destino = vigente ? contexto.origen : 'ORGANIZACION_HOME';
+  origenFormularioOportunidadRef.current = null;
+  setOportunidadEditando(null);
+  restauracionScrollVoluntario.current = { pantalla: destino, posicion: vigente ? contexto.posicion : 0 };
+  setCurrentScreen(destino);
+};
 
 const volverNativo_ORGANIZACION_NOTIFICACIONES = async () => {
 
@@ -15602,33 +15611,13 @@ const volverNativo_OPORTUNIDAD_DETALLE = async () => {
                   'INICIO'
                 ) {
 
-                  setCurrentScreen(
-                    'VOLUNTARIO_INICIO'
-                  );
+                  restauracionScrollVoluntario.current = { pantalla: 'VOLUNTARIO_INICIO', posicion: scrollYInicioVoluntario };
+                  setCurrentScreen('VOLUNTARIO_INICIO');
 
 
                   await cargarOportunidadesInicioVoluntario();
                   await cargarRecomendacionesVoluntario(
                     ubicacionRecomendaciones
-                  );
-
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-
-                          y:
-                            scrollYInicioVoluntario,
-
-                          animated:
-                            true
-
-                        });
-
-                    },
-                    0.1
                   );
 
 
@@ -15640,27 +15629,9 @@ const volverNativo_OPORTUNIDAD_DETALLE = async () => {
                     'MIS_INSCRIPCIONES'
                   ) {
 
-                    setCurrentScreen(
-                      'MIS_INSCRIPCIONES'
-                    );
+                    restauracionScrollVoluntario.current = { pantalla: 'MIS_INSCRIPCIONES', posicion: scrollYInscripciones };
+                  setCurrentScreen('MIS_INSCRIPCIONES');
 
-                     setTimeout(
-                          () => {
-
-                            scrollRef.current
-                              ?.scrollTo({
-
-                                y:
-                                  scrollYInscripciones,
-
-                                animated:
-                                  true
-
-                              });
-
-                          },
-                          0.1
-                        );
 
                     return;
 
@@ -15683,34 +15654,14 @@ const volverNativo_OPORTUNIDAD_DETALLE = async () => {
                 }
 
 
-
-                setCurrentScreen(
-                  'VOLUNTARIO_HOME'
-                );
+                restauracionScrollVoluntario.current = { pantalla: 'VOLUNTARIO_HOME', posicion: scrollYVoluntario };
+                  setCurrentScreen('VOLUNTARIO_HOME');
 
 
                 await cargarOportunidadesVoluntario(
                   filtrosVoluntario
                 );
 
-
-                setTimeout(
-                  () => {
-
-                    scrollRef.current
-                      ?.scrollTo({
-
-                        y:
-                          scrollYVoluntario,
-
-                        animated:
-                          true
-
-                      });
-
-                  },
-                  0.1
-                );
 
               };
 
@@ -15749,6 +15700,40 @@ const destinosRetroceso = {
 // MOD-71: ACCIONES COMPARTIDAS ENTRE BARRA INFERIOR Y SWIPE
 // Las funciones son las mismas que antes estaban en las props onPress.
 // ======================================================
+// MOD-77: cache exclusivamente de las pestañas de la sesión activa.
+const retainedTabs = useRetainedTabs(currentScreen, versionSesionRef.current,
+  Platform.OS === 'android' && !transicionSesionRef.current);
+const { width: windowWidth } = useWindowDimensions();
+const [viewportWidth, setViewportWidth] = useState(0);
+// Reiniciar la presentación nativa al volver desde el perfil editable.
+const [revisionPista, setRevisionPista] = useState(0);
+const deck = makeTabDeck(retainedTabs, viewportWidth || windowWidth);
+const onViewportLayout = React.useCallback(event => {
+  const width = event.nativeEvent.layout.width;
+  if (Number.isFinite(width) && width > 0) setViewportWidth(old => old === width ? old : width);
+}, []);
+const navigationReadTicket = useRef(0);
+// Sólo se posponen lecturas iniciadas por el cambio de pestaña. Las cargas
+// manuales, cambios de filtros, mutaciones y verificaciones de sesión no esperan.
+const esperarLecturaPestana = async (destino, revisiones = []) => {
+  const ticket = { screen: destino, session: versionSesionRef.current, id: ++navigationReadTicket.current };
+  if (Platform.OS !== 'android' || !retainedTabs.pages.includes(destino)) return true;
+  const epoch = navegacionEpochRef.current + (pantallaAdminRef.current === destino ? 0 : 1);
+  const snapshots = revisiones.map(ref => ref.current);
+  await new Promise(resolve => setTimeout(resolve, TAB_READ_DELAY_MS));
+  return ticket.id === navigationReadTicket.current && epoch === navegacionEpochRef.current &&
+    revisiones.every((ref, index) => ref.current === snapshots[index]) &&
+    canRunDeferredTabRead(ticket, pantallaAdminRef.current, versionSesionRef.current, transicionSesionRef.current);
+};
+// Los filtros deben conservar su semántica inmediata. Sólo las lecturas sin
+// cambio de filtro se difieren en una revisita, y nunca se difieren mutaciones.
+const prepararScrollPestana = destino => {
+  if (pantallaAdminRef.current === destino) {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  } else {
+    restauracionScrollVoluntario.current = { pantalla: destino, posicion: 0 };
+  }
+};
 const accionesPestanasSwipe = {
   VOLUNTARIO_INICIO: async () => {
 
@@ -15768,6 +15753,8 @@ const accionesPestanasSwipe = {
             }
 
             // Actualizar ambas secciones independientemente.
+
+                if (!(await esperarLecturaPestana('VOLUNTARIO_INICIO', [solicitudInicioVoluntario, solicitudRecomendacionesVoluntario, solicitudUbicacionEnCurso]))) return;
 
             await Promise.all([
 
@@ -15837,7 +15824,9 @@ const accionesPestanasSwipe = {
 
           },
   VOLUNTARIO_DONAR: async () => {
-    const versionNavegacion = versionSesionRef.current;
+
+                prepararScrollPestana('VOLUNTARIO_DONAR');
+
 
 
                 setCurrentScreen(
@@ -15845,25 +15834,9 @@ const accionesPestanasSwipe = {
                 );
 
 
+
                 await cargarOrganizacionesDonacion(
                   filtrosDonacion
-                );
-
-
-                setTimeout(
-                  () => {
-                      if (versionNavegacion !== versionSesionRef.current ||
-                          pantallaAdminRef.current !== 'VOLUNTARIO_DONAR') return;
-
-
-                    scrollRef.current
-                      ?.scrollTo({
-                        y: 0,
-                        animated: false
-                      });
-
-                  },
-                  0.1
                 );
 
               },
@@ -15883,6 +15856,8 @@ const accionesPestanasSwipe = {
                   return;
 
                 }
+
+                if (!(await esperarLecturaPestana('MIS_INSCRIPCIONES', [solicitudMisInscripciones, accionInscripcionEnCurso]))) return;
 
                 await cargarMisInscripciones();
 
@@ -15929,6 +15904,8 @@ const accionesPestanasSwipe = {
                     'ORGANIZACION_INICIO'
                   );
 
+                if (!(await esperarLecturaPestana('ORGANIZACION_INICIO', [solicitudOportunidadesOrgRef]))) return;
+
 
                   await cargarOportunidades();
 
@@ -15939,21 +15916,21 @@ const accionesPestanasSwipe = {
                     'ORGANIZACION_HOME'
                   );
 
+                if (!(await esperarLecturaPestana('ORGANIZACION_HOME', [solicitudOportunidadesOrgRef]))) return;
+
 
                   await cargarOportunidades();
 
                 },
   ORGANIZACION_DONACIONES: async () => {
-    const versionNavegacion = versionSesionRef.current;
 
 
-                  setEstadoFiltroDonacionesRecibidas(
-                    'TODAS'
-                  );
 
                   setScrollYDonacionesRecibidas(
                     0
                   );
+
+                prepararScrollPestana('ORGANIZACION_DONACIONES');
 
 
                   setCurrentScreen(
@@ -15961,25 +15938,9 @@ const accionesPestanasSwipe = {
                   );
 
 
+
                   await cargarDonacionesRecibidas(
                     'TODAS'
-                  );
-
-
-                  setTimeout(
-                    () => {
-                      if (versionNavegacion !== versionSesionRef.current ||
-                          pantallaAdminRef.current !== 'ORGANIZACION_DONACIONES') return;
-
-
-                      scrollRef.current
-                        ?.scrollTo({
-                          y: 0,
-                          animated: false
-                        });
-
-                    },
-                    0.1
                   );
 
                 },
@@ -16012,63 +15973,34 @@ const accionesPestanasSwipe = {
 
                 },
   ORGANIZACION_ESTADISTICAS: async () => {
-    const versionNavegacion = versionSesionRef.current;
+
+                prepararScrollPestana('ORGANIZACION_ESTADISTICAS');
+
 
 
                 setCurrentScreen(
                   'ORGANIZACION_ESTADISTICAS'
                 );
 
+                if (!(await esperarLecturaPestana('ORGANIZACION_ESTADISTICAS', [solicitudEstadisticasOrgRef]))) return;
+
 
                 await cargarEstadisticasOrganizacion();
 
-
-                setTimeout(
-                  () => {
-                      if (versionNavegacion !== versionSesionRef.current ||
-                          pantallaAdminRef.current !== 'ORGANIZACION_ESTADISTICAS') return;
-
-
-                    scrollRef.current
-                      ?.scrollTo({
-                        y: 0,
-                        animated: false
-                      });
-
-                  },
-                  0.1
-                );
-
               },
   ADMIN_HOME: () => {
-    const versionNavegacion = versionSesionRef.current;
+
+                prepararScrollPestana('ADMIN_HOME');
+
 
 
       setCurrentScreen(
         'ADMIN_HOME'
       );
 
-      setTimeout(() => {
-                      if (versionNavegacion !== versionSesionRef.current ||
-                          pantallaAdminRef.current !== 'ADMIN_HOME') return;
-
-
-        scrollRef.current?.scrollTo({
-
-          y: 0,
-
-          animated: false,
-
-        });
-
-      }, 0);
-
     },
-  ADMIN_ORGANIZACIONES: () =>
-
-      navegarComunidadAdmin(
-        'ADMIN_ORGANIZACIONES'
-      ),
+  ADMIN_ORGANIZACIONES: () => navegarComunidadAdmin(subvistaComunidadAdmin),
+  ADMIN_VOLUNTARIOS: () => navegarComunidadAdmin('ADMIN_VOLUNTARIOS'),
   ADMIN_ESTADISTICAS: () => {
 
   if (
@@ -16111,6 +16043,8 @@ const swipe = useSwipeNavigation({
   enabled: Platform.OS === 'android' && getSwipeNeighbors(currentScreen).available && !edicionBloqueaSwipe,
   canNavigate: puedeNavegarSwipe,
   onNavigate: destino => accionesPestanasSwipe[destino]?.(),
+  deck,
+  resetKey: revisionPista,
 });
 
 useAndroidBackNavigation({
@@ -16129,142 +16063,25 @@ useAndroidBackNavigation({
     const destino = destinosRetroceso[currentScreen];
     if (destino) return { action: () => {
       if (destino === 'VOLUNTARIO_INICIO') navegarPantallaPrincipalVoluntario(destino, scrollYInicioVoluntario);
-      else { setCurrentScreen(destino); requestAnimationFrame(() => scrollRef.current?.scrollTo({y:0, animated:false})); }
+      else if (currentScreen === 'ORGANIZACION_PERFIL' && destino === 'ORGANIZACION_INICIO') {
+        // Salto no adyacente: no reutilizar la pista nativa del perfil que se desmonta.
+        setRevisionPista(revision => revision + 1);
+        restauracionScrollVoluntario.current = { pantalla: destino, posicion: 0 };
+        setCurrentScreen(destino);
+      } else { setCurrentScreen(destino); requestAnimationFrame(() => scrollRef.current?.scrollTo({y:0, animated:false})); }
     }};
     if (['A01','VOLUNTARIO_INICIO','ORGANIZACION_INICIO','ADMIN_HOME'].includes(currentScreen)) return { confirm: '¿Querés salir de la aplicación?', action: () => BackHandler.exitApp() };
     return true; // Nunca regresar a una pantalla protegida mediante historial genérico.
   },
 });
 useSystemBars();
+const regresoPestanaVisitada = useTabMotion(currentScreen, versionSesionRef.current, getSwipeNeighbors(currentScreen).available);
 
-if (!fontsLoaded && !fontError) {
-
+// El contenido original se renderiza con el identificador y ref de cada panel.
+// No se duplican los estados de negocio, endpoints ni las barras inferiores.
+const renderizarPantalla = (currentScreen, panelScrollRef) => {
+  const pantallaNotificacionesActiva = currentScreen === 'VOLUNTARIO_NOTIFICACIONES' || currentScreen === 'ORGANIZACION_NOTIFICACIONES';
   return (
-
-    <View
-
-      style={{
-
-        flex: 1,
-
-        backgroundColor: colors.background,
-
-        alignItems: 'center',
-
-        justifyContent: 'center',
-
-      }}
-
-    >
-
-      <ActivityIndicator
-
-        size="large"
-
-        color={colors.primary}
-
-      />
-
-      <Text
-
-        style={{
-
-          marginTop: 16,
-
-          fontSize: 15,
-
-          color: colors.textSecondary,
-
-        }}
-
-      >
-
-        Cargando aplicación...
-
-      </Text>
-
-    </View>
-
-  );
-
-}
-  return (
-
-    <SafeAreaProvider>
-
-<StatusBar
-
-  style={
-    encabezadoVerdeActivo
-      ? 'light'
-      : 'dark'
-  }
-
-/>
-
-   <SafeAreaView
-edges={
-  Platform.OS === 'android' ? ['top', 'left', 'right'] :
-
-  pantallaNotificacionesActiva
-
-    ? ['top', 'left', 'right', 'bottom']
-
-    : currentScreen === 'REGISTRAR_DONACION'
-
-      ? ['top', 'left', 'right']
-
-      : (
-
-          currentScreen === 'OPORTUNIDAD_DETALLE' ||
-
-          currentScreen === 'ORGANIZACION_PUBLICA_DETALLE' ||
-
-          currentScreen === 'DETALLE_ORGANIZACION_DONACION'
-
-        )
-
-        ? ['top', 'left', 'right', 'bottom']
-
-        : ['top', 'left', 'right']
-
-}
-
-  style={{
-  flex: 1,
-backgroundColor:
-
-  encabezadoVerdeActivo
-
-    ? colors.primary
-
-    : (
-        currentScreen === 'MIS_DONACIONES' ||
-        currentScreen === 'VOLUNTARIO_DONAR'
-      )
-
-      ? colors.white
-
-      : colors.background,
-}}
-
->
-
-    <View
-  style={[
-    styles.mainContainer,
-    currentScreen === 'REGISTRAR_DONACION' && {
-      backgroundColor: colors.white,
-    },
-  ]}
->
-      <SwipeScreenContainer
-        translateX={swipe.translateX}
-        panHandlers={swipe.panHandlers}
-        enabled={swipe.enabled}
-        onExcludeTouch={swipe.excludeTouch}
-        touchHandlers={swipe.touchHandlers}
-      >
       <ImageBackground
 
         source={
@@ -16409,9 +16226,10 @@ currentScreen !== 'MIS_DONACIONES' &&
           <ScrollView
 
           ref={
-            scrollRef
+            panelScrollRef
           }
 
+          removeClippedSubviews={getSwipeNeighbors(currentScreen).available ? false : undefined}
           nestedScrollEnabled={
             true
           }
@@ -16466,6 +16284,7 @@ currentScreen !== 'MIS_DONACIONES' &&
           onScroll={(
             event
           ) => {
+            if (pantallaAdminRef.current !== currentScreen) return;
 
             const y =
               event
@@ -16474,7 +16293,11 @@ currentScreen !== 'MIS_DONACIONES' &&
                 .y;
 
 
-            if (
+            if (currentScreen === 'ADMIN_ORGANIZACIONES' || currentScreen === 'ADMIN_VOLUNTARIOS') {
+              scrollComunidadAdminRef.current[currentScreen] = y;
+            } else if (currentScreen === 'ORGANIZACION_INICIO') {
+              scrollInicioOrganizacionRef.current = y;
+            } else if (
               currentScreen ===
                 'VOLUNTARIO_INICIO'
             ) {
@@ -16809,6 +16632,7 @@ onCargarReputacion={
                 loading={
                   loadingInicioVoluntario
                 }
+                conservarOportunidades={lecturaDisponible('cargarOportunidadesInicioVoluntario')}
                 tiposActividad={
                   tiposActividad
                 }
@@ -16827,6 +16651,7 @@ onCargarReputacion={
                 loadingRecomendaciones={
                   loadingRecomendaciones
                 }
+                conservarRecomendaciones={lecturaDisponible('cargarRecomendacionesVoluntario', ubicacionRecomendaciones)}
 
                 recomendacionesCargadas={
                   recomendacionesCargadas
@@ -17100,6 +16925,7 @@ onCargarReputacion={
               }
 
               loading={loadingBusquedaVoluntario}
+              conservarResultados={lecturaDisponible('cargarOportunidadesVoluntario', filtrosVoluntario) && consultaBusquedaActiva === readKey(versionSesionRef.current, filtrosVoluntario)}
 
               loadingInscripcion={
                 loadingInscripcion
@@ -17444,6 +17270,7 @@ onCargarReputacion={
             loading={
               loadingDonacion
             }
+            conservarResultados={lecturaDisponible('cargarOrganizacionesDonacion', filtrosDonacion) && consultaDonacionActiva === readKey(versionSesionRef.current, filtrosDonacion)}
 
             error={
               errorOrganizacionesDonacion
@@ -17570,9 +17397,7 @@ onCargarReputacion={
                 oportunidades
               }
 
-              loading={
-                loading
-              }
+              loading={loading || (loadingConsultaOportunidadesOrg && !lecturaDisponible('cargarOportunidades'))}
 
               cantidadNoLeidas={
                 cantidadNoLeidas
@@ -17611,6 +17436,7 @@ onCargarReputacion={
 
 
               onNuevaOportunidad={async () => {
+                const contextoOrigen = capturarOrigenFormularioOportunidad(currentScreen);
 
                 setOportunidadEditando(
                   null
@@ -17630,6 +17456,7 @@ onCargarReputacion={
                 }
 
 
+                if (!confirmarOrigenFormularioOportunidad(contextoOrigen)) return;
                 setCurrentScreen(
                   'OPORTUNIDAD_FORM'
                 );
@@ -17679,9 +17506,7 @@ onCargarReputacion={
                 oportunidades
               }
 
-              loading={
-                loading
-              }
+              loading={loading || (loadingConsultaOportunidadesOrg && !lecturaDisponible('cargarOportunidades'))}
 
               filtroEstado={
                 filtroEstadoOrganizacion
@@ -17706,6 +17531,7 @@ onCargarReputacion={
 
               onNuevaOportunidad={
                 async () => {
+                  const contextoOrigen = capturarOrigenFormularioOportunidad(currentScreen);
 
                   setOportunidadEditando(
                     null
@@ -17725,6 +17551,7 @@ onCargarReputacion={
                   }
 
 
+                  if (!confirmarOrigenFormularioOportunidad(contextoOrigen)) return;
                   setCurrentScreen(
                     'OPORTUNIDAD_FORM'
                   );
@@ -17741,6 +17568,7 @@ onCargarReputacion={
                 async (
                   idOportunidad
                 ) => {
+                  const contextoOrigen = capturarOrigenFormularioOportunidad(currentScreen);
 
                   try {
 
@@ -17814,11 +17642,10 @@ onCargarReputacion={
                     }
 
 
+                    if (!confirmarOrigenFormularioOportunidad(contextoOrigen)) return;
                     setOportunidadEditando(
                       data.oportunidad
                     );
-
-
                     setCurrentScreen(
                       'OPORTUNIDAD_FORM'
                     );
@@ -18531,6 +18358,7 @@ onCargarReputacion={
     loading={
       loadingEstadisticasOrganizacion
     }
+    conservarResultados={lecturaDisponible('cargarEstadisticasOrganizacion')}
   />
 
 )}
@@ -18583,7 +18411,7 @@ onCargarReputacion={
     }
 
     loadingPerfilPublico={
-      loadingPerfilPublicoOrganizacion
+      loadingPerfilPublicoOrganizacion && !lecturaDisponible('cargarPerfilPublicoOrganizacion')
     }
 
     onLogout={
@@ -18661,6 +18489,7 @@ onCargarReputacion={
                 loading={
                   loadingDonacionesRecibidas
                 }
+                conservarResultados={lecturaDisponible('cargarDonacionesRecibidas', estadoFiltroDonacionesRecibidas) && consultaDonacionesRecibidasActiva === readKey(versionSesionRef.current, estadoFiltroDonacionesRecibidas)}
 
                 estadoFiltro={
                   estadoFiltroDonacionesRecibidas
@@ -18831,8 +18660,10 @@ onCargarReputacion={
 
               onGuardado={
                 async () => {
-
+                  const version = versionSesionRef.current;
                   await cargarOportunidades();
+                  if (version !== versionSesionRef.current || pantallaAdminRef.current !== 'OPORTUNIDAD_FORM' || transicionSesionRef.current) return;
+                  origenFormularioOportunidadRef.current = null;
 
 
                   setOportunidadEditando(
@@ -18840,27 +18671,9 @@ onCargarReputacion={
                   );
 
 
-                  setCurrentScreen(
-                    'ORGANIZACION_HOME'
-                  );
+                  restauracionScrollVoluntario.current = { pantalla: 'ORGANIZACION_HOME', posicion: 0 };
+                  setCurrentScreen('ORGANIZACION_HOME');
 
-
-                  setTimeout(
-                    () => {
-
-                      scrollRef.current
-                        ?.scrollTo({
-
-                          y: 0,
-
-                          animated:
-                            true
-
-                        });
-
-                    },
-                    0.1
-                  );
 
                 }
               }
@@ -18917,20 +18730,7 @@ onCargarReputacion={
               // USUARIOS
               // ================================================
 
-              onUsuarios={async () => {
-
-                setCurrentScreen(
-                  'ADMIN_VOLUNTARIOS'
-                );
-
-                await cargarVoluntariosAdmin();
-
-                scrollRef.current?.scrollTo({
-                  y: 0,
-                  animated: false
-                });
-
-              }}
+              onUsuarios={() => navegarComunidadAdmin('ADMIN_VOLUNTARIOS')}
 
               // ================================================
               // ESTADÍSTICAS GENERALES
@@ -18971,10 +18771,12 @@ onCargarReputacion={
     loading={
       loadingAdmin
     }
+    conservarResultados={lecturaDisponible('cargarOrganizacionesPendientes')}
 
-    filtroInicial={
-      filtroInicialOrganizacionesAdmin
-    }
+    filtroActivo={filtroInicialOrganizacionesAdmin}
+    busqueda={busquedaOrganizacionesAdmin}
+    onCambiarFiltro={valor => { if (contextoAdminVigente() && pantallaAdminRef.current === 'ADMIN_ORGANIZACIONES') setFiltroInicialOrganizacionesAdmin(valor); }}
+    onCambiarBusqueda={valor => { if (contextoAdminVigente() && pantallaAdminRef.current === 'ADMIN_ORGANIZACIONES') setBusquedaOrganizacionesAdmin(valor); }}
 
     loadingAccion={
       loadingAccionAdmin
@@ -19066,8 +18868,13 @@ onRehabilitarOrganizacion={organizacion =>
   <VoluntariosAdminScreen
 
     voluntarios={voluntariosAdmin}
+    filtroActivo={filtroVoluntariosAdmin}
+    busqueda={busquedaVoluntariosAdmin}
+    onCambiarFiltro={valor => { if (contextoAdminVigente() && pantallaAdminRef.current === 'ADMIN_VOLUNTARIOS') setFiltroVoluntariosAdmin(valor); }}
+    onCambiarBusqueda={valor => { if (contextoAdminVigente() && pantallaAdminRef.current === 'ADMIN_VOLUNTARIOS') setBusquedaVoluntariosAdmin(valor); }}
 
     loading={loadingVoluntariosAdmin}
+    conservarResultados={lecturaDisponible('cargarVoluntariosAdmin')}
 
     error={errorVoluntariosAdmin}
 
@@ -20141,7 +19948,150 @@ onReintentarDetalle={
           )}
 
       </ImageBackground>
-      </SwipeScreenContainer>
+  );
+};
+
+
+if (!fontsLoaded && !fontError) {
+
+  return (
+
+    <View
+
+      style={{
+
+        flex: 1,
+
+        backgroundColor: colors.background,
+
+        alignItems: 'center',
+
+        justifyContent: 'center',
+
+      }}
+
+    >
+
+      <ActivityIndicator
+
+        size="large"
+
+        color={colors.primary}
+
+      />
+
+      <Text
+
+        style={{
+
+          marginTop: 16,
+
+          fontSize: 15,
+
+          color: colors.textSecondary,
+
+        }}
+
+      >
+
+        Cargando aplicación...
+
+      </Text>
+
+    </View>
+
+  );
+
+}
+  return (
+
+    <SafeAreaProvider>
+
+<StatusBar
+
+  style={
+    encabezadoVerdeActivo
+      ? 'light'
+      : 'dark'
+  }
+
+/>
+
+   <SafeAreaView
+edges={
+  Platform.OS === 'android' ? ['top', 'left', 'right'] :
+
+  pantallaNotificacionesActiva
+
+    ? ['top', 'left', 'right', 'bottom']
+
+    : currentScreen === 'REGISTRAR_DONACION'
+
+      ? ['top', 'left', 'right']
+
+      : (
+
+          currentScreen === 'OPORTUNIDAD_DETALLE' ||
+
+          currentScreen === 'ORGANIZACION_PUBLICA_DETALLE' ||
+
+          currentScreen === 'DETALLE_ORGANIZACION_DONACION'
+
+        )
+
+        ? ['top', 'left', 'right', 'bottom']
+
+        : ['top', 'left', 'right']
+
+}
+
+  style={{
+  flex: 1,
+backgroundColor:
+
+  encabezadoVerdeActivo
+
+    ? colors.primary
+
+    : (
+        currentScreen === 'MIS_DONACIONES' ||
+        currentScreen === 'VOLUNTARIO_DONAR'
+      )
+
+      ? colors.white
+
+      : colors.background,
+}}
+
+>
+
+    <View
+  style={[
+    styles.mainContainer,
+    currentScreen === 'REGISTRAR_DONACION' && {
+      backgroundColor: colors.white,
+    },
+  ]}
+>
+      {deck ? (
+        <SwipeScreenContainer
+          key={`deck:${versionSesionRef.current}:${deck.group[0]}:${deck.width}:${revisionPista}`}
+          translateX={swipe.translateX}
+          panHandlers={swipe.panHandlers}
+          enabled={swipe.enabled}
+          onExcludeTouch={swipe.excludeTouch}
+          touchHandlers={swipe.touchHandlers}
+          trackWidth={deck.trackWidth}
+          onViewportLayout={onViewportLayout}
+        >
+          <RetainedTabDeck deck={deck} screen={currentScreen} session={versionSesionRef.current}
+            revisit={regresoPestanaVisitada} globalScrollRef={scrollRef} renderScreen={renderizarPantalla} />
+        </SwipeScreenContainer>
+      ) : (
+        <RetainedTabDeck key={`single:${versionSesionRef.current}:${currentScreen}`} deck={null}
+          screen={currentScreen} session={versionSesionRef.current}
+          revisit={regresoPestanaVisitada} globalScrollRef={scrollRef} renderScreen={renderizarPantalla} />
+      )}
 
 
 

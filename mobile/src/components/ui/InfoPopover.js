@@ -1,3 +1,5 @@
+import useTabActive, { useTabActivityRef } from '../navigation/TabActivityContext';
+import TabScopedModal from '../navigation/TabScopedModal';
 import React, {
   useEffect,
   useRef,
@@ -6,8 +8,7 @@ import React, {
 
 import {
   View,
-  Modal,
-  Pressable,
+    Pressable,
   StyleSheet,
   Animated,
   Easing,
@@ -66,6 +67,8 @@ export default function InfoPopover({
 
 }) {
 
+  const tabActive = useTabActive();
+  const tabActivity = useTabActivityRef();
   const anchorRef = useRef(null);
 
   const modalRef = useRef(null);
@@ -82,6 +85,7 @@ export default function InfoPopover({
   // ====================================================
 
   const [visible, setVisible] = useState(false);
+  React.useLayoutEffect(() => { if (!tabActive) setVisible(false); }, [tabActive]);
 
   const [anchor, setAnchor] = useState(null);
 
@@ -253,10 +257,13 @@ export default function InfoPopover({
   // ====================================================
 
   const handleOpen = () => {
+    const generation = tabActivity.current.generation;
+    if (!tabActivity.current.active) return;
 
     anchorRef.current?.measureInWindow(
 
       (x, y, w, h) => {
+        if (!tabActivity.current.active || tabActivity.current.generation !== generation) return;
 
         if (w <= 0 || h <= 0) {
 
@@ -451,7 +458,7 @@ export default function InfoPopover({
 
       {/* VENTANA CONTEXTUAL */}
 
-      <Modal
+      <TabScopedModal
 
         visible={visible}
 
@@ -691,7 +698,7 @@ export default function InfoPopover({
 
         </SwipeExcludedView>
 
-      </Modal>
+      </TabScopedModal>
 
     </>
 

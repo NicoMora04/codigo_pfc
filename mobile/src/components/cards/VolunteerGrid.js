@@ -125,51 +125,21 @@ export default function VolunteerGrid({
   // VALIDAR REGISTROS
   // ====================================================
 
-  const voluntariosValidos =
-
-    Array.isArray(voluntarios)
-
-      ? voluntarios.filter(
-
-          voluntario =>
-
-            voluntario?.id_usuario != null
-
-        )
-
-      : [];
+  const voluntariosValidos = React.useMemo(() => Array.isArray(voluntarios)
+    ? voluntarios.filter(item => item?.id_usuario != null) : [], [voluntarios]);
 
 
   // ====================================================
   // ORGANIZAR FILAS
   // ====================================================
 
-  const filas = [];
-
-
-  for (
-
-    let i = 0;
-
-    i < voluntariosValidos.length;
-
-    i += cantidadColumnas
-
-  ) {
-
-    filas.push(
-
-      voluntariosValidos.slice(
-
-        i,
-
-        i + cantidadColumnas
-
-      )
-
-    );
-
-  }
+  const filas = React.useMemo(() => {
+    const resultado = [];
+    for (let i = 0; i < voluntariosValidos.length; i += cantidadColumnas) {
+      resultado.push(voluntariosValidos.slice(i, i + cantidadColumnas));
+    }
+    return resultado;
+  }, [voluntariosValidos, cantidadColumnas]);
 
 
   // ====================================================

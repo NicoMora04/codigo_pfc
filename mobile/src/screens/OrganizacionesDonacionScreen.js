@@ -1,3 +1,4 @@
+import useTabActive from '../components/navigation/TabActivityContext';
 import React from 'react';
 
 import DonationHeader
@@ -65,6 +66,7 @@ export default function OrganizacionesDonacionScreen({
   organizaciones = [],
 
   loading = false,
+  conservarResultados = false,
 
   error = null,
 
@@ -112,6 +114,9 @@ preparandoDonacion = false,
 
   const [filtrosVisibles, setFiltrosVisibles] =
     React.useState(false);
+const tabActive = useTabActive();
+React.useLayoutEffect(() => { if (!tabActive) { setFiltrosVisibles(false); setNombreBusqueda(filtrosGuardados.nombre ?? ''); } }, [tabActive, filtrosGuardados.nombre]);
+
 
 
   // ======================================================
@@ -370,7 +375,7 @@ React.useEffect(() => {
 
   if (
 
-    loading ||
+    !tabActive || loading ||
 
     error ||
 
@@ -394,6 +399,7 @@ React.useEffect(() => {
   }
 
 }, [
+  tabActive,
 
   loading,
 
@@ -751,7 +757,7 @@ const hayOrganizaciones =
 
 const mostrarCarga =
 
-  loading ||
+  (loading && !conservarResultados) ||
 
   (!organizacionesCargadas && !error);
 

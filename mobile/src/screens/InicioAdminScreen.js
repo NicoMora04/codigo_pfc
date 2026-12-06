@@ -1,3 +1,4 @@
+import useDeferredSkeleton from '../hooks/useDeferredSkeleton';
 import React from 'react';
 
 import {
@@ -76,6 +77,9 @@ import {
 // ======================================================
 
 function DashboardLoading() {
+  const visible = useDeferredSkeleton();
+
+  if (!visible) return null;
 
   return (
 
@@ -405,7 +409,7 @@ const dashboardSections = [
         {/* ESTADO DE CARGA */}
         {/* ============================================ */}
 
-        {loading ? (
+        {loading && !estadisticas ? (
 
           <DashboardLoading />
 

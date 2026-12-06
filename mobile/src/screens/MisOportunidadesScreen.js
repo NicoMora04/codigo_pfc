@@ -1,3 +1,4 @@
+import useTabActive from '../components/navigation/TabActivityContext';
 import React from 'react';
 import {
   StyleSheet,
@@ -30,6 +31,9 @@ export default function MisOportunidadesScreen({
 }) {
  
   const [confirmacion, setConfirmacion] = React.useState(null);
+const tabActive = useTabActive();
+React.useLayoutEffect(() => { if (!tabActive) { setConfirmacion(null); } }, [tabActive]);
+
   
   
   const cerrarConfirmacion = () => {setConfirmacion(null);} ;

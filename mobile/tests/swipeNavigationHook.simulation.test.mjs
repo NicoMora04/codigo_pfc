@@ -4,6 +4,7 @@
 import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { nextRetainedTabs, makeTabDeck } from '../src/utils/tabDeckUtils.js';
 
 const hookUrl = new URL('../src/hooks/useSwipeNavigation.js', import.meta.url).href;
 const utilsUrl = new URL('../src/utils/swipeNavigationUtils.js', import.meta.url).href;
@@ -51,7 +52,7 @@ after(() => {
 });
 
 let activeRuntime = null;
-function setup({ screen = 'VOLUNTARIO_INICIO', reduceMotion = false, onNavigate } = {}) {
+function setup({ screen = 'VOLUNTARIO_INICIO', reduceMotion = false, onNavigate, persistent = false, prepared = [] } = {}) {
   let slots = [], cursor = 0, effects = [], layout = [], id = 0;
   const frames = new Map();
   let appListener = null, blocked = false, keyboard = false, enabled = true;
@@ -100,13 +101,18 @@ function setup({ screen = 'VOLUNTARIO_INICIO', reduceMotion = false, onNavigate 
     requestFrame: cb => { frames.set(++id, cb); return id; },
     cancelFrame: id => frames.delete(id),
   };
-  let result;
+  let result, beforeLayout, resetKey = 0;
+  let deckState = { screen:null, session:null, group:null, pages:[], warm:false };
+  if (persistent) for (const page of prepared) deckState = nextRetainedTabs(deckState,page,version.current);
   function render(next = screen) {
     screen = next; cursor = 0; layout = []; effects = [];
+    if (persistent) deckState = nextRetainedTabs(deckState,screen,version.current);
     result = useSwipeNavigation({ screen, sessionVersion: version, enabled,
+      deck: persistent ? makeTabDeck(deckState,360) : null, resetKey,
       canNavigate: () => !blocked,
       onNavigate: target => { actions.push(target); return onNavigate?.(target); },
     });
+    beforeLayout = { value: result.translateX.value, object: result.translateX };
     layout.forEach(fn => fn()); effects.forEach(fn => fn());
     return result;
   }
@@ -125,13 +131,14 @@ function setup({ screen = 'VOLUNTARIO_INICIO', reduceMotion = false, onNavigate 
   };
   const runtime = {
     h, ev, touch, start, move, grant, drag, release, swipe, actions, animations, version, render,
+    resetDeck: next => { resetKey++; return render(next); },
     exclude: e => result.excludeTouch(e), touchStart: e => result.touchHandlers.onTouchStartCapture(e),
     touchEnd: e => result.touchHandlers.onTouchEnd(e), touchCancel: () => result.touchHandlers.onTouchCancel(),
     block: value => { blocked = value; }, keyboard: value => { keyboard = value; },
     enable: value => { enabled = value; render(); },
     appState: value => { rn.AppState.currentState = value; appListener(value); },
     flushFrames: () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(fn => fn()); },
-    value: () => result.translateX.value,
+    value: () => result.translateX.value, beforeLayout: () => beforeLayout, valueObject: () => result.translateX,
     dispose: () => { slots.forEach(slot => slot?.cleanup?.()); frames.clear(); slots = []; },
   };
   activeRuntime = runtime;
@@ -245,4 +252,114 @@ scenario('23: la nueva animación responde a un arrastre corto sin confirmar', (
 scenario('24: una operación bloqueante se respeta aun después de montar el destino', () => {
   const t = setup(); t.swipe(); t.render('VOLUNTARIO_HOME'); t.block(true);
   t.start(); assert.equal(t.move(100), false); t.block(false); t.start(); assert(t.move(100));
+});
+
+scenario('25: swipe caliente conserva el desplazamiento real hasta completar la pista', () => {
+  const t=setup({persistent:true,prepared:['VOLUNTARIO_HOME']});
+  t.start();assert(t.move(150));t.grant(150);t.drag(80);assert.equal(t.value(),-100);
+  t.release(80);t.render('VOLUNTARIO_HOME');assert.equal(t.animations.at(-1).from,-100);assert.equal(t.animations.at(-1).to,-360);
+});
+scenario('26: swipe caliente inverso parte de la posición absoluta correcta', () => {
+  const t=setup({screen:'VOLUNTARIO_HOME',persistent:true,prepared:['VOLUNTARIO_INICIO']});
+  assert.equal(t.value(),-360);t.start();assert(t.move(210));t.grant(210);t.drag(280);assert.equal(t.value(),-260);
+  t.release(280);t.render('VOLUNTARIO_INICIO');assert.equal(t.animations.at(-1).from,-260);assert.equal(t.value(),0);
+});
+scenario('27: cancelar un arrastre caliente devuelve la pista a su pestaña', () => {
+  const t=setup({screen:'VOLUNTARIO_HOME',persistent:true,prepared:['VOLUNTARIO_INICIO']});
+  t.start();assert(t.move(200));t.grant(200);t.drag(220);assert.equal(t.value(),-320);
+  t.release(220);assert.equal(t.actions.length,0);assert.equal(t.value(),-360);
+});
+scenario('28: destino frío no muestra un panel inexistente durante el arrastre', () => {
+  const t=setup({persistent:true});t.start();assert(t.move(150));t.grant(150);t.drag(80);assert.equal(t.value(),0);
+  t.release(80);t.render('VOLUNTARIO_HOME');assert.equal(t.animations.at(-1).from,0);assert.equal(t.value(),-360);
+});
+scenario('29: botón adyacente comparte la animación de la pista', () => {
+  const t=setup({persistent:true,prepared:['VOLUNTARIO_HOME']});t.render('VOLUNTARIO_HOME');
+  assert.equal(t.animations.at(-1).from,0);assert.equal(t.value(),-360);
+});
+scenario('30: botón no adyacente no recorre espacios sin montar', () => {
+  const t=setup({persistent:true});t.render('VOLUNTARIO_DONAR');assert.equal(t.value(),-720);assert.equal(t.animations.length,0);
+});
+scenario('31: logout invalida la pista y el gesto anterior', () => {
+  const t=setup({persistent:true,screen:'VOLUNTARIO_HOME',prepared:['VOLUNTARIO_INICIO']});
+  t.start();assert(t.move(210));t.grant(210);t.version.current++;t.render('A01');t.release(280);
+  assert.equal(t.value(),0);assert.equal(t.actions.length,0);
+});
+scenario('32: movimiento reducido conserva los índices sin animar', () => {
+  const t=setup({persistent:true,reduceMotion:true,prepared:['VOLUNTARIO_HOME']});
+  t.swipe();t.render('VOLUNTARIO_HOME');assert.equal(t.value(),-360);assert.equal(t.animations.length,0);
+});
+scenario('33: perfil editable descartado no crea una transición hacia un hueco', () => {
+  const t=setup({screen:'VOLUNTARIO_PERFIL',persistent:true,prepared:['MIS_INSCRIPCIONES']});
+  t.swipe(280);t.render('MIS_INSCRIPCIONES');assert.equal(t.value(),-1080);assert.equal(t.animations.length,0);
+});
+scenario('34: cambiar sesión en la misma pestaña elimina el preview anterior', () => {
+  const t=setup({persistent:true,prepared:['VOLUNTARIO_HOME']});
+  t.start();assert(t.move(150));t.grant(150);t.drag(80);assert.equal(t.value(),-100);
+  t.version.current++;t.render();t.release(80);assert.equal(t.value(),0);assert.equal(t.actions.length,0);
+});
+
+scenario('35: salida a donación secundaria no comparte el Animated.Value de la pista', () => {
+  const t=setup({screen:'VOLUNTARIO_DONAR',persistent:true,prepared:['VOLUNTARIO_INICIO','VOLUNTARIO_HOME']});
+  const track=t.valueObject(); assert.equal(t.value(),-720);
+  t.render('REGISTRAR_DONACION'); assert.equal(t.beforeLayout().value,0);
+  assert.notEqual(t.valueObject(),track); const secondary=t.valueObject();
+  t.render('VOLUNTARIO_DONAR'); assert.equal(t.beforeLayout().value,-720);
+  assert.notEqual(t.valueObject(),secondary); assert.notEqual(t.valueObject(),track);
+  assert.equal(t.value(),-720);
+});
+scenario('36: retorno de detalle de organización pública nace centrado en Buscar', () => {
+  const t=setup({screen:'VOLUNTARIO_HOME',persistent:true,prepared:['VOLUNTARIO_INICIO']});
+  const track=t.valueObject(); t.render('ORGANIZACION_PUBLICA_DETALLE'); assert.equal(t.beforeLayout().value,0);
+  t.render('VOLUNTARIO_HOME'); assert.equal(t.beforeLayout().value,-360); assert.notEqual(t.valueObject(),track);
+});
+scenario('37: cadena de donación desde ficha conserva posición al regresar al listado', () => {
+  const t=setup({screen:'VOLUNTARIO_DONAR',persistent:true});
+  for (const screen of ['DETALLE_ORGANIZACION_DONACION','REGISTRAR_DONACION','DETALLE_ORGANIZACION_DONACION']) {
+    t.render(screen); assert.equal(t.beforeLayout().value,0); assert.equal(t.value(),0);
+  }
+  t.render('VOLUNTARIO_DONAR'); assert.equal(t.beforeLayout().value,-720);
+});
+scenario('38: detalle de donación recibida vuelve al slot correcto', () => {
+  const t=setup({screen:'ORGANIZACION_DONACIONES',persistent:true});
+  t.render('ORGANIZACION_DONACION_DETALLE'); assert.equal(t.beforeLayout().value,0);
+  t.render('ORGANIZACION_DONACIONES'); assert.equal(t.beforeLayout().value,-720);
+});
+scenario('39: gestión y perfil consultado no heredan transformaciones', () => {
+  const t=setup({screen:'ORGANIZACION_HOME',persistent:true});
+  for (const screen of ['GESTION_INSCRIPCIONES','PERFIL_VOLUNTARIO_ORGANIZACION','GESTION_INSCRIPCIONES']) {
+    t.render(screen); assert.equal(t.beforeLayout().value,0);
+  }
+  t.render('ORGANIZACION_HOME'); assert.equal(t.beforeLayout().value,-360);
+});
+scenario('40: formulario vuelve a Inicio u Oportunidades sin desplazamiento residual', () => {
+  const t=setup({screen:'ORGANIZACION_INICIO',persistent:true});
+  t.render('OPORTUNIDAD_FORM'); assert.equal(t.beforeLayout().value,0);
+  t.render('ORGANIZACION_INICIO'); assert.equal(t.beforeLayout().value,0);
+  t.render('ORGANIZACION_HOME');t.render('OPORTUNIDAD_FORM'); assert.equal(t.beforeLayout().value,0);
+  t.render('ORGANIZACION_HOME'); assert.equal(t.beforeLayout().value,-360);
+});
+scenario('41: Comunidad vuelve a Voluntarios por swipe, sin sustituirlo por Organizaciones', () => {
+  const t=setup({screen:'ADMIN_ESTADISTICAS',persistent:true,prepared:['ADMIN_HOME','ADMIN_VOLUNTARIOS']});
+  t.start();assert(t.move(210));t.grant(210);t.drag(280);assert.equal(t.value(),-620);
+  t.release(280);assert.deepEqual(t.actions,['ADMIN_VOLUNTARIOS']);t.render('ADMIN_VOLUNTARIOS');assert.equal(t.value(),-360);
+});
+scenario('42: callbacks de una pista antigua no desplazan la nueva al volver de un detalle', async () => {
+  let settle;const t=setup({screen:'VOLUNTARIO_HOME',persistent:true,prepared:['VOLUNTARIO_INICIO'],onNavigate:()=>new Promise(r=>{settle=r})});
+  t.swipe(80);const old=t.valueObject();t.render('ORGANIZACION_PUBLICA_DETALLE');t.render('VOLUNTARIO_HOME');
+  assert.notEqual(t.valueObject(),old);settle();await tick();t.flushFrames();assert.equal(t.value(),-360);
+});
+
+scenario('43: retroceso nativo de Mi organización crea pista nueva centrada en Inicio', () => {
+  const t=setup({screen:'ORGANIZACION_PERFIL',persistent:true,prepared:['ORGANIZACION_INICIO','ORGANIZACION_HOME']});
+  const old=t.valueObject(); assert.equal(t.value(),-1440);
+  t.resetDeck('ORGANIZACION_INICIO'); assert.notEqual(t.valueObject(),old);
+  assert.equal(t.beforeLayout().value,0); assert.equal(t.value(),0); assert.equal(t.animations.length,0);
+  old.setValue(-1440); t.start(); t.touchEnd(t.ev([])); assert.equal(t.value(),0);
+  t.swipe(); assert.deepEqual(t.actions,['ORGANIZACION_HOME']); t.render('ORGANIZACION_HOME'); assert.equal(t.value(),-360);
+});
+scenario('44: reiniciar pista cancela solicitud anterior sin desplazar Inicio', async () => {
+  let settle;const t=setup({screen:'ORGANIZACION_PERFIL',persistent:true,prepared:['ORGANIZACION_INICIO','ORGANIZACION_ESTADISTICAS'],onNavigate:()=>new Promise(r=>{settle=r})});
+  t.swipe(280);const old=t.valueObject();t.resetDeck('ORGANIZACION_INICIO'); settle();await tick();t.flushFrames();
+  assert.notEqual(t.valueObject(),old);assert.equal(t.value(),0);
 });

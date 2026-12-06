@@ -1,3 +1,4 @@
+import { useTabActivityRef } from './navigation/TabActivityContext';
 import React, {
   useMemo,
   useCallback,
@@ -105,6 +106,7 @@ memoriaVistaMapa = null,
 }) {
 
 const reduceMotion = useReducedMotion();
+const tabActivity = useTabActivityRef();
 // ======================================================
 // ESTADO DE INICIALIZACIÓN DEL MAPA
 // ======================================================
@@ -2712,6 +2714,7 @@ if (mensaje.tipo === 'MAPA_ERROR') {
 
     if (
 
+      !tabActivity.current.active ||
       mensaje.tipo !== 'VER_DETALLE' ||
 
       !mostrarBotonDetalle ||
@@ -2769,6 +2772,7 @@ if (mensaje.tipo === 'MAPA_ERROR') {
   memoriaVistaMapa,
 
   claveMapa,
+  tabActivity,
 
 ]);
 
@@ -2796,7 +2800,7 @@ const controlarNavegacionMapa = useCallback(
         .test(url);
 
 
-    if (enlaceOpenStreetMap) {
+    if (enlaceOpenStreetMap && tabActivity.current.active) {
 
       Linking.openURL(url).catch(() => {
 
@@ -2814,7 +2818,7 @@ const controlarNavegacionMapa = useCallback(
     return false;
 
   },
-  []
+  [tabActivity]
 );
 
   // =====================================================

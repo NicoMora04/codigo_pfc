@@ -1,3 +1,4 @@
+import { useTabActivityRef } from '../navigation/TabActivityContext';
 import React, {
   useState,
   useEffect,
@@ -235,6 +236,7 @@ style,
 const cardRef = useRef(null);
 
 const midiendoTarjeta = useRef(false);
+const tabActivity = useTabActivityRef();
 
   // ====================================================
   // INFORMACIÓN INSTITUCIONAL
@@ -595,6 +597,8 @@ const visualPerfil =
 // ======================================================
 
 const manejarSeleccion = () => {
+  if (!tabActivity.current.active) return;
+  const generation = tabActivity.current.generation;
 
   if (
 
@@ -650,6 +654,7 @@ const manejarSeleccion = () => {
     (x, y, width, height) => {
 
       midiendoTarjeta.current = false;
+      if (!tabActivity.current.active || tabActivity.current.generation !== generation) return;
 
 
       const medicionValida =

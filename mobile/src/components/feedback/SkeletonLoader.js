@@ -1,3 +1,5 @@
+import { TabMotionContext } from '../motion/TabMotionContext';
+import useDeferredSkeleton from '../../hooks/useDeferredSkeleton';
 import React, {
 
   useEffect,
@@ -2094,10 +2096,13 @@ export default function SkeletonLoader({
   loadingLabel = 'Cargando contenido...',
 
   style,
+  delayMs,
 
 }) {
 
   const reduceMotion = useReducedMotion();
+  const { main } = React.useContext(TabMotionContext);
+  const visible = useDeferredSkeleton(delayMs ?? (main ? 180 : 0));
 
   const opacity = useRef(
 
@@ -2122,6 +2127,7 @@ export default function SkeletonLoader({
   useEffect(() => {
 
     opacity.stopAnimation();
+    if (!visible) return;
 
     opacity.setValue(1);
 
@@ -2181,7 +2187,7 @@ export default function SkeletonLoader({
 
     };
 
-  }, [reduceMotion, opacity]);
+  }, [reduceMotion, opacity, visible]);
 
   const items = Array.from({
 
@@ -2352,6 +2358,8 @@ case 'enrollmentGrid':
     }
 
   };
+
+  if (!visible) return null;
 
   return (
 

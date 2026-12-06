@@ -37,6 +37,7 @@ export default function RecommendedOpportunities({
   recomendaciones = [],
 
   loading = false,
+  conservarResultados = false,
 
   recomendacionesCargadas = false,
 
@@ -79,7 +80,7 @@ export default function RecommendedOpportunities({
 
   const cargando =
 
-    loading ||
+    (loading && !conservarResultados) ||
 
     (!recomendacionesCargadas && !error);
 

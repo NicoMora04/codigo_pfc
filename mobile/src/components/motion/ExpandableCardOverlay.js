@@ -1,3 +1,4 @@
+import TabScopedModal from '../navigation/TabScopedModal';
 import React, {
 
   useRef,
@@ -16,7 +17,6 @@ import {
 
   Animated,
 
-  Modal,
 
   View,
 
@@ -876,7 +876,7 @@ export default function ExpandableCardOverlay({
 
   return (
 
-    <Modal
+    <TabScopedModal
 
       visible={visible}
 
@@ -1100,7 +1100,7 @@ export default function ExpandableCardOverlay({
 
       </SafeAreaProvider>
 
-    </Modal>
+    </TabScopedModal>
 
   );
 

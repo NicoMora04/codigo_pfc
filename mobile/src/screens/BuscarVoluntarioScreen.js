@@ -45,6 +45,7 @@ export default function BuscarVoluntarioScreen({
   tiposActividad,
 
   loading,
+  conservarResultados = false,
 
   inscripciones,
 
@@ -150,6 +151,7 @@ onSeleccionarOrganizacion,
           tiposActividad={tiposActividad}
 
           loading={loading}
+          conservarResultados={conservarResultados}
 
           inscripciones={inscripciones}
 

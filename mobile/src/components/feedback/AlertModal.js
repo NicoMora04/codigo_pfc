@@ -1,9 +1,9 @@
+import TabScopedModal from '../navigation/TabScopedModal';
 import React from 'react';
 
 import {
   View,
-  Modal,
-  ScrollView,
+    ScrollView,
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
@@ -178,7 +178,7 @@ export default function AlertModal({
 
   return (
 
-    <Modal
+    <TabScopedModal
 
       visible={visible}
 
@@ -353,7 +353,7 @@ export default function AlertModal({
 
       </SwipeExcludedSafeAreaView>
 
-    </Modal>
+    </TabScopedModal>
 
   );
 

@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { Animated, AppState, Easing, Keyboard, PanResponder, Platform, useWindowDimensions } from 'react-native';
 import useReducedMotion from './useReducedMotion';
+import { deckPosition, sameDeck, canSlideDeck, previewDeckPosition, resolveDeckDestination, TAB_TRANSITION_MS, navigationNow, reportTabPerformance } from '../utils/tabDeckUtils.js';
 import {
   SWIPE_RULES, getSwipeNeighbors, isSafeSwipeOrigin, isVerticalIntent,
   swipeDestination, isSameSwipeContext,
@@ -19,10 +20,21 @@ function point(touch) {
     ? { x: touch.pageX, y: touch.pageY } : null;
 }
 
-export default function useSwipeNavigation({ screen, sessionVersion, enabled, canNavigate, onNavigate }) {
+export default function useSwipeNavigation({ screen, sessionVersion, enabled, canNavigate, onNavigate, deck = null, resetKey = 0 }) {
   const { width } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
-  const translateX = useRef(new Animated.Value(0)).current;
+  const positionRef = useRef(null);
+  // Una pista nueva debe nacer en su posición absoluta, no reutilizar un
+  // Animated.Value nativo asociado a un árbol que ya fue desmontado.
+  const previousPosition = positionRef.current;
+  if (!previousPosition || previousPosition.version !== sessionVersion.current ||
+      previousPosition.resetKey !== resetKey ||
+      Boolean(previousPosition.deck) !== Boolean(deck) ||
+      (deck && !sameDeck(previousPosition.deck, deck))) {
+    positionRef.current = { deck, version: sessionVersion.current, resetKey,
+      value: new Animated.Value(deckPosition(deck)) };
+  }
+  const translateX = positionRef.current.value;
   const latest = useRef(null);
   const gesture = useRef(null);
   const pending = useRef(null);
@@ -31,35 +43,47 @@ export default function useSwipeNavigation({ screen, sessionVersion, enabled, ca
   const frame = useRef(null);
   const mounted = useRef(true);
   const lastScreen = useRef(screen);
+  const lastDeck = useRef(deck);
   const lastVersion = useRef(sessionVersion.current);
+  const lastResetKey = useRef(resetKey);
   const version = sessionVersion.current;
 
   useLayoutEffect(() => {
-    latest.current = { screen, sessionVersion, enabled, canNavigate, onNavigate, width, reduceMotion };
+    latest.current = { screen, sessionVersion, enabled, canNavigate, onNavigate, width, reduceMotion, deck };
   });
 
   function stopAnimation() {
     const running = animation.current;
     animation.current = null;
     running?.stop();
-    translateX.stopAnimation();
+    positionRef.current.value.stopAnimation();
   }
-  function resetPosition(animated = false) {
+  function setPosition(value) {
+    positionRef.current.value.setValue(value);
+  }
+  function resetPosition(animated = false, reason = 'cancel') {
     stopAnimation();
-    if (!animated || latest.current?.reduceMotion) {
-      translateX.setValue(0);
+    const c = latest.current;
+    const destination = deckPosition(c?.deck);
+    if (!animated || c?.reduceMotion) {
+      setPosition(destination);
       return;
     }
-    const timing = Animated.timing(translateX, {
-      toValue: 0,
-      duration: SWIPE_RULES.duration,
+    const started = navigationNow();
+    const timing = Animated.timing(positionRef.current.value, {
+      toValue: destination,
+      duration: c?.deck ? TAB_TRANSITION_MS : SWIPE_RULES.duration,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: true,
       isInteraction: false,
     });
     animation.current = timing;
-    timing.start(() => {
-      if (animation.current === timing) animation.current = null;
+    timing.start(result => {
+      if (animation.current !== timing) return;
+      animation.current = null;
+      if (result?.finished !== false) {
+        if (c?.deck) reportTabPerformance('transition-end', { screen: c.screen, reason, ms: Math.round(navigationNow() - started) });
+      }
     });
   }
   function discardGesture(animated = false) {
@@ -87,32 +111,51 @@ export default function useSwipeNavigation({ screen, sessionVersion, enabled, ca
   }
   function preview(g) {
     if (latest.current?.reduceMotion) return;
-    const displacement = Math.max(-SWIPE_RULES.preview, Math.min(SWIPE_RULES.preview, g.dx * 0.55));
-    translateX.setValue(displacement);
+    const c = latest.current;
+    const displacement = c?.deck ? previewDeckPosition(c.deck, g.screen, g.dx, g.dy)
+      : Math.max(-SWIPE_RULES.preview, Math.min(SWIPE_RULES.preview, g.dx * 0.55));
+    setPosition(displacement);
   }
 
   // Si se cambia de pantalla por botón, logout o retroceso mientras se realiza
   // un gesto, se cancela el gesto anterior. Solo se anima el destino solicitado.
   useLayoutEffect(() => {
-    if (lastScreen.current === screen && lastVersion.current === version) return;
+    const previousDeck = lastDeck.current;
+    const screenChanged = lastScreen.current !== screen || lastVersion.current !== version;
+    const resetChanged = lastResetKey.current !== resetKey;
+    const geometryChanged = resetChanged || Boolean(previousDeck) !== Boolean(deck) || (deck && !sameDeck(previousDeck, deck));
+    lastDeck.current = deck;
+    lastResetKey.current = resetKey;
+    if (!screenChanged && !geometryChanged) return;
     const request = pending.current;
+    const origin = lastScreen.current;
     lastScreen.current = screen;
     lastVersion.current = version;
     gesture.current = null;
     pending.current = null;
+    busy.current = null;
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+    const matchingSwipe = request && request.target === screen && request.version === version;
     stopAnimation();
-    if (request && request.target === screen && request.version === version) {
-      // El destino ya está montado. No bloquear la próxima pestaña por
-      // una lectura de red pendiente; canNavigate mantiene los bloqueos
-      // de sesión, edición, aperturas y operaciones de escritura.
-      busy.current = null;
-      translateX.setValue(reduceMotion ? 0 : request.direction * SWIPE_RULES.entrance);
+    if (deck) {
+      // La pista tiene posiciones absolutas estables. Durante un swipe
+      // caliente el valor ya corresponde al desplazamiento real del dedo.
+      // Si no hay ambas vistas preparadas, no atravesamos páginas vacías.
+      if (!resetChanged && !reduceMotion && canSlideDeck(previousDeck, deck)) {
+        if (!matchingSwipe) setPosition(deckPosition(previousDeck));
+        resetPosition(true, matchingSwipe ? 'swipe' : 'button');
+      } else {
+        setPosition(deckPosition(deck));
+      }
+      reportTabPerformance('screen-change', { from: origin, to: screen, retained: !!deck.warm, animated: !resetChanged && !reduceMotion && canSlideDeck(previousDeck, deck), input: matchingSwipe ? 'swipe' : 'navigation' });
+    } else if (!previousDeck && matchingSwipe) {
+      setPosition(reduceMotion ? 0 : request.direction * SWIPE_RULES.entrance);
       if (!reduceMotion) resetPosition(true);
     } else {
-      busy.current = null;
-      translateX.setValue(0);
+      setPosition(0);
     }
-  }, [screen, version, reduceMotion]);
+  }, [screen, version, reduceMotion, deck?.width, deck?.group, resetKey]);
 
   // Una edición o una pantalla que deshabilita el gesto puede cambiar
   // mientras todavía hay un dedo apoyado.
@@ -239,9 +282,10 @@ export default function useSwipeNavigation({ screen, sessionVersion, enabled, ca
         if (!g) return;
         if (!valid(g) || !g.granted) { discardGesture(true); return; }
         update(g, findTouch(event, g.identifier, true));
-        const target = swipeDestination(g.screen, g.dx, g.dy);
+        const target = resolveDeckDestination(latest.current?.deck, swipeDestination(g.screen, g.dx, g.dy));
         if (!target) { discardGesture(true); return; }
         const c = latest.current;
+        if (c.deck) preview(g);
         const request = { target, origin: g.screen, version: g.version, direction: g.dx < 0 ? 1 : -1 };
         gesture.current = null;
         busy.current = request;

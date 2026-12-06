@@ -1,5 +1,5 @@
 import React, {
-  useEffect,
+  useLayoutEffect,
   useRef,
 } from 'react';
 
@@ -10,6 +10,7 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import { TabMotionContext } from '../motion/TabMotionContext';
 import useReducedMotion
   from '../../hooks/useReducedMotion';
 
@@ -39,6 +40,7 @@ export default function StatisticsProgressBar({
 
   const reducedMotion =
     useReducedMotion();
+  const returningToTab = React.useContext(TabMotionContext).revisit;
 
   const progress = useRef(
     new Animated.Value(0)
@@ -67,12 +69,13 @@ export default function StatisticsProgressBar({
   // ANIMACIÓN
   // ====================================================
 
-  useEffect(() => {
+  useLayoutEffect(() => {
 
     progress.stopAnimation();
 
     if (
       reducedMotion ||
+      returningToTab ||
       !animated ||
       !validPercentage
     ) {
@@ -114,6 +117,7 @@ export default function StatisticsProgressBar({
     validPercentage,
 
     reducedMotion,
+    returningToTab,
 
     animated,
 

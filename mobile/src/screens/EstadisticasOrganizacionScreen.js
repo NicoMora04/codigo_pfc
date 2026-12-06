@@ -92,10 +92,11 @@ function EstadoBarra({
 export default function EstadisticasOrganizacionScreen({
   estadisticas,
   loading,
+  conservarResultados = false,
 }) {
 
   if (
-    loading ||
+    (loading && !conservarResultados) ||
     !estadisticas
   ) {
 

@@ -1,4 +1,5 @@
 import React, {
+  useContext,
   useLayoutEffect,
   useRef,
 } from 'react';
@@ -7,6 +8,8 @@ import {
   Animated,
   StyleSheet,
 } from 'react-native';
+
+import { TabMotionContext } from './TabMotionContext';
 
 import useReducedMotion
   from '../../hooks/useReducedMotion';
@@ -36,6 +39,7 @@ export default function AnimatedEntrance({
 }) {
 
   const reduceMotion = useReducedMotion();
+  const returningToTab = useContext(TabMotionContext).revisit;
 
   const progress = useRef(
     new Animated.Value(1)
@@ -61,7 +65,7 @@ export default function AnimatedEntrance({
 
     progress.stopAnimation();
 
-    if (!enabled || reduceMotion) {
+    if (!enabled || reduceMotion || returningToTab) {
 
       progress.setValue(1);
 
@@ -105,6 +109,7 @@ export default function AnimatedEntrance({
   }, [
     enabled,
     reduceMotion,
+    returningToTab,
     duration,
     safeIndex,
     progress,

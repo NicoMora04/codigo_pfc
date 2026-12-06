@@ -109,83 +109,38 @@ export default function OpportunityGrid({
   // VALIDACIÓN DE OPORTUNIDADES
   // ====================================================
 
-  const oportunidadesValidas =
-
-    Array.isArray(oportunidades)
-
-      ? oportunidades.filter(
-
-          oportunidad =>
-            oportunidad?.id_oportunidad != null
-
-        )
-
-      : [];
+  const oportunidadesValidas = React.useMemo(() => Array.isArray(oportunidades)
+    ? oportunidades.filter(item => item?.id_oportunidad != null) : [], [oportunidades]);
 
 // ======================================================
 // ÍNDICE DE INSCRIPCIONES POR OPORTUNIDAD
 // ======================================================
 
-const inscripcionesPorOportunidad = new Map();
-
-if (Array.isArray(inscripciones)) {
-
-  inscripciones.forEach(inscripcion => {
-
-    if (inscripcion?.id_oportunidad != null) {
-
-      const clave = String(
-        inscripcion.id_oportunidad
-      );
-
-      if (!inscripcionesPorOportunidad.has(clave)) {
-
-        inscripcionesPorOportunidad.set(
-
-          clave,
-
-          inscripcion
-
-        );
-
+const inscripcionesPorOportunidad = React.useMemo(() => {
+  const indice = new Map();
+  if (Array.isArray(inscripciones)) {
+    for (const inscripcion of inscripciones) {
+      if (inscripcion?.id_oportunidad != null) {
+        const clave = String(inscripcion.id_oportunidad);
+        if (!indice.has(clave)) indice.set(clave, inscripcion);
       }
-
     }
-
-  });
-
-}
+  }
+  return indice;
+}, [inscripciones]);
 
 
   // ====================================================
   // CONSTRUIR FILAS
   // ====================================================
 
-  const filas = [];
-
-  for (
-
-    let i = 0;
-
-    i < oportunidadesValidas.length;
-
-    i += cantidadColumnas
-
-  ) {
-
-    filas.push(
-
-      oportunidadesValidas.slice(
-
-        i,
-
-        i + cantidadColumnas
-
-      )
-
-    );
-
-  }
+  const filas = React.useMemo(() => {
+    const resultado = [];
+    for (let i = 0; i < oportunidadesValidas.length; i += cantidadColumnas) {
+      resultado.push(oportunidadesValidas.slice(i, i + cantidadColumnas));
+    }
+    return resultado;
+  }, [oportunidadesValidas, cantidadColumnas]);
 
 
   // ====================================================

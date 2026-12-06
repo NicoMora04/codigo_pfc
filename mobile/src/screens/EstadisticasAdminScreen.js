@@ -1,3 +1,4 @@
+import useTabActive from '../components/navigation/TabActivityContext';
 import React, {
   useState,
   useRef,
@@ -881,12 +882,21 @@ const consultaPerfilEnCursoRef =
 const contextoRankingRef = useRef(0);
 const contextoRankingRender = contextoRankingRef.current;
 const pantallaMontadaRef = useRef(false);
+const tabActive = useTabActive();
 
 
 // Invalidar solicitudes cuando se desmonta Estadísticas.
 
 useLayoutEffect(() => {
-  pantallaMontadaRef.current = true;
+  pantallaMontadaRef.current = tabActive;
+  if (!tabActive) {
+    contextoRankingRef.current += 1;
+    solicitudPerfilRankingRef.current += 1;
+    consultaPerfilEnCursoRef.current = false;
+    setPerfilRanking(null);
+    setPerfilRankingCargando(null);
+    setErrorPerfilRanking(null);
+  }
 
   return () => {
     pantallaMontadaRef.current = false;
@@ -898,7 +908,7 @@ useLayoutEffect(() => {
 
   };
 
-}, []);
+}, [tabActive]);
 
 // ======================================================
 // INDICADOR ACTIVO SEGÚN EL TIPO DE RANKING

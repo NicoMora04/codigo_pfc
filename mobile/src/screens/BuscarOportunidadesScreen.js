@@ -1,3 +1,4 @@
+import useTabActive from '../components/navigation/TabActivityContext';
 import React from 'react';
 
 import * as Location from 'expo-location';
@@ -57,6 +58,7 @@ import useDebouncedSearch
 export default function BuscarOportunidadesScreen({
   oportunidades = [],
   loading,
+  conservarResultados = false,
   tiposActividad = [],
   onFiltrar,
   onBuscarUbicacion,
@@ -104,6 +106,9 @@ const cambiarModoVisualizacion = modo => {
   filtrosVisibles,
   setFiltrosVisibles
 ] = React.useState(false);
+const tabActive = useTabActive();
+React.useLayoutEffect(() => { if (!tabActive) setFiltrosVisibles(false); }, [tabActive]);
+
 
 
 const [
@@ -140,6 +145,8 @@ const [
     mostrarFecha,
     setMostrarFecha
   ] = React.useState(false);
+React.useLayoutEffect(() => { if (!tabActive) { setTituloBusqueda(filtrosGuardados.nombre ?? ''); setMostrarFecha(false); } }, [tabActive, filtrosGuardados.nombre]);
+
 
 
   // =====================================================
@@ -520,7 +527,7 @@ const construirFiltros = ({
 
   if (
 
-    !filtrosVisibles ||
+    !tabActive || !filtrosVisibles ||
 
     modoUbicacion !== 'MANUAL' ||
 
@@ -600,6 +607,7 @@ const construirFiltros = ({
   };
 
 }, [
+  tabActive,
 
   filtrosVisibles,
 
@@ -1557,7 +1565,7 @@ cancelarBusqueda();
 
 />
 
-{loading ? (
+{loading && !conservarResultados ? (
 
   /* ESTADO DE CARGA */
 

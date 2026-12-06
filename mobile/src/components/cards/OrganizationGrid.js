@@ -79,19 +79,8 @@ style,
   // VALIDAR ORGANIZACIONES
   // ====================================================
 
-  const organizacionesValidas =
-
-    Array.isArray(organizaciones)
-
-      ? organizaciones.filter(
-
-          organizacion =>
-
-            organizacion?.id_organizacion != null
-
-        )
-
-      : [];
+  const organizacionesValidas = React.useMemo(() => Array.isArray(organizaciones)
+    ? organizaciones.filter(item => item?.id_organizacion != null) : [], [organizaciones]);
 
 
   // ====================================================
@@ -149,31 +138,13 @@ const cantidadColumnas =
   // CONSTRUIR FILAS
   // ====================================================
 
-  const filas = [];
-
-  for (
-
-    let i = 0;
-
-    i < organizacionesValidas.length;
-
-    i += cantidadColumnas
-
-  ) {
-
-    filas.push(
-
-      organizacionesValidas.slice(
-
-        i,
-
-        i + cantidadColumnas
-
-      )
-
-    );
-
-  }
+  const filas = React.useMemo(() => {
+    const resultado = [];
+    for (let i = 0; i < organizacionesValidas.length; i += cantidadColumnas) {
+      resultado.push(organizacionesValidas.slice(i, i + cantidadColumnas));
+    }
+    return resultado;
+  }, [organizacionesValidas, cantidadColumnas]);
 
 
   // ====================================================

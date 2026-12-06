@@ -1,3 +1,5 @@
+import { TabMotionContext } from '../motion/TabMotionContext';
+import useDeferredSkeleton from '../../hooks/useDeferredSkeleton';
 import React, {
   useEffect,
   useRef,
@@ -38,11 +40,14 @@ export default function StatisticsSkeleton({
   showHeader = true,
 
   style,
+  delayMs,
 
 }) {
 
   const reducedMotion =
     useReducedMotion();
+  const { main } = React.useContext(TabMotionContext);
+  const visible = useDeferredSkeleton(delayMs ?? (main ? 180 : 0));
 
   const opacity = useRef(
 
@@ -69,6 +74,7 @@ export default function StatisticsSkeleton({
   useEffect(() => {
 
     opacity.stopAnimation();
+    if (!visible) return;
 
     if (reducedMotion) {
 
@@ -145,7 +151,7 @@ export default function StatisticsSkeleton({
   }, [
 
     reducedMotion,
-
+    visible,
     opacity,
 
   ]);
@@ -366,6 +372,8 @@ const renderBlock = (
   // ====================================================
   // RENDER
   // ====================================================
+
+  if (!visible) return null;
 
   return (
 

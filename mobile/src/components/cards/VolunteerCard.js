@@ -1,3 +1,4 @@
+import { useTabActivityRef } from '../navigation/TabActivityContext';
 import React, {
   useRef,
 } from 'react';
@@ -490,6 +491,7 @@ export default function VolunteerCard({
 const cardRef = useRef(null);
 
 const midiendoTarjeta = useRef(false);
+const tabActivity = useTabActivityRef();
 
   if (!voluntario) {
 
@@ -525,6 +527,8 @@ const midiendoTarjeta = useRef(false);
 // ====================================================
 
 const abrirDetalle = () => {
+  if (!tabActivity.current.active) return;
+  const generation = tabActivity.current.generation;
 
   if (
 
@@ -562,6 +566,7 @@ const abrirDetalle = () => {
     (x, y, width, height) => {
 
       midiendoTarjeta.current = false;
+      if (!tabActivity.current.active || tabActivity.current.generation !== generation) return;
 
 
       const posicionValida =

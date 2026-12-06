@@ -1,3 +1,4 @@
+import useTabActive from '../components/navigation/TabActivityContext';
 import React from 'react';
 import ConfirmModal from '../components/ConfirmModal';
 import CalificacionModal from '../components/CalificacionModal';
@@ -168,6 +169,9 @@ const [
   inscripcionACalificar,
   setInscripcionACalificar
 ] = React.useState(null);
+const tabActive = useTabActive();
+React.useLayoutEffect(() => { if (!tabActive) { setConfirmacion(null); setInscripcionACalificar(null); } }, [tabActive]);
+
 
 // ======================================================
 // ABRIR MODAL DE CALIFICACIÓN
@@ -547,6 +551,7 @@ const [
          {mostrarSkeletonInicial ? (
 
   <SkeletonLoader
+    delayMs={0}
 
     variant="enrollmentSummary"
 
@@ -743,6 +748,7 @@ const [
     {mostrarSkeletonInicial ? (
 
   <SkeletonLoader
+    delayMs={0}
 
     variant="enrollmentGrid"
 

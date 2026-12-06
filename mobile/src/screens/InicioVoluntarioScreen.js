@@ -60,6 +60,8 @@ export default function InicioVoluntarioScreen({
   oportunidades = [],
 
   loading,
+  conservarOportunidades = false,
+  conservarRecomendaciones = false,
 
   tiposActividad = [],
 
@@ -206,6 +208,7 @@ obteniendoUbicacionRecomendaciones = false,
     recomendaciones={recomendacionesValidas}
 
     loading={loadingRecomendaciones}
+    conservarResultados={conservarRecomendaciones}
 
     recomendacionesCargadas={
       recomendacionesCargadas
@@ -251,7 +254,7 @@ obteniendoUbicacionRecomendaciones = false,
 
         />
 
-      {loading ? (
+      {loading && !conservarOportunidades ? (
 
   <SkeletonLoader
 

@@ -48,6 +48,7 @@ const estados = [
 export default function DonacionesRecibidasScreen({
   donaciones = [],
   loading = false,
+  conservarResultados = false,
   estadoFiltro = 'TODAS',
   onCambiarEstadoFiltro,
   onVerDetalle,
@@ -239,7 +240,7 @@ export default function DonacionesRecibidasScreen({
           CARGANDO
       ================================================== */}
 
-      {loading && (
+      {loading && !conservarResultados && (
 
         <View style={styles.loadingContainer}>
 
@@ -261,7 +262,7 @@ export default function DonacionesRecibidasScreen({
           ESTADO VACÍO
       ================================================== */}
 
-      {!loading &&
+      {(!loading || conservarResultados) &&
         donaciones.length === 0 && (
 
           <View style={styles.emptyCard}>
@@ -291,7 +292,7 @@ export default function DonacionesRecibidasScreen({
           LISTADO
       ================================================== */}
 
-      {!loading &&
+      {(!loading || conservarResultados) &&
         donaciones.map(
           (donacion) => (
 

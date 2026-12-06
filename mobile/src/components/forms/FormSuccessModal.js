@@ -1,8 +1,8 @@
+import TabScopedModal from '../navigation/TabScopedModal';
 import React from 'react';
 
 import {
-  Modal,
-  View,
+    View,
   ScrollView,
   StyleSheet,
 } from 'react-native';
@@ -89,7 +89,7 @@ export default function FormSuccessModal({
 
   return (
 
-    <Modal
+    <TabScopedModal
 
       visible={visible}
 
@@ -274,7 +274,7 @@ export default function FormSuccessModal({
 
       </ScrollView>
 
-    </Modal>
+    </TabScopedModal>
 
   );
 

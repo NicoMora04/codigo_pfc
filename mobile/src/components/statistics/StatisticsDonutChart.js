@@ -1,5 +1,6 @@
 import React, {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -26,6 +27,7 @@ import AnimatedPressable
 import StatisticsEmptyState
   from './StatisticsEmptyState';
 
+import { TabMotionContext } from '../motion/TabMotionContext';
 import useReducedMotion
   from '../../hooks/useReducedMotion';
 
@@ -137,6 +139,7 @@ export default function StatisticsDonutChart({
 
   const reducedMotion =
     useReducedMotion();
+  const returningToTab = React.useContext(TabMotionContext).revisit;
 
   const { fontScale } =
     useWindowDimensions();
@@ -232,12 +235,13 @@ const horizontalLayout =
   // ANIMACIÓN DE ENTRADA
   // ====================================================
 
-  useEffect(() => {
+  useLayoutEffect(() => {
 
     progress.stopAnimation();
 
     if (
       reducedMotion ||
+      returningToTab ||
       !valid ||
       !hasData
     ) {
@@ -287,6 +291,7 @@ const horizontalLayout =
     hasData,
 
     reducedMotion,
+    returningToTab,
 
     progress,
 

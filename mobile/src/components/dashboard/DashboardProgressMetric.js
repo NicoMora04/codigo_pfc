@@ -1,5 +1,5 @@
 import React, {
-  useEffect,
+  useLayoutEffect,
   useRef,
 } from 'react';
 
@@ -13,6 +13,7 @@ import {
 import AppText from '../ui/AppText';
 import AppIcon from '../ui/AppIcon';
 
+import { TabMotionContext } from '../motion/TabMotionContext';
 import useReducedMotion
   from '../../hooks/useReducedMotion';
 
@@ -54,6 +55,7 @@ export default function DashboardProgressMetric({
 }) {
 
   const reducedMotion = useReducedMotion();
+  const returningToTab = React.useContext(TabMotionContext).revisit;
 
   const progress = useRef(
     new Animated.Value(0)
@@ -96,11 +98,11 @@ export default function DashboardProgressMetric({
   // ANIMACIÓN
   // ====================================================
 
-  useEffect(() => {
+  useLayoutEffect(() => {
 
     progress.stopAnimation();
 
-    if (reducedMotion || !hasData) {
+    if (reducedMotion || returningToTab || !hasData) {
 
       progress.setValue(targetValue);
 
@@ -134,6 +136,7 @@ export default function DashboardProgressMetric({
   }, [
     targetValue,
     reducedMotion,
+    returningToTab,
     hasData,
     progress,
   ]);
