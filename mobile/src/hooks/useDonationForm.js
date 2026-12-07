@@ -13,8 +13,14 @@ import * as Location
   from 'expo-image-picker';
 
 import {
-  obtenerToken,
-} from '../services/authStorage';
+
+    obtenerReferenciaSesionActual as obtenerToken
+
+} from '../services/sessionManager';
+import {
+    esErrorSesionGestionado,
+    esRenovacionTemporalmenteLimitada
+} from '../utils/sessionErrors';
 
 import {
   buscarUbicacionesPorTexto,
@@ -39,7 +45,37 @@ import {
   validarImagen,
 } from '../utils/donationFormValidation';
 
+// ======================================================
+// MENSAJES TEMPORALES DE AUTENTICACION
+// ======================================================
 
+function obtenerMensajeSesionTemporal(error) {
+
+    if (esRenovacionTemporalmenteLimitada(error)) {
+
+        const segundos = Math.max(
+            1,
+            Math.ceil(
+                (error.reintentarEnMs || 60000) / 1000
+            )
+        );
+
+        return `Esperá ${segundos} segundos antes de volver a intentarlo.`;
+
+    }
+
+    if (
+        error?.codigo ===
+        'ACCESS_TOKEN_REINTENTO_AGOTADO'
+    ) {
+
+        return 'No pudimos autorizar la solicitud. Intentá nuevamente.';
+
+    }
+
+    return null;
+
+}
 // ======================================================
 // ESTADO INICIAL DEL FORMULARIO
 // MEJORAS UI/UX - ACTIVIDAD 2.4
@@ -822,7 +858,7 @@ const nombreOrganizacion =
 
       return false;
 
-    } 
+    }
 
     // Proteger los datos de una donación cuyo
 // registro todavía no fue confirmado.
@@ -957,7 +993,7 @@ if (
 
   return false;
 
-} 
+}
 
 
     if (camposModificados.length === 0) {
@@ -1316,14 +1352,32 @@ const buscarUbicacion = useCallback(async texto => {
 
   }
 
-  catch (error) {
+ catch (error) {
 
     if (!solicitudVigente()) {
 
-      return false;
+        return false;
 
     }
 
+    if (esErrorSesionGestionado(error)) {
+
+        return false;
+
+    }
+
+    const mensajeTemporal =
+        obtenerMensajeSesionTemporal(error);
+
+    if (mensajeTemporal) {
+
+        setErrorBusquedaUbicacion(
+            mensajeTemporal
+        );
+
+        return false;
+
+    }
 
     const status = error.response?.status;
 
@@ -1333,13 +1387,15 @@ const buscarUbicacion = useCallback(async texto => {
       'No pudimos buscar ubicaciones. Intentá nuevamente.';
 
 
-    if (status === 401) {
+   if (status === 401) {
 
-      mensaje =
+    mensaje =
 
-        'Tu sesión venció. Iniciá sesión nuevamente.';
+        'No fue posible autorizar la búsqueda. Intentá nuevamente.';
 
-    }
+}
+
+
 
     else if (status === 403) {
 
@@ -2160,7 +2216,7 @@ const invalidarSeleccionImagen = useCallback(() => {
 
   setErrorSeleccionImagen(null);
 
-}, []);  
+}, []);
 
 // ====================================================
 // SELECCIONAR O REEMPLAZAR IMAGEN DE LA DONACIÓN
@@ -3408,17 +3464,67 @@ const confirmarRegistro = useCallback(async () => {
       error.response?.status ||
       error.message
     );
+    // ======================================================
+// ERRORES DEL SISTEMA CENTRAL DE SESIONES
+// ======================================================
 
+if (esErrorSesionGestionado(error)) {
 
-    if (error.response?.status === 401) {
+    if (envioIniciado || intentoRegistro.current) {
 
-      setSesionInvalida(true);
-
-      setErrorRegistro(
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
+        setRegistroPendienteConfirmacion(true);
 
     }
+
+    return false;
+
+}
+
+const mensajeTemporal =
+    obtenerMensajeSesionTemporal(error);
+
+if (mensajeTemporal) {
+
+    if (envioIniciado || intentoRegistro.current) {
+
+        setRegistroPendienteConfirmacion(true);
+
+        setErrorRegistro(
+
+            'No pudimos completar la operación. ' +
+            mensajeTemporal
+
+        );
+
+    }
+
+    else {
+
+        setErrorRegistro(mensajeTemporal);
+
+    }
+
+    return false;
+
+}
+
+
+   if (error.response?.status === 401) {
+
+    if (envioIniciado || intentoRegistro.current) {
+
+        setRegistroPendienteConfirmacion(true);
+
+    }
+
+    setErrorRegistro(
+
+        'No fue posible autorizar la operación. ' +
+        'Verificá el estado de la donación antes de volver a intentarlo.'
+
+    );
+
+}
 
     else if (
       envioIniciado ||

@@ -1,10 +1,14 @@
-process.env.JWT_SECRET = 'test-secret';
+const {
+  configurarAutenticacionPruebas,
+  generarTokenPrueba,
+  consultarSesionPrueba,
+  configurarRepositorioSesionPruebas
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 
 const request = require('supertest');
-const jwt = require('jsonwebtoken');
-
-
-// ======================================================
+//===============
 // MOCK DE BASE DE DATOS
 // ======================================================
 
@@ -14,7 +18,15 @@ jest.mock(
     query: jest.fn(),
   })
 );
+jest.mock(
+  '../src/repositories/sessionRepository',
+  () => ({
+    consultarEstadoAutenticacion: jest.fn(),
+  })
+);
 
+const sessionRepository =
+  require('../src/repositories/sessionRepository');
 
 // ======================================================
 // MOCK DE REPOSITORIO DE PERFILES
@@ -59,31 +71,25 @@ const app =
 // TOKENS DE PRUEBA
 // ======================================================
 
+const ID_USUARIO_ORGANIZACION =
+  '11111111-1111-4111-8111-111111111111';
+
+const ID_USUARIO_VOLUNTARIO =
+  '22222222-2222-4222-8222-222222222222';
+
+
 const tokenOrganizacion =
-  jwt.sign(
-    {
-      id: 'usuario-organizacion-test',
-      rol: 'ORGANIZACION',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: '1h',
-    }
-  );
+  generarTokenPrueba({
+    id: ID_USUARIO_ORGANIZACION,
+    rol: 'ORGANIZACION',
+  });
 
 
 const tokenVoluntario =
-  jwt.sign(
-    {
-      id: 'usuario-voluntario-test',
-      rol: 'VOLUNTARIO',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: '1h',
-    }
-  );
-
+  generarTokenPrueba({
+    id: ID_USUARIO_VOLUNTARIO,
+    rol: 'VOLUNTARIO',
+  });
 
 // ======================================================
 // CONFIGURACIÓN GENERAL
@@ -92,6 +98,9 @@ const tokenVoluntario =
 beforeEach(() => {
 
   jest.resetAllMocks();
+  configurarRepositorioSesionPruebas(
+  sessionRepository
+);
 
 });
 // ======================================================
@@ -247,14 +256,7 @@ describe(
       'rechaza a un usuario VOLUNTARIO',
       async () => {
 
-        pool.query.mockResolvedValue({
-          rows: [
-            {
-              estado_cuenta:
-                'ACTIVA'
-            }
-          ]
-        });
+    
 
 
         const response =
@@ -286,26 +288,14 @@ describe(
       'obtiene el perfil usando la organización asociada al JWT',
       async () => {
 
-        pool.query
-          .mockResolvedValueOnce({
-            rows: [
-              {
-                estado_cuenta:
-                  'ACTIVA'
-              }
-            ]
-          })
-          .mockResolvedValueOnce({
-            rows: [
-              {
-                id_organizacion:
-                  'organizacion-test',
-
-                estado_verificacion:
-                  'VERIFICADA'
-              }
-            ]
-          });
+      pool.query.mockResolvedValueOnce({
+  rows: [
+    {
+      id_organizacion: 'organizacion-test',
+      estado_verificacion: 'VERIFICADA',
+    },
+  ],
+});
 
 
         perfilPublicoRepository
@@ -387,30 +377,18 @@ describe('Actividad 4.10 - Consulta privada de perfiles moderados', () => {
   };
 
 
-  const simularOrganizacionAutenticada = () => {
+const simularOrganizacionAutenticada = () => {
 
-    pool.query
+  pool.query.mockResolvedValueOnce({
+    rows: [
+      {
+        id_organizacion: ID_ORGANIZACION,
+        estado_verificacion: 'VERIFICADA',
+      },
+    ],
+  });
 
-      // Verificación del estado de la cuenta.
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            estado_cuenta: 'ACTIVA',
-          },
-        ],
-      })
-
-      // Organización asociada al usuario.
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id_organizacion: ID_ORGANIZACION,
-            estado_verificacion: 'VERIFICADA',
-          },
-        ],
-      });
-
-  };
+};
 
 
   const simularPerfil = perfil => {
@@ -536,14 +514,23 @@ describe('Actividad 4.10 - Consulta privada de perfiles moderados', () => {
 
   test('una cuenta bloqueada no puede consultar su perfil privado', async () => {
 
-    pool.query.mockResolvedValueOnce({
-      rows: [
-        {
-          estado_cuenta: 'BLOQUEADA',
-        },
-      ],
-    });
+sessionRepository.consultarEstadoAutenticacion
+  .mockImplementationOnce(
+    async (idUsuario, idSesion) => {
 
+      const estado =
+        await consultarSesionPrueba(
+          idUsuario,
+          idSesion
+        );
+
+      return {
+        ...estado,
+        estado_cuenta: 'BLOQUEADA',
+      };
+
+    }
+  );
     const response =
       await consultarPerfilPropio();
 
@@ -618,30 +605,18 @@ describe('Actividad 4.10 - Restricciones HTTP de perfiles moderados', () => {
   // SIMULAR ORGANIZACIÓN AUTENTICADA
   // ====================================================
 
-  const simularOrganizacionAutenticada = () => {
+const simularOrganizacionAutenticada = () => {
 
-    pool.query
+  pool.query.mockResolvedValueOnce({
+    rows: [
+      {
+        id_organizacion: ID_ORGANIZACION,
+        estado_verificacion: 'VERIFICADA',
+      },
+    ],
+  });
 
-      // Estado de la cuenta.
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            estado_cuenta: 'ACTIVA',
-          },
-        ],
-      })
-
-      // Organización asociada al usuario.
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id_organizacion: ID_ORGANIZACION,
-            estado_verificacion: 'VERIFICADA',
-          },
-        ],
-      });
-
-  };
+};
 
 
   // ====================================================

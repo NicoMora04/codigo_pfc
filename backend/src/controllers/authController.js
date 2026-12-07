@@ -1,6 +1,33 @@
 const pool = require('../config/db');
 const bcrypt = require('bcrypt');
-const jwt = require('jsonwebtoken');
+
+const sessionService =
+    require('../services/sessionService');
+
+    const {
+
+    establecerCookieRefreshWeb,
+
+    obtenerRefreshTokenWeb,
+
+    obtenerRespuestaSesionWeb
+
+} = require('../config/webSession');
+
+
+const {
+
+    aplicarEncabezadosSesion,
+
+    responderErrorSesion
+
+} = require('./sessionController');
+
+const {
+
+    SessionError
+
+} = require('../utils/sessionError');
 const passwordRecoveryService =
     require('../services/passwordRecoveryService');
 
@@ -804,13 +831,23 @@ const organizacionResult =
 // 2. INICIO DE SESIÓN (CU-002)
 // ======================================================
 
-exports.login = async (req, res) => {
+async function procesarLogin(
+    req,
+    res,
+    clienteWeb = false
+) {
 
-  const {
+  aplicarEncabezadosSesion(res);
+
+const {
+
     email,
-    password
-  } = req.body;
 
+    password,
+
+    dispositivo
+
+} = req.body || {};
  if (
 
     typeof email !== 'string' ||
@@ -906,51 +943,227 @@ if (user.estado_cuenta !== 'ACTIVA') {
 
 }
 
+// ======================================================
+// RESTRICCION DE ACCESO AL PORTAL WEB
+// AUTH-W02.2
+// ======================================================
 
-    // Generar JWT
-    const token = jwt.sign(
-      {
-        id: user.id_usuario,
-        rol: user.rol
-      },
+if (
 
-      process.env.JWT_SECRET,
+    clienteWeb &&
 
-      {
-        expiresIn: '8h'
-      }
-    );
+    user.rol !== 'ORGANIZACION'
+
+) {
+
+    return res.status(403).json({
+
+        codigo:
+            'ROL_WEB_NO_PERMITIDO',
+
+        error:
+            'El acceso web de gestión está disponible únicamente para organizaciones'
+
+    });
+
+}
 
 
-    res.json({
 
-      message: 'Inicio de sesión exitoso',
+// ======================================================
+// NUEVO SISTEMA DE SESIONES
+// AUTH-01 - MOVIL Y WEB
+// ======================================================
 
-      token,
 
-      user: {
-        id: user.id_usuario,
-        email: user.email,
-        rol: user.rol
-      }
+
+    const resultado =
+        await sessionService.crearSesionAutenticada({
+
+            idUsuario:
+                user.id_usuario,
+
+            passwordHashAutenticado:
+                user.password_hash,
+
+            dispositivo:
+
+                clienteWeb
+
+                    ? `Web - ${req.get('User-Agent') || 'Navegador'}`
+
+                    : dispositivo ||
+                      req.get('User-Agent') ||
+                      null
+
+        });
+
+
+    // ==================================================
+    // RESPUESTA EXCLUSIVA PARA EL NAVEGADOR
+    // ==================================================
+
+    if (clienteWeb) {
+
+        try {
+
+            // Revocar la sesion web anterior, si existe.
+            // No afecta otras sesiones del usuario.
+
+            const refreshAnterior =
+                obtenerRefreshTokenWeb(req);
+
+            if (refreshAnterior) {
+
+                await sessionService.cerrarSesion(
+                    refreshAnterior
+                );
+
+            }
+
+
+            establecerCookieRefreshWeb(
+
+                res,
+
+                resultado.refreshToken,
+
+                resultado.sesion.expiraEn
+
+            );
+
+        }
+
+        catch (error) {
+
+            // Evitar dejar una sesion nueva activa
+            // si no pudo entregarse correctamente.
+
+            try {
+
+                await sessionService.cerrarSesion(
+                    resultado.refreshToken
+                );
+
+            }
+
+            catch {
+
+                console.error(
+                    'No fue posible revocar la nueva sesion web'
+                );
+
+            }
+
+            throw error;
+
+        }
+
+
+        return res.status(200).json({
+
+            message:
+                'Inicio de sesión exitoso',
+
+            ...obtenerRespuestaSesionWeb(
+                resultado
+            )
+
+        });
+
+    }
+
+
+    // ==================================================
+    // RESPUESTA ORIGINAL PARA ANDROID
+    // ==================================================
+
+    return res.status(200).json({
+
+        message:
+            'Inicio de sesión exitoso',
+
+        ...resultado
 
     });
 
 
-  } catch (error) {
+
+} catch (error) {
+
+    if (error instanceof SessionError) {
+
+        return responderErrorSesion(
+
+            res,
+
+            error
+
+        );
+
+    }
+
 
     console.error(
-      'ERROR AL INICIAR SESIÓN:',
-      error
+
+        'ERROR AL INICIAR SESION:',
+
+        error.code ||
+
+        error.name ||
+
+        'ERROR_DESCONOCIDO'
+
     );
 
 
-  res.status(500).json({
-   error:
-    'Error en el servidor al intentar loguearse'
-  });
+    return res.status(500).json({
 
-  }
+        error:
+            'Error en el servidor al intentar loguearse'
+
+    });
+
+}
+
+}
+
+
+// ======================================================
+// LOGIN MOVIL
+// ======================================================
+
+exports.login = (req, res) => {
+
+    return procesarLogin(
+
+        req,
+
+        res,
+
+        false
+
+    );
+
+};
+
+
+// ======================================================
+// LOGIN WEB
+// AUTH-W02.2
+// ======================================================
+
+exports.loginWeb = (req, res) => {
+
+    return procesarLogin(
+
+        req,
+
+        res,
+
+        true
+
+    );
 
 };
 

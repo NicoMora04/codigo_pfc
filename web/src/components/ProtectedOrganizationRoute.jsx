@@ -4,35 +4,96 @@ import {
 } from 'react-router-dom'
 
 import {
-  haySesion,
-  obtenerUsuario,
-} from '../services/authService.js'
+  useSesion,
+} from '../hooks/useSesion.js'
+
+import {
+  ESTADOS_SESION,
+} from '../services/session/sessionManagerCore.js'
 
 
 function ProtectedOrganizationRoute() {
 
-  const usuario =
-    obtenerUsuario()
+  const sesion = useSesion()
 
+
+  // ====================================================
+  // ESPERAR RESTAURACION INICIAL
+  // ====================================================
 
   if (
-    !haySesion() ||
-    usuario?.rol !==
-      'ORGANIZACION'
+
+    !sesion.inicializada ||
+
+    sesion.estado ===
+      ESTADOS_SESION.RESTAURANDO ||
+
+    sesion.estado ===
+      ESTADOS_SESION.AUTENTICANDO ||
+
+    sesion.estado ===
+      ESTADOS_SESION.CERRANDO
+
   ) {
 
     return (
-      <Navigate
-        to="/acceso-organizacion"
-        replace
-      />
+
+      <main className="site-container">
+
+        <div
+          className="loading-state"
+          role="status"
+          style={{
+            marginTop: '3rem',
+          }}
+        >
+
+          Comprobando sesión...
+
+        </div>
+
+      </main>
+
     )
 
   }
 
 
+  // ====================================================
+  // VERIFICAR AUTENTICACION Y ROL
+  // ====================================================
+
+  if (
+
+    !sesion.autenticada ||
+
+    sesion.usuario?.rol !==
+      'ORGANIZACION'
+
+  ) {
+
+    return (
+
+      <Navigate
+        to="/acceso-organizacion"
+        replace
+      />
+
+    )
+
+  }
+
+
+  // ====================================================
+  // CONTENIDO PROTEGIDO
+  // ====================================================
+
   return (
-    <Outlet />
+
+    <Outlet
+      key={sesion.idSesion}
+    />
+
   )
 
 }

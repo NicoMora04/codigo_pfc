@@ -23,6 +23,9 @@ const idUsuario = randomUUID();
 const idOtroUsuario = randomUUID();
 
 const idNotificacion = randomUUID();
+const idSesionUsuario = randomUUID();
+
+const idSesionOtroUsuario = randomUUID();
 
 let client;
 
@@ -52,6 +55,31 @@ beforeAll(async () => {
   await client.query(
     'SET search_path TO pg_temp, public'
   );
+  await client.query(`
+    CREATE TEMP TABLE usuario (
+
+        id_usuario UUID PRIMARY KEY,
+
+        estado_cuenta TEXT NOT NULL
+
+    )
+`);
+
+await client.query(`
+    CREATE TEMP TABLE sesion_usuario (
+
+        id_sesion UUID PRIMARY KEY,
+
+        id_usuario UUID NOT NULL,
+
+        revocado_en TIMESTAMPTZ,
+
+        expira_en TIMESTAMPTZ NOT NULL,
+
+        expira_absoluta_en TIMESTAMPTZ NOT NULL
+
+    )
+`);
 
 
   await client.query(`
@@ -77,45 +105,49 @@ beforeAll(async () => {
   `);
 
 
-  await client.query(`
+await client.query(`
     CREATE TEMP TABLE token_dispositivo (
 
-      id_token_dispositivo UUID PRIMARY KEY,
+        id_token_dispositivo UUID PRIMARY KEY,
 
-      id_usuario UUID NOT NULL,
+        id_usuario UUID NOT NULL,
 
-      token TEXT NOT NULL,
+        id_sesion UUID,
 
-      activo BOOLEAN NOT NULL DEFAULT TRUE
+        token TEXT NOT NULL,
+
+        activo BOOLEAN NOT NULL DEFAULT TRUE
 
     )
-  `);
+`);
 
 
-  await client.query(`
+await client.query(`
     CREATE TEMP TABLE envio_push (
 
-      id_envio_push UUID PRIMARY KEY
-        DEFAULT gen_random_uuid(),
+        id_envio_push UUID PRIMARY KEY
+            DEFAULT gen_random_uuid(),
 
-      id_notificacion UUID NOT NULL,
+        id_notificacion UUID NOT NULL,
 
-      id_token_dispositivo UUID NOT NULL,
+        id_token_dispositivo UUID NOT NULL,
 
-      estado TEXT NOT NULL,
+        id_sesion_destinataria UUID,
 
-      creado_en TIMESTAMP DEFAULT NOW(),
+        estado TEXT NOT NULL,
 
-      CONSTRAINT
-        uq_envio_push_notificacion_dispositivo
+        creado_en TIMESTAMP DEFAULT NOW(),
 
-      UNIQUE (
-        id_notificacion,
-        id_token_dispositivo
-      )
+        CONSTRAINT
+            uq_envio_push_notificacion_dispositivo
+
+        UNIQUE (
+            id_notificacion,
+            id_token_dispositivo
+        )
 
     )
-  `);
+`);
 
 });
 
@@ -128,12 +160,81 @@ beforeEach(async () => {
 
   // Limpiar registros de la prueba anterior.
 
-  await client.query(`
+ await client.query(`
     TRUNCATE TABLE
-      envio_push,
-      token_dispositivo,
-      notificacion
-  `);
+
+        envio_push,
+
+        token_dispositivo,
+
+        notificacion,
+
+        sesion_usuario,
+
+        usuario
+`);
+
+// Crear usuarios activos.
+
+await client.query(
+    `
+    INSERT INTO usuario (
+        id_usuario,
+        estado_cuenta
+    )
+
+    VALUES
+
+        ($1, 'ACTIVA'),
+
+        ($2, 'ACTIVA')
+    `,
+    [
+        idUsuario,
+        idOtroUsuario
+    ]
+);
+
+
+// Crear sesiones vigentes.
+
+await client.query(
+    `
+    INSERT INTO sesion_usuario (
+
+        id_sesion,
+
+        id_usuario,
+
+        expira_en,
+
+        expira_absoluta_en
+
+    )
+
+    VALUES
+
+        (
+            $1,
+            $2,
+            NOW() + INTERVAL '30 days',
+            NOW() + INTERVAL '90 days'
+        ),
+
+        (
+            $3,
+            $4,
+            NOW() + INTERVAL '30 days',
+            NOW() + INTERVAL '90 days'
+        )
+    `,
+    [
+        idSesionUsuario,
+        idUsuario,
+        idSesionOtroUsuario,
+        idOtroUsuario
+    ]
+);
 
 
   // Crear una notificación interna.
@@ -177,6 +278,13 @@ afterAll(async () => {
       await client.query(
         'DROP TABLE IF EXISTS pg_temp.notificacion'
       );
+      await client.query(
+    'DROP TABLE IF EXISTS pg_temp.sesion_usuario'
+);
+
+await client.query(
+    'DROP TABLE IF EXISTS pg_temp.usuario'
+);
 
     }
 
@@ -198,31 +306,53 @@ afterAll(async () => {
 // ======================================================
 
 const crearDispositivo = async (
-  usuario,
-  activo = true
+    usuario,
+    activo = true,
+    idSesion = undefined
 ) => {
 
-  const idDispositivo = randomUUID();
+    const idDispositivo = randomUUID();
 
-  await client.query(
-    `
-    INSERT INTO token_dispositivo (
-      id_token_dispositivo,
-      id_usuario,
-      token,
-      activo
-    )
-    VALUES ($1, $2, $3, $4)
-    `,
-    [
-      idDispositivo,
-      usuario,
-      `ExponentPushToken[TEST-${idDispositivo}]`,
-      activo
-    ]
-  );
+    const sesion =
+        idSesion !== undefined
 
-  return idDispositivo;
+            ? idSesion
+
+            : usuario === idUsuario
+
+                ? idSesionUsuario
+
+                : idSesionOtroUsuario;
+
+
+    await client.query(
+        `
+        INSERT INTO token_dispositivo (
+
+            id_token_dispositivo,
+
+            id_usuario,
+
+            token,
+
+            activo,
+
+            id_sesion
+
+        )
+
+        VALUES ($1, $2, $3, $4, $5)
+        `,
+        [
+            idDispositivo,
+            usuario,
+            `ExponentPushToken[TEST-${idDispositivo}]`,
+            activo,
+            sesion
+        ]
+    );
+
+    return idDispositivo;
 
 };
 
@@ -460,6 +590,128 @@ describe(
 
       }
     );
+    // ======================================================
+// AUTH-PUSH-01 - IDENTIDAD ORIGINAL DEL ENVIO
+// ======================================================
+
+test(
+    'conserva la sesion destinataria original del envio',
+    async () => {
+
+        await crearDispositivo(idUsuario);
+
+        const envios =
+            await envioPushRepository
+                .crearPendientesPorNotificacion(
+                    idNotificacion,
+                    client
+                );
+
+        expect(envios).toHaveLength(1);
+
+        expect(
+            envios[0].id_sesion_destinataria
+        ).toBe(idSesionUsuario);
+
+    }
+);
+
+
+// ======================================================
+// AUTH-PUSH-02 - SESION REVOCADA
+// ======================================================
+
+test(
+    'no genera envios para una sesion revocada',
+    async () => {
+
+        await crearDispositivo(idUsuario);
+
+        await client.query(
+            `
+            UPDATE sesion_usuario
+
+            SET revocado_en = NOW()
+
+            WHERE id_sesion = $1
+            `,
+            [idSesionUsuario]
+        );
+
+        const envios =
+            await envioPushRepository
+                .crearPendientesPorNotificacion(
+                    idNotificacion,
+                    client
+                );
+
+        expect(envios).toHaveLength(0);
+
+    }
+);
+
+
+// ======================================================
+// AUTH-PUSH-03 - SESION EXPIRADA
+// ======================================================
+
+test(
+    'no genera envios para una sesion expirada',
+    async () => {
+
+        await crearDispositivo(idUsuario);
+
+        await client.query(
+            `
+            UPDATE sesion_usuario
+
+            SET expira_en =
+                NOW() - INTERVAL '1 minute'
+
+            WHERE id_sesion = $1
+            `,
+            [idSesionUsuario]
+        );
+
+        const envios =
+            await envioPushRepository
+                .crearPendientesPorNotificacion(
+                    idNotificacion,
+                    client
+                );
+
+        expect(envios).toHaveLength(0);
+
+    }
+);
+
+
+// ======================================================
+// AUTH-PUSH-04 - DISPOSITIVO HEREDADO
+// ======================================================
+
+test(
+    'no genera envios para dispositivos sin sesion asociada',
+    async () => {
+
+        await crearDispositivo(
+            idUsuario,
+            true,
+            null
+        );
+
+        const envios =
+            await envioPushRepository
+                .crearPendientesPorNotificacion(
+                    idNotificacion,
+                    client
+                );
+
+        expect(envios).toHaveLength(0);
+
+    }
+);
 
   }
+  
 );

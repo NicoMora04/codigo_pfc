@@ -63,6 +63,13 @@ import { BackHandler, Platform, useWindowDimensions } from 'react-native';
 import useAndroidBackNavigation from './src/hooks/useAndroidBackNavigation';
 import useSystemBars from './src/hooks/useSystemBars';
 import { SystemBarContent, SystemBarInset } from './src/components/navigation/SystemBarFrame';
+import {
+
+    esErrorSesionGestionado,
+
+    esRenovacionTemporalmenteLimitada
+
+} from './src/utils/sessionErrors';
 
 import {
   StyleSheet,
@@ -190,15 +197,10 @@ import {
   obtenerMiReputacionOrganizacion
 } from './src/services/calificacionService';
 
-import {
-  guardarToken,
-  obtenerToken,
-  eliminarToken
-} from './src/services/authStorage';
+
 
 
 import {
-  login,
   registrarUsuario,
   recuperarPassword,
   obtenerPerfilProtegido,
@@ -206,8 +208,21 @@ import {
   obtenerMiVoluntario,
   actualizarDescripcionInstitucional,
   actualizarTiposActividadInstitucional,
-  actualizarUbicacionInstitucional
+  actualizarUbicacionInstitucional,
+  iniciarSesionPersistente,
+restaurarSesionPersistente,
+cerrarSesionPersistente,
+obtenerEstadoSesion,
+suscribirCambiosSesion,
 } from './src/services/authService';
+
+import sessionManager, {
+
+    obtenerReferenciaSesionActual,
+
+    esReferenciaSesionActual
+
+} from './src/services/sessionManager';
 
 import {
   obtenerMisOportunidades,
@@ -321,28 +336,70 @@ import {
 // REGISTRAR PUSH SIN INTERRUMPIR LA SESIÓN
 // ======================================================
 
-const intentarRegistrarPush = async (jwt) => {
+const intentarRegistrarPush = async (
+    referencia
+) => {
 
-  try {
+    if (!esReferenciaSesionActual(referencia)) {
 
-    await registrarDispositivoPush(jwt);
+        return false;
 
-  }
-  catch (error) {
+    }
 
-    console.warn(
+    try {
 
-      'No se pudo registrar el dispositivo para push:',
+        const resultado =
+            await registrarDispositivoPush(
+                referencia
+            );
 
-      error.response?.data?.mensaje ||
-      error.message
+        return (
 
-    );
+            esReferenciaSesionActual(referencia) &&
 
-  }
+            Boolean(resultado)
+
+        );
+
+    }
+
+    catch (error) {
+
+        if (
+
+            !esReferenciaSesionActual(referencia) ||
+
+            esErrorSesionGestionado(error)
+
+        ) {
+
+            return false;
+
+        }
+
+        console.warn(
+
+            'No se pudo registrar el dispositivo para push:',
+
+            error.response?.status ||
+
+            error.codigo ||
+
+            'ERROR_REGISTRO_PUSH'
+
+        );
+
+        return false;
+
+    }
 
 };
+// ======================================================
+// REFERENCIA ESTABLE DE AUTENTICACION
+// MEJORAS UI/UX - ACTIVIDAD 5.10
+// ======================================================
 
+const obtenerToken = obtenerReferenciaSesionActual;
 
 export default function App() {
 
@@ -1329,6 +1386,15 @@ const consultaReputacionVoluntarioRef =
   }, []);
   const cargaTiposParaSwipeRef = useRef(0);
   const versionSesionRef = useRef(0);
+  // ======================================================
+// CONTROL DE EVENTOS DEL GESTOR DE SESIONES
+// ======================================================
+
+const sesionGestionadaActivaRef = useRef(null);
+
+const finalizacionAutomaticaRef = useRef(false);
+
+const confirmarLogoutRef = useRef(null);
   const [lecturasConfirmadas, setLecturasConfirmadas] = useState({});
   const confirmarLectura = (nombre, version, consulta = null) => {
     if (version !== versionSesionRef.current) return;
@@ -1347,6 +1413,124 @@ const consultaReputacionVoluntarioRef =
   const solicitudDatosOrgRef = useRef(0);
   const transicionSesionRef = useRef(false);
   const inicioSesionEnCursoRef = useRef(false);
+  const restauracionInicialEnCursoRef = useRef(true);
+  // ======================================================
+// CONTEXTO DE OPERACIONES AUTENTICADAS
+// ======================================================
+
+const capturarContextoSesion = () => ({
+
+    version:
+        versionSesionRef.current,
+
+    referencia:
+        sessionManager.obtenerReferenciaSesion()
+
+});
+
+
+const contextoSesionVigente = contexto => (
+
+    Boolean(contexto?.referencia) &&
+
+    contexto.version === versionSesionRef.current &&
+
+    !transicionSesionRef.current &&
+
+    esReferenciaSesionActual(
+        contexto.referencia
+    )
+
+);
+
+
+const debeDescartarErrorSesion = (
+
+    error,
+
+    contexto
+
+) => (
+
+    !contextoSesionVigente(contexto) ||
+
+    esErrorSesionGestionado(error)
+
+);
+const obtenerMensajeErrorSesionTemporal = error => {
+
+    if (esRenovacionTemporalmenteLimitada(error)) {
+
+        const espera = Math.max(
+
+            1,
+
+            Math.ceil(
+                (error.reintentarEnMs || 60000) / 1000
+            )
+
+        );
+
+        return `Esperá ${espera} segundos antes de volver a intentarlo.`;
+
+    }
+
+    if (
+        error?.codigo ===
+        'ACCESS_TOKEN_REINTENTO_AGOTADO'
+    ) {
+
+        return 'No pudimos autorizar la solicitud. Intentá nuevamente.';
+
+    }
+
+    return null;
+
+};
+
+// ======================================================
+// MENSAJES DE ERROR EN OPERACIONES AUTENTICADAS
+// ======================================================
+
+const obtenerMensajeOperacionAutenticada = (
+
+    error,
+
+    mensajePredeterminado
+
+) => {
+
+    const mensajeTemporal =
+        obtenerMensajeErrorSesionTemporal(error);
+
+    if (mensajeTemporal) {
+
+        return mensajeTemporal;
+
+    }
+
+    const mensajeBackend =
+
+        error.response?.data?.error ||
+
+        error.response?.data?.mensaje;
+
+    if (
+
+        typeof mensajeBackend === 'string' &&
+
+        mensajeBackend.trim() !== ''
+
+    ) {
+
+        return mensajeBackend;
+
+    }
+
+    return mensajePredeterminado;
+
+};
+
   const sesionAdminActivaRef = useRef(false);
   const versionContextoAdminRender = versionSesionRef.current;
   const pantallaAdminRef = useRef(currentScreen);
@@ -1879,39 +2063,6 @@ const limpiarContextoAdmin = () => {
 
 };
 
-// MOD-60.3: una sola transición administrativa de expiración.
-// El token se verifica antes de adquirir el bloqueo; login y logout
-// respetan el mismo bloqueo hasta terminar la operación de almacenamiento.
-const finalizarSesionAdmin = async (versionSesion, tokenEsperado, mensaje) => {
-  const vigente = () =>
-    versionSesion === versionSesionRef.current &&
-    sesionAdminActivaRef.current &&
-    !transicionSesionRef.current;
-
-  if (!vigente()) return false;
-
-  const tokenActual = await obtenerToken();
-  if (!vigente() || tokenActual !== tokenEsperado) return false;
-
-  transicionSesionRef.current = true;
-  sesionAdminActivaRef.current = false;
-  versionSesionRef.current += 1;
-  limpiarContextoAdmin();
-
-  try {
-    if (tokenActual) await eliminarToken();
-    setCurrentScreen('A01');
-    showAlert('error', 'Sesión finalizada', mensaje);
-    return true;
-  } catch (error) {
-    setCurrentScreen('A01');
-    showAlert('error', 'Sesión finalizada',
-      'No se pudo limpiar el token almacenado. Iniciá sesión nuevamente.');
-    return false;
-  } finally {
-    transicionSesionRef.current = false;
-  }
-};
 
 // MOD-60.2: impedir que una lectura iniciada antes de una mutación
 // confirmada vuelva a mostrar el estado anterior.
@@ -1948,135 +2099,371 @@ const sincronizarLecturasAdmin = pendientes => {
   // VERIFICAR SESIÓN GUARDADA
   // ======================================================
 
-  useEffect(() => {
+ // ======================================================
+// VERIFICAR Y RESTAURAR SESION GUARDADA
+// MEJORAS UI/UX - ACTIVIDAD 5.10
+// ======================================================
 
-    const verificarSesionGuardada =
-      async () => {
+useEffect(() => {
 
-        const token =
-          await obtenerToken();
+    let componenteActivo = true;
 
 
-        if (!token || inicioSesionEnCursoRef.current || transicionSesionRef.current) {
+    const verificarSesionGuardada = async () => {
 
-          return;
+        if (
+
+            inicioSesionEnCursoRef.current ||
+
+            transicionSesionRef.current
+
+        ) {
+
+            return;
 
         }
 
 
-        const versionSesion = versionSesionRef.current;
+        // Durante el arranque, la limpieza inicial de A01
+// puede modificar la version antes de recuperar
+// las credenciales almacenadas.
+
+let versionSesion =
+    versionSesionRef.current;
+
+
+        const vigente = () => (
+
+            componenteActivo &&
+
+            versionSesion ===
+                versionSesionRef.current &&
+
+            !inicioSesionEnCursoRef.current &&
+
+            !transicionSesionRef.current
+
+        );
+
 
         try {
 
-          const data =
-            await obtenerPerfilProtegido(
-              token
-            );
+            // ==========================================
+            // 1. RESTAURAR CREDENCIALES DE SECURESTORE
+            // ==========================================
+
+            const resultado =
+    await restaurarSesionPersistente();
+
+// Verificar primero que no haya comenzado
+// otra transicion de autenticacion.
+
+if (
+    !componenteActivo ||
+    inicioSesionEnCursoRef.current ||
+    transicionSesionRef.current
+) {
+    return;
+}
+
+// Capturar la version definitiva despues
+// de la restauracion y la limpieza inicial.
+
+versionSesion =
+    versionSesionRef.current;
+
+if (!vigente()) return;
+
+            if (
+                resultado.estado ===
+                'RENOVACION_INCIERTA'
+            ) {
+
+                // No intentar renovar nuevamente
+                // un Refresh Token cuyo consumo
+                // no pudo confirmarse.
+
+                await cerrarSesionPersistente();
 
 
-          if (versionSesion !== versionSesionRef.current ||
-              inicioSesionEnCursoRef.current || transicionSesionRef.current) return;
-
-          const tokenActual = await obtenerToken();
-          if (versionSesion !== versionSesionRef.current ||
-              tokenActual !== token || inicioSesionEnCursoRef.current ||
-              transicionSesionRef.current) return;
-
-          const rol =
-            data.usuario.rol;
+                if (!vigente()) return;
 
 
-          if (
-            rol === 'VOLUNTARIO'
-          ) {
-
-            setCurrentScreen(
-              'VOLUNTARIO_INICIO'
-            );
+                setCurrentScreen('A01');
 
 
-            await cargarTiposActividad();
+                showAlert(
 
-            await cargarInteresesVoluntario();
-            await cargarDatosVoluntario();
+                    'error',
 
-            await cargarOportunidadesInicioVoluntario();
+                    'Iniciá sesión nuevamente',
 
-            await cargarRecomendacionesVoluntario();
+                    'No fue posible recuperar de forma segura tu sesión anterior.'
 
-            await cargarOportunidadesVoluntario();
-
-            await cargarMisInscripciones();
-            await intentarRegistrarPush(
-              token
-            );
-
-          }
-          else if (
-            rol === 'ORGANIZACION'
-          ) {
-
-            setCurrentScreen(
-              'ORGANIZACION_INICIO'
-            );
+                );
 
 
-            await cargarOportunidades();
-            await intentarRegistrarPush(
-              token
-            );
-          }
-          else if (
-            rol === 'ADMIN'
-          ) {
+                return;
 
-            sesionAdminActivaRef.current = true;
-            setCurrentScreen(
-              'ADMIN_HOME'
-            );
-
-          }
-          else {
-
-            transicionSesionRef.current = true;
-            try {
-              await eliminarToken();
-              setCurrentScreen('A01');
-            } finally {
-              transicionSesionRef.current = false;
             }
 
-          }
+
+            if (
+                resultado.estado !== 'AUTENTICADA'
+            ) {
+
+                return;
+
+            }
+
+
+            // ==========================================
+            // 2. OBTENER IDENTIDAD ESTABLE
+            // ==========================================
+
+            const token =
+                await obtenerToken();
+
+
+            if (!token || !vigente()) {
+
+                return;
+
+            }
+
+
+            const sesionVigente = () => (
+
+                vigente() &&
+
+                esReferenciaSesionActual(token)
+
+            );
+
+
+            // ==========================================
+            // 3. VALIDAR SESION EN EL BACKEND
+            // ==========================================
+
+            const data =
+                await obtenerPerfilProtegido(
+                    token
+                );
+
+
+            if (!sesionVigente()) return;
+
+
+            const rol =
+                data.usuario.rol;
+
+
+            // ==========================================
+            // 4. RESTAURAR SESION DEL VOLUNTARIO
+            // ==========================================
+
+            if (rol === 'VOLUNTARIO') {
+
+                setCurrentScreen(
+                    'VOLUNTARIO_INICIO'
+                );
+
+
+                await cargarTiposActividad();
+
+                if (!sesionVigente()) return;
+
+
+                await cargarInteresesVoluntario();
+
+                if (!sesionVigente()) return;
+
+
+                await cargarDatosVoluntario();
+
+                if (!sesionVigente()) return;
+
+
+                await cargarOportunidadesInicioVoluntario();
+
+                if (!sesionVigente()) return;
+
+
+                await cargarRecomendacionesVoluntario();
+
+                if (!sesionVigente()) return;
+
+
+                await cargarOportunidadesVoluntario();
+
+                if (!sesionVigente()) return;
+
+
+                await cargarMisInscripciones();
+
+                if (!sesionVigente()) return;
+
+
+                await intentarRegistrarPush(token);
+
+            }
+
+            // ==========================================
+            // 5. RESTAURAR SESION DE ORGANIZACION
+            // ==========================================
+
+            else if (rol === 'ORGANIZACION') {
+
+                setCurrentScreen(
+                    'ORGANIZACION_INICIO'
+                );
+
+
+                await cargarOportunidades();
+
+                if (!sesionVigente()) return;
+
+
+                await intentarRegistrarPush(token);
+
+            }
+
+            // ==========================================
+            // 6. RESTAURAR SESION ADMINISTRATIVA
+            // ==========================================
+
+            else if (rol === 'ADMIN') {
+
+                sesionAdminActivaRef.current = true;
+
+
+                setCurrentScreen(
+                    'ADMIN_HOME'
+                );
+
+            }
+
+            // ==========================================
+            // 7. ROL NO ADMITIDO
+            // ==========================================
+
+            else {
+
+                await cerrarSesionPersistente();
+
+
+                if (!vigente()) return;
+
+
+                setCurrentScreen('A01');
+
+            }
 
         }
+
         catch (error) {
 
-          if (versionSesion !== versionSesionRef.current ||
-              inicioSesionEnCursoRef.current || transicionSesionRef.current) return;
+            if (!vigente()) return;
 
-          if (
-            error.response
-              ?.status === 401
-          ) {
 
-            transicionSesionRef.current = true;
-            try {
-              await eliminarToken();
-              setCurrentScreen('A01');
-            } finally {
-              transicionSesionRef.current = false;
+            const estadoActual =
+                obtenerEstadoSesion();
+
+
+            if (
+                estadoActual.estado === 'SIN_SESION'
+            ) {
+
+                setCurrentScreen('A01');
+
+                return;
+
             }
 
-          }
+
+            if (
+                estadoActual.estado ===
+                'RENOVACION_INCIERTA'
+            ) {
+
+                await cerrarSesionPersistente();
+
+                if (!vigente()) return;
+
+                setCurrentScreen('A01');
+
+
+                showAlert(
+
+                    'error',
+
+                    'Iniciá sesión nuevamente',
+
+                    'No se pudo confirmar la renovación de tu sesión.'
+
+                );
+
+
+                return;
+
+            }
+
+
+            // No eliminar automáticamente credenciales
+            // ante errores temporales de conexión.
+
+            showAlert(
+
+                'error',
+
+                'No se pudo restaurar la sesión',
+
+                'Comprobá tu conexión e intentá nuevamente.'
+
+            );
 
         }
 
-      };
+    };
 
 
-    verificarSesionGuardada();
+    void verificarSesionGuardada()
 
-  }, []);
+    .catch(() => {
+
+        if (componenteActivo) {
+
+            showAlert(
+
+                'error',
+
+                'No se pudo recuperar la sesión',
+
+                'Ocurrió un inconveniente durante la restauración de tus credenciales.'
+
+            );
+
+        }
+
+    })
+
+    .finally(() => {
+
+        if (componenteActivo) {
+
+            restauracionInicialEnCursoRef.current = false;
+
+        }
+
+    });
+
+    return () => {
+
+        componenteActivo = false;
+
+    };
+
+}, []);
 
 // ======================================================
 // CONFIRMACIÓN DE REGISTRO EXITOSO
@@ -2203,7 +2590,11 @@ const cerrarConfirmacionRegistro = () => {
 
       }
 
+ if (restauracionInicialEnCursoRef.current) {
 
+    return;
+
+}
       if (transicionSesionRef.current || inicioSesionEnCursoRef.current) return;
       inicioSesionEnCursoRef.current = true;
       sesionAdminActivaRef.current = false;
@@ -2217,63 +2608,160 @@ const cerrarConfirmacionRegistro = () => {
 
       try {
 
-        const data =
-          await login(
-            email,
-            password
-          );
+      // ======================================================
+// INICIAR SESION CON CREDENCIALES ROTATIVAS
+// ======================================================
+// ======================================================
+// RESOLVER SESION PREVIA ANTES DE UN NUEVO LOGIN
+// ======================================================
 
+const estadoPrevio =
+    obtenerEstadoSesion();
 
-        await guardarToken(
-          data.token
-        );
+if (
 
+    estadoPrevio.idSesion ||
+
+    [
+
+        'RESTAURANDO',
+
+        'RENOVACION_INCIERTA',
+
+        'ERROR_ALMACENAMIENTO'
+
+    ].includes(estadoPrevio.estado)
+
+) {
+
+    sesionGestionadaActivaRef.current = null;
+
+    await cerrarSesionPersistente();
+
+}
+
+// ======================================================
+// INICIAR NUEVA SESION
+// ======================================================
+
+const data =
+    await iniciarSesionPersistente(
+
+        email,
+
+        password
+
+    );
 
         const rol =
           data.user.rol;
+          const versionLogin =
+    versionSesionRef.current;
 
+const loginVigente = () => (
+
+    versionLogin === versionSesionRef.current &&
+
+    !transicionSesionRef.current &&
+
+    esReferenciaSesionActual(data.token)
+
+);
+
+
+    if (rol === 'VOLUNTARIO') {
+
+    setCurrentScreen(
+        'VOLUNTARIO_INICIO'
+    );
+
+    await cargarTiposActividad();
+
+    if (!loginVigente()) return;
+
+    await cargarInteresesVoluntario();
+
+    if (!loginVigente()) return;
+
+    await cargarDatosVoluntario();
+
+    if (!loginVigente()) return;
+
+    await cargarOportunidadesInicioVoluntario();
+
+    if (!loginVigente()) return;
+
+    await cargarRecomendacionesVoluntario();
+
+    if (!loginVigente()) return;
+
+    await cargarOportunidadesVoluntario();
+
+    if (!loginVigente()) return;
+
+    await cargarMisInscripciones();
+
+    if (!loginVigente()) return;
+
+    await intentarRegistrarPush(
+        data.token
+    );
+
+}
+else if (rol === 'ORGANIZACION') {
+
+    setCurrentScreen(
+        'ORGANIZACION_INICIO'
+    );
+
+    await cargarOportunidades();
+
+    if (!loginVigente()) return;
+
+    await intentarRegistrarPush(
+        data.token
+    );
+
+    if (!loginVigente()) return;
+
+    // AUTH-02 - Aviso de verificación pendiente
+    try {
+
+        const datos =
+            await obtenerMiOrganizacion(data.token);
+
+        if (!loginVigente()) return;
+
+        const organizacion = datos?.organizacion;
 
         if (
-          rol === 'VOLUNTARIO'
+            organizacion?.estado_verificacion === 'PENDIENTE'
         ) {
 
-          setCurrentScreen(
-            'VOLUNTARIO_INICIO'
-          );
+            showAlert(
 
+                'info',
 
-          await cargarTiposActividad();
+                'Organización pendiente de verificación',
 
-          await cargarInteresesVoluntario();
-          await cargarDatosVoluntario();
+                'Tu organización está pendiente de verificación. Algunas funcionalidades estarán disponibles una vez que el equipo de administración apruebe tu cuenta.'
 
-          await cargarOportunidadesInicioVoluntario();
-
-          await cargarRecomendacionesVoluntario();
-
-          await cargarOportunidadesVoluntario();
-
-          await cargarMisInscripciones();
-          await intentarRegistrarPush(
-            data.token
-          );
+            );
 
         }
-        else if (
-          rol === 'ORGANIZACION'
-        ) {
 
-          setCurrentScreen(
-            'ORGANIZACION_INICIO'
-          );
+    } catch (error) {
 
+        if (!loginVigente()) return;
 
-          await cargarOportunidades();
-          await intentarRegistrarPush(
-              data.token
-            )
+        console.warn(
+            'No se pudo consultar el estado de verificación:',
+            error.codigo || error.response?.status || 'ERROR_CONSULTA'
+        );
 
-        }
+    }
+
+}
         else if (
           rol === 'ADMIN'
         ) {
@@ -2286,7 +2774,7 @@ const cerrarConfirmacionRegistro = () => {
         }
         else {
 
-          await eliminarToken();
+          await cerrarSesionPersistente();
 
 
           showAlert(
@@ -2304,21 +2792,29 @@ const cerrarConfirmacionRegistro = () => {
 
         }
 
-
-        showAlert(
-
-          'success',
-
-          '¡Bienvenido/a!',
-
-          `Inicio de sesión exitoso.\nRol: ${data.user.rol}`
-
-        );
+        if (!loginVigente()) return;
+        
 
       }
  catch (error) {
 
   const respuesta = error.response?.data;
+
+  if (error.codigo === 'ERROR_ALMACENAMIENTO') {
+
+    showAlert(
+
+        'error',
+
+        'Error de almacenamiento',
+
+        'No se pudo completar el almacenamiento seguro de la sesión. Intentá nuevamente.'
+
+    );
+
+    return;
+
+}
 
   // ====================================================
   // CUENTA BLOQUEADA
@@ -2734,235 +3230,212 @@ return {
   // OPORTUNIDADES ORGANIZACIÓN
   // ======================================================
 
-  const cargarOportunidades =
-    async () => {
+ const cargarOportunidades = async () => {
 
-      const versionLectura = versionSesionRef.current;
-      const solicitud = ++solicitudOportunidadesOrgRef.current;
-      const vigente = () => versionLectura === versionSesionRef.current && solicitud === solicitudOportunidadesOrgRef.current && !transicionSesionRef.current;
-      setLoadingConsultaOportunidadesOrg(true);
+    const contexto =
+        capturarContextoSesion();
 
-
-      try {
-
-        const token =
-          await obtenerToken();
-        if (!vigente()) return;
-
-
-        if (!token) {
-
-          await eliminarToken();
-          if (!vigente()) return;
-
-          setOportunidades(
-            []
-          );
-
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return;
-
-        }
-
-
-        const data =
-          await obtenerMisOportunidades(
-            token
-          );
-
-
-        if (!vigente()) return;
-        if (!Array.isArray(data?.oportunidades)) throw new Error('Respuesta de oportunidades inválida');
-        setOportunidades(previous => shareJsonRead(previous, data.oportunidades));
-        confirmarLectura('cargarOportunidades', versionLectura);
-
-      }
-      catch (error) {
-      if (!vigente()) return;
-
-      if (
-        error.response
-          ?.status === 401
-      ) {
-
-        await eliminarToken();
-        if (!vigente()) return;
-
-        setOportunidades(
-          []
-        );
-
-        setTiposActividad(
-          []
-        );
-
-        setOportunidadEditando(
-          null
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return;
-
-      }
-
-
-      // Organización pendiente o rechazada:
-      // navegar no debe mostrar un error.
-      if (
-        error.response
-          ?.status === 403
-      ) {
-
-        setOportunidades([]);
-        confirmarLectura('cargarOportunidades', versionLectura);
-        return;
-
-      }
-
-
-      const errorMsg =
-
-        error.response
-          ?.data
-          ?.error ||
-
-        'No se pudieron cargar las oportunidades';
-
-
-      showAlert(
-        'error',
-        'Error',
-        errorMsg
-      );
-
+    if (!contextoSesionVigente(contexto)) {
+        return false;
     }
-      finally {
 
-        if (vigente()) setLoadingConsultaOportunidadesOrg(false);
+    const versionLectura =
+        versionSesionRef.current;
 
-      }
+    const solicitud =
+        ++solicitudOportunidadesOrgRef.current;
 
-    };
+    const vigente = () => (
 
-  // ======================================================
-// INSCRIPCIONES DE UNA OPORTUNIDAD - ORGANIZACIÓN
-// ======================================================
+        contextoSesionVigente(contexto) &&
 
-const abrirGestionInscripciones =
-  async (oportunidad) => {
+        solicitud ===
+            solicitudOportunidadesOrgRef.current
 
-    setScrollYOrganizacionGuardado(
-    scrollYOrganizacion
     );
 
-    setLoading(true);
+    setLoadingConsultaOportunidadesOrg(true);
 
     try {
 
-      const token =
-        await obtenerToken();
+        const data =
+            await obtenerMisOportunidades(
+                contexto.referencia
+            );
 
-      if (!token) {
+        if (!vigente()) return false;
 
-        await eliminarToken();
+        if (!Array.isArray(data?.oportunidades)) {
 
-        setInscripcionesOrganizacion([]);
-        setOportunidadGestionando(null);
+            throw new Error(
+                'Respuesta de oportunidades inválida'
+            );
 
-        setCurrentScreen('A01');
+        }
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
+        setOportunidades(previous =>
+            shareJsonRead(
+                previous,
+                data.oportunidades
+            )
         );
 
-        return;
-      }
-
-      const data =
-        await obtenerInscripcionesOportunidad(
-          token,
-          oportunidad.id_oportunidad
+        confirmarLectura(
+            'cargarOportunidades',
+            versionLectura
         );
 
-      setOportunidadGestionando(
-        oportunidad
-      );
-
-      setInscripcionesOrganizacion(
-        data.inscripciones || []
-      );
-
-      setCurrentScreen(
-        'GESTION_INSCRIPCIONES'
-      );
-
-      return true;
+        return true;
 
     }
+
     catch (error) {
 
-      if (
-        error.response?.status === 401
-      ) {
+        if (!vigente()) return false;
 
-        await eliminarToken();
+        if (esErrorSesionGestionado(error)) {
+            return false;
+        }
 
-        setInscripcionesOrganizacion([]);
-        setOportunidadGestionando(null);
+        // Conservar el comportamiento de las
+        // organizaciones pendientes de verificacion.
 
-        setCurrentScreen('A01');
+        if (error.response?.status === 403) {
+
+            setOportunidades([]);
+
+            confirmarLectura(
+                'cargarOportunidades',
+                versionLectura
+            );
+
+            return true;
+
+        }
 
         showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
+
+            'error',
+
+            'Error',
+
+            error.response?.data?.error ||
+
+            'No se pudieron cargar las oportunidades.'
+
         );
 
         return false;
-      }
-
-      showAlert(
-        'error',
-        'Error',
-        error.response?.data?.error ||
-        'No se pudieron cargar las inscripciones.'
-      );
 
     }
+
     finally {
 
-      setLoading(false);
+        if (vigente()) {
+
+            setLoadingConsultaOportunidadesOrg(false);
+
+        }
 
     }
 
-  };
+};
+
+// ======================================================
+// INSCRIPCIONES DE UNA OPORTUNIDAD - ORGANIZACION
+// ======================================================
+
+const abrirGestionInscripciones =
+    async (oportunidad) => {
+
+        const contexto =
+            capturarContextoSesion();
+
+        if (!contextoSesionVigente(contexto)) {
+
+            return false;
+
+        }
+
+        setScrollYOrganizacionGuardado(
+            scrollYOrganizacion
+        );
+
+        setLoading(true);
+
+        try {
+
+            const data =
+                await obtenerInscripcionesOportunidad(
+
+                    contexto.referencia,
+
+                    oportunidad.id_oportunidad
+
+                );
+
+            if (!contextoSesionVigente(contexto)) {
+
+                return false;
+
+            }
+
+            setOportunidadGestionando(
+                oportunidad
+            );
+
+            setInscripcionesOrganizacion(
+                data.inscripciones || []
+            );
+
+            setCurrentScreen(
+                'GESTION_INSCRIPCIONES'
+            );
+
+            return true;
+
+        }
+
+        catch (error) {
+
+            if (
+                debeDescartarErrorSesion(
+                    error,
+                    contexto
+                )
+            ) {
+
+                return false;
+
+            }
+
+            showAlert(
+
+                'error',
+
+                'Error',
+
+                error.response?.data?.error ||
+
+                'No se pudieron cargar las inscripciones.'
+
+            );
+
+            return false;
+
+        }
+
+        finally {
+
+            if (contextoSesionVigente(contexto)) {
+
+                setLoading(false);
+
+            }
+
+        }
+
+    };
 
   // ======================================================
 // CONSULTAR PERFIL DE VOLUNTARIO DESDE UNA INSCRIPCIÓN
@@ -2970,460 +3443,472 @@ const abrirGestionInscripciones =
 // ======================================================
 
 const cargarPerfilVoluntarioOrganizacion = async (
-  idInscripcion
+    idInscripcion
 ) => {
 
-  // ====================================================
-  // 1. PREPARAR LA PANTALLA
-  // ====================================================
+    const contexto =
+        capturarContextoSesion();
 
-  setPerfilVoluntarioOrganizacion(null);
-
-  setLoadingPerfilVoluntarioOrganizacion(true);
-
-  setCurrentScreen(
-    'PERFIL_VOLUNTARIO_ORGANIZACION'
-  );
-
-
-  setTimeout(() => {
-
-    scrollRef.current?.scrollTo({
-      y: 0,
-      animated: false
-    });
-
-  }, 0);
-
-
-  try {
-
-    // ==================================================
-    // 2. RECUPERAR TOKEN
-    // ==================================================
-
-    const token =
-      await obtenerToken();
-
-
-    if (!token) {
-
-      await eliminarToken();
-
-      setPerfilVoluntarioOrganizacion(null);
-
-      setInscripcionesOrganizacion([]);
-
-      setOportunidadGestionando(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
+    if (!contextoSesionVigente(contexto)) {
+        return false;
     }
-
-
-    // ==================================================
-    // 3. CONSULTAR PERFIL AUTORIZADO
-    // ==================================================
-
-    const data =
-      await obtenerPerfilVoluntarioDeInscripcion(
-        token,
-        idInscripcion
-      );
-
-
-    // ==================================================
-    // 4. VALIDAR RESPUESTA
-    // ==================================================
-
-    if (!data?.perfil) {
-
-      throw new Error(
-        'El servidor no devolvió los datos del perfil.'
-      );
-
-    }
-
-
-    // ==================================================
-    // 5. GUARDAR INFORMACIÓN
-    // ==================================================
-
-    setPerfilVoluntarioOrganizacion(
-      data.perfil
-    );
-
-
-    return true;
-
-  }
-  catch (error) {
-
-    // ==================================================
-    // 6. CONTROLAR SESIÓN VENCIDA
-    // ==================================================
-
-    if (
-      error.response?.status === 401
-    ) {
-
-      await eliminarToken();
-
-      setPerfilVoluntarioOrganizacion(null);
-
-      setInscripcionesOrganizacion([]);
-
-      setOportunidadGestionando(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
-
-
-    // ==================================================
-    // 7. MANEJAR OTROS ERRORES
-    // ==================================================
 
     setPerfilVoluntarioOrganizacion(null);
 
+    setLoadingPerfilVoluntarioOrganizacion(true);
+
     setCurrentScreen(
-      'GESTION_INSCRIPCIONES'
+        'PERFIL_VOLUNTARIO_ORGANIZACION'
     );
 
+    setTimeout(() => {
 
-    showAlert(
-      'error',
-      'No se pudo consultar el perfil',
+        if (!contextoSesionVigente(contexto)) {
+            return;
+        }
 
-      error.response?.data?.mensaje ||
-      error.response?.data?.error ||
-      error.message ||
-      'Ocurrió un error al consultar el perfil del voluntario.'
-    );
+        scrollRef.current?.scrollTo({
 
+            y: 0,
 
-    return false;
+            animated: false
 
-  }
-  finally {
+        });
 
-    setLoadingPerfilVoluntarioOrganizacion(false);
+    }, 0);
 
-  }
+    try {
+
+        const data =
+            await obtenerPerfilVoluntarioDeInscripcion(
+
+                contexto.referencia,
+
+                idInscripcion
+
+            );
+
+        if (!contextoSesionVigente(contexto)) {
+            return false;
+        }
+
+        if (!data?.perfil) {
+
+            throw new Error(
+                'El servidor no devolvió los datos del perfil.'
+            );
+
+        }
+
+        setPerfilVoluntarioOrganizacion(
+            data.perfil
+        );
+
+        return true;
+
+    }
+
+    catch (error) {
+
+        if (
+            debeDescartarErrorSesion(
+                error,
+                contexto
+            )
+        ) {
+
+            return false;
+
+        }
+
+        setPerfilVoluntarioOrganizacion(null);
+
+        setCurrentScreen(
+            'GESTION_INSCRIPCIONES'
+        );
+
+        showAlert(
+
+            'error',
+
+            'No se pudo consultar el perfil',
+
+            error.response?.data?.mensaje ||
+
+            error.response?.data?.error ||
+
+            error.message ||
+
+            'Ocurrió un error al consultar el perfil del voluntario.'
+
+        );
+
+        return false;
+
+    }
+
+    finally {
+
+        if (contextoSesionVigente(contexto)) {
+
+            setLoadingPerfilVoluntarioOrganizacion(false);
+
+        }
+
+    }
 
 };
 
   // ======================================================
 // ACEPTAR INSCRIPCIÓN - ORGANIZACIÓN
 // ======================================================
-
 const handleAceptarInscripcion =
-  async (idInscripcion) => {
+    async (idInscripcion) => {
 
-    if (!oportunidadGestionando) {
-      return;
-    }
+        if (!oportunidadGestionando) {
 
-    setLoading(true);
+            return;
 
-    try {
+        }
 
-      const token =
-        await obtenerToken();
+        const contexto =
+            capturarContextoSesion();
 
-      if (!token) {
+        if (!contextoSesionVigente(contexto)) {
 
-        await eliminarToken();
+            return;
 
-        setInscripcionesOrganizacion([]);
-        setOportunidadGestionando(null);
+        }
 
-        setCurrentScreen('A01');
+        const idOportunidad =
+            oportunidadGestionando.id_oportunidad;
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+        setLoading(true);
 
-        return;
-      }
+        try {
 
-      await aceptarInscripcion(
-        token,
-        idInscripcion
-      );
+            await aceptarInscripcion(
 
-      const data =
-        await obtenerInscripcionesOportunidad(
-          token,
-          oportunidadGestionando.id_oportunidad
-        );
+                contexto.referencia,
 
-      setInscripcionesOrganizacion(
-        data.inscripciones || []
-      );
-      await cargarOportunidades();
+                idInscripcion
 
-      showAlert(
-        'success',
-        'Inscripción aceptada',
-        'El voluntario fue aceptado correctamente.'
-      );
+            );
 
-    }
-    catch (error) {
+            if (!contextoSesionVigente(contexto)) {
 
-      if (error.response?.status === 401) {
+                return;
 
-        await eliminarToken();
+            }
 
-        setInscripcionesOrganizacion([]);
-        setOportunidadGestionando(null);
+            const data =
+                await obtenerInscripcionesOportunidad(
 
-        setCurrentScreen('A01');
+                    contexto.referencia,
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
+                    idOportunidad
 
-        return;
-      }
+                );
 
-      showAlert(
-        'error',
-        'No se pudo aceptar',
-        error.response?.data?.error ||
-        error.response?.data?.mensaje ||
-        'Ocurrió un error al aceptar la inscripción.'
-      );
+            if (!contextoSesionVigente(contexto)) {
 
-    }
-    finally {
+                return;
 
-      setLoading(false);
+            }
 
-    }
+            setInscripcionesOrganizacion(
+                data.inscripciones || []
+            );
 
-  };
+            await cargarOportunidades();
 
+            if (!contextoSesionVigente(contexto)) {
+
+                return;
+
+            }
+
+            showAlert(
+
+                'success',
+
+                'Inscripción aceptada',
+
+                'El voluntario fue aceptado correctamente.'
+
+            );
+
+        }
+
+        catch (error) {
+
+            if (
+                debeDescartarErrorSesion(
+                    error,
+                    contexto
+                )
+            ) {
+
+                return;
+
+            }
+
+            showAlert(
+
+                'error',
+
+                'No se pudo aceptar',
+
+                error.response?.data?.error ||
+
+                error.response?.data?.mensaje ||
+
+                'Ocurrió un error al aceptar la inscripción.'
+
+            );
+
+        }
+
+        finally {
+
+            if (contextoSesionVigente(contexto)) {
+
+                setLoading(false);
+
+            }
+
+        }
+
+    };
 
 // ======================================================
 // RECHAZAR INSCRIPCIÓN - ORGANIZACIÓN
 // ======================================================
 
 const handleRechazarInscripcion =
-  async (idInscripcion) => {
+    async (idInscripcion) => {
 
-    if (!oportunidadGestionando) {
-      return;
-    }
+        if (!oportunidadGestionando) {
 
-    setLoading(true);
+            return;
 
-    try {
+        }
 
-      const token =
-        await obtenerToken();
+        const contexto =
+            capturarContextoSesion();
 
-      if (!token) {
+        if (!contextoSesionVigente(contexto)) {
 
-        await eliminarToken();
+            return;
 
-        setInscripcionesOrganizacion([]);
-        setOportunidadGestionando(null);
+        }
 
-        setCurrentScreen('A01');
+        const idOportunidad =
+            oportunidadGestionando.id_oportunidad;
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+        setLoading(true);
 
-        return;
-      }
+        try {
 
-      await rechazarInscripcion(
-        token,
-        idInscripcion
-      );
+            await rechazarInscripcion(
 
-      const data =
-        await obtenerInscripcionesOportunidad(
-          token,
-          oportunidadGestionando.id_oportunidad
-        );
+                contexto.referencia,
 
-      setInscripcionesOrganizacion(
-        data.inscripciones || []
-      );
+                idInscripcion
 
-      showAlert(
-        'success',
-        'Inscripción rechazada',
-        'La inscripción fue rechazada correctamente.'
-      );
+            );
 
-    }
-    catch (error) {
+            if (!contextoSesionVigente(contexto)) {
 
-      if (error.response?.status === 401) {
+                return;
 
-        await eliminarToken();
+            }
 
-        setInscripcionesOrganizacion([]);
-        setOportunidadGestionando(null);
+            const data =
+                await obtenerInscripcionesOportunidad(
 
-        setCurrentScreen('A01');
+                    contexto.referencia,
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
+                    idOportunidad
 
-        return;
-      }
+                );
 
-      showAlert(
-        'error',
-        'No se pudo rechazar',
-        error.response?.data?.error ||
-        error.response?.data?.mensaje ||
-        'Ocurrió un error al rechazar la inscripción.'
-      );
+            if (!contextoSesionVigente(contexto)) {
 
-    }
-    finally {
+                return;
 
-      setLoading(false);
+            }
 
-    }
+            setInscripcionesOrganizacion(
+                data.inscripciones || []
+            );
 
-  };
+            showAlert(
+
+                'success',
+
+                'Inscripción rechazada',
+
+                'La inscripción fue rechazada correctamente.'
+
+            );
+
+        }
+
+        catch (error) {
+
+            if (
+                debeDescartarErrorSesion(
+                    error,
+                    contexto
+                )
+            ) {
+
+                return;
+
+            }
+
+            showAlert(
+
+                'error',
+
+                'No se pudo rechazar',
+
+                error.response?.data?.error ||
+
+                error.response?.data?.mensaje ||
+
+                'Ocurrió un error al rechazar la inscripción.'
+
+            );
+
+        }
+
+        finally {
+
+            if (contextoSesionVigente(contexto)) {
+
+                setLoading(false);
+
+            }
+
+        }
+
+    };
 
   // ======================================================
 // MARCAR RESULTADO DE PARTICIPACIÓN - ORGANIZACIÓN
 // ======================================================
 
 const handleMarcarResultadoParticipacion = async (
-  idInscripcion,
-  estado
+
+    idInscripcion,
+
+    estado
+
 ) => {
 
-  setLoading(true);
+    const contexto =
+        capturarContextoSesion();
 
-  try {
-
-    const token =
-      await obtenerToken();
-
-    if (!token) {
-
-      await eliminarToken();
-
-      setCurrentScreen(
-        'A01'
-      );
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return;
+    if (!contextoSesionVigente(contexto)) {
+        return;
     }
 
+    const idOportunidad =
+        oportunidadGestionando?.id_oportunidad;
 
-    await marcarResultadoParticipacion(
-      token,
-      idInscripcion,
-      estado
-    );
+    setLoading(true);
 
+    try {
 
-    if (
-      oportunidadGestionando
-        ?.id_oportunidad
-    ) {
+        await marcarResultadoParticipacion(
 
-      const data =
-        await obtenerInscripcionesOportunidad(
-          token,
-          oportunidadGestionando.id_oportunidad
+            contexto.referencia,
+
+            idInscripcion,
+
+            estado
+
         );
 
-      setInscripcionesOrganizacion(
-        data.inscripciones || []
-      );
+        if (!contextoSesionVigente(contexto)) {
+            return;
+        }
+
+        if (idOportunidad) {
+
+            const data =
+                await obtenerInscripcionesOportunidad(
+
+                    contexto.referencia,
+
+                    idOportunidad
+
+                );
+
+            if (!contextoSesionVigente(contexto)) {
+                return;
+            }
+
+            setInscripcionesOrganizacion(
+                data.inscripciones || []
+            );
+
+        }
+
+        showAlert(
+
+            'success',
+
+            'Participación actualizada',
+
+            estado === 'COMPLETADA'
+
+                ? 'El voluntario fue marcado como participante de la actividad.'
+
+                : 'El voluntario fue marcado como ausente.'
+
+        );
 
     }
 
+    catch (error) {
 
-    showAlert(
-      'success',
-      'Participación actualizada',
-      estado === 'COMPLETADA'
-        ? 'El voluntario fue marcado como participante de la actividad.'
-        : 'El voluntario fue marcado como ausente.'
-    );
+        if (
+            debeDescartarErrorSesion(
+                error,
+                contexto
+            )
+        ) {
 
-  }
-  catch (error) {
+            return;
 
-    if (
-      error.response?.status === 401
-    ) {
+        }
 
-      await eliminarToken();
+        showAlert(
 
-      setCurrentScreen(
-        'A01'
-      );
+            'error',
 
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
+            'No se pudo actualizar',
 
-      return;
+            error.response?.data?.error ||
+
+            'No se pudo actualizar el resultado de participación.'
+
+        );
+
     }
 
+    finally {
 
-    showAlert(
-      'error',
-      'No se pudo actualizar',
-      error.response?.data?.error ||
-      'No se pudo actualizar el resultado de participación.'
-    );
+        if (contextoSesionVigente(contexto)) {
 
-  }
-  finally {
+            setLoading(false);
 
-    setLoading(false);
+        }
 
-  }
+    }
 
 };
 
@@ -3433,133 +3918,113 @@ const handleMarcarResultadoParticipacion = async (
 // ======================================================
 
 const handleCalificarVoluntario = async (
-  idInscripcion,
-  puntuacion,
-  comentario
+
+    idInscripcion,
+
+    puntuacion,
+
+    comentario
+
 ) => {
 
-  setLoadingCalificacion(true);
+    const contexto =
+        capturarContextoSesion();
 
-  try {
+    if (!contextoSesionVigente(contexto)) {
+        return false;
+    }
 
-    // ==================================================
-    // 1. OBTENER TOKEN
-    // ==================================================
+    setLoadingCalificacion(true);
 
-    const token =
-      await obtenerToken();
+    try {
 
-    if (!token) {
+        await calificarVoluntario(
 
-      await eliminarToken();
+            contexto.referencia,
 
-      setCurrentScreen('A01');
+            idInscripcion,
 
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
+            puntuacion,
 
-      return false;
+            comentario
+
+        );
+
+        if (!contextoSesionVigente(contexto)) {
+            return false;
+        }
+
+        setInscripcionesOrganizacion(
+            inscripcionesActuales =>
+
+                inscripcionesActuales.map(
+                    inscripcion => {
+
+                        if (
+                            inscripcion.id_inscripcion ===
+                            idInscripcion
+                        ) {
+
+                            return {
+
+                                ...inscripcion,
+
+                                calificada_por_organizacion: true
+
+                            };
+
+                        }
+
+                        return inscripcion;
+
+                    }
+                )
+        );
+
+        return true;
 
     }
 
+    catch (error) {
 
-    // ==================================================
-    // 2. ENVIAR CALIFICACIÓN AL BACKEND
-    // ==================================================
+        if (
+            debeDescartarErrorSesion(
+                error,
+                contexto
+            )
+        ) {
 
-    await calificarVoluntario(
-      token,
-      idInscripcion,
-      puntuacion,
-      comentario
-    );
+            return false;
 
+        }
 
-    // ==================================================
-    // 3. ACTUALIZAR ESTADO LOCAL DE LA INSCRIPCIÓN
-    // ==================================================
+        showAlert(
 
-    setInscripcionesOrganizacion(
-      (inscripcionesActuales) =>
+            'error',
 
-        inscripcionesActuales.map(
-          (inscripcion) => {
+            'No se pudo calificar',
 
-            if (
-              inscripcion.id_inscripcion ===
-              idInscripcion
-            ) {
+            error.response?.data?.mensaje ||
 
-              return {
-                ...inscripcion,
+            error.response?.data?.error ||
 
-                calificada_por_organizacion: true
-              };
+            'Ocurrió un error al registrar la calificación.'
 
-            }
+        );
 
-            return inscripcion;
-
-          }
-        )
-    );
-
-
-    // ==================================================
-    // 4. CONFIRMAR OPERACIÓN
-    // ==================================================
-
-    return true;
-
-  }
-  catch (error) {
-
-    // ==================================================
-    // 5. MANEJAR SESIÓN VENCIDA
-    // ==================================================
-
-    if (
-      error.response?.status === 401
-    ) {
-
-      await eliminarToken();
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return false;
+        return false;
 
     }
 
+    finally {
 
-    // ==================================================
-    // 6. MOSTRAR ERROR DEL BACKEND
-    // ==================================================
+        if (contextoSesionVigente(contexto)) {
 
-    showAlert(
-      'error',
-      'No se pudo calificar',
-      error.response?.data?.mensaje ||
-      error.response?.data?.error ||
-      'Ocurrió un error al registrar la calificación.'
-    );
+            setLoadingCalificacion(false);
 
-    return false;
+        }
 
-  }
-  finally {
-
-    setLoadingCalificacion(false);
-
-  }
+    }
 
 };
 
@@ -3584,23 +4049,7 @@ const handleCalificarOrganizacion = async (
 
     const token = await obtenerToken();
 
-    if (!token) {
-
-      await eliminarToken();
-
-      setInscripcionesVoluntario([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (!token) { return false; }
 
 
     // ==================================================
@@ -3657,25 +4106,7 @@ return true;
     // 5. MANEJAR SESIÓN VENCIDA
     // ==================================================
 
-    if (
-      error.response?.status === 401
-    ) {
-
-      await eliminarToken();
-
-      setInscripcionesVoluntario([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // ==================================================
@@ -3791,30 +4222,7 @@ const cargarEstadisticasOrganizacion =
       if (!vigente()) return false;
 
 
-      if (!token) {
-
-        await eliminarToken();
-        if (!vigente()) return false;
-
-        setEstadisticasOrganizacion(
-          null
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
+      if (!token) { return false; }
 
 
       const data =
@@ -3834,32 +4242,7 @@ const cargarEstadisticasOrganizacion =
     catch (error) {
       if (!vigente()) return false;
 
-      if (
-        error.response?.status === 401
-      ) {
-
-        await eliminarToken();
-        if (!vigente()) return false;
-
-        setEstadisticasOrganizacion(
-          null
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-
-        return false;
-
-      }
+      if (esErrorSesionGestionado(error)) { return false; }
 
 
       if (
@@ -3951,7 +4334,6 @@ const cargarOrganizacionesPendientes = async () => {
 
 
     if (!token) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
       return false;
     }
 
@@ -4053,7 +4435,7 @@ const cargarOrganizacionesPendientes = async () => {
     // ==================================================
 
     if (status === 401) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+
       return false;
     }
 
@@ -4159,7 +4541,7 @@ const cargarVoluntariosAdmin = async () => {
 
 
     if (!token) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+
       return false;
     }
 
@@ -4277,7 +4659,7 @@ const cargarVoluntariosAdmin = async () => {
     // ==================================================
 
     if (status === 401) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+
       return false;
     }
 
@@ -4399,7 +4781,7 @@ const consultarPerfilDesdeRanking = async (
     }
 
     if (!token) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+
       return null;
     }
 
@@ -4510,7 +4892,7 @@ const consultarPerfilDesdeRanking = async (
     // ==================================================
 
     if (status === 401) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+
       return null;
     }
 
@@ -4593,7 +4975,7 @@ const cargarEstadisticasAdmin = async () => {
 
 
     if (!token) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+
       return false;
     }
 
@@ -4679,7 +5061,7 @@ const cargarEstadisticasAdmin = async () => {
     // ==================================================
 
     if (status === 401) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+
       return false;
     }
 
@@ -4908,7 +5290,7 @@ const gestionarEstadoCuentaAdmin = async (
 
 
     if (!token) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+
       return { ok: false };
     }
 
@@ -5135,7 +5517,7 @@ const gestionarEstadoCuentaAdmin = async (
     // ==================================================
 
     if (status === 401) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+
       return { ok: false };
     }
 
@@ -5316,7 +5698,7 @@ const gestionarPerfilPublicoAdmin = async (
     }
 
     if (!token) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+
       return { ok: false };
     }
 
@@ -5499,7 +5881,7 @@ const gestionarPerfilPublicoAdmin = async (
       error.response?.status;
 
     if (status === 401) {
-      await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+
       return { ok: false };
     }
 
@@ -5629,7 +6011,7 @@ const resolverSolicitudOrganizacionAdmin =
       if (!sesionVigente()) return { ok: false };
 
       if (!token) {
-        await finalizarSesionAdmin(versionSesion, token, 'Tu sesión no es válida. Iniciá sesión nuevamente.');
+
         return { ok: false };
       }
 
@@ -5781,7 +6163,7 @@ const resolverSolicitudOrganizacionAdmin =
         error.response?.status;
 
       if (status === 401) {
-        await finalizarSesionAdmin(versionSesion, token, 'Tu sesión venció. Iniciá sesión nuevamente.');
+
         return { ok: false };
       }
 
@@ -5876,7 +6258,10 @@ const finalizarSolicitudOrganizacionAdmin =
 
 
   const confirmarLogout =
-    async () => {
+    async ({
+        involuntario = false,
+        codigo = null
+    } = {}) => {
 
       if (transicionSesionRef.current) return;
       transicionSesionRef.current = true;
@@ -5889,6 +6274,17 @@ const finalizarSolicitudOrganizacionAdmin =
 // ==================================================
 
 versionSesionRef.current += 1;
+setLoading(false);
+
+setLoadingInscripcion(false);
+
+setLoadingCalificacion(false);
+
+setLoadingCalificacionOrganizacion(false);
+
+setLoadingRegistroDonacion(false);
+
+setLoadingAccionDonacion(false);
 limpiarContextoAdmin();
 confirmacionInscripcionRef.current = null;
 
@@ -5909,15 +6305,17 @@ consultaReputacionVoluntarioRef.current = {
     // ACTIVIDAD 3.3.1
     // ==================================================
 
-    const jwt = await obtenerToken();
+    const referencia = involuntario
+    ? null
+    : await obtenerToken();
 
-    if (jwt) {
+if (referencia) {
 
       try {
 
-        await desactivarDispositivoPush(
-          jwt
-        );
+      await desactivarDispositivoPush(
+    referencia
+);
 
       }
       catch (error) {
@@ -5959,10 +6357,24 @@ accionInscripcionEnCurso.current = null;
 
 setAccionInscripcion(null);
 
-    // ==================================================
-    // ELIMINAR JWT
-    // ==================================================
-      await eliminarToken();
+   // ==================================================
+// FINALIZAR SESION PERSISTENTE
+// MEJORAS UI/UX - ACTIVIDAD 5.10
+// ==================================================
+
+let errorCierreSesion = null;
+
+try {
+
+    await cerrarSesionPersistente();
+
+}
+
+catch (error) {
+
+    errorCierreSesion = error;
+
+}
 
       // Limpiar notificaciones de la sesión anterior
         setNotificacionesVoluntario([]);
@@ -6221,6 +6633,70 @@ setFiltroEstadoOrganizacion('TODAS');
         'A01'
       );
 
+      if (errorCierreSesion) {
+
+    showAlert(
+
+        'error',
+
+        'Error de almacenamiento',
+
+        'No se pudo completar la limpieza segura de la sesión. Intentá iniciar sesión nuevamente cuando se resuelva el problema.'
+
+    );
+
+}
+
+else if (involuntario) {
+
+    if (codigo === 'CUENTA_BLOQUEADA') {
+
+        showAlert(
+
+            'warning',
+
+            'Cuenta bloqueada',
+
+            'Tu cuenta fue bloqueada por la administración de la plataforma.'
+
+        );
+
+    }
+
+    else if (
+        codigo === 'RENOVACION_INCIERTA' ||
+        codigo === 'RENOVACION_INTERRUMPIDA'
+    ) {
+
+        showAlert(
+
+            'warning',
+
+            'Iniciá sesión nuevamente',
+
+            'No fue posible recuperar tu sesión de forma segura.'
+
+        );
+
+    }
+
+    else if (codigo === 'ERROR_ALMACENAMIENTO') {
+
+        showAlert(
+
+            'error',
+
+            'Error de almacenamiento',
+
+            'No fue posible acceder correctamente a las credenciales de tu sesión.'
+
+        );
+
+    }
+
+
+}
+
       } catch (error) {
         setLogoutVisible(false);
         setCurrentScreen('A01');
@@ -6237,495 +6713,534 @@ setFiltroEstadoOrganizacion('TODAS');
   // TIPOS DE ACTIVIDAD
   // ======================================================
 
-  const cargarTiposActividad =
-    async () => {
+  const cargarTiposActividad = async () => {
 
-      cargaTiposParaSwipeRef.current += 1;
-      try {
+    const contexto =
+        capturarContextoSesion();
 
-        const token =
-          await obtenerToken();
+    if (!contextoSesionVigente(contexto)) {
+        return false;
+    }
 
+    cargaTiposParaSwipeRef.current += 1;
 
-        if (!token) {
+    try {
 
-          await eliminarToken();
+        const data =
+            await obtenerTiposActividad(
+                contexto.referencia
+            );
 
+        if (!contextoSesionVigente(contexto)) {
+            return false;
+        }
 
-          setOportunidades(
-            []
-          );
+        const tipos =
+            data?.tiposActividad;
 
+        if (!Array.isArray(tipos)) {
 
-          setTiposActividad(
-            []
-          );
+            showAlert(
 
+                'error',
 
-          setOportunidadEditando(
-            null
-          );
+                'Error',
 
+                'La respuesta de tipos de actividad no es válida.'
 
-          setCurrentScreen(
-            'A01'
-          );
+            );
 
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return false;
+            return false;
 
         }
 
+        setTiposActividad(tipos);
 
-        const data =
-          await obtenerTiposActividad(
-            token
-          );
+        return true;
 
+    }
 
-        const tipos =
-          data?.tiposActividad;
-
+    catch (error) {
 
         if (
-          !Array.isArray(
-            tipos
-          )
+            debeDescartarErrorSesion(
+                error,
+                contexto
+            )
         ) {
 
-          showAlert(
+            return false;
+
+        }
+
+        showAlert(
 
             'error',
 
             'Error',
 
-            'La respuesta de tipos de actividad no es válida.'
+            error.response?.data?.error ||
 
-          );
-
-
-          return false;
-
-        }
-
-
-        setTiposActividad(
-          tipos
-        );
-
-
-        return true;
-
-      }
-      catch (error) {
-
-        if (
-          error.response
-            ?.status === 401
-        ) {
-
-          await eliminarToken();
-
-
-          setOportunidades(
-            []
-          );
-
-
-          setTiposActividad(
-            []
-          );
-
-
-          setOportunidadEditando(
-            null
-          );
-
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión venció. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return false;
-
-        }
-
-
-        showAlert(
-
-          'error',
-
-          'Error',
-
-          error.response
-            ?.data
-            ?.error ||
-
-          'No se pudieron cargar los tipos de actividad.'
+            'No se pudieron cargar los tipos de actividad.'
 
         );
-
 
         return false;
 
-      } finally {
-        cargaTiposParaSwipeRef.current = Math.max(0, cargaTiposParaSwipeRef.current - 1);
-      }
+    }
+
+    finally {
+
+        cargaTiposParaSwipeRef.current = Math.max(
+
+            0,
+
+            cargaTiposParaSwipeRef.current - 1
+
+        );
+
+    }
+
+};
+
+
+useEffect(() => {
+
+    confirmarLogoutRef.current = confirmarLogout;
+
+});
+
+// ======================================================
+// ESCUCHAR EVENTOS DEL GESTOR DE SESIONES
+// MEJORAS UI/UX - ACTIVIDAD 5.10
+// ======================================================
+
+useEffect(() => {
+
+    let componenteActivo = true;
+
+    const procesarEstadoSesion = estado => {
+
+        if (!componenteActivo) return;
+
+        // ==============================================
+        // REGISTRAR SESION ACTIVA
+        // ==============================================
+
+        if (
+
+            estado.autenticada &&
+
+            estado.idSesion
+
+        ) {
+
+            sesionGestionadaActivaRef.current =
+                estado.idSesion;
+
+            return;
+
+        }
+
+        // ==============================================
+        // DETECTAR ESTADOS TERMINALES
+        // ==============================================
+
+        const estadoTerminal = [
+
+            'SIN_SESION',
+
+            'RENOVACION_INCIERTA',
+
+            'ERROR_ALMACENAMIENTO'
+
+        ].includes(estado.estado);
+
+        if (!estadoTerminal) return;
+
+        if (!sesionGestionadaActivaRef.current) return;
+
+        if (transicionSesionRef.current) {
+
+            if (estado.estado === 'SIN_SESION') {
+
+                sesionGestionadaActivaRef.current = null;
+
+            }
+
+            return;
+
+        }
+
+        if (finalizacionAutomaticaRef.current) return;
+
+        const idSesionAnterior =
+            sesionGestionadaActivaRef.current;
+
+        finalizacionAutomaticaRef.current = true;
+
+        // Diferir el procesamiento para permitir que
+        // finalice la operacion interna del gestor.
+
+        void Promise.resolve()
+
+            .then(async () => {
+
+                if (!componenteActivo) return;
+
+                if (transicionSesionRef.current) return;
+
+                const estadoActual =
+                    obtenerEstadoSesion();
+
+                // No finalizar una nueva sesion.
+
+                if (
+
+                    estadoActual.idSesion &&
+
+                    estadoActual.idSesion !== idSesionAnterior
+
+                ) {
+
+                    return;
+
+                }
+
+                if (estadoActual.autenticada) return;
+
+// Una finalizacion pendiente no debe
+// interferir con una autenticacion nueva.
+
+if (
+    inicioSesionEnCursoRef.current ||
+    restauracionInicialEnCursoRef.current ||
+    estadoActual.estado === 'AUTENTICANDO' ||
+    estadoActual.estado === 'RESTAURANDO' ||
+    estadoActual.estado === 'CERRANDO'
+) {
+    return;
+}
+
+sesionGestionadaActivaRef.current = null;
+
+                await confirmarLogoutRef.current?.({
+
+                    involuntario: true,
+
+                    codigo: estadoActual.ultimoError
+
+                });
+
+            })
+
+            .catch(() => {
+
+                if (componenteActivo) {
+
+                    showAlert(
+
+                        'error',
+
+                        'Sesión finalizada',
+
+                        'No fue posible completar correctamente el cierre de sesión.'
+
+                    );
+
+                }
+
+            })
+
+            .finally(() => {
+
+                finalizacionAutomaticaRef.current = false;
+
+            });
 
     };
 
+    const cancelarSuscripcion =
+        suscribirCambiosSesion(
+            procesarEstadoSesion
+        );
 
-  // ======================================================
-  // OPORTUNIDADES INICIO VOLUNTARIO
-  // ======================================================
+    procesarEstadoSesion(
+        obtenerEstadoSesion()
+    );
+
+    return () => {
+
+        componenteActivo = false;
+
+        cancelarSuscripcion();
+
+    };
+
+}, []);
 
 // ======================================================
 // OPORTUNIDADES INICIO VOLUNTARIO
 // MEJORAS UI/UX - ACTIVIDAD 1.13
 // ======================================================
 
-const cargarOportunidadesInicioVoluntario =
-  async () => {
+const cargarOportunidadesInicioVoluntario = async () => {
+
+    const contexto =
+        capturarContextoSesion();
+
+    if (!contextoSesionVigente(contexto)) {
+
+        return false;
+
+    }
 
     const idSolicitud =
-      ++solicitudInicioVoluntario.current;
+        ++solicitudInicioVoluntario.current;
 
-    const solicitudVigente = () =>
-      idSolicitud === solicitudInicioVoluntario.current;
+    const versionLectura =
+        versionSesionRef.current;
 
-    const versionLectura = versionSesionRef.current;
+    const vigente = () => (
+
+        contextoSesionVigente(contexto) &&
+
+        idSolicitud === solicitudInicioVoluntario.current
+
+    );
+
     setLoadingInicioVoluntario(true);
 
     setErrorInicioVoluntario(null);
 
-    let token = null;
-
     try {
 
-      token = await obtenerToken();
+        const data =
+            await obtenerOportunidadesVoluntario(
 
-      if (!solicitudVigente()) {
-        return false;
-      }
+                contexto.referencia,
 
-      // VALIDAR SESIÓN
+                {}
 
-      if (!token) {
+            );
 
-        await eliminarToken();
+        if (!vigente()) {
 
-        if (!solicitudVigente()) {
-          return false;
+            return false;
+
         }
 
-        setOportunidadesInicioVoluntario([]);
+        if (!Array.isArray(data?.oportunidades)) {
 
-        setCurrentScreen('A01');
+            throw new Error(
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
+                'La respuesta de oportunidades no es válida.'
+
+            );
+
+        }
+
+        setOportunidadesInicioVoluntario(previous =>
+
+            shareJsonRead(
+
+                previous,
+
+                data.oportunidades
+
+            )
+
         );
 
-        return false;
+        confirmarLectura(
 
-      }
+            'cargarOportunidadesInicioVoluntario',
 
-      // CONSULTAR OPORTUNIDADES SIN FILTROS
+            versionLectura,
 
-      const data =
-        await obtenerOportunidadesVoluntario(
-          token,
-          {}
+            null
+
         );
 
-      if (!solicitudVigente()) {
-        return false;
-      }
-
-      const tokenActual = await obtenerToken();
-
-      if (
-        !solicitudVigente() ||
-        tokenActual !== token
-      ) {
-        return false;
-      }
-
-      // VALIDAR RESPUESTA
-
-      if (!Array.isArray(data?.oportunidades)) {
-
-        throw new Error(
-          'La respuesta de oportunidades no es válida.'
-        );
-
-      }
-
-      setOportunidadesInicioVoluntario(previous => shareJsonRead(previous, data.oportunidades));
-      confirmarLectura('cargarOportunidadesInicioVoluntario', versionLectura, null);
-
-      return true;
+        return true;
 
     }
 
     catch (error) {
 
-      if (!solicitudVigente()) {
-        return false;
-      }
-
-      if (token) {
-
-        const tokenActual = await obtenerToken();
-
         if (
-          !solicitudVigente() ||
-          tokenActual !== token
+
+            !vigente() ||
+
+            esErrorSesionGestionado(error)
+
         ) {
-          return false;
+
+            return false;
+
         }
 
-      }
+        setErrorInicioVoluntario(
 
-      // SESIÓN VENCIDA
+            obtenerMensajeOperacionAutenticada(
 
-      if (error.response?.status === 401) {
+                error,
 
-        await eliminarToken();
+                'No pudimos cargar las oportunidades. Verificá tu conexión e intentá nuevamente.'
 
-        if (!solicitudVigente()) {
-          return false;
-        }
+            )
 
-        setOportunidadesInicioVoluntario([]);
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
         );
 
         return false;
-
-      }
-
-      console.warn(
-        'ERROR AL CARGAR OPORTUNIDADES DEL INICIO:',
-        error.response?.status || error.message
-      );
-
-      setErrorInicioVoluntario(
-        'No pudimos cargar las oportunidades. Verificá tu conexión e intentá nuevamente.'
-      );
-
-      return false;
 
     }
 
     finally {
 
-      if (solicitudVigente()) {
+        if (vigente()) {
 
-        setLoadingInicioVoluntario(false);
+            setLoadingInicioVoluntario(false);
 
-      }
+        }
 
     }
 
-  };
-  // ======================================================
-  // CARGAR RECOMENDACIONES DEL VOLUNTARIO
-  // ACTIVIDAD 3.1.2
-  // ======================================================
-
+};
 // ======================================================
 // CARGAR RECOMENDACIONES DEL VOLUNTARIO
 // MEJORAS UI/UX - ACTIVIDAD 1.13
 // ======================================================
 
-const cargarRecomendacionesVoluntario =
-  async (ubicacion = null) => {
+const cargarRecomendacionesVoluntario = async (
+
+    ubicacion = null
+
+) => {
+
+    const contexto =
+        capturarContextoSesion();
+
+    if (!contextoSesionVigente(contexto)) {
+
+        return false;
+
+    }
 
     const idSolicitud =
-      ++solicitudRecomendacionesVoluntario.current;
+        ++solicitudRecomendacionesVoluntario.current;
 
-    const solicitudVigente = () =>
-      idSolicitud ===
-        solicitudRecomendacionesVoluntario.current;
+    const versionLectura =
+        versionSesionRef.current;
 
-    const versionLectura = versionSesionRef.current;
+    const vigente = () => (
+
+        contextoSesionVigente(contexto) &&
+
+        idSolicitud === solicitudRecomendacionesVoluntario.current
+
+    );
+
     setLoadingRecomendaciones(true);
 
     setErrorRecomendaciones(null);
 
-    let token = null;
-
     try {
 
-      token = await obtenerToken();
+        const data =
+            await obtenerRecomendacionesVoluntario(
 
-      if (!solicitudVigente()) {
-        return false;
-      }
+                contexto.referencia,
 
-      // VALIDAR SESIÓN
+                ubicacion
 
-      if (!token) {
+            );
 
-        await eliminarToken();
+        if (!vigente()) {
 
-        if (!solicitudVigente()) {
-          return false;
+            return false;
+
         }
 
-        setRecomendacionesVoluntario([]);
+        if (!Array.isArray(data?.recomendaciones)) {
 
-        setCurrentScreen('A01');
+            throw new Error(
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
+                'La respuesta de recomendaciones no es válida.'
+
+            );
+
+        }
+
+        setRecomendacionesVoluntario(previous =>
+
+            shareJsonRead(
+
+                previous,
+
+                data.recomendaciones
+
+            )
+
         );
 
-        return false;
+        confirmarLectura(
 
-      }
+            'cargarRecomendacionesVoluntario',
 
-      // CONSULTAR RECOMENDACIONES
+            versionLectura,
 
-      const data =
-        await obtenerRecomendacionesVoluntario(
-          token,
-          ubicacion
+            ubicacion
+
         );
 
-      if (!solicitudVigente()) {
-        return false;
-      }
-
-      const tokenActual = await obtenerToken();
-
-      if (
-        !solicitudVigente() ||
-        tokenActual !== token
-      ) {
-        return false;
-      }
-
-      // VALIDAR RESPUESTA
-
-      if (!Array.isArray(data?.recomendaciones)) {
-
-        throw new Error(
-          'La respuesta de recomendaciones no es válida.'
-        );
-
-      }
-
-      setRecomendacionesVoluntario(previous => shareJsonRead(previous, data.recomendaciones));
-      confirmarLectura('cargarRecomendacionesVoluntario', versionLectura, ubicacion);
-
-      return true;
+        return true;
 
     }
 
     catch (error) {
 
-      if (!solicitudVigente()) {
-        return false;
-      }
-
-      if (token) {
-
-        const tokenActual = await obtenerToken();
-
         if (
-          !solicitudVigente() ||
-          tokenActual !== token
+
+            !vigente() ||
+
+            esErrorSesionGestionado(error)
+
         ) {
-          return false;
+
+            return false;
+
         }
 
-      }
+        setErrorRecomendaciones(
 
-      // SESIÓN VENCIDA
+            obtenerMensajeOperacionAutenticada(
 
-      if (error.response?.status === 401) {
+                error,
 
-        await eliminarToken();
+                'No pudimos obtener tus recomendaciones. Intentá nuevamente.'
 
-        if (!solicitudVigente()) {
-          return false;
-        }
+            )
 
-        setRecomendacionesVoluntario([]);
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
         );
 
         return false;
-
-      }
-
-      console.warn(
-        'ERROR AL CARGAR RECOMENDACIONES:',
-        error.response?.status || error.message
-      );
-
-      setErrorRecomendaciones(
-        'No pudimos obtener tus recomendaciones. Intentá nuevamente.'
-      );
-
-      return false;
 
     }
 
     finally {
 
-      if (solicitudVigente()) {
+        if (vigente()) {
 
-        setRecomendacionesCargadas(true);
+            setRecomendacionesCargadas(true);
 
-        setLoadingRecomendaciones(false);
+            setLoadingRecomendaciones(false);
 
-      }
+        }
 
     }
 
-  };
+};
     // ======================================================
 // CARGAR INTERESES DEL VOLUNTARIO
 // ACTIVIDAD 3.1.2
@@ -6734,132 +7249,101 @@ const cargarRecomendacionesVoluntario =
 
 const cargarInteresesVoluntario = async () => {
 
-  const versionSesion = versionSesionRef.current;
-  const sesionVigente = () => versionSesion === versionSesionRef.current;
-  let token = null;
-  setLoadingInteresesVoluntario(true);
-  setErrorInteresesVoluntario(null);
+    const contexto =
+        capturarContextoSesion();
 
-  try {
+    if (!contextoSesionVigente(contexto)) {
 
-    token = await obtenerToken();
-
-    if (!sesionVigente()) {
-      return false;
-    }
-
-    if (!token) {
-
-      setInteresesVoluntario([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return false;
+        return false;
 
     }
 
+    setLoadingInteresesVoluntario(true);
 
-    // ==================================================
-    // 2. CONSULTAR INTERESES
-    // ==================================================
+    setErrorInteresesVoluntario(null);
 
-    const data =
-      await obtenerInteresesVoluntario(token);
+    try {
 
+        const data =
+            await obtenerInteresesVoluntario(
 
-    // ==================================================
-    // 3. VALIDAR RESPUESTA
-    // ==================================================
+                contexto.referencia
 
-    const tokenActual = await obtenerToken();
-    if (!sesionVigente() || tokenActual !== token) return false;
+            );
 
-    if (!Array.isArray(data?.intereses)) {
+        if (!contextoSesionVigente(contexto)) {
 
-      throw new Error(
-        'La respuesta de intereses no es válida.'
-      );
+            return false;
 
-    }
+        }
 
+        if (!Array.isArray(data?.intereses)) {
 
-    // ==================================================
-    // 4. ACTUALIZAR ESTADO LOCAL
-    // ==================================================
+            throw new Error(
 
-    setInteresesVoluntario(
-      data.intereses
-    );
-    setInteresesVoluntarioCargados(true);
+                'La respuesta de intereses no es válida.'
 
-    return true;
+            );
 
-  }
+        }
 
-  catch (error) {
-    if (!sesionVigente()) return false;
-    if (token) {
-      const tokenActual = await obtenerToken();
-      if (!sesionVigente() || tokenActual !== token) return false;
-    }
+        setInteresesVoluntario(
 
-    // ==================================================
-    // 5. SESIÓN VENCIDA
-    // ==================================================
+            data.intereses
 
-    if (error.response?.status === 401) {
+        );
 
-      await eliminarToken();
-      if (!sesionVigente()) return false;
+        setInteresesVoluntarioCargados(true);
 
-      setInteresesVoluntario([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return false;
+        return true;
 
     }
 
+    catch (error) {
 
-    // ==================================================
-    // 6. OTROS ERRORES
-    // ==================================================
+        if (
 
-    console.warn(
-      'ERROR AL CARGAR INTERESES:',
-      error.response?.status || error.message
-    );
+            debeDescartarErrorSesion(
 
-// Conservamos los últimos intereses disponibles.
+                error,
 
-setErrorInteresesVoluntario(
-  'No pudimos cargar tus intereses. Verificá tu conexión e intentá nuevamente.'
-);
+                contexto
 
-return false;
+            )
 
-  }
+        ) {
 
-  finally {
+            return false;
 
-    if (sesionVigente()) setLoadingInteresesVoluntario(false);
+        }
 
-  }
+        setErrorInteresesVoluntario(
+
+            obtenerMensajeOperacionAutenticada(
+
+                error,
+
+                'No pudimos cargar tus intereses. Verificá tu conexión e intentá nuevamente.'
+
+            )
+
+        );
+
+        return false;
+
+    }
+
+    finally {
+
+        if (contextoSesionVigente(contexto)) {
+
+            setLoadingInteresesVoluntario(false);
+
+        }
+
+    }
 
 };
-
  // ======================================================
 // ACTUALIZAR INTERESES DEL VOLUNTARIO
 // ACTIVIDAD 3.1.2
@@ -6867,171 +7351,144 @@ return false;
 // ======================================================
 
 const guardarInteresesVoluntario = async (
-  idsIntereses
+
+    idsIntereses
+
 ) => {
 
-  if (
-    loadingInteresesVoluntario ||
-    !Array.isArray(idsIntereses)
-  ) {
+    if (
 
-    return false;
+        loadingInteresesVoluntario ||
 
-  }
+        !Array.isArray(idsIntereses)
 
-  setLoadingInteresesVoluntario(true);
+    ) {
 
-  try {
-
-    // ==================================================
-    // 1. VALIDAR SESIÓN
-    // ==================================================
-
-    const token = await obtenerToken();
-
-    if (!token) {
-
-      await eliminarToken();
-
-      setInteresesVoluntario([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return false;
+        return false;
 
     }
 
+    const contexto =
+        capturarContextoSesion();
 
-    // ==================================================
-    // 2. ACTUALIZAR PREFERENCIAS
-    // ==================================================
+    if (!contextoSesionVigente(contexto)) {
 
-    const data =
-      await actualizarInteresesVoluntario(
-        token,
-        idsIntereses
-      );
-
-
-    // ==================================================
-    // 3. VALIDAR RESPUESTA
-    // ==================================================
-
-    if (!Array.isArray(data?.intereses)) {
-
-      throw new Error(
-        'La respuesta de actualización no es válida.'
-      );
+        return false;
 
     }
 
+    setLoadingInteresesVoluntario(true);
 
-    // ==================================================
-    // 4. ACTUALIZAR ESTADO LOCAL
-    // ==================================================
+    try {
 
-    setInteresesVoluntario(
-      data.intereses
-    );
-    setInteresesVoluntarioCargados(true);
+        const data =
+            await actualizarInteresesVoluntario(
 
-setErrorInteresesVoluntario(null);
+                contexto.referencia,
 
+                idsIntereses
 
-    // ==================================================
-    // 5. RECALCULAR RECOMENDACIONES
-    // ==================================================
+            );
 
-    await cargarRecomendacionesVoluntario(
-      ubicacionRecomendaciones
-    );
+        if (!contextoSesionVigente(contexto)) {
 
+            return false;
 
-    // ==================================================
-    // 6. CONFIRMAR SESIÓN VIGENTE
-    // ==================================================
+        }
 
-    const tokenActual =
-      await obtenerToken();
+        if (!Array.isArray(data?.intereses)) {
 
-    if (tokenActual !== token) {
+            throw new Error(
 
-      return false;
+                'La respuesta de actualización no es válida.'
 
-    }
+            );
 
+        }
 
-    // ==================================================
-    // 7. CONFIRMAR ACTUALIZACIÓN
-    // ==================================================
+        setInteresesVoluntario(
 
-    showAlert(
-      'success',
-      'Intereses actualizados',
-      'Tus preferencias se guardaron correctamente.'
-    );
+            data.intereses
 
-    return true;
+        );
 
-  }
+        setInteresesVoluntarioCargados(true);
 
-  catch (error) {
+        setErrorInteresesVoluntario(null);
 
-    // ==================================================
-    // 8. SESIÓN VENCIDA
-    // ==================================================
+        await cargarRecomendacionesVoluntario(
 
-    if (error.response?.status === 401) {
+            ubicacionRecomendaciones
 
-      await eliminarToken();
+        );
 
-      setInteresesVoluntario([]);
+        if (!contextoSesionVigente(contexto)) {
 
-      setCurrentScreen('A01');
+            return false;
 
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
+        }
 
-      return false;
+        showAlert(
+
+            'success',
+
+            'Intereses actualizados',
+
+            'Tus preferencias se guardaron correctamente.'
+
+        );
+
+        return true;
 
     }
 
+    catch (error) {
 
-    // ==================================================
-    // 9. TRATAMIENTO DE ERRORES
-    // ==================================================
+        if (
 
-    console.warn(
-      'ERROR AL ACTUALIZAR INTERESES:',
-      error.response?.status || error.message
-    );
+            debeDescartarErrorSesion(
 
-    showAlert(
-      'error',
-      'No se pudieron confirmar los intereses',
-      error.response?.data?.mensaje ||
-      error.response?.data?.error ||
-      'Verificá tu conexión e intentá nuevamente.'
-    );
+                error,
 
-    return false;
+                contexto
 
-  }
+            )
 
-  finally {
+        ) {
 
-    setLoadingInteresesVoluntario(false);
+            return false;
 
-  }
+        }
+
+        showAlert(
+
+            'error',
+
+            'No se pudieron confirmar los intereses',
+
+            obtenerMensajeOperacionAutenticada(
+
+                error,
+
+                'Verificá tu conexión e intentá nuevamente.'
+
+            )
+
+        );
+
+        return false;
+
+    }
+
+    finally {
+
+        if (contextoSesionVigente(contexto)) {
+
+            setLoadingInteresesVoluntario(false);
+
+        }
+
+    }
 
 };
   // ======================================================
@@ -7151,155 +7608,139 @@ setErrorInteresesVoluntario(null);
 // OPORTUNIDADES VOLUNTARIO
 // ======================================================
 
-const cargarOportunidadesVoluntario =
-  async (filtros = {}) => {
+const cargarOportunidadesVoluntario = async (
+
+    filtros = {}
+
+) => {
+
+    const contexto =
+        capturarContextoSesion();
+
+    if (!contextoSesionVigente(contexto)) {
+
+        return false;
+
+    }
 
     const idSolicitud =
-      ++solicitudBusquedaVoluntario.current;
+        ++solicitudBusquedaVoluntario.current;
 
-    const versionLectura = versionSesionRef.current;
-    setConsultaBusquedaActiva(readKey(versionLectura, filtros));
+    const versionLectura =
+        versionSesionRef.current;
+
+    const vigente = () => (
+
+        contextoSesionVigente(contexto) &&
+
+        idSolicitud === solicitudBusquedaVoluntario.current
+
+    );
+
+    setConsultaBusquedaActiva(
+
+        readKey(versionLectura, filtros)
+
+    );
+
     setLoadingBusquedaVoluntario(true);
 
     setErrorBusquedaVoluntario(null);
 
     try {
 
-      const token = await obtenerToken();
+        const data =
+            await obtenerOportunidadesVoluntario(
 
-      if (
-        idSolicitud !==
-        solicitudBusquedaVoluntario.current
-      ) {
-        return false;
-      }
+                contexto.referencia,
 
-      // ==================================================
-      // VALIDAR SESIÓN
-      // ==================================================
+                filtros
 
-      if (!token) {
+            );
 
-        await eliminarToken();
+        if (!vigente()) {
 
-        setOportunidadesVoluntario([]);
+            return false;
 
-        setCurrentScreen('A01');
+        }
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
+        if (!Array.isArray(data?.oportunidades)) {
+
+            throw new Error(
+
+                'La respuesta de oportunidades no es válida.'
+
+            );
+
+        }
+
+        setOportunidadesVoluntario(previous =>
+
+            shareJsonRead(
+
+                previous,
+
+                data.oportunidades
+
+            )
+
         );
 
-        return false;
+        confirmarLectura(
 
-      }
+            'cargarOportunidadesVoluntario',
 
-      // ==================================================
-      // CONSULTAR OPORTUNIDADES
-      // ==================================================
+            versionLectura,
 
-      const data =
-        await obtenerOportunidadesVoluntario(
-          token,
-          filtros
+            filtros
+
         );
 
-      // Ignorar respuestas de consultas anteriores.
-
-      if (
-        idSolicitud !==
-        solicitudBusquedaVoluntario.current
-      ) {
-        return false;
-      }
-
-      // ==================================================
-      // VALIDAR RESPUESTA
-      // ==================================================
-
-      if (!Array.isArray(data?.oportunidades)) {
-
-        throw new Error(
-          'La respuesta de oportunidades no es válida.'
-        );
-
-      }
-
-      // ==================================================
-      // GUARDAR RESULTADOS
-      // ==================================================
-
-      setOportunidadesVoluntario(previous => shareJsonRead(previous, data.oportunidades));
-      confirmarLectura('cargarOportunidadesVoluntario', versionLectura, filtros);
-
-      return true;
+        return true;
 
     }
 
     catch (error) {
 
-      if (
-        idSolicitud !==
-        solicitudBusquedaVoluntario.current
-      ) {
-        return false;
-      }
+        if (
 
-      // ==================================================
-      // SESIÓN VENCIDA
-      // ==================================================
+            !vigente() ||
 
-      if (error.response?.status === 401) {
+            esErrorSesionGestionado(error)
 
-        await eliminarToken();
+        ) {
 
-        setOportunidadesVoluntario([]);
+            return false;
 
-        setCurrentScreen('A01');
+        }
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
+        setErrorBusquedaVoluntario(
+
+            obtenerMensajeOperacionAutenticada(
+
+                error,
+
+                'No pudimos cargar las oportunidades. Verificá tu conexión e intentá nuevamente.'
+
+            )
+
         );
 
         return false;
-
-      }
-
-      // ==================================================
-      // ERROR DE BÚSQUEDA
-      // ==================================================
-
-      console.warn(
-        'ERROR AL BUSCAR OPORTUNIDADES:',
-        error.response?.status || error.message
-      );
-
-      setErrorBusquedaVoluntario(
-        'No pudimos cargar las oportunidades. Verificá tu conexión e intentá nuevamente.'
-      );
-
-      return false;
 
     }
 
     finally {
 
-      if (
-        idSolicitud ===
-        solicitudBusquedaVoluntario.current
-      ) {
+        if (vigente()) {
 
-        setLoadingBusquedaVoluntario(false);
+            setLoadingBusquedaVoluntario(false);
 
-      }
+        }
 
     }
 
-  };
+};
 
     // ======================================================
 // BÚSQUEDA RÁPIDA POR CATEGORÍA
@@ -7736,18 +8177,10 @@ try {
 
     claveResultadosOrganizaciones.current = null;
 
-    setCurrentScreen('A01');
 
 
-    showAlert(
 
-      'error',
 
-      'Sesión finalizada',
-
-      'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-    );
 
 
     return false;
@@ -7856,39 +8289,7 @@ try {
   // SESIÓN VENCIDA
   // ================================================
 
-  if (error.response?.status === 401) {
-
-    await eliminarToken();
-
-
-    if (!solicitudVigente()) {
-
-      return false;
-
-    }
-
-
-    setOrganizacionesPublicas([]);
-
-    claveResultadosOrganizaciones.current = null;
-
-    setCurrentScreen('A01');
-
-
-    showAlert(
-
-      'error',
-
-      'Sesión finalizada',
-
-      'Tu sesión venció. Iniciá sesión nuevamente.'
-
-    );
-
-
-    return false;
-
-  }
+  if (esErrorSesionGestionado(error)) { return false; }
 
 
   // ================================================
@@ -7987,13 +8388,9 @@ const cargarOportunidadesOrganizacionPublica =
 
       if (!token) {
 
-        setCurrentScreen('A01');
 
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-        );
+
+
 
         return false;
 
@@ -8061,27 +8458,7 @@ const cargarOportunidadesOrganizacionPublica =
 
       }
 
-      if (error.response?.status === 401) {
-
-        await eliminarToken();
-
-        if (!solicitudVigente()) {
-          return false;
-        }
-
-        setOportunidadesOrganizacionPublica([]);
-
-        setCurrentScreen('A01');
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return false;
-
-      }
+      if (esErrorSesionGestionado(error)) { return false; }
 
       console.warn(
         'ERROR AL CARGAR OPORTUNIDADES DE LA ORGANIZACIÓN:',
@@ -8302,18 +8679,10 @@ try {
 
     setLoadingOportunidadesOrganizacionPublica(false);
 
-    setCurrentScreen('A01');
 
 
-    showAlert(
 
-      'error',
 
-      'Sesión finalizada',
-
-      'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-    );
 
 
     return false;
@@ -8455,39 +8824,7 @@ try {
   // SESIÓN VENCIDA
   // ================================================
 
-  if (status === 401) {
-
-    await eliminarToken();
-
-
-    if (!solicitudVigente()) {
-
-      return false;
-
-    }
-
-
-    setOrganizacionPublicaSeleccionada(null);
-
-    setOportunidadesOrganizacionPublica([]);
-
-    setCurrentScreen('A01');
-
-
-    showAlert(
-
-      'error',
-
-      'Sesión finalizada',
-
-      'Tu sesión venció. Iniciá sesión nuevamente.'
-
-    );
-
-
-    return false;
-
-  }
+  if (esErrorSesionGestionado(error)) { return false; }
 
 
       // ================================================
@@ -8618,27 +8955,7 @@ const cargarDetalleOportunidadVoluntario =
       }
 
 
-      if (!token) {
-
-        await eliminarToken();
-
-        setOportunidadSeleccionada(null);
-
-        setCurrentScreen('A01');
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-        );
-
-        return false;
-
-      }
+      if (!token) { return false; }
 
 
       // ================================================
@@ -8721,27 +9038,7 @@ const cargarDetalleOportunidadVoluntario =
       // SESIÓN VENCIDA
       // ================================================
 
-      if (status === 401) {
-
-        await eliminarToken();
-
-        setOportunidadSeleccionada(null);
-
-        setCurrentScreen('A01');
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
-
-        return false;
-
-      }
+      if (esErrorSesionGestionado(error)) { return false; }
 
 
       // ================================================
@@ -8861,24 +9158,7 @@ const handleEliminarOportunidad = async (
     const token =
       await obtenerToken();
 
-    if (!token) {
-
-      await eliminarToken();
-
-      setOportunidades([]);
-
-      setCurrentScreen(
-        'A01'
-      );
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return;
-    }
+    if (!token) { return; }
 
 
     await eliminarOportunidad(
@@ -8899,26 +9179,7 @@ const handleEliminarOportunidad = async (
   }
   catch (error) {
 
-    if (
-      error.response?.status === 401
-    ) {
-
-      await eliminarToken();
-
-      setOportunidades([]);
-
-      setCurrentScreen(
-        'A01'
-      );
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return;
-    }
+    if (esErrorSesionGestionado(error)) { return; }
 
 
     showAlert(
@@ -8953,30 +9214,7 @@ const handleEliminarOportunidad = async (
           await obtenerToken();
 
 
-        if (!token) {
-
-          await eliminarToken();
-
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return [];
-
-        }
+        if (!token) { return []; }
 
 
         const data =
@@ -9017,33 +9255,7 @@ const handleEliminarOportunidad = async (
       }
       catch (error) {
 
-        if (
-          error.response
-            ?.status === 401
-        ) {
-
-          await eliminarToken();
-
-
-          setCurrentScreen(
-            'A01'
-          );
-
-
-          showAlert(
-
-            'error',
-
-            'Sesión finalizada',
-
-            'Tu sesión venció. Iniciá sesión nuevamente.'
-
-          );
-
-
-          return [];
-
-        }
+        if (esErrorSesionGestionado(error)) { return []; }
 
 
         showAlert(
@@ -9302,30 +9514,7 @@ const inscripcionDesdeDetalle =
         await obtenerToken();
 
 
-      if (!token) {
-
-        await eliminarToken();
-
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-        );
-
-
-        return false;
-
-      }
+      if (!token) { return false; }
 
 
       const data =
@@ -9458,33 +9647,7 @@ return true;
     }
     catch (error) {
 
-      if (
-        error.response
-          ?.status === 401
-      ) {
-
-        await eliminarToken();
-
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
-
-
-        return false;
-
-      }
+      if (esErrorSesionGestionado(error)) { return false; }
 
 
       // ======================================================
@@ -9669,33 +9832,7 @@ const cargarMisInscripciones = async ({
     }
 
 
-    if (!token) {
-
-      await eliminarToken();
-
-      if (!solicitudVigente()) {
-
-        return false;
-
-      }
-
-      setInscripcionesVoluntario([]);
-
-      setInscripcionesRecientes([]);
-
-      setMisInscripcionesCargadas(false);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (!token) { return false; }
 
 
     // ==================================================
@@ -9823,33 +9960,7 @@ setErrorMisInscripciones(null);
     // 8. SESIÓN VENCIDA
     // ==================================================
 
-    if (status === 401) {
-
-      await eliminarToken();
-
-      if (!solicitudVigente()) {
-
-        return false;
-
-      }
-
-      setInscripcionesVoluntario([]);
-
-      setInscripcionesRecientes([]);
-
-      setMisInscripcionesCargadas(false);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // ==================================================
@@ -10264,30 +10375,7 @@ const handleOcultarInscripcion = async (
     }
 
 
-    if (!token) {
-
-      await eliminarToken();
-
-      setInscripcionesVoluntario([]);
-
-      setInscripcionesRecientes([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-      );
-
-
-      return false;
-
-    }
+    if (!token) { return false; }
 
 
     // ==================================================
@@ -10466,30 +10554,7 @@ const actualizado =
     // 9. SESIÓN VENCIDA
     // ==================================================
 
-    if (status === 401) {
-
-      await eliminarToken();
-
-      setInscripcionesVoluntario([]);
-
-      setInscripcionesRecientes([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-      );
-
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // ==================================================
@@ -10599,29 +10664,7 @@ const handleCancelarInscripcion = async (
     }
 
 
-    if (!token) {
-
-      await eliminarToken();
-
-      setInscripcionesVoluntario([]);
-
-      setInscripcionesRecientes([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-      );
-
-      return false;
-
-    }
+    if (!token) { return false; }
 
 
     // ==================================================
@@ -10782,30 +10825,7 @@ const actualizado =
     // 9. SESIÓN VENCIDA
     // ==================================================
 
-    if (status === 401) {
-
-      await eliminarToken();
-
-      setInscripcionesVoluntario([]);
-
-      setInscripcionesRecientes([]);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-      );
-
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // ==================================================
@@ -10885,23 +10905,7 @@ const cargarDatosVoluntario = async () => {
     const token =
       await obtenerToken();
 
-    if (!token) {
-
-      await eliminarToken();
-
-      setDatosVoluntario(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (!token) { return false; }
 
 
     // ==================================================
@@ -10929,25 +10933,7 @@ const cargarDatosVoluntario = async () => {
     // 4. MANEJAR SESIÓN VENCIDA
     // ==================================================
 
-    if (
-      error.response?.status === 401
-    ) {
-
-      await eliminarToken();
-
-      setDatosVoluntario(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     /// ==================================================
@@ -10996,23 +10982,7 @@ const guardarDatosPersonalesVoluntario = async (
 
     const token = await obtenerToken();
 
-    if (!token) {
-
-      await eliminarToken();
-
-      setDatosVoluntario(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (!token) { return false; }
 
     // ==================================================
     // 2. ACTUALIZAR DATOS EN EL BACKEND
@@ -11055,23 +11025,7 @@ const guardarDatosPersonalesVoluntario = async (
     // 5. MANEJAR SESIÓN VENCIDA
     // ==================================================
 
-    if (error.response?.status === 401) {
-
-      await eliminarToken();
-
-      setDatosVoluntario(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
     // ==================================================
     // 6. MANEJAR OTROS ERRORES
@@ -11174,13 +11128,9 @@ const cargarReputacionVoluntario = async () => {
 
       setReputacionVoluntario(null);
 
-      setCurrentScreen('A01');
 
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
+
+
 
       return false;
 
@@ -11264,35 +11214,7 @@ const cargarReputacionVoluntario = async () => {
     // 7. MANEJAR SESIÓN VENCIDA
     // ==================================================
 
-    if (error.response?.status === 401) {
-
-      await eliminarToken();
-
-
-      if (!consultaVigente()) {
-
-        return false;
-
-      }
-
-
-      setDatosVoluntario(null);
-
-      setReputacionVoluntario(null);
-
-      setCurrentScreen('A01');
-
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // ==================================================
@@ -11872,21 +11794,7 @@ const cargarPerfilPublicoOrganizacion =
         await obtenerToken();
       if (!vigente()) return false;
 
-      if (!token) {
-
-        await eliminarToken();
-        if (!vigente()) return false;
-
-        setPerfilPublicoOrganizacion(
-          null
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
-
-        return false;
-      }
+      if (!token) { return false; }
 
 
       const data =
@@ -11907,33 +11815,7 @@ const cargarPerfilPublicoOrganizacion =
       if (!vigente()) return false;
       setLecturasConfirmadas(prev => ({...prev, cargarPerfilPublicoOrganizacion: null}));
 
-      if (
-        error.response?.status === 401
-      ) {
-
-        await eliminarToken();
-        if (!vigente()) return false;
-
-        setDatosOrganizacion(
-          null
-        );
-
-        setPerfilPublicoOrganizacion(
-          null
-        );
-
-        setCurrentScreen(
-          'A01'
-        );
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return false;
-      }
+      if (esErrorSesionGestionado(error)) { return false; }
 
 
       setPerfilPublicoOrganizacion(
@@ -11981,25 +11863,7 @@ const cargarReputacionOrganizacion = async () => {
       await obtenerToken();
 
 
-    if (!token) {
-
-      await eliminarToken();
-
-      setDatosOrganizacion(null);
-
-      setReputacionOrganizacion(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (!token) { return false; }
 
 
     // ==================================================
@@ -12027,27 +11891,7 @@ const cargarReputacionOrganizacion = async () => {
     // 4. MANEJAR SESIÓN VENCIDA
     // ==================================================
 
-    if (
-      error.response?.status === 401
-    ) {
-
-      await eliminarToken();
-
-      setDatosOrganizacion(null);
-
-      setReputacionOrganizacion(null);
-
-      setCurrentScreen('A01');
-
-      showAlert(
-        'error',
-        'Sesión finalizada',
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-      );
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // ==================================================
@@ -12125,17 +11969,9 @@ const cargarOrganizacionesDonacion =
 
       if (!token) {
 
-        setCurrentScreen('A01');
 
-        showAlert(
 
-          'error',
 
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
 
         return false;
 
@@ -12248,35 +12084,7 @@ const cargarOrganizacionesDonacion =
       // 8. SESIÓN VENCIDA
       // ================================================
 
-      if (status === 401) {
-
-        await eliminarToken();
-
-        if (!solicitudVigente()) {
-
-          return false;
-
-        }
-
-        setOrganizacionesDonacion([]);
-
-        setOrganizacionesDonacionCargadas(false);
-
-        setCurrentScreen('A01');
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
-
-        return false;
-
-      }
+      if (esErrorSesionGestionado(error)) { return false; }
 
       // ================================================
       // 9. DIAGNÓSTICO
@@ -12411,28 +12219,7 @@ const cargarDonacionesRecibidas =
       );
 
 
-      if (
-        error.response
-          ?.status === 401
-      ) {
-
-        await eliminarToken();
-        if (!vigente()) return;
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return;
-
-      }
+      if (esErrorSesionGestionado(error)) { return; }
 
 
       if (error.response?.status === 403) {
@@ -12509,27 +12296,7 @@ const cargarDetalleDonacionRecibida =
       );
 
 
-      if (
-        error.response
-          ?.status === 401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return false;
-
-      }
+      if (esErrorSesionGestionado(error)) { return false; }
 
 
       showAlert(
@@ -12572,17 +12339,7 @@ const handleAceptarDonacionRecibida =
         await obtenerToken();
 
 
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-        return;
-
-      }
+      if (!token) { return; }
 
 
       const data =
@@ -12620,27 +12377,7 @@ const handleAceptarDonacionRecibida =
       );
 
 
-      if (
-        error.response
-          ?.status === 401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return;
-
-      }
+      if (esErrorSesionGestionado(error)) { return; }
 
 
       showAlert(
@@ -12684,17 +12421,7 @@ const handleRechazarDonacionRecibida =
         await obtenerToken();
 
 
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-        return;
-
-      }
+      if (!token) { return; }
 
 
       const data =
@@ -12733,27 +12460,7 @@ const handleRechazarDonacionRecibida =
       );
 
 
-      if (
-        error.response
-          ?.status === 401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return;
-
-      }
+      if (esErrorSesionGestionado(error)) { return; }
 
 
       showAlert(
@@ -12798,17 +12505,7 @@ const handleCoordinarDonacionRecibida =
         await obtenerToken();
 
 
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-        return;
-
-      }
+      if (!token) { return; }
 
 
       const data =
@@ -12859,27 +12556,7 @@ const handleCoordinarDonacionRecibida =
       }
 
 
-      if (
-        error.response
-          ?.status === 401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return;
-
-      }
+      if (esErrorSesionGestionado(error)) { return; }
 
 
       showAlert(
@@ -12922,17 +12599,7 @@ const handleMarcarDonacionRecibida =
         await obtenerToken();
 
 
-      if (!token) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-        return;
-
-      }
+      if (!token) { return; }
 
 
       const data =
@@ -12970,27 +12637,7 @@ const handleMarcarDonacionRecibida =
       );
 
 
-      if (
-        error.response
-          ?.status === 401
-      ) {
-
-        await eliminarToken();
-
-        setCurrentScreen(
-          'A01'
-        );
-
-
-        showAlert(
-          'error',
-          'Sesión finalizada',
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-        );
-
-        return;
-
-      }
+      if (esErrorSesionGestionado(error)) { return; }
 
 
       showAlert(
@@ -13135,17 +12782,9 @@ const cargarDetalleOrganizacionDonacion =
 
         invalidarAperturaOrganizacionDonacion();
 
-        setCurrentScreen('A01');
 
-        showAlert(
 
-          'error',
 
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
 
         return false;
 
@@ -13242,33 +12881,7 @@ const cargarDetalleOrganizacionDonacion =
       // 6. SESIÓN VENCIDA
       // ==================================================
 
-      if (status === 401) {
-
-        await eliminarToken();
-
-        if (!solicitudVigente()) {
-
-          return false;
-
-        }
-
-        invalidarAperturaOrganizacionDonacion();
-
-        setCurrentScreen('A01');
-
-        showAlert(
-
-          'error',
-
-          'Sesión finalizada',
-
-          'Tu sesión venció. Iniciá sesión nuevamente.'
-
-        );
-
-        return false;
-
-      }
+      if (esErrorSesionGestionado(error)) { return false; }
 
 
       // ==================================================
@@ -13526,17 +13139,9 @@ const prepararFormularioDonacion = async (
 
     if (!token) {
 
-      setCurrentScreen('A01');
 
-      showAlert(
 
-        'error',
 
-        'Sesión finalizada',
-
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-      );
 
       return false;
 
@@ -13770,31 +13375,7 @@ const prepararFormularioDonacion = async (
     // 12. SESIÓN VENCIDA
     // ==================================================
 
-    if (status === 401) {
-
-      await eliminarToken();
-
-      if (!operacionVigente()) {
-
-        return false;
-
-      }
-
-      setCurrentScreen('A01');
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-      );
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // ==================================================
@@ -14160,17 +13741,38 @@ const handleRegistrarDonacion = async (
     // ==================================================
     // 6. CONTROLAR SESIÓN INVÁLIDA
     // ==================================================
+// Los errores definitivos son gestionados
+// por el sistema central de autenticacion.
 
-    if (status === 401) {
+if (esErrorSesionGestionado(error)) {
+    throw error;
+}
 
-      return {
-        estado: 'SESION_INVALIDA',
+// Los errores temporales no implican
+// necesariamente que la sesion haya finalizado.
+
+const mensajeTemporal =
+    obtenerMensajeErrorSesionTemporal(error);
+
+if (mensajeTemporal || status === 401) {
+
+    return {
+
+        estado:
+            envioDonacionIniciado ||
+            opciones.esReintento
+                ? 'INCIERTO'
+                : 'RECHAZADO',
+
         donacion: donacionRegistrada,
-        mensaje:
-          'Tu sesión venció. Iniciá sesión nuevamente.',
-      };
 
-    }
+        mensaje:
+            mensajeTemporal ||
+            'No fue posible autorizar la operación. Verificá el estado de la donación antes de volver a intentarlo.'
+
+    };
+
+}
 
 
     // ==================================================
@@ -14286,17 +13888,9 @@ const cargarMisDonaciones = async (
 
       setMisDonacionesCargadas(false);
 
-      setCurrentScreen('A01');
 
-      showAlert(
 
-        'error',
 
-        'Sesión finalizada',
-
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-      );
 
       return false;
 
@@ -14408,38 +14002,7 @@ const cargarMisDonaciones = async (
     // SESIÓN VENCIDA
     // ================================================
 
-    if (error.response?.status === 401) {
-
-      await eliminarToken();
-
-
-      if (!solicitudVigente()) {
-
-        return false;
-
-      }
-
-
-      setDonacionesVoluntario([]);
-
-      setMisDonacionesCargadas(false);
-
-      setCurrentScreen('A01');
-
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-      );
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // ================================================
@@ -14547,17 +14110,9 @@ const consultarDetalleDonacionExpandida = async (
 
       cerrarDetalleDonacionExpandida();
 
-      setCurrentScreen('A01');
 
-      showAlert(
 
-        'error',
 
-        'Sesión finalizada',
-
-        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-      );
 
       return false;
 
@@ -14669,35 +14224,7 @@ const consultarDetalleDonacionExpandida = async (
 
     // SESIÓN VENCIDA
 
-    if (status === 401) {
-
-      await eliminarToken();
-
-
-      if (!solicitudVigente()) {
-
-        return false;
-
-      }
-
-
-      cerrarDetalleDonacionExpandida();
-
-      setCurrentScreen('A01');
-
-      showAlert(
-
-        'error',
-
-        'Sesión finalizada',
-
-        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-      );
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     // DONACIÓN NO DISPONIBLE
@@ -15264,27 +14791,7 @@ const cargarNotificacionesVoluntario = async (
     }
 
 
-    if (error.response?.status === 401) {
-
-      await eliminarToken();
-
-      if (!consultaVigente()) {
-        return false;
-      }
-
-      setNotificacionesVoluntario([]);
-
-      setCantidadNoLeidas(0);
-
-      setHayMasNotificaciones(false);
-
-      offsetNotificacionesRef.current = 0;
-
-      setCurrentScreen('A01');
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     setErrorNotificaciones(
@@ -15668,27 +15175,7 @@ const individual =
     }
 
 
-    if (error.response?.status === 401) {
-
-      await eliminarToken();
-
-      if (!operacionVigente()) {
-        return false;
-      }
-
-      setNotificacionesVoluntario([]);
-
-      setCantidadNoLeidas(0);
-
-      setHayMasNotificaciones(false);
-
-      offsetNotificacionesRef.current = 0;
-
-      setCurrentScreen('A01');
-
-      return false;
-
-    }
+    if (esErrorSesionGestionado(error)) { return false; }
 
 
     const mensajesError = {
@@ -18150,45 +17637,7 @@ onCargarReputacion={
                       await obtenerToken();
 
 
-                    if (!token) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (!token) { return; }
 
 
                     const data =
@@ -18240,48 +17689,7 @@ onCargarReputacion={
                   }
                   catch (error) {
 
-                    if (
-                      error.response
-                        ?.status === 401
-                    ) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (esErrorSesionGestionado(error)) { return; }
 
 
                     showAlert(
@@ -18323,45 +17731,7 @@ onCargarReputacion={
                       await obtenerToken();
 
 
-                    if (!token) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (!token) { return; }
 
 
                     await publicarOportunidad(
@@ -18386,48 +17756,7 @@ onCargarReputacion={
                   }
                   catch (error) {
 
-                    if (
-                      error.response
-                        ?.status === 401
-                    ) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (esErrorSesionGestionado(error)) { return; }
 
 
                     showAlert(
@@ -18473,45 +17802,7 @@ onCargarReputacion={
                       await obtenerToken();
 
 
-                    if (!token) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (!token) { return; }
 
 
                     await cancelarOportunidad(
@@ -18536,48 +17827,7 @@ onCargarReputacion={
                   }
                   catch (error) {
 
-                    if (
-                      error.response
-                        ?.status === 401
-                    ) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (esErrorSesionGestionado(error)) { return; }
 
 
                     showAlert(
@@ -18623,45 +17873,7 @@ onCargarReputacion={
                       await obtenerToken();
 
 
-                    if (!token) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (!token) { return; }
 
 
                     await cerrarOportunidad(
@@ -18686,48 +17898,7 @@ onCargarReputacion={
                   }
                   catch (error) {
 
-                    if (
-                      error.response
-                        ?.status === 401
-                    ) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (esErrorSesionGestionado(error)) { return; }
 
 
                     showAlert(
@@ -18773,45 +17944,7 @@ onCargarReputacion={
                       await obtenerToken();
 
 
-                    if (!token) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión no es válida. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (!token) { return; }
 
 
                     await finalizarOportunidad(
@@ -18836,48 +17969,7 @@ onCargarReputacion={
                   }
                   catch (error) {
 
-                    if (
-                      error.response
-                        ?.status === 401
-                    ) {
-
-                      await eliminarToken();
-
-
-                      setOportunidades(
-                        []
-                      );
-
-
-                      setTiposActividad(
-                        []
-                      );
-
-
-                      setOportunidadEditando(
-                        null
-                      );
-
-
-                      setCurrentScreen(
-                        'A01'
-                      );
-
-
-                      showAlert(
-
-                        'error',
-
-                        'Sesión finalizada',
-
-                        'Tu sesión venció. Iniciá sesión nuevamente.'
-
-                      );
-
-
-                      return;
-
-                    }
+                    if (esErrorSesionGestionado(error)) { return; }
 
 
                     showAlert(
@@ -19660,14 +18752,7 @@ onCargarMas={() =>
 
           const token = await obtenerToken();
 
-          if (!token) {
-            showAlert(
-              'error',
-              'Sesión finalizada',
-              'Iniciá sesión nuevamente.'
-            );
-            return;
-          }
+          if (!token) { return; }
 
           // Obtener las oportunidades de la organización.
           const data = await obtenerMisOportunidades(token);
@@ -20117,21 +19202,55 @@ onReintentarDetalle={
 
 }}
 
-      onSesionInvalida={async () => {
+    onSesionInvalida={async () => {
 
-        await eliminarToken();
+    if (
+        transicionSesionRef.current ||
+        inicioSesionEnCursoRef.current ||
+        restauracionInicialEnCursoRef.current
+    ) {
+        return false;
+    }
 
-        setDonacionesVoluntario([]);
+    const estado =
+        obtenerEstadoSesion();
 
-        setOrganizacionDonacionSeleccionada(null);
+    // No cerrar una sesion valida perteneciente
+    // posiblemente a una cuenta diferente.
 
-        setDonacionSeleccionada(null);
+    if (estado.autenticada) {
 
-        setCurrentScreen('A01');
+        showAlert(
+            'warning',
+            'La sesión cambió',
+            'Volvé a abrir el formulario desde tu cuenta actual.'
+        );
 
-        return true;
+        return false;
 
-      }}
+    }
+
+    if (
+        estado.estado === 'AUTENTICANDO' ||
+        estado.estado === 'RESTAURANDO' ||
+        estado.estado === 'CERRANDO'
+    ) {
+        return false;
+    }
+
+    await confirmarLogout({
+
+        involuntario: true,
+
+        codigo: estado.ultimoError
+
+    });
+
+    return (
+        obtenerEstadoSesion().estado === 'SIN_SESION'
+    );
+
+}}
 
     /></SystemBarContent>
 

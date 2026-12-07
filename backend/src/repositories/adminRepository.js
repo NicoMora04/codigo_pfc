@@ -1,5 +1,6 @@
 const pool = require('../config/db');
-
+const sessionRepository =
+    require('./sessionRepository');
 
 
 
@@ -250,42 +251,117 @@ exports.aprobarOrganizacion = async (idOrganizacion) => {
 
 // ======================================================
 // BLOQUEAR USUARIO
+// MEJORAS UI/UX - ACTIVIDADES 4.8 Y 5.10
 // ======================================================
 
 exports.bloquearUsuario =
-  async (
-    idUsuario,
-    motivo
-  ) => {
-
-    const result = await pool.query(
-      `
-      UPDATE usuario
-      SET
-        estado_cuenta = 'BLOQUEADA',
-        motivo_bloqueo = $2,
-        actualizado_en = CURRENT_TIMESTAMP
-      WHERE id_usuario = $1
-  AND estado_cuenta = 'ACTIVA'
-  AND rol IN ('VOLUNTARIO', 'ORGANIZACION')
-      RETURNING
-        id_usuario,
-        email,
-        rol,
-        estado_cuenta,
-        motivo_bloqueo
-      `,
-      [
+    async (
         idUsuario,
         motivo
-      ]
-    );
+    ) => {
 
-    return result.rows[0];
+        return sessionRepository.ejecutarTransaccion(
 
-  };
+            async client => {
+
+                // ======================================
+                // 1. BLOQUEAR CUENTA DEL USUARIO
+                // ======================================
+
+                const result = await client.query(
+
+                    `
+                    UPDATE usuario
+
+                    SET
+
+                        estado_cuenta = 'BLOQUEADA',
+
+                        motivo_bloqueo = $2,
+
+                        actualizado_en = CURRENT_TIMESTAMP
+
+                    WHERE id_usuario = $1
+
+                    AND estado_cuenta = 'ACTIVA'
+
+                    AND rol IN (
+                        'VOLUNTARIO',
+                        'ORGANIZACION'
+                    )
+
+                    RETURNING
+
+                        id_usuario,
+
+                        email,
+
+                        rol,
+
+                        estado_cuenta,
+
+                        motivo_bloqueo
+                    `,
+
+                    [
+
+                        idUsuario,
+
+                        motivo
+
+                    ]
+
+                );
 
 
+                // ======================================
+                // 2. VERIFICAR RESULTADO DEL BLOQUEO
+                // ======================================
+
+                const usuarioBloqueado =
+                    result.rows[0];
+
+
+                if (!usuarioBloqueado) {
+
+                    return undefined;
+
+                }
+
+
+                // ======================================
+                // 3. REVOCAR TODAS LAS SESIONES
+                // ======================================
+
+                await sessionRepository
+                    .revocarSesionesUsuario(
+
+                        client,
+
+                        {
+
+                            idUsuario:
+                                usuarioBloqueado.id_usuario,
+
+                            motivo:
+                                'CUENTA_BLOQUEADA'
+
+                        }
+
+                    );
+
+
+                // ======================================
+                // 4. DEVOLVER USUARIO BLOQUEADO
+                // ======================================
+
+                return usuarioBloqueado;
+
+            }
+
+        );
+
+    };
 // ======================================================
 // REHABILITAR USUARIO
 // ======================================================

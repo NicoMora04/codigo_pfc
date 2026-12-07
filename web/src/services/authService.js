@@ -1,177 +1,66 @@
 import { apiFetch } from './apiClient.js'
 
-
-const TOKEN_KEY =
-  'voluntariado_web_token'
-
-const USER_KEY =
-  'voluntariado_web_user'
-
-
-// ======================================================
-// INICIAR SESIÓN
-// ACTIVIDAD 3.6.2
-// ======================================================
-
-async function iniciarSesion(
-  email,
-  password
-) {
-
-  const response =
-    await apiFetch(
-      '/auth/login',
-      {
-        method: 'POST',
-
-        headers: {
-          'Content-Type':
-            'application/json',
-        },
-
-        body:
-          JSON.stringify({
-            email,
-            password,
-          }),
-      }
-    )
-
-
-  let data
-
-  try {
-
-    data =
-      await response.json()
-
-  }
-  catch {
-
-    data = {}
-
-  }
-
-
-  if (!response.ok) {
-
-    throw new Error(
-      data.error ||
-      'No se pudo iniciar sesión'
-    )
-
-  }
-
-
-  if (
-    data.user?.rol !==
-    'ORGANIZACION'
-  ) {
-
-    throw new Error(
-      'El acceso web de gestión está disponible únicamente para organizaciones'
-    )
-
-  }
-
-
-  localStorage.setItem(
-    TOKEN_KEY,
-    data.token
-  )
-
-
-  localStorage.setItem(
-    USER_KEY,
-    JSON.stringify(
-      data.user
-    )
-  )
-
-
-  return data
-}
+import {
+  iniciarSesion as iniciarSesionGestionada,
+  cerrarSesion as cerrarSesionGestionada,
+  obtenerEstadoSesion,
+} from './session/sessionManager.js'
 
 
 // ======================================================
-// OBTENER TOKEN
+// INICIAR SESION
+// AUTH-W06
 // ======================================================
 
-function obtenerToken() {
+async function iniciarSesion(email, password) {
 
-  return localStorage.getItem(
-    TOKEN_KEY
-  )
+  const user =
+    await iniciarSesionGestionada(
+      email,
+      password
+    )
+
+  return { user }
 
 }
 
 
 // ======================================================
-// OBTENER USUARIO GUARDADO
+// OBTENER USUARIO AUTENTICADO
 // ======================================================
 
 function obtenerUsuario() {
 
-  const usuario =
-    localStorage.getItem(
-      USER_KEY
-    )
-
-
-  if (!usuario) {
-
-    return null
-
-  }
-
-
-  try {
-
-    return JSON.parse(
-      usuario
-    )
-
-  }
-  catch {
-
-    return null
-
-  }
+  return obtenerEstadoSesion().usuario
 
 }
 
 
 // ======================================================
-// CERRAR SESIÓN
+// CERRAR SESION
 // ======================================================
 
-function cerrarSesion() {
+async function cerrarSesion() {
 
-  localStorage.removeItem(
-    TOKEN_KEY
-  )
-
-  localStorage.removeItem(
-    USER_KEY
-  )
+  return cerrarSesionGestionada()
 
 }
 
 
 // ======================================================
-// CONSULTAR SI EXISTE SESIÓN
+// CONSULTAR ESTADO DE AUTENTICACION
 // ======================================================
 
 function haySesion() {
 
-  return Boolean(
-    obtenerToken()
-  )
+  return obtenerEstadoSesion().autenticada
 
 }
 
+
 // ======================================================
 // REGISTRAR VOLUNTARIO DESDE LA WEB
+// ACTIVIDAD ORIGINAL
 // ======================================================
 
 async function registrarVoluntario({
@@ -206,7 +95,6 @@ async function registrarVoluntario({
       }
     )
 
-
   let data
 
   try {
@@ -221,7 +109,6 @@ async function registrarVoluntario({
 
   }
 
-
   if (!response.ok) {
 
     throw new Error(
@@ -231,15 +118,18 @@ async function registrarVoluntario({
 
   }
 
-
   return data
 
 }
 
+
+// ======================================================
+// EXPORTACIONES
+// ======================================================
+
 export {
   iniciarSesion,
   registrarVoluntario,
-  obtenerToken,
   obtenerUsuario,
   cerrarSesion,
   haySesion,

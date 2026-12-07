@@ -1,9 +1,13 @@
-process.env.JWT_SECRET = 'test-secret';
+const {
+  configurarAutenticacionPruebas,
+  generarTokenPrueba,
+  consultarSesionPrueba,
+  configurarRepositorioSesionPruebas
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 
 const request = require('supertest');
-const jwt = require('jsonwebtoken');
-
-
 // ======================================================
 // MOCK DE BASE DE DATOS
 // ======================================================
@@ -15,6 +19,15 @@ jest.mock(
   })
 );
 
+jest.mock(
+  '../src/repositories/sessionRepository',
+  () => ({
+    consultarEstadoAutenticacion: jest.fn(),
+  })
+);
+
+const sessionRepository =
+  require('../src/repositories/sessionRepository');
 
 // ======================================================
 // MOCK DE REPOSITORIOS
@@ -83,31 +96,25 @@ const app =
 // TOKENS DE PRUEBA
 // ======================================================
 
+const ID_USUARIO_VOLUNTARIO =
+  '22222222-2222-4222-8222-222222222222';
+
+const ID_USUARIO_ORGANIZACION =
+  '11111111-1111-4111-8111-111111111111';
+
+
 const tokenVoluntario =
-  jwt.sign(
-    {
-      id: 'voluntario-test',
-      rol: 'VOLUNTARIO',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: '1h',
-    }
-  );
+  generarTokenPrueba({
+    id: ID_USUARIO_VOLUNTARIO,
+    rol: 'VOLUNTARIO',
+  });
 
 
 const tokenOrganizacion =
-  jwt.sign(
-    {
-      id: 'organizacion-test',
-      rol: 'ORGANIZACION',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: '1h',
-    }
-  );
-
+  generarTokenPrueba({
+    id: ID_USUARIO_ORGANIZACION,
+    rol: 'ORGANIZACION',
+  });
 
 // ======================================================
 // DATOS BASE
@@ -142,7 +149,7 @@ const inscripcionCreada = {
     'oportunidad-test',
 
   id_voluntario:
-    'voluntario-test',
+    ID_USUARIO_VOLUNTARIO,
 
   estado:
     'PENDIENTE',
@@ -157,6 +164,9 @@ const inscripcionCreada = {
 beforeEach(() => {
 
   jest.clearAllMocks();
+  configurarRepositorioSesionPruebas(
+  sessionRepository
+);
 
 
   // Usuario autenticado y activo
@@ -228,7 +238,7 @@ beforeEach(() => {
       'oportunidad-test',
 
     id_voluntario:
-      'voluntario-test',
+      ID_USUARIO_VOLUNTARIO,
 
     estado:
       'PENDIENTE',
@@ -248,7 +258,7 @@ inscripcionRepository
       '11111111-1111-4111-8111-111111111111',
 
     id_voluntario:
-      'voluntario-test',
+      ID_USUARIO_VOLUNTARIO,
 
     estado:
       'CANCELADA',
@@ -261,7 +271,7 @@ inscripcionRepository
       '11111111-1111-4111-8111-111111111111',
 
     id_voluntario:
-      'voluntario-test',
+      ID_USUARIO_VOLUNTARIO,
 
     estado:
       'RECHAZADA',
@@ -275,7 +285,7 @@ inscripcionRepository
         '11111111-1111-4111-8111-111111111111',
 
       id_voluntario:
-        'voluntario-test',
+        ID_USUARIO_VOLUNTARIO,
 
       nombre:
         'Voluntario',
@@ -295,7 +305,7 @@ inscripcionRepository
       '11111111-1111-4111-8111-111111111111',
 
     id_voluntario:
-      'voluntario-test',
+      ID_USUARIO_VOLUNTARIO,
 
     estado:
       'COMPLETADA',
@@ -308,7 +318,7 @@ inscripcionRepository
       '11111111-1111-4111-8111-111111111111',
 
     id_voluntario:
-      'voluntario-test',
+      ID_USUARIO_VOLUNTARIO,
 
     estado:
       'RECHAZADA',
@@ -413,7 +423,7 @@ describe(
           inscripcionRepository.crear
         ).toHaveBeenCalledWith(
           'oportunidad-test',
-          'voluntario-test'
+          ID_USUARIO_VOLUNTARIO
         );
 
       }
@@ -714,7 +724,7 @@ describe(
           'oportunidad-test',
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'PENDIENTE',
@@ -772,7 +782,7 @@ test(
           'oportunidad-test',
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'ACEPTADA',
@@ -921,26 +931,14 @@ test(
       '11111111-1111-4111-8111-111111111111';
 
 
-    pool.query
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            estado_cuenta:
-              'ACTIVA',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id_organizacion:
-              'organizacion-test',
-
-            estado_verificacion:
-              'PENDIENTE',
-          },
-        ],
-      });
+    pool.query.mockResolvedValueOnce({
+  rows: [
+    {
+      id_organizacion: 'organizacion-test',
+      estado_verificacion: 'PENDIENTE',
+    },
+  ],
+});
 
 
     const response =
@@ -1036,7 +1034,7 @@ describe(
           'oportunidad-test',
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'PENDIENTE',
@@ -1093,7 +1091,7 @@ test(
           'oportunidad-test',
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'ACEPTADA',
@@ -1200,7 +1198,7 @@ describe(
           inscripcionRepository
             .cancelarPorVoluntario
         ).toHaveBeenCalledWith(
-          idInscripcion,'voluntario-test'
+          idInscripcion,ID_USUARIO_VOLUNTARIO
         );
 
       }
@@ -1227,7 +1225,7 @@ describe(
           idInscripcion,
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'ACEPTADA',
@@ -1331,7 +1329,7 @@ test(
           idInscripcion,
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'RECHAZADA',
@@ -1382,7 +1380,7 @@ test(
           idInscripcion,
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'ACEPTADA',
@@ -1433,7 +1431,7 @@ test(
           idInscripcion,
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'ACEPTADA',
@@ -1585,7 +1583,7 @@ describe(
           inscripcionRepository
             .listarPorVoluntario
         ).toHaveBeenCalledWith(
-          'voluntario-test'
+          ID_USUARIO_VOLUNTARIO
         );
 
 
@@ -1593,7 +1591,7 @@ describe(
           response.body[0]
             .id_voluntario
         ).toBe(
-          'voluntario-test'
+          ID_USUARIO_VOLUNTARIO
         );
 
       }
@@ -1759,27 +1757,14 @@ test(
     const idOportunidad =
       '22222222-2222-4222-8222-222222222222';
 
-
-    pool.query
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            estado_cuenta:
-              'ACTIVA',
-          },
-        ],
-      })
-      .mockResolvedValueOnce({
-        rows: [
-          {
-            id_organizacion:
-              'organizacion-test',
-
-            estado_verificacion:
-              'PENDIENTE',
-          },
-        ],
-      });
+pool.query.mockResolvedValueOnce({
+  rows: [
+    {
+      id_organizacion: 'organizacion-test',
+      estado_verificacion: 'PENDIENTE',
+    },
+  ],
+});
 
 
     const response =
@@ -1839,7 +1824,7 @@ describe(
               'oportunidad-test',
 
             id_voluntario:
-              'voluntario-test',
+              ID_USUARIO_VOLUNTARIO,
 
             estado:
               'ACEPTADA',
@@ -1903,7 +1888,7 @@ describe(
           'oportunidad-test',
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'ACEPTADA',
@@ -1923,7 +1908,7 @@ describe(
           idInscripcion,
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'AUSENTE',
@@ -1981,7 +1966,7 @@ test(
           'oportunidad-test',
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'PENDIENTE',
@@ -2042,7 +2027,7 @@ test(
           'oportunidad-test',
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'ACEPTADA',
@@ -2103,7 +2088,7 @@ test(
           'oportunidad-test',
 
         id_voluntario:
-          'voluntario-test',
+          ID_USUARIO_VOLUNTARIO,
 
         estado:
           'ACEPTADA',
@@ -2238,7 +2223,7 @@ describe(
               idInscripcion,
 
             id_voluntario:
-              'voluntario-test',
+              ID_USUARIO_VOLUNTARIO,
 
             estado:
               'RECHAZADA',
@@ -2290,7 +2275,7 @@ describe(
               idInscripcion,
 
             id_voluntario:
-              'voluntario-test',
+              ID_USUARIO_VOLUNTARIO,
 
             estado:
               'ACEPTADA',
@@ -2392,7 +2377,7 @@ describe(
               idInscripcion,
 
             id_voluntario:
-              'voluntario-test',
+              ID_USUARIO_VOLUNTARIO,
 
             estado:
               'ACEPTADA',
@@ -2677,7 +2662,7 @@ describe(
               idInscripcion,
 
             id_voluntario:
-              'voluntario-test',
+              ID_USUARIO_VOLUNTARIO,
 
             estado:
               'ACEPTADA',
@@ -2704,7 +2689,7 @@ describe(
                   idInscripcion,
 
                 id_voluntario:
-                  'voluntario-test',
+                  ID_USUARIO_VOLUNTARIO,
 
                 estado:
                   'CANCELADA',
@@ -2804,7 +2789,7 @@ describe(
               'organizacion-test',
 
             id_voluntario:
-              'voluntario-test',
+              ID_USUARIO_VOLUNTARIO,
 
             estado:
               'PENDIENTE',
@@ -2916,7 +2901,7 @@ describe(
                 '11111111-1111-4111-8111-111111111111',
 
               id_voluntario:
-                'voluntario-test',
+                ID_USUARIO_VOLUNTARIO,
 
               nombre:
                 'Voluntario',

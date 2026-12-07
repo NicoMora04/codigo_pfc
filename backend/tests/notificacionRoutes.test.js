@@ -3,13 +3,27 @@
 // ACTIVIDAD 3.3.1
 // ======================================================
 
-process.env.JWT_SECRET = 'test-secret-notificaciones';
+
+const {
+    configurarAutenticacionPruebas,
+    generarTokenPrueba,
+    crearEstadoAutenticacionPrueba
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 
 const express = require('express');
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 
+jest.mock('../src/repositories/sessionRepository', () => ({
 
+    consultarEstadoAutenticacion: jest.fn()
+
+}));
+
+const sessionRepository =
+    require('../src/repositories/sessionRepository');
 // ======================================================
 // MOCK DE POSTGRESQL
 // ======================================================
@@ -92,29 +106,44 @@ const idNotificacion =
 // GENERAR JWT DE PRUEBA
 // ======================================================
 
-const tokenVoluntario1 = jwt.sign(
-  {
-    id: idVoluntario1,
-    rol: 'VOLUNTARIO'
-  },
-  process.env.JWT_SECRET,
-  {
-    expiresIn: '1h'
-  }
-);
+const tokenVoluntario1 =
+    generarTokenPrueba({
+
+        id: idVoluntario1,
+
+        rol: 'VOLUNTARIO'
+
+    });
 
 
-const tokenVoluntario2 = jwt.sign(
-  {
-    id: idVoluntario2,
-    rol: 'VOLUNTARIO'
-  },
-  process.env.JWT_SECRET,
-  {
-    expiresIn: '1h'
-  }
-);
+const tokenVoluntario2 =
+    generarTokenPrueba({
 
+        id: idVoluntario2,
+
+        rol: 'VOLUNTARIO'
+
+    });
+
+
+
+    sessionRepository.consultarEstadoAutenticacion
+
+    .mockReset()
+
+    .mockImplementation(async (idUsuario, idSesion) => {
+
+        return crearEstadoAutenticacionPrueba({
+
+            idUsuario,
+
+            idSesion,
+
+            rol: 'VOLUNTARIO'
+
+        });
+
+    });
 
 // ======================================================
 // CONFIGURACIÓN GENERAL
@@ -233,13 +262,21 @@ test(
   'rechaza a un usuario cuya cuenta no está activa',
   async () => {
 
-    pool.query.mockResolvedValue({
+sessionRepository.consultarEstadoAutenticacion
 
-      rows: [
-        {
-          estado_cuenta: 'BLOQUEADA'
-        }
-      ]
+    .mockImplementationOnce(async (idUsuario, idSesion) => {
+
+        return crearEstadoAutenticacionPrueba({
+
+            idUsuario,
+
+            idSesion,
+
+            rol: 'VOLUNTARIO',
+
+            estadoCuenta: 'BLOQUEADA'
+
+        });
 
     });
 

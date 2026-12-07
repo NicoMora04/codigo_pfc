@@ -1,9 +1,12 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { haySesion } from '../services/authService.js'
+import { useSesion } from '../hooks/useSesion.js'
 import AppFooter from './AppFooter.jsx'
 
 function AppLayout() {
-  const sesionActiva = haySesion()
+const sesion = useSesion()
+
+const sesionActiva =
+  sesion.autenticada
   return (
     <div className="app-shell">
       <header className="site-header">
@@ -42,21 +45,33 @@ function AppLayout() {
               Organizaciones
             </NavLink>
 
-            {sesionActiva ? (
-              <NavLink
-                to="/mi-perfil"
-                className="site-nav__link"
-              >
-                Mi perfil
-              </NavLink>
-            ) : (
-              <NavLink
-                to="/acceso-organizacion"
-                className="site-nav__link"
-              >
-                Iniciar sesión
-              </NavLink>
-            )}
+          {sesion.inicializada && (
+
+  sesionActiva ? (
+
+    <NavLink
+      to="/mi-perfil"
+      className="site-nav__link"
+    >
+
+      Mi perfil
+
+    </NavLink>
+
+  ) : (
+
+    <NavLink
+      to="/acceso-organizacion"
+      className="site-nav__link"
+    >
+
+      Iniciar sesión
+
+    </NavLink>
+
+  )
+
+)}
           </nav>
         </div>
       </header>

@@ -1934,15 +1934,29 @@ const handlePublicarPerfil =
   // CERRAR SESIÓN
   // ======================================================
 
-  const handleCerrarSesion =
-    () => {
+const handleCerrarSesion =
+  async () => {
 
-      cerrarSesion()
+    try {
 
-      window.location.href =
-        '/acceso-organizacion'
+      await cerrarSesion()
+
+    } catch {
+
+      // El gestor elimina las credenciales en memoria
+      // y registra la incertidumbre de la operacion
+      // cuando corresponde.
+
+      setError(
+
+        'No se pudo confirmar el cierre de sesión. ' +
+        'Volvé a intentarlo.'
+
+      )
 
     }
+
+  }
 
 
   // ======================================================

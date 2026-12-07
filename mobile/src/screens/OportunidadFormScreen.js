@@ -1,6 +1,10 @@
 import React from 'react';
 import DateTimePicker from '@react-native-community/datetimepicker'
-import {obtenerToken} from '../services/authStorage';
+import {
+
+    obtenerReferenciaSesionActual as obtenerToken
+
+} from '../services/sessionManager';
 import {
   View,
   Text,

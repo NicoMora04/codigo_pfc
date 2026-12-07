@@ -3,7 +3,21 @@ process.env.JWT_SECRET = 'test-secret';
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 
+const {
 
+    configurarAutenticacionPruebas,
+
+    generarTokenPrueba,
+
+    crearEstadoAutenticacionPrueba,
+
+    consultarSesionPrueba,
+
+    configurarRepositorioSesionPruebas
+
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 // ======================================================
 // MOCK DE BASE DE DATOS
 // ======================================================
@@ -13,7 +27,21 @@ jest.mock('../src/config/db', () => ({
   connect: jest.fn(),
 }));
 
+jest.mock(
 
+    '../src/repositories/sessionRepository',
+
+    () => ({
+
+        consultarEstadoAutenticacion:
+            jest.fn()
+
+    })
+
+);
+
+const sessionRepository =
+    require('../src/repositories/sessionRepository');
 // ======================================================
 // MOCK DEL SERVICIO DE ESTADÍSTICAS
 // ======================================================
@@ -45,21 +73,17 @@ const ID_ORGANIZACION =
   '22222222-2222-4222-8222-222222222222';
 
 
-const generarToken = rol => jwt.sign(
+const generarToken = (rol) => {
 
-  {
-    id: ID_USUARIO,
-    rol,
-  },
+    return generarTokenPrueba({
 
-  process.env.JWT_SECRET,
+        id: ID_USUARIO,
 
-  {
-    expiresIn: '1h',
-  }
+        rol
 
-);
+    });
 
+};
 
 const tokenAdmin =
   generarToken('ADMIN');
@@ -336,6 +360,11 @@ const ESTADISTICAS_ORGANIZACION = {
 beforeEach(() => {
 
   jest.resetAllMocks();
+  configurarRepositorioSesionPruebas(
+
+    sessionRepository
+
+);
 
   pool.query.mockResolvedValue({
 
@@ -513,17 +542,32 @@ describe('GET /api/estadisticas/globales', () => {
 
   test('impide el acceso si la cuenta administrativa está bloqueada', async () => {
 
-    pool.query.mockResolvedValue({
+    sessionRepository.consultarEstadoAutenticacion
 
-      rows: [
+    .mockImplementationOnce(
 
-        {
-          estado_cuenta: 'BLOQUEADA',
-        },
+        async (idUsuario, idSesion) => {
 
-      ],
+            const estado =
+                await consultarSesionPrueba(
 
-    });
+                    idUsuario,
+
+                    idSesion
+
+                );
+
+            return {
+
+                ...estado,
+
+                estado_cuenta: 'BLOQUEADA'
+
+            };
+
+        }
+
+    );
 
     const response =
       await consultarGlobales(tokenAdmin);
@@ -699,17 +743,32 @@ describe('GET /api/estadisticas/organizacion', () => {
 
   test('impide el acceso a organizaciones bloqueadas', async () => {
 
-    pool.query.mockResolvedValue({
+    sessionRepository.consultarEstadoAutenticacion
 
-      rows: [
+    .mockImplementationOnce(
 
-        {
-          estado_cuenta: 'BLOQUEADA',
-        },
+        async (idUsuario, idSesion) => {
 
-      ],
+            const estado =
+                await consultarSesionPrueba(
 
-    });
+                    idUsuario,
+
+                    idSesion
+
+                );
+
+            return {
+
+                ...estado,
+
+                estado_cuenta: 'BLOQUEADA'
+
+            };
+
+        }
+
+    );
 
     const response =
       await consultarOrganizacion(

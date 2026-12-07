@@ -7,7 +7,21 @@ const request =
 const jwt =
   require('jsonwebtoken');
 
+const {
 
+    configurarAutenticacionPruebas,
+
+    generarTokenPrueba,
+
+    crearEstadoAutenticacionPrueba,
+
+    consultarSesionPrueba,
+
+    configurarRepositorioSesionPruebas
+
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 // ======================================================
 // MOCK BASE DE DATOS
 // ======================================================
@@ -20,6 +34,21 @@ jest.mock(
   })
 );
 
+jest.mock(
+
+    '../src/repositories/sessionRepository',
+
+    () => ({
+
+        consultarEstadoAutenticacion:
+            jest.fn()
+
+    })
+
+);
+
+const sessionRepository =
+    require('../src/repositories/sessionRepository');
 
 // ======================================================
 // MOCK REPOSITORIO DE ORGANIZACIONES
@@ -89,39 +118,23 @@ const idOrganizacion =
 
 
 const tokenVoluntario =
-  jwt.sign(
-    {
-      id:
-        idVoluntario,
+    generarTokenPrueba({
 
-      rol:
-        'VOLUNTARIO',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn:
-        '1h',
-    }
-  );
+        id: idVoluntario,
+
+        rol: 'VOLUNTARIO'
+
+    });
 
 
 const tokenOrganizacion =
-  jwt.sign(
-    {
-      id:
-        '22222222-2222-4222-8222-222222222222',
+    generarTokenPrueba({
 
-      rol:
-        'ORGANIZACION',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn:
-        '1h',
-    }
-  );
+        id: '22222222-2222-4222-8222-222222222222',
 
+        rol: 'ORGANIZACION'
 
+    });
 const organizacionDisponible = {
 
   id_organizacion:
@@ -222,7 +235,11 @@ beforeEach(() => {
 
   jest.clearAllMocks();
 
+configurarRepositorioSesionPruebas(
 
+    sessionRepository
+
+);
   // Usuario autenticado activo.
 
   pool.query

@@ -1,131 +1,282 @@
 const pool = require('../config/db');
 
+const {
+    ejecutarTransaccion,
+    bloquearUsuario,
+    bloquearSesion
+} = require('./sessionRepository');
+
 
 // ======================================================
-// REGISTRAR O ACTUALIZAR TOKEN DE DISPOSITIVO
-// ACTIVIDAD 3.3.1
+// VALIDAR Y BLOQUEAR SESION DEL DISPOSITIVO
+// AUTH-M09.2
+// ======================================================
+
+const validarSesionDispositivo = async (
+    client,
+    idUsuario,
+    idSesion
+) => {
+
+    const usuario =
+        await bloquearUsuario(
+            client,
+            idUsuario
+        );
+
+    if (
+        !usuario ||
+        usuario.estado_cuenta !== 'ACTIVA'
+    ) {
+        return false;
+    }
+
+    await bloquearSesion(
+        client,
+        idSesion,
+        idUsuario
+    );
+
+    const { rows } = await client.query(
+        `
+        SELECT EXISTS (
+
+            SELECT 1
+
+            FROM public.sesion_usuario
+
+            WHERE id_sesion = $1
+              AND id_usuario = $2
+              AND revocado_en IS NULL
+              AND expira_en > NOW()
+              AND expira_absoluta_en > NOW()
+
+        ) AS vigente;
+        `,
+        [
+            idSesion,
+            idUsuario
+        ]
+    );
+
+    return rows[0]?.vigente === true;
+
+};
+
+
+// ======================================================
+// REGISTRAR DISPOSITIVO ASOCIADO A SESION
 // ======================================================
 
 const registrar = async (
-  idUsuario,
-  token,
-  plataforma
+    idUsuario,
+    token,
+    plataforma,
+    idSesion
 ) => {
 
-  const query = `
-    INSERT INTO token_dispositivo (
-      id_usuario,
-      token,
-      plataforma,
-      activo
-    )
+    return ejecutarTransaccion(async client => {
 
-    VALUES ($1, $2, $3, TRUE)
+        const vigente =
+            await validarSesionDispositivo(
+                client,
+                idUsuario,
+                idSesion
+            );
 
-    ON CONFLICT (token)
+        if (!vigente) {
+            return null;
+        }
 
-    DO UPDATE SET
-      id_usuario = EXCLUDED.id_usuario,
-      plataforma = EXCLUDED.plataforma,
-      activo = TRUE,
-      actualizado_en = NOW()
+        const query = `
 
-    WHERE
-      token_dispositivo.id_usuario =
-        EXCLUDED.id_usuario
+            INSERT INTO public.token_dispositivo (
 
-      OR token_dispositivo.activo = FALSE
+                id_usuario,
+                token,
+                plataforma,
+                activo,
+                id_sesion
 
-    RETURNING
-      id_token_dispositivo,
-      id_usuario,
-      plataforma,
-      activo,
-      registrado_en,
-      actualizado_en;
-  `;
+            )
 
-  const { rows } = await pool.query(
-    query,
-    [
-      idUsuario,
-      token,
-      plataforma
-    ]
-  );
+            VALUES ($1, $2, $3, TRUE, $4)
 
-  return rows[0] || null;
+            ON CONFLICT (token)
+
+            DO UPDATE SET
+
+                id_usuario = EXCLUDED.id_usuario,
+
+                plataforma = EXCLUDED.plataforma,
+
+                id_sesion = EXCLUDED.id_sesion,
+
+                activo = TRUE,
+
+                actualizado_en = NOW()
+
+            WHERE
+
+                token_dispositivo.id_usuario =
+                    EXCLUDED.id_usuario
+
+                OR token_dispositivo.activo = FALSE
+
+                OR NOT EXISTS (
+
+                    SELECT 1
+
+                    FROM public.sesion_usuario s
+
+                    INNER JOIN public.usuario u
+                        ON u.id_usuario = s.id_usuario
+
+                    WHERE s.id_sesion =
+                        token_dispositivo.id_sesion
+
+                        AND s.id_usuario =
+                            token_dispositivo.id_usuario
+
+                        AND s.revocado_en IS NULL
+
+                        AND s.expira_en > NOW()
+
+                        AND s.expira_absoluta_en > NOW()
+
+                        AND u.estado_cuenta = 'ACTIVA'
+
+                )
+
+            RETURNING
+
+                id_token_dispositivo,
+
+                id_usuario,
+
+                id_sesion,
+
+                plataforma,
+
+                activo,
+
+                registrado_en,
+
+                actualizado_en;
+
+        `;
+
+        const { rows } = await client.query(
+            query,
+            [
+                idUsuario,
+                token,
+                plataforma,
+                idSesion
+            ]
+        );
+
+        return rows[0] || null;
+
+    });
 
 };
 
 
 // ======================================================
-// DESACTIVAR TOKEN DE UN USUARIO
+// DESACTIVAR DISPOSITIVO DE LA SESION ACTUAL
 // ======================================================
 
 const desactivar = async (
-  idUsuario,
-  token
+    idUsuario,
+    token,
+    idSesion
 ) => {
 
-  const query = `
-    UPDATE token_dispositivo
+    const query = `
 
-    SET
-      activo = FALSE,
-      actualizado_en = NOW()
+        UPDATE public.token_dispositivo
 
-    WHERE id_usuario = $1
-      AND token = $2
-      AND activo = TRUE
+        SET
 
-    RETURNING id_token_dispositivo;
-  `;
+            activo = FALSE,
 
-  const { rows } = await pool.query(
-    query,
-    [
-      idUsuario,
-      token
-    ]
-  );
+            actualizado_en = NOW()
 
-  return rows.length > 0;
+        WHERE id_usuario = $1
+
+            AND token = $2
+
+            AND id_sesion = $3
+
+            AND activo = TRUE
+
+        RETURNING id_token_dispositivo;
+
+    `;
+
+    const { rows } = await pool.query(
+        query,
+        [
+            idUsuario,
+            token,
+            idSesion
+        ]
+    );
+
+    return rows.length > 0;
 
 };
 
 
 // ======================================================
-// OBTENER TOKENS ACTIVOS DE UN USUARIO
+// OBTENER DISPOSITIVOS CON SESIONES VIGENTES
 // ======================================================
 
 const obtenerActivosPorUsuario = async (
-  idUsuario
+    idUsuario
 ) => {
 
-  const query = `
-    SELECT
-      td.token,
-      td.plataforma
+    const query = `
 
-    FROM token_dispositivo td
+        SELECT
 
-    INNER JOIN usuario u
-      ON u.id_usuario = td.id_usuario
+            td.token,
 
-    WHERE td.id_usuario = $1
+            td.plataforma
 
-      AND td.activo = TRUE
+        FROM public.token_dispositivo td
 
-      AND u.estado_cuenta = 'ACTIVA';
-  `;
+        INNER JOIN public.usuario u
 
-  const { rows } = await pool.query(
-    query,
-    [idUsuario]
-  );
+            ON u.id_usuario = td.id_usuario
 
-  return rows;
+        INNER JOIN public.sesion_usuario s
+
+            ON s.id_sesion = td.id_sesion
+
+            AND s.id_usuario = td.id_usuario
+
+        WHERE td.id_usuario = $1
+
+            AND td.activo = TRUE
+
+            AND u.estado_cuenta = 'ACTIVA'
+
+            AND s.revocado_en IS NULL
+
+            AND s.expira_en > NOW()
+
+            AND s.expira_absoluta_en > NOW();
+
+    `;
+
+    const { rows } = await pool.query(
+        query,
+        [idUsuario]
+    );
+
+    return rows;
 
 };
 
@@ -135,7 +286,7 @@ const obtenerActivosPorUsuario = async (
 // ======================================================
 
 module.exports = {
-  registrar,
-  desactivar,
-  obtenerActivosPorUsuario
+    registrar,
+    desactivar,
+    obtenerActivosPorUsuario
 };

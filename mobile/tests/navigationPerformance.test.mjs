@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readKey, hasReusableRead, nextTabVisit } from '../src/utils/navigationPerformance.js';
 import { shareJsonRead } from '../src/utils/tabDeckUtils.js';
+import {
+  esErrorSesionGestionado
+} from '../src/utils/sessionErrors.js';
 
 const init = () => ({ session: null, screen: null, visited: [], revisit: false });
 test('first visit animates; returning to a tab skips repeated entrance', () => {
@@ -56,16 +59,110 @@ function extract(name,next,environment) {
 }
 const deferred = () => { let resolve, reject; const promise = new Promise((a,b)=>{resolve=a;reject=b;}); return {promise,resolve,reject}; };
 const tick = () => new Promise(resolve => setImmediate(resolve));
+
 function runtime() {
-  const state = {results:[], loading:false, screen:'ORGANIZACION_INICIO', filter:'TODAS', confirmations:[], alerts:[]};
-  const versionSesionRef={current:1};
-  const base={
-    shareJsonRead, versionSesionRef, transicionSesionRef:{current:false}, obtenerToken:async()=> 'test-token', eliminarToken:async()=>{},
-    setCurrentScreen:x=>state.screen=x, showAlert:(...x)=>state.alerts.push(x),
-    confirmarLectura:(...x)=>state.confirmations.push(x), setLecturasConfirmadas:()=>{},
+
+  const state = {
+    results: [],
+    loading: false,
+    screen: 'ORGANIZACION_INICIO',
+    filter: 'TODAS',
+    confirmations: [],
+    alerts: []
   };
-  return {state,base,versionSesionRef};
+
+  const versionSesionRef = {
+    current: 1
+  };
+
+  const transicionSesionRef = {
+    current: false
+  };
+
+  // Simular la referencia estable del gestor de sesiones.
+
+  const referenciaSesionRef = {
+    current: 'session-ref:test-session-1'
+  };
+
+  const capturarContextoSesion = () => ({
+
+    version: versionSesionRef.current,
+
+    referencia: referenciaSesionRef.current
+
+  });
+
+  const contextoSesionVigente = contexto => (
+
+    Boolean(contexto?.referencia) &&
+
+    contexto.version === versionSesionRef.current &&
+
+    !transicionSesionRef.current &&
+
+    contexto.referencia === referenciaSesionRef.current
+
+  );
+
+  const debeDescartarErrorSesion = (error, contexto) => (
+
+    !contextoSesionVigente(contexto) ||
+
+    esErrorSesionGestionado(error)
+
+  );
+
+  const base = {
+
+    shareJsonRead,
+
+    versionSesionRef,
+
+    transicionSesionRef,
+
+    capturarContextoSesion,
+
+    contextoSesionVigente,
+
+    debeDescartarErrorSesion,
+
+    esErrorSesionGestionado,
+
+    obtenerToken: async () =>
+      referenciaSesionRef.current,
+
+    eliminarToken: async () => {},
+
+    setCurrentScreen: x =>
+      state.screen = x,
+
+    showAlert: (...x) =>
+      state.alerts.push(x),
+
+    confirmarLectura: (...x) =>
+      state.confirmations.push(x),
+
+    setLecturasConfirmadas: () => {}
+
+  };
+
+  return {
+
+    state,
+
+    base,
+
+    versionSesionRef,
+
+    transicionSesionRef,
+
+    referenciaSesionRef
+
+  };
+
 }
+
 function org(service) {
   const rt=runtime(),{state,base}=rt;
   rt.load=extract('cargarOportunidades','abrirGestionInscripciones',{
@@ -94,6 +191,132 @@ test('organization 403 removes previous opportunities and preserves existing emp
   const rt=org(async()=>{throw {response:{status:403}}});rt.state.results=['old'];await rt.load();
   assert.deepEqual(rt.state.results,[]);assert.equal(rt.state.loading,false);
 });
+
+test(
+  'organization response cannot overwrite data after session identity changes',
+  async () => {
+
+    const pending = deferred();
+
+    const rt = org(() => pending.promise);
+
+    const p = rt.load();
+
+    await tick();
+
+    rt.referenciaSesionRef.current =
+      'session-ref:test-session-2';
+
+    pending.resolve({
+
+      oportunidades: ['private-old-session']
+
+    });
+
+    await p;
+
+    assert.deepEqual(
+      rt.state.results,
+      []
+    );
+
+    assert.equal(
+      rt.state.confirmations.length,
+      0
+    );
+
+    assert.equal(
+      rt.state.alerts.length,
+      0
+    );
+
+  }
+);
+test(
+  'organization read does not start during session transition',
+  async () => {
+
+    let consultas = 0;
+
+    const rt = org(async () => {
+
+      consultas += 1;
+
+      return {
+        oportunidades: []
+      };
+
+    });
+
+    rt.transicionSesionRef.current = true;
+
+    const resultado = await rt.load();
+
+    assert.equal(
+      resultado,
+      false
+    );
+
+    assert.equal(
+      consultas,
+      0
+    );
+
+    assert.equal(
+      rt.state.loading,
+      false
+    );
+
+  }
+);
+test(
+  'managed session error does not trigger duplicate organization alerts',
+  async () => {
+
+    const rt = org(async () => {
+
+      throw {
+
+        codigo: 'SESION_FINALIZADA'
+
+      };
+
+    });
+
+    rt.state.results = [
+      { id: 1 }
+    ];
+
+    const resultado = await rt.load();
+
+    assert.equal(
+      resultado,
+      false
+    );
+
+    assert.equal(
+      rt.state.alerts.length,
+      0
+    );
+
+    assert.equal(
+      rt.state.confirmations.length,
+      0
+    );
+
+    assert.equal(
+      rt.state.loading,
+      false
+    );
+
+    assert.deepEqual(
+      rt.state.results,
+      [{ id: 1 }]
+    );
+
+  }
+);
+
 function donations(service) {
   const rt=runtime(),{state,base}=rt;
   rt.load=extract('cargarDonacionesRecibidas','cargarDetalleDonacionRecibida',{

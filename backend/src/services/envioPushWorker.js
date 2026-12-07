@@ -28,44 +28,49 @@ const TAMANIO_LOTE = 10;
 
 const procesarEnvio = async (envio) => {
 
-  const {
-    id_envio_push,
-    id_usuario,
-    id_usuario_dispositivo,
-    token,
-    activo,
-    titulo,
-    mensaje,
-    tipo,
-    id_notificacion,
-    id_oportunidad,
-    intentos
-  } = envio;
+const {
+  id_envio_push,
+  id_usuario,
+  id_usuario_dispositivo,
+  id_sesion_destinataria,
+  id_sesion_dispositivo,
+  token,
+  activo,
+  titulo,
+  mensaje,
+  tipo,
+  id_notificacion,
+  id_oportunidad,
+  intentos
+} = envio;
 
 
   // ==================================================
   // 1. VERIFICAR DESTINATARIO
   // ==================================================
 
-  if (
-    !activo ||
-    id_usuario !== id_usuario_dispositivo
-  ) {
+ // ==================================================
+// 1. VERIFICAR DESTINATARIO ORIGINAL
+// ==================================================
 
-    await envioPushRepository.registrarError({
+if (
+  !activo ||
+  id_usuario !== id_usuario_dispositivo ||
+  !id_sesion_destinataria ||
+  id_sesion_destinataria !== id_sesion_dispositivo
+) {
 
-      idEnvioPush: id_envio_push,
+  await envioPushRepository.marcarOmitido(
 
-      mensaje:
-        'Dispositivo inactivo o asociado a otro usuario',
+    id_envio_push,
 
-      definitivo: true
+    'Dispositivo inactivo o asociado a otra sesion'
 
-    });
+  );
 
-    return 'ERROR_FINAL';
+  return 'OMITIDO';
 
-  }
+}
 
 
   try {
@@ -114,6 +119,28 @@ if (tipo === 'NUEVA_OPORTUNIDAD') {
 
 }
 
+// ==================================================
+// REVALIDAR SESION ANTES DEL DESPACHO
+// ==================================================
+
+const destinatarioVigente =
+  await envioPushRepository.esDestinatarioVigente(
+    id_envio_push
+  );
+
+if (!destinatarioVigente) {
+
+  await envioPushRepository.marcarOmitido(
+
+    id_envio_push,
+
+    'La sesion destinataria ya no se encuentra vigente'
+
+  );
+
+  return 'OMITIDO';
+
+}
     // ==================================================
     // 2. ENVIAR A EXPO
     // ==================================================
@@ -192,10 +219,10 @@ if (tipo === 'NUEVA_OPORTUNIDAD') {
     if (codigoError === 'DeviceNotRegistered') {
 
       await tokenDispositivoRepository.desactivar(
-        id_usuario,
-        token
-      );
-
+  id_usuario,
+  token,
+  id_sesion_destinataria
+);
     }
 
 

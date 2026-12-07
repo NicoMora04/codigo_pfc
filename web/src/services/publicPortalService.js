@@ -1,7 +1,10 @@
-import { apiFetch } from './apiClient.js'
+import {
 
+    apiFetch,
 
-import { obtenerToken } from './authService.js'
+    apiFetchAutenticado,
+
+} from './apiClient.js'
 
 async function obtenerJson(path) {
   const response = await apiFetch(path)
@@ -77,17 +80,15 @@ async function obtenerPerfilOrganizacion(
 
 async function obtenerMiPerfilOrganizacion() {
 
-  const token =
-    obtenerToken()
+
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil',
       {
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+          
         },
       }
     )
@@ -154,12 +155,9 @@ async function actualizarMiPerfilOrganizacion(
   datos
 ) {
 
-  const token =
-    obtenerToken()
-
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil',
       {
         method: 'PATCH',
@@ -168,8 +166,8 @@ async function actualizarMiPerfilOrganizacion(
           'Content-Type':
             'application/json',
 
-          Authorization:
-            `Bearer ${token}`,
+          
+            
         },
 
         body:
@@ -211,19 +209,17 @@ async function actualizarMiPerfilOrganizacion(
 
 async function crearMiPerfilOrganizacion() {
 
-  const token =
-    obtenerToken()
+
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil',
       {
         method: 'POST',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+         
         },
       }
     )
@@ -260,17 +256,15 @@ async function crearMiPerfilOrganizacion() {
 
 async function listarPlantillasPerfil() {
 
-  const token =
-    obtenerToken()
+ 
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/plantillas-perfil',
       {
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+          
         },
       }
     )
@@ -309,12 +303,11 @@ async function actualizarPlantillaMiPerfil(
   codigoPlantilla
 ) {
 
-  const token =
-    obtenerToken()
+  
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/plantilla',
       {
         method: 'PATCH',
@@ -323,8 +316,7 @@ async function actualizarPlantillaMiPerfil(
           'Content-Type':
             'application/json',
 
-          Authorization:
-            `Bearer ${token}`,
+          
         },
 
         body:
@@ -369,8 +361,7 @@ async function subirLogoPerfil(
   textoAlternativo = ''
 ) {
 
-  const token =
-    obtenerToken()
+
 
 
   const formData =
@@ -390,14 +381,13 @@ async function subirLogoPerfil(
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/imagenes/logo',
       {
         method: 'PATCH',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+       
         },
 
         body:
@@ -429,8 +419,6 @@ async function subirPortadaPerfil(
   textoAlternativo = ''
 ) {
 
-  const token =
-    obtenerToken()
 
 
   const formData =
@@ -450,14 +438,13 @@ async function subirPortadaPerfil(
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/imagenes/portada',
       {
         method: 'PATCH',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+       
         },
 
         body:
@@ -489,8 +476,6 @@ async function agregarImagenGaleriaPerfil(
   textoAlternativo = ''
 ) {
 
-  const token =
-    obtenerToken()
 
 
   const formData =
@@ -510,14 +495,13 @@ async function agregarImagenGaleriaPerfil(
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/imagenes/galeria',
       {
         method: 'POST',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+          
         },
 
         body:
@@ -548,19 +532,17 @@ async function eliminarImagenGaleriaPerfil(
   idImagen
 ) {
 
-  const token =
-    obtenerToken()
+  
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       `/organizaciones/mi-perfil/imagenes/galeria/${idImagen}`,
       {
         method: 'DELETE',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+         
         },
       }
     )
@@ -589,19 +571,17 @@ async function guardarSeccionPerfil(
   datos
 ) {
 
-  const token =
-    obtenerToken()
+
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       `/organizaciones/mi-perfil/secciones/${tipo}`,
       {
         method: 'PATCH',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+          
           'Content-Type':
             'application/json',
         },
@@ -635,12 +615,10 @@ async function actualizarOrdenSeccionesMiPerfil(
   secciones
 ) {
 
-  const token =
-    obtenerToken()
-
+  
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/orden-secciones',
       {
         method: 'PATCH',
@@ -649,8 +627,7 @@ async function actualizarOrdenSeccionesMiPerfil(
           'Content-Type':
             'application/json',
 
-          Authorization:
-            `Bearer ${token}`,
+          
         },
 
         body:
@@ -692,19 +669,16 @@ async function actualizarOrdenSeccionesMiPerfil(
 
 async function publicarMiPerfil() {
 
-  const token =
-    obtenerToken()
-
+  
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/publicar',
       {
         method: 'PATCH',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+          
         },
       }
     )
@@ -730,19 +704,18 @@ async function publicarMiPerfil() {
 
 async function retirarMiPerfil() {
 
-  const token =
-    obtenerToken()
+ 
+
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/retirar',
       {
         method: 'PATCH',
 
         headers: {
-          Authorization:
-            `Bearer ${token}`,
+         
         },
       }
     )
@@ -774,12 +747,11 @@ async function actualizarTiposActividadMiPerfil(
   idsTiposActividad
 ) {
 
-  const token =
-    obtenerToken()
+ 
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/tipos-actividad',
       {
         method: 'PATCH',
@@ -787,9 +759,6 @@ async function actualizarTiposActividadMiPerfil(
         headers: {
           'Content-Type':
             'application/json',
-
-          Authorization:
-            `Bearer ${token}`,
         },
 
         body:
@@ -879,12 +848,11 @@ async function actualizarUbicacionMiPerfil(
   ubicacion
 ) {
 
-  const token =
-    obtenerToken()
+
 
 
   const response =
-    await apiFetch(
+    await apiFetchAutenticado(
       '/organizaciones/mi-perfil/ubicacion',
       {
         method: 'PATCH',
@@ -892,9 +860,6 @@ async function actualizarUbicacionMiPerfil(
         headers: {
           'Content-Type':
             'application/json',
-
-          Authorization:
-            `Bearer ${token}`,
         },
 
         body:

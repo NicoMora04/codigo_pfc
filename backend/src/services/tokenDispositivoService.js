@@ -1,5 +1,5 @@
 const tokenDispositivoRepository =
-  require('../repositories/tokenDispositivoRepository');
+    require('../repositories/tokenDispositivoRepository');
 
 
 // ======================================================
@@ -7,23 +7,66 @@ const tokenDispositivoRepository =
 // ======================================================
 
 const uuidRegex =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const expoTokenRegex =
-  /^Expo(?:nent)?PushToken\[[^\]\s]{8,}\]$/;
+    /^Expo(?:nent)?PushToken\[[^\]\s]{8,}\]$/;
 
 
 const crearError = (
-  mensaje,
-  status
+    mensaje,
+    status,
+    codigo = null
 ) => {
 
-  const error = new Error(mensaje);
+    const error = new Error(mensaje);
 
-  error.status = status;
+    error.status = status;
 
-  return error;
+    if (codigo) {
+        error.codigo = codigo;
+    }
+
+    return error;
+
+};
+
+
+// ======================================================
+// VALIDAR IDENTIDAD
+// ======================================================
+
+const validarUsuario = idUsuario => {
+
+    if (
+        typeof idUsuario !== 'string' ||
+        !uuidRegex.test(idUsuario)
+    ) {
+
+        throw crearError(
+            'El identificador de usuario no es válido',
+            400
+        );
+
+    }
+
+};
+
+
+const validarSesion = idSesion => {
+
+    if (
+        typeof idSesion !== 'string' ||
+        !uuidRegex.test(idSesion)
+    ) {
+
+        throw crearError(
+            'Se requiere una sesión válida para gestionar dispositivos',
+            403,
+            'SESION_DISPOSITIVO_REQUERIDA'
+        );
+
+    }
 
 };
 
@@ -32,140 +75,111 @@ const crearError = (
 // VALIDAR TOKEN
 // ======================================================
 
-const validarToken = (
-  token
-) => {
+const validarToken = token => {
 
-  if (
-    typeof token !== 'string' ||
-    token.length > 512 ||
-    !expoTokenRegex.test(token)
-  ) {
+    if (
+        typeof token !== 'string' ||
+        token.length > 512 ||
+        !expoTokenRegex.test(token)
+    ) {
 
-    throw crearError(
-      'El token de dispositivo no es válido',
-      400
-    );
+        throw crearError(
+            'El token de dispositivo no es válido',
+            400
+        );
 
-  }
+    }
 
 };
 
 
 // ======================================================
-// REGISTRAR TOKEN
+// REGISTRAR TOKEN ASOCIADO A SESION
 // ======================================================
 
 const registrarToken = async ({
-  idUsuario,
-  token,
-  plataforma
+    idUsuario,
+    idSesion,
+    token,
+    plataforma
 }) => {
 
-  // Validar usuario
+    validarUsuario(idUsuario);
 
-  if (
-    typeof idUsuario !== 'string' ||
-    !uuidRegex.test(idUsuario)
-  ) {
+    validarSesion(idSesion);
 
-    throw crearError(
-      'El identificador de usuario no es válido',
-      400
-    );
-
-  }
+    validarToken(token);
 
 
-  // Validar token
+    if (typeof plataforma !== 'string') {
 
-  validarToken(token);
+        throw crearError(
+            'La plataforma no es válida',
+            400
+        );
 
+    }
 
-  // Validar plataforma
+    const plataformaNormalizada =
+        plataforma.trim().toUpperCase();
 
-  if (
-    typeof plataforma !== 'string'
-  ) {
+    if (
+        !['ANDROID', 'IOS'].includes(
+            plataformaNormalizada
+        )
+    ) {
 
-    throw crearError(
-      'La plataforma no es válida',
-      400
-    );
+        throw crearError(
+            'La plataforma debe ser ANDROID o IOS',
+            400
+        );
 
-  }
+    }
 
-  const plataformaNormalizada =
-    plataforma.trim().toUpperCase();
+    const dispositivo =
+        await tokenDispositivoRepository.registrar(
+            idUsuario,
+            token,
+            plataformaNormalizada,
+            idSesion
+        );
 
-  if (
-    !['ANDROID', 'IOS'].includes(
-      plataformaNormalizada
-    )
-  ) {
+    if (!dispositivo) {
 
-    throw crearError(
-      'La plataforma debe ser ANDROID o IOS',
-      400
-    );
+        throw crearError(
+            'No fue posible asociar el dispositivo a la sesión actual',
+            409,
+            'ASOCIACION_DISPOSITIVO_NO_DISPONIBLE'
+        );
 
-  }
+    }
 
-
-  // Registrar dispositivo
-
-  const dispositivo =
-    await tokenDispositivoRepository.registrar(
-      idUsuario,
-      token,
-      plataformaNormalizada
-    );
-
-
-  // No reasignar tokens activos de otras cuentas
-
-  if (!dispositivo) {
-
-    throw crearError(
-      'El dispositivo está asociado a otra sesión activa',
-      409
-    );
-
-  }
-
-
-  return dispositivo;
+    return dispositivo;
 
 };
 
 
 // ======================================================
-// DESACTIVAR TOKEN
+// DESACTIVAR TOKEN DE LA SESION
 // ======================================================
 
 const desactivarToken = async ({
-  idUsuario,
-  token
+    idUsuario,
+    idSesion,
+    token
 }) => {
 
-  if (
-    typeof idUsuario !== 'string' ||
-    !uuidRegex.test(idUsuario)
-  ) {
+    validarUsuario(idUsuario);
 
-    throw crearError(
-      'El identificador de usuario no es válido',
-      400
+    validarSesion(idSesion);
+
+    validarToken(token);
+
+    return tokenDispositivoRepository.desactivar(
+        idUsuario,
+        token,
+        idSesion
     );
-
-  }
-
-  validarToken(token);
-
-  return await tokenDispositivoRepository.desactivar(
-    idUsuario,
-    token
-  );
 
 };
 
@@ -175,6 +189,6 @@ const desactivarToken = async ({
 // ======================================================
 
 module.exports = {
-  registrarToken,
-  desactivarToken
+    registrarToken,
+    desactivarToken
 };

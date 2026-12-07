@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios from './apiClient';
 
 import { Platform } from 'react-native';
 
@@ -11,6 +11,11 @@ import * as SecureStore from 'expo-secure-store';
 import Constants from 'expo-constants';
 
 import BASE_URL from '../config/api';
+import {
+
+    esReferenciaSesionActual
+
+} from './sessionManager';
 
 
 
@@ -170,67 +175,82 @@ const obtenerExpoPushToken = async () => {
 // ======================================================
 
 export const registrarDispositivoPush = async (
-  jwt
+    referencia
 ) => {
 
-  // 1. Obtener token del dispositivo
+    // Verificar que la operacion pertenezca
+    // a la sesion actual.
 
-  const expoPushToken =
-    await obtenerExpoPushToken();
+    if (!esReferenciaSesionActual(referencia)) {
 
-
-  // Si el usuario rechazó los permisos,
-  // la aplicación puede seguir funcionando.
-
-  if (!expoPushToken) {
-
-    return null;
-
-  }
-
-
-  // 2. Registrar token en PostgreSQL mediante API
-
-  const response = await axios.post(
-
-    `${BASE_URL}/notificaciones/dispositivos`,
-
-    {
-
-      token: expoPushToken,
-
-      plataforma: Platform.OS.toUpperCase()
-
-    },
-
-    {
-
-      headers: {
-
-        Authorization: `Bearer ${jwt}`
-
-      }
+        return null;
 
     }
 
-  );
+    const expoPushToken =
+        await obtenerExpoPushToken();
 
-  // ======================================================
-// GUARDAR TOKEN REGISTRADO LOCALMENTE
-// ======================================================
+    if (
 
-await SecureStore.setItemAsync(
-  PUSH_TOKEN_KEY,
-  expoPushToken
-);
+        !expoPushToken ||
 
-  
+        !esReferenciaSesionActual(referencia)
 
+    ) {
 
-  return response.data;
+        return null;
+
+    }
+
+    const response = await axios.post(
+
+        `${BASE_URL}/notificaciones/dispositivos`,
+
+        {
+
+            token: expoPushToken,
+
+            plataforma: Platform.OS.toUpperCase()
+
+        },
+
+        {
+
+            headers: {
+
+                Authorization: `Bearer ${referencia}`
+
+            }
+
+        }
+
+    );
+
+    // No guardar resultados de una sesion anterior.
+
+    if (!esReferenciaSesionActual(referencia)) {
+
+        return null;
+
+    }
+
+    await SecureStore.setItemAsync(
+
+        PUSH_TOKEN_KEY,
+
+        expoPushToken
+
+    );
+
+    if (!esReferenciaSesionActual(referencia)) {
+
+        return null;
+
+    }
+
+    return response.data;
 
 };
-
 
 // ======================================================
 // DESACTIVAR DISPOSITIVO AL CERRAR SESIÓN
@@ -238,65 +258,68 @@ await SecureStore.setItemAsync(
 // ======================================================
 
 export const desactivarDispositivoPush = async (
-  jwt
+    referencia
 ) => {
 
-  // 1. Recuperar token registrado
+    if (!esReferenciaSesionActual(referencia)) {
 
-  const expoPushToken =
-    await SecureStore.getItemAsync(
-      PUSH_TOKEN_KEY
-    );
-
-
-  // 2. Verificar que exista
-
-  if (!expoPushToken) {
-
-    console.log(
-      'No hay dispositivo push registrado para desactivar'
-    );
-
-    return false;
-
-  }
-
-
-  // 3. Solicitar desactivación al backend
-
-  await axios.delete(
-
-    `${BASE_URL}/notificaciones/dispositivos`,
-
-    {
-
-      headers: {
-
-        Authorization: `Bearer ${jwt}`
-
-      },
-
-      data: {
-
-        token: expoPushToken
-
-      }
+        return false;
 
     }
 
-  );
+    const expoPushToken =
+        await SecureStore.getItemAsync(
 
+            PUSH_TOKEN_KEY
 
-  // 4. Eliminar token almacenado localmente
+        );
 
-  await SecureStore.deleteItemAsync(
-    PUSH_TOKEN_KEY
-  );
+    if (
 
+        !expoPushToken ||
 
- 
+        !esReferenciaSesionActual(referencia)
 
+    ) {
 
-  return true;
+        return false;
+
+    }
+
+    await axios.delete(
+
+        `${BASE_URL}/notificaciones/dispositivos`,
+
+        {
+
+            headers: {
+
+                Authorization: `Bearer ${referencia}`
+
+            },
+
+            data: {
+
+                token: expoPushToken
+
+            }
+
+        }
+
+    );
+
+    if (!esReferenciaSesionActual(referencia)) {
+
+        return false;
+
+    }
+
+    await SecureStore.deleteItemAsync(
+
+        PUSH_TOKEN_KEY
+
+    );
+
+    return true;
 
 };

@@ -5,7 +5,21 @@ const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const path = require('path');
 
+const {
 
+    configurarAutenticacionPruebas,
+
+    generarTokenPrueba,
+
+    crearEstadoAutenticacionPrueba,
+
+    consultarSesionPrueba,
+
+    configurarRepositorioSesionPruebas
+
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 // ======================================================
 // MOCK DE BASE DE DATOS
 // ======================================================
@@ -17,6 +31,21 @@ jest.mock(
   })
 );
 
+jest.mock(
+
+    '../src/repositories/sessionRepository',
+
+    () => ({
+
+        consultarEstadoAutenticacion:
+            jest.fn()
+
+    })
+
+);
+
+const sessionRepository =
+    require('../src/repositories/sessionRepository');
 
 // ======================================================
 // MOCK DE REPOSITORIO DE DONACIONES
@@ -65,54 +94,33 @@ const app =
 // ======================================================
 
 const tokenVoluntario =
-  jwt.sign(
-    {
-      id:
-        '11111111-1111-4111-8111-111111111111',
+    generarTokenPrueba({
 
-      rol:
-        'VOLUNTARIO',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn:
-        '1h',
-    }
-  );
+        id: '11111111-1111-4111-8111-111111111111',
+
+        rol: 'VOLUNTARIO'
+
+    });
 
 
 const tokenOrganizacion =
-  jwt.sign(
-    {
-      id:
-        '22222222-2222-4222-8222-222222222222',
+    generarTokenPrueba({
 
-      rol:
-        'ORGANIZACION',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn:
-        '1h',
-    }
-  );
+        id: '22222222-2222-4222-8222-222222222222',
+
+        rol: 'ORGANIZACION'
+
+    });
 
 
 const tokenAdmin =
-  jwt.sign(
-    {
-      id:
-        '33333333-3333-4333-8333-333333333333',
+    generarTokenPrueba({
 
-      rol:
-        'ADMIN',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn:
-        '1h',
-    }
-  );
+        id: '33333333-3333-4333-8333-333333333333',
+
+        rol: 'ADMIN'
+
+    });
 
 // ======================================================
 // DATOS BASE DE DONACIÓN
@@ -219,7 +227,11 @@ beforeEach(() => {
 
   jest.clearAllMocks();
 
+configurarRepositorioSesionPruebas(
 
+    sessionRepository
+
+);
   // Por defecto consideramos que el usuario
   // autenticado existe y posee una cuenta activa.
 
@@ -454,9 +466,9 @@ describe(
       'rechaza un usuario inexistente',
       async () => {
 
-        pool.query.mockResolvedValueOnce({
-          rows: [],
-        });
+        sessionRepository.consultarEstadoAutenticacion
+
+    .mockResolvedValueOnce(null);
 
 
         const response =
@@ -488,15 +500,32 @@ describe(
       'rechaza un voluntario con cuenta no activa',
       async () => {
 
-        pool.query.mockResolvedValueOnce({
-          rows: [
-            {
-              estado_cuenta:
-                'DESHABILITADA',
-            },
-          ],
-        });
+       sessionRepository.consultarEstadoAutenticacion
 
+    .mockImplementationOnce(
+
+        async (idUsuario, idSesion) => {
+
+            const estado =
+                await consultarSesionPrueba(
+
+                    idUsuario,
+
+                    idSesion
+
+                );
+
+            return {
+
+                ...estado,
+
+                estado_cuenta: 'DESHABILITADA'
+
+            };
+
+        }
+
+    );
 
         const response =
           await request(app)

@@ -11,6 +11,7 @@
 jest.mock(
   '../src/repositories/envioPushRepository',
   () => ({
+    esDestinatarioVigente: jest.fn(),
 
     esOportunidadNotificable:
       jest.fn(),
@@ -101,6 +102,11 @@ const envioBase = {
 
   id_usuario_dispositivo:
     '44444444-4444-4444-8444-444444444444',
+    id_sesion_destinataria:
+    '55555555-5555-4555-8555-555555555555',
+
+id_sesion_dispositivo:
+    '55555555-5555-4555-8555-555555555555',
 
   token:
     'ExpoPushToken[1234567890abcdef]',
@@ -129,7 +135,9 @@ beforeEach(() => {
 
   jest.clearAllMocks();
 
-
+  envioPushRepository
+    .esDestinatarioVigente
+    .mockResolvedValue(true);
   // Por defecto, la oportunidad está disponible.
 
   envioPushRepository
@@ -320,25 +328,21 @@ test(
       );
 
 
-    expect(resultado).toBe(
-      'ERROR_FINAL'
-    );
+   expect(resultado).toBe('OMITIDO');
 
+   expect(
+    envioPushRepository.marcarOmitido
+).toHaveBeenCalledWith(
 
-    expect(
-      envioPushRepository.registrarError
-    ).toHaveBeenCalledWith(
+    envioBase.id_envio_push,
 
-      expect.objectContaining({
+    expect.any(String)
 
-        idEnvioPush:
-          envioBase.id_envio_push,
+);
 
-        definitivo: true
-
-      })
-
-    );
+expect(
+    envioPushRepository.registrarError
+).not.toHaveBeenCalled();
 
 
     expect(
@@ -374,9 +378,7 @@ test(
       );
 
 
-    expect(resultado).toBe(
-      'ERROR_FINAL'
-    );
+    expect(resultado).toBe('OMITIDO');
 
 
     expect(
@@ -393,51 +395,71 @@ test(
 // ======================================================
 
 test(
-  'programa un reintento cuando Expo no responde',
-  async () => {
+    'programa un reintento cuando Expo no responde',
+    async () => {
 
-    expoPushService
-      .enviarPushADispositivo
-      .mockRejectedValue(
+        expoPushService
+            .enviarPushADispositivo
+            .mockRejectedValue(
 
-        new Error(
-          'Error de conexión con Expo'
-        )
+                new Error(
+                    'Error de conexión con Expo'
+                )
 
-      );
-
-
-    const resultado =
-      await envioPushWorker.procesarEnvio(
-        envioBase
-      );
+            );
 
 
-    expect(resultado).toBe(
-      'REINTENTAR'
-    );
+        const resultado =
+            await envioPushWorker.procesarEnvio(
+                envioBase
+            );
 
 
-    expect(
-      envioPushRepository.registrarError
-    ).toHaveBeenCalledWith({
+        expect(resultado).toBe(
+            'REINTENTAR'
+        );
 
-      idEnvioPush:
-        envioBase.id_envio_push,
 
-      mensaje:
-        'Error de conexión con Expo',
+        expect(
+            envioPushRepository.esDestinatarioVigente
+        ).toHaveBeenCalledWith(
+            envioBase.id_envio_push
+        );
 
-      definitivo: false,
 
-      segundosEspera: 60
+        expect(
+            expoPushService.enviarPushADispositivo
+        ).toHaveBeenCalledTimes(1);
 
-    });
 
-  }
+        expect(
+            envioPushRepository.registrarError
+        ).toHaveBeenCalledWith({
+
+            idEnvioPush:
+                envioBase.id_envio_push,
+
+            mensaje:
+                'Error de conexión con Expo',
+
+            definitivo: false,
+
+            segundosEspera: 60
+
+        });
+
+
+        expect(
+            envioPushRepository.marcarOmitido
+        ).not.toHaveBeenCalled();
+
+
+        expect(
+            envioPushRepository.marcarEsperandoRecibo
+        ).not.toHaveBeenCalled();
+
+    }
 );
-
-
 // ======================================================
 // PRUEBA 6
 // AGOTAMIENTO DE INTENTOS
@@ -532,16 +554,17 @@ test(
       'ERROR_FINAL'
     );
 
+expect(
+    tokenDispositivoRepository.desactivar
+).toHaveBeenCalledWith(
 
-    expect(
-      tokenDispositivoRepository.desactivar
-    ).toHaveBeenCalledWith(
+    envioBase.id_usuario,
 
-      envioBase.id_usuario,
+    envioBase.token,
 
-      envioBase.token
+    envioBase.id_sesion_destinataria
 
-    );
+);
 
 
     expect(
@@ -676,4 +699,125 @@ test(
     ).not.toHaveBeenCalled();
 
   }
+);
+
+// ======================================================
+// AUTH-PUSH-06 - SESION NO VIGENTE
+// ======================================================
+
+test(
+    'omite un envio si la sesion deja de estar vigente antes del despacho',
+    async () => {
+
+        envioPushRepository
+            .esDestinatarioVigente
+            .mockResolvedValue(false);
+
+        const resultado =
+            await envioPushWorker.procesarEnvio(
+                envioBase
+            );
+
+        expect(resultado).toBe('OMITIDO');
+
+        expect(
+            envioPushRepository.esDestinatarioVigente
+        ).toHaveBeenCalledWith(
+            envioBase.id_envio_push
+        );
+
+        expect(
+            envioPushRepository.marcarOmitido
+        ).toHaveBeenCalledWith(
+
+            envioBase.id_envio_push,
+
+            expect.any(String)
+
+        );
+
+        expect(
+            expoPushService.enviarPushADispositivo
+        ).not.toHaveBeenCalled();
+
+    }
+);
+
+
+// ======================================================
+// AUTH-PUSH-07 - DISPOSITIVO REASIGNADO
+// ======================================================
+
+test(
+    'omite un envio cuando el dispositivo pertenece a una nueva sesion',
+    async () => {
+
+        const envio = {
+
+            ...envioBase,
+
+            id_sesion_dispositivo:
+                '66666666-6666-4666-8666-666666666666'
+
+        };
+
+        const resultado =
+            await envioPushWorker.procesarEnvio(envio);
+
+        expect(resultado).toBe('OMITIDO');
+
+        expect(
+            envioPushRepository.marcarOmitido
+        ).toHaveBeenCalledWith(
+
+            envioBase.id_envio_push,
+
+            expect.any(String)
+
+        );
+
+        expect(
+            expoPushService.enviarPushADispositivo
+        ).not.toHaveBeenCalled();
+
+    }
+);
+
+
+// ======================================================
+// AUTH-PUSH-08 - ENVIO SIN IDENTIDAD DE SESION
+// ======================================================
+
+test(
+    'omite un envio heredado sin sesion destinataria',
+    async () => {
+
+        const envio = {
+
+            ...envioBase,
+
+            id_sesion_destinataria: null
+
+        };
+
+        const resultado =
+            await envioPushWorker.procesarEnvio(envio);
+
+        expect(resultado).toBe('OMITIDO');
+
+        expect(
+            envioPushRepository.marcarOmitido
+        ).toHaveBeenCalledWith(
+
+            envioBase.id_envio_push,
+
+            expect.any(String)
+
+        );
+
+        expect(
+            expoPushService.enviarPushADispositivo
+        ).not.toHaveBeenCalled();
+
+    }
 );

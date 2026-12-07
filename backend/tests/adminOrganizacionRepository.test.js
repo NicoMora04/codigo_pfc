@@ -497,55 +497,145 @@ test.each([
 
 describe('Actividad 4.8 - Persistencia del estado de cuenta', () => {
 
-  test('bloquea únicamente la cuenta sin modificar el perfil público', async () => {
+ test('bloquea únicamente la cuenta sin modificar el perfil público', async () => {
 
     const usuario = {
-      id_usuario: ID_USUARIO,
-      estado_cuenta: 'BLOQUEADA',
-      motivo_bloqueo: 'Motivo de prueba',
+        id_usuario: ID_USUARIO,
+        estado_cuenta: 'BLOQUEADA',
+        motivo_bloqueo: 'Motivo de prueba',
     };
 
-    pool.query.mockResolvedValue({
-      rows: [usuario],
-    });
+    client.query
 
-    const resultado = await adminRepository
-      .bloquearUsuario(
+        // BEGIN
+        .mockResolvedValueOnce({})
+
+        // UPDATE usuario
+        .mockResolvedValueOnce({
+            rows: [usuario],
+            rowCount: 1,
+        })
+
+        // UPDATE sesion_usuario
+        .mockResolvedValueOnce({
+            rows: [],
+            rowCount: 0,
+        })
+
+        // UPDATE refresh_token
+        .mockResolvedValueOnce({
+            rowCount: 0,
+        })
+        // UPDATE token_dispositivo
+
+.mockResolvedValueOnce({
+    rowCount: 2
+})
+
+        // COMMIT
+        .mockResolvedValueOnce({});
+
+
+    const resultado = await adminRepository.bloquearUsuario(
         ID_USUARIO,
         'Motivo de prueba'
-      );
+    );
+
 
     expect(resultado).toEqual(usuario);
 
-    expect(pool.query).toHaveBeenCalledTimes(1);
+    expect(pool.connect).toHaveBeenCalledTimes(1);
 
-    const [sql, parametros] =
-      pool.query.mock.calls[0];
+    expect(pool.query).not.toHaveBeenCalled();
+
+    expect(client.query).toHaveBeenCalledTimes(6);
+
+    expect(client.query.mock.calls[0][0]).toBe('BEGIN');
+
+
+    const [sql, parametros] = client.query.mock.calls[1];
 
     expect(sql).toMatch(/UPDATE\s+usuario/i);
 
     expect(sql).toContain(
-      "estado_cuenta = 'BLOQUEADA'"
+        "estado_cuenta = 'BLOQUEADA'"
     );
 
     expect(sql).toContain(
-      "AND estado_cuenta = 'ACTIVA'"
-    );
-
-    expect(sql).not.toContain(
-      'perfil_publico_organizacion'
-    );
-
-    expect(sql).not.toContain(
-      'estado_publicacion'
+        "AND estado_cuenta = 'ACTIVA'"
     );
 
     expect(parametros).toEqual([
-      ID_USUARIO,
-      'Motivo de prueba',
+        ID_USUARIO,
+        'Motivo de prueba',
     ]);
 
-  });
+
+    // La revocación de sesiones no debe modificar
+    // el estado de publicación del perfil público.
+
+    const consultas = client.query.mock.calls
+        .map(([consulta]) => consulta)
+        .join('\n');
+
+    expect(consultas).not.toContain(
+        'perfil_publico_organizacion'
+    );
+
+    expect(consultas).not.toContain(
+        'estado_publicacion'
+    );
+
+
+    // Revocación de sesiones.
+
+    const [sqlSesiones, parametrosSesiones] =
+        client.query.mock.calls[2];
+
+    expect(sqlSesiones).toMatch(
+        /UPDATE\s+public\.sesion_usuario/i
+    );
+
+    expect(parametrosSesiones).toEqual([
+        ID_USUARIO,
+        'CUENTA_BLOQUEADA',
+    ]);
+
+
+    // Revocación de Refresh Tokens.
+
+    const [sqlTokens, parametrosTokens] =
+        client.query.mock.calls[3];
+
+    expect(sqlTokens).toMatch(
+        /UPDATE\s+public\.refresh_token/i
+    );
+
+    expect(parametrosTokens).toEqual([
+        ID_USUARIO,
+    ]);
+
+    const [
+    sqlDispositivos,
+    parametrosDispositivos
+] = client.query.mock.calls[4];
+
+expect(sqlDispositivos).toMatch(
+    /UPDATE\s+public\.token_dispositivo/i
+);
+
+expect(sqlDispositivos).toContain(
+    'activo = FALSE'
+);
+
+expect(parametrosDispositivos).toEqual([
+    ID_USUARIO
+]);
+    expect(client.query.mock.calls[5][0]).toBe('COMMIT');
+
+    expect(client.release).toHaveBeenCalledTimes(1);
+
+});
 
 
   test('rehabilita únicamente la cuenta y elimina el motivo del bloqueo', async () => {
@@ -1695,40 +1785,78 @@ describe('Actividad 4.12 - Restricciones de roles administrativos', () => {
 
   test('restringe el bloqueo a voluntarios y organizaciones', async () => {
 
-    pool.query.mockResolvedValue({
-      rows: [],
-      rowCount: 0,
-    });
+    client.query
 
-    const resultado = await adminRepository
-      .bloquearUsuario(
+        // BEGIN
+        .mockResolvedValueOnce({})
+
+        // UPDATE usuario sin coincidencias
+        .mockResolvedValueOnce({
+            rows: [],
+            rowCount: 0,
+        })
+
+        // COMMIT
+        .mockResolvedValueOnce({});
+
+
+    const resultado = await adminRepository.bloquearUsuario(
         ID_USUARIO,
         'Motivo de prueba'
-      );
-
-    expect(pool.query)
-      .toHaveBeenCalledTimes(1);
-
-    const [sql, parametros] =
-      pool.query.mock.calls[0];
-
-    const consulta = sql
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    expect(consulta).toMatch(
-      /AND rol IN \('VOLUNTARIO',\s*'ORGANIZACION'\)/i
     );
 
+
+    expect(pool.connect).toHaveBeenCalledTimes(1);
+
+    expect(pool.query).not.toHaveBeenCalled();
+
+    expect(client.query).toHaveBeenCalledTimes(3);
+
+
+    const [sql, parametros] = client.query.mock.calls[1];
+
+    const consulta = sql
+        .replace(/\s+/g, ' ')
+        .trim();
+
+
+    expect(consulta).toMatch(
+        /AND rol IN \(\s*'VOLUNTARIO',\s*'ORGANIZACION'\s*\)/i
+    );
+
+
     expect(parametros).toEqual([
-      ID_USUARIO,
-      'Motivo de prueba',
+        ID_USUARIO,
+        'Motivo de prueba',
     ]);
+
 
     expect(resultado).toBeUndefined();
 
-  });
 
+    // Si no se bloqueó ninguna cuenta, tampoco
+    // se deben ejecutar revocaciones.
+
+    const consultas = client.query.mock.calls
+        .map(([sql]) => sql)
+        .join('\n');
+
+    expect(consultas).not.toContain(
+        'sesion_usuario'
+    );
+
+    expect(consultas).not.toContain(
+        'refresh_token'
+    );
+
+
+    expect(client.query.mock.calls[0][0]).toBe('BEGIN');
+
+    expect(client.query.mock.calls[2][0]).toBe('COMMIT');
+
+    expect(client.release).toHaveBeenCalledTimes(1);
+
+});
 
   test('restringe la rehabilitación a voluntarios y organizaciones', async () => {
 
@@ -1761,5 +1889,213 @@ describe('Actividad 4.12 - Restricciones de roles administrativos', () => {
     expect(resultado).toBeUndefined();
 
   });
+});
+
+
+// ======================================================
+// ACTIVIDAD 5.10 - REVOCACION DE SESIONES POR BLOQUEO
+// ======================================================
+
+describe('Actividad 5.10 - Bloqueo y revocación transaccional', () => {
+
+    const usuarioBloqueado = {
+        id_usuario: ID_USUARIO,
+        rol: 'VOLUNTARIO',
+        estado_cuenta: 'BLOQUEADA',
+        motivo_bloqueo: 'Motivo de prueba',
+    };
+
+
+    // ==================================================
+    // ADM-SES-01
+    // ==================================================
+
+    test('revoca todas las sesiones dentro de la transacción de bloqueo', async () => {
+
+        client.query
+            .mockResolvedValueOnce({})
+
+            .mockResolvedValueOnce({
+                rows: [usuarioBloqueado],
+                rowCount: 1,
+            })
+
+            .mockResolvedValueOnce({
+                rows: [
+                    { id_sesion: 'sesion-1' },
+                    { id_sesion: 'sesion-2' },
+                ],
+                rowCount: 2,
+            })
+
+            .mockResolvedValueOnce({
+                rowCount: 4,
+            })
+            // UPDATE token_dispositivo
+
+.mockResolvedValueOnce({
+    rowCount: 2
+})
+
+            .mockResolvedValueOnce({});
+
+
+        const resultado =
+            await adminRepository.bloquearUsuario(
+                ID_USUARIO,
+                'Motivo de prueba'
+            );
+
+
+        expect(resultado).toEqual(usuarioBloqueado);
+
+       expect(client.query).toHaveBeenCalledTimes(6);
+
+        expect(client.query.mock.calls[0][0])
+            .toBe('BEGIN');
+
+        expect(client.query.mock.calls[1][0])
+            .toMatch(/UPDATE\s+usuario/i);
+
+        expect(client.query.mock.calls[2][0])
+            .toMatch(/UPDATE\s+public\.sesion_usuario/i);
+
+        expect(client.query.mock.calls[3][0])
+            .toMatch(/UPDATE\s+public\.refresh_token/i);
+            const [
+    sqlDispositivos,
+    parametrosDispositivos
+] = client.query.mock.calls[4];
+
+expect(sqlDispositivos).toMatch(
+    /UPDATE\s+public\.token_dispositivo/i
+);
+
+expect(sqlDispositivos).toContain(
+    'activo = FALSE'
+);
+
+expect(parametrosDispositivos).toEqual([
+    ID_USUARIO
+]);
+
+        expect(client.query.mock.calls[5][0])
+            .toBe('COMMIT');
+
+        expect(client.query)
+            .not.toHaveBeenCalledWith('ROLLBACK');
+
+        expect(client.release)
+            .toHaveBeenCalledTimes(1);
+
+    });
+
+
+    // ==================================================
+    // ADM-SES-02
+    // ==================================================
+
+    test('revierte el bloqueo si falla la revocación de sesiones', async () => {
+
+        client.query
+
+            // BEGIN
+            .mockResolvedValueOnce({})
+
+            // UPDATE usuario
+            .mockResolvedValueOnce({
+                rows: [usuarioBloqueado],
+                rowCount: 1,
+            })
+
+            // Falla UPDATE sesion_usuario
+            .mockRejectedValueOnce(
+                new Error('Error al revocar sesiones')
+            )
+
+            // ROLLBACK
+            .mockResolvedValueOnce({});
+
+
+        await expect(
+            adminRepository.bloquearUsuario(
+                ID_USUARIO,
+                'Motivo de prueba'
+            )
+        ).rejects.toThrow(
+            'Error al revocar sesiones'
+        );
+
+
+        expect(client.query).toHaveBeenCalledTimes(4);
+
+        expect(client.query.mock.calls[3][0])
+            .toBe('ROLLBACK');
+
+        expect(client.query)
+            .not.toHaveBeenCalledWith('COMMIT');
+
+        expect(client.release)
+            .toHaveBeenCalledTimes(1);
+
+    });
+
+
+    // ==================================================
+    // ADM-SES-03
+    // ==================================================
+
+    test('revierte el bloqueo si falla la revocación de Refresh Tokens', async () => {
+
+        client.query
+
+            // BEGIN
+            .mockResolvedValueOnce({})
+
+            // UPDATE usuario
+            .mockResolvedValueOnce({
+                rows: [usuarioBloqueado],
+                rowCount: 1,
+            })
+
+            // UPDATE sesion_usuario
+            .mockResolvedValueOnce({
+                rows: [
+                    { id_sesion: 'sesion-1' },
+                ],
+                rowCount: 1,
+            })
+
+            // Falla UPDATE refresh_token
+            .mockRejectedValueOnce(
+                new Error('Error al revocar Refresh Tokens')
+            )
+
+            // ROLLBACK
+            .mockResolvedValueOnce({});
+
+
+        await expect(
+            adminRepository.bloquearUsuario(
+                ID_USUARIO,
+                'Motivo de prueba'
+            )
+        ).rejects.toThrow(
+            'Error al revocar Refresh Tokens'
+        );
+
+
+        expect(client.query).toHaveBeenCalledTimes(5);
+
+        expect(client.query.mock.calls[4][0])
+            .toBe('ROLLBACK');
+
+        expect(client.query)
+            .not.toHaveBeenCalledWith('COMMIT');
+
+        expect(client.release)
+            .toHaveBeenCalledTimes(1);
+
+    });
 
 });

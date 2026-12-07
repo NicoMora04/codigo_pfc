@@ -3,7 +3,21 @@ process.env.JWT_SECRET = 'test-secret';
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 
+const {
 
+    configurarAutenticacionPruebas,
+
+    generarTokenPrueba,
+
+    crearEstadoAutenticacionPrueba,
+
+    consultarSesionPrueba,
+
+    configurarRepositorioSesionPruebas
+
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 // ======================================================
 // MOCK DE BASE DE DATOS
 // ======================================================
@@ -12,7 +26,21 @@ jest.mock('../src/config/db', () => ({
   query: jest.fn(),
   connect: jest.fn(),
 }));
+jest.mock(
 
+    '../src/repositories/sessionRepository',
+
+    () => ({
+
+        consultarEstadoAutenticacion:
+            jest.fn()
+
+    })
+
+);
+
+const sessionRepository =
+    require('../src/repositories/sessionRepository');
 
 // ======================================================
 // MOCK DEL REPOSITORIO ADMINISTRATIVO
@@ -58,17 +86,15 @@ const ORGANIZACION_PENDIENTE = {
   estado_verificacion: 'PENDIENTE',
 };
 
+const generarToken = rol =>
 
-const generarToken = rol => jwt.sign(
-  {
-    id: ID_USUARIO,
-    rol,
-  },
-  process.env.JWT_SECRET,
-  {
-    expiresIn: '1h',
-  }
-);
+    generarTokenPrueba({
+
+        id: ID_USUARIO,
+
+        rol
+
+    });
 
 
 const tokenAdmin = generarToken('ADMIN');
@@ -87,6 +113,11 @@ const tokenOrganizacion =
 beforeEach(() => {
 
   jest.resetAllMocks();
+  configurarRepositorioSesionPruebas(
+
+    sessionRepository
+
+);
 
   pool.query.mockResolvedValue({
     rows: [
@@ -1638,21 +1669,32 @@ describe('Actividad 4.7 - GET /api/admin/voluntarios', () => {
 
   test('impide consultar el listado desde una cuenta bloqueada', async () => {
 
-    pool.query.mockResolvedValue({
+    sessionRepository.consultarEstadoAutenticacion
 
-      rows: [
+    .mockImplementationOnce(
 
-        {
+        async (idUsuario, idSesion) => {
 
-          estado_cuenta: 'BLOQUEADA',
+            const estado =
+                await consultarSesionPrueba(
 
-          estado_verificacion: 'VERIFICADA',
+                    idUsuario,
 
-        },
+                    idSesion
 
-      ],
+                );
 
-    });
+            return {
+
+                ...estado,
+
+                estado_cuenta: 'BLOQUEADA'
+
+            };
+
+        }
+
+    );
 
     const response = await listar();
 

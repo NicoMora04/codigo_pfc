@@ -8,7 +8,21 @@ process.env.JWT_SECRET = 'test-secret';
 const request = require('supertest');
 const jwt = require('jsonwebtoken');
 
+const {
 
+    configurarAutenticacionPruebas,
+
+    generarTokenPrueba,
+
+    crearEstadoAutenticacionPrueba,
+
+    consultarSesionPrueba,
+
+    configurarRepositorioSesionPruebas
+
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 // ======================================================
 // MOCKS
 // ======================================================
@@ -16,6 +30,22 @@ const jwt = require('jsonwebtoken');
 jest.mock('../src/config/db', () => ({
   query: jest.fn(),
 }));
+
+jest.mock(
+
+    '../src/repositories/sessionRepository',
+
+    () => ({
+
+        consultarEstadoAutenticacion:
+            jest.fn()
+
+    })
+
+);
+
+const sessionRepository =
+    require('../src/repositories/sessionRepository');
 
 jest.mock(
   '../src/repositories/organizacionInstitucionalRepository',
@@ -71,13 +101,13 @@ const URL_DETALLE =
 
 const crearToken = (id, rol) =>
 
-  jwt.sign(
-    { id, rol },
-    process.env.JWT_SECRET,
-    { expiresIn: '1h' }
-  );
+    generarTokenPrueba({
 
+        id,
 
+        rol
+
+    });
 const tokenVoluntario =
   crearToken(ID_VOLUNTARIO, 'VOLUNTARIO');
 
@@ -200,6 +230,11 @@ const consultarDetalle = (token = tokenVoluntario) =>
 beforeEach(() => {
 
   jest.resetAllMocks();
+  configurarRepositorioSesionPruebas(
+
+    sessionRepository
+
+);
 
   pool.query.mockResolvedValue({
 

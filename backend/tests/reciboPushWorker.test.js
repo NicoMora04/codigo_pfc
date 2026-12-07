@@ -83,6 +83,8 @@ const envioBase = {
 
   id_usuario:
     '22222222-2222-4222-8222-222222222222',
+    id_sesion_destinataria:
+    '55555555-5555-4555-8555-555555555555',
 
   token:
     'ExpoPushToken[1234567890abcdef]',
@@ -373,15 +375,16 @@ test(
 
 
     expect(
-      tokenDispositivoRepository.desactivar
-    ).toHaveBeenCalledWith(
+    tokenDispositivoRepository.desactivar
+).toHaveBeenCalledWith(
 
-      envioBase.id_usuario,
+    envioBase.id_usuario,
 
-      envioBase.token
+    envioBase.token,
 
-    );
+    envioBase.id_sesion_destinataria
 
+);
 
     expect(
       envioPushRepository.resolverRecibo
@@ -657,4 +660,48 @@ test(
     ).not.toHaveBeenCalled();
 
   }
+);
+
+
+test(
+    'un recibo heredado no desactiva dispositivos sin identificar su sesion original',
+    async () => {
+
+        envioPushRepository
+            .reservarRecibos
+            .mockResolvedValue([
+                {
+                    ...envioBase,
+                    id_sesion_destinataria: null
+                }
+            ]);
+
+        expoPushService
+            .consultarRecibos
+            .mockResolvedValue({
+
+                [envioBase.expo_ticket_id]: {
+
+                    status: 'error',
+
+                    message: 'Device not registered',
+
+                    details: {
+                        error: 'DeviceNotRegistered'
+                    }
+
+                }
+
+            });
+
+        const resultado =
+            await reciboPushWorker.procesarRecibos();
+
+        expect(resultado.errorFinal).toBe(1);
+
+        expect(
+            tokenDispositivoRepository.desactivar
+        ).not.toHaveBeenCalled();
+
+    }
 );

@@ -1,6 +1,9 @@
 const express = require('express');
 const cors = require('cors');
 require('dotenv').config();
+const {
+    obtenerOrigenesWebPermitidos
+} = require('./config/webSession');
 
 
 const envioPushWorker =
@@ -31,39 +34,56 @@ const rutaRoutes = require('./routes/rutaRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+// ======================================================
+// CONFIGURACION CORS
+// AUTH-W03
+// ======================================================
 
-const corsOrigins = (
-  process.env.CORS_ORIGINS ||
-  'http://localhost:5173'
-)
-  .split(',')
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+const corsOrigins =
+    obtenerOrigenesWebPermitidos();
 
 app.use(
-  cors({
 
-    origin: (origin, callback) => {
+    cors({
 
-      // Permite solicitudes sin Origin:
-      // app móvil, curl, Postman, servidor a servidor.
-      if (
-        !origin ||
-        corsOrigins.includes(origin)
-      ) {
-        return callback(null, true);
-      }
+        origin: (origin, callback) => {
 
-      // Para otros orígenes no se habilita CORS.
-      return callback(null, false);
+            // Mantener compatibilidad con Android,
+            // Postman y solicitudes servidor a servidor.
 
-    },
+            if (!origin) {
 
-    // Permitir que el cliente web consulte
-    // el tiempo de espera indicado por el servidor.
-    exposedHeaders: ['Retry-After'],
+                return callback(null, true);
 
-  })
+            }
+
+
+            if (corsOrigins.includes(origin)) {
+
+                return callback(null, true);
+
+            }
+
+
+            return callback(null, false);
+
+        },
+
+
+        // Permitir el intercambio de cookies
+        // con origenes web autorizados.
+
+        credentials: true,
+
+
+        exposedHeaders: [
+
+            'Retry-After'
+
+        ]
+
+    })
+
 );
 app.use(express.json());
 app.use(

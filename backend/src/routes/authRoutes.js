@@ -1,14 +1,95 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
+const sessionController =
+    require('../controllers/sessionController');
 const verificarToken = require('../middleware/authMiddleware');
 const verificarRol = require('../middleware/roleMiddleware');
 const limitarValidacionRecuperacion =
     require('../middleware/passwordRecoveryValidationMiddleware');
 
+    const webSessionController =
+    require('../controllers/webSessionController');
+
+const verificarSolicitudSesionWeb =
+    require('../middleware/webSessionSecurityMiddleware');
+
+    const {
+
+    limitarRenovacionSesion,
+
+    limitarCierreSesion
+
+} = require('../middleware/sessionRateLimitMiddleware');
+
 // Mapeamos los métodos HTTP POST hacia las funciones del controlador
 router.post('/register', authController.register);
 router.post('/login', authController.login);
+// ======================================================
+// SISTEMA DE SESIONES
+// MEJORAS UI/UX - ACTIVIDAD 5.10
+// ======================================================
+
+router.post(
+
+    '/refresh',
+
+    limitarRenovacionSesion,
+
+    sessionController.refresh
+
+);
+router.post(
+
+    '/logout',
+
+    limitarCierreSesion,
+
+    sessionController.logout
+
+);
+
+// ======================================================
+// AUTENTICACION PERSISTENTE WEB
+// AUTH-W02 - AUTH-W03
+// ======================================================
+
+router.post(
+
+    '/web/login',
+
+    verificarSolicitudSesionWeb,
+
+    authController.loginWeb
+
+);
+
+
+router.post(
+
+    '/web/refresh',
+
+    verificarSolicitudSesionWeb,
+
+    limitarRenovacionSesion,
+
+    webSessionController.refresh
+
+);
+
+
+router.post(
+
+    '/web/logout',
+
+    verificarSolicitudSesionWeb,
+
+    limitarCierreSesion,
+
+    webSessionController.logout
+
+);
+
 router.post('/forgot-password', authController.forgotPassword);
 router.post(
   '/reset-password',

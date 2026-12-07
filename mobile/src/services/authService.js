@@ -1,5 +1,7 @@
 import axios from 'axios';
 import BASE_URL from '../config/api';
+import sessionManager from './sessionManager';
+import apiClient from './apiClient';
 
 export const login = async (email, password) => {
   const response = await axios.post(
@@ -11,6 +13,59 @@ export const login = async (email, password) => {
   );
 
   return response.data;
+};
+
+
+// ======================================================
+// INICIO DE SESION CON ROTACION DE CREDENCIALES
+// MEJORAS UI/UX - ACTIVIDAD 5.10
+// ======================================================
+
+// ======================================================
+// INICIO DE SESION PERSISTENTE
+// MEJORAS UI/UX - ACTIVIDAD 5.10
+// ======================================================
+
+export const iniciarSesionPersistente = async (
+    email,
+    password
+) => {
+
+    const estado =
+        await sessionManager.iniciarSesion({
+
+            email,
+
+            password,
+
+            dispositivo: 'Aplicacion movil Android'
+
+        });
+
+
+    const referencia =
+        sessionManager.obtenerReferenciaSesion();
+
+
+    if (!referencia) {
+
+        throw new Error(
+            'No se pudo inicializar la referencia de sesion'
+        );
+
+    }
+
+
+    return {
+
+        token: referencia,
+
+        user: estado.user,
+
+        idSesion: estado.idSesion
+
+    };
+
 };
 
 export const registrarUsuario = async (data) => {
@@ -48,7 +103,7 @@ export const recuperarPassword = async (email) => {
 };
 
 export const obtenerPerfilProtegido = async (token) => {
-  const response = await axios.get(
+  const response = await apiClient.get(
     `${BASE_URL}/auth/perfil-protegido`,
     {
       headers: {
@@ -66,7 +121,7 @@ export const obtenerMiOrganizacion =
   ) => {
 
     const response =
-      await axios.get(
+      await apiClient.get(
 
         `${BASE_URL}/auth/mi-organizacion`,
 
@@ -96,7 +151,7 @@ export const actualizarDescripcionInstitucional =
   ) => {
 
     const response =
-      await axios.patch(
+      await apiClient.patch(
 
         `${BASE_URL}/organizaciones/mi-organizacion/descripcion`,
 
@@ -129,7 +184,7 @@ export const actualizarTiposActividadInstitucional =
   ) => {
 
     const response =
-      await axios.patch(
+      await apiClient.patch(
 
         `${BASE_URL}/organizaciones/mi-organizacion/tipos-actividad`,
 
@@ -161,7 +216,7 @@ export const actualizarUbicacionInstitucional =
   ) => {
 
     const response =
-      await axios.patch(
+      await apiClient.patch(
 
         `${BASE_URL}/organizaciones/mi-organizacion/ubicacion`,
 
@@ -193,7 +248,7 @@ export const actualizarUbicacionInstitucional =
 
 export const obtenerMiVoluntario = async (token) => {
 
-  const response = await axios.get(
+  const response = await apiClient.get(
     `${BASE_URL}/auth/mi-voluntario`,
     {
       headers: {
@@ -203,5 +258,50 @@ export const obtenerMiVoluntario = async (token) => {
   );
 
   return response.data;
+
+};
+
+
+
+// ======================================================
+// RESTAURAR SESION PERSISTENTE
+// ======================================================
+
+export const restaurarSesionPersistente = async () => {
+
+    return sessionManager.restaurarSesion();
+
+};
+
+
+// ======================================================
+// CERRAR SESION PERSISTENTE
+// ======================================================
+
+export const cerrarSesionPersistente = async () => {
+
+    return sessionManager.cerrarSesion();
+
+};
+
+
+// ======================================================
+// CONSULTAR ESTADO DE SESION
+// ======================================================
+
+export const obtenerEstadoSesion = () => {
+
+    return sessionManager.obtenerEstado();
+
+};
+
+
+// ======================================================
+// SUSCRIBIRSE A CAMBIOS DE SESION
+// ======================================================
+
+export const suscribirCambiosSesion = callback => {
+
+    return sessionManager.suscribir(callback);
 
 };

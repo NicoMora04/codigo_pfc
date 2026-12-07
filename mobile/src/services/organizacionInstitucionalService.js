@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios from './apiClient';
 
 import BASE_URL from '../config/api';
 

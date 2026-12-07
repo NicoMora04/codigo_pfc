@@ -1,9 +1,53 @@
-import { API_URL } from '../config/env.js'
+import { httpFetch } from './httpTransport.js'
+
+import gestorSesion
+    from './session/sessionManager.js'
+
+import {
+    crearClienteHttp,
+} from './apiClientCore.js'
+
+
+// ======================================================
+// SOLICITUDES PUBLICAS
+// ======================================================
 
 async function apiFetch(path, options = {}) {
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`
 
-  return fetch(`${API_URL}${normalizedPath}`, options)
+    return httpFetch(
+
+        path,
+
+        options
+
+    )
+
 }
 
-export { apiFetch }
+
+// ======================================================
+// SOLICITUDES AUTENTICADAS
+// ======================================================
+
+const clienteAutenticado =
+    crearClienteHttp({
+
+        transporte: httpFetch,
+
+        gestorSesion,
+
+    })
+
+
+const apiFetchAutenticado =
+
+    clienteAutenticado.apiFetchAutenticado
+
+
+export {
+
+    apiFetch,
+
+    apiFetchAutenticado,
+
+}

@@ -4,8 +4,17 @@ import {
 
 import {
   Link,
-  useNavigate
+  Navigate,
+  useNavigate,
 } from 'react-router-dom'
+
+import {
+  useSesion,
+} from '../hooks/useSesion.js'
+
+import {
+  ESTADOS_SESION,
+} from '../services/session/sessionManagerCore.js'
 
 import {
   iniciarSesion
@@ -16,6 +25,7 @@ function LoginOrganizacionPage() {
 
   const navigate =
     useNavigate()
+    const sesion = useSesion()
 
 
   const [
@@ -41,6 +51,20 @@ function LoginOrganizacionPage() {
     setError
   ] = useState('')
 
+  const autenticacionEnCurso =
+
+  loading ||
+
+  !sesion.inicializada ||
+
+  sesion.estado ===
+    ESTADOS_SESION.AUTENTICANDO ||
+
+  sesion.estado ===
+    ESTADOS_SESION.RESTAURANDO ||
+
+  sesion.estado ===
+    ESTADOS_SESION.CERRANDO
 
   const handleSubmit =
     async (
@@ -48,6 +72,11 @@ function LoginOrganizacionPage() {
     ) => {
 
       event.preventDefault()
+      if (autenticacionEnCurso) {
+
+  return
+
+}
 
       setError('')
 
@@ -78,9 +107,12 @@ function LoginOrganizacionPage() {
         )
 
 
-        navigate(
-          '/mi-perfil'
-        )
+       navigate(
+  '/mi-perfil',
+  {
+    replace: true,
+  }
+)
 
       }
       catch (error) {
@@ -101,7 +133,26 @@ function LoginOrganizacionPage() {
 
     }
 
+if (
 
+  sesion.inicializada &&
+
+  sesion.autenticada &&
+
+  sesion.usuario?.rol === 'ORGANIZACION'
+
+) {
+
+  return (
+
+    <Navigate
+      to="/mi-perfil"
+      replace
+    />
+
+  )
+
+}
   return (
 
     <main
@@ -188,9 +239,7 @@ function LoginOrganizacionPage() {
                 }
                 placeholder="organizacion@ejemplo.org"
                 autoComplete="email"
-                disabled={
-                  loading
-                }
+               disabled={autenticacionEnCurso}
               />
 
             </div>
@@ -226,9 +275,7 @@ function LoginOrganizacionPage() {
                 }
                 placeholder="Ingresá tu contraseña"
                 autoComplete="current-password"
-                disabled={
-                  loading
-                }
+               disabled={autenticacionEnCurso}
               />
 
             </div>
@@ -237,14 +284,18 @@ function LoginOrganizacionPage() {
             <button
               type="submit"
               className="primary-button organization-login-button"
-              disabled={
-                loading
-              }
+              disabled={autenticacionEnCurso}
             >
 
-              {loading
-                ? 'Ingresando...'
-                : 'Ingresar'}
+              {!sesion.inicializada
+
+  ? 'Comprobando sesión...'
+
+  : loading
+
+    ? 'Ingresando...'
+
+    : 'Ingresar'}
 
             </button>
 

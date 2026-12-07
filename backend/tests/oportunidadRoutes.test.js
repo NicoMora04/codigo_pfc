@@ -1,8 +1,13 @@
-process.env.JWT_SECRET = 'test-secret';
+const {
+  configurarAutenticacionPruebas,
+  generarTokenPrueba,
+  consultarSesionPrueba,
+  configurarRepositorioSesionPruebas
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 
 const request = require('supertest');
-const jwt = require('jsonwebtoken');
-
 
 // ======================================================
 // MOCK DE BASE DE DATOS
@@ -15,6 +20,15 @@ jest.mock(
   })
 );
 
+jest.mock(
+  '../src/repositories/sessionRepository',
+  () => ({
+    consultarEstadoAutenticacion: jest.fn(),
+  })
+);
+
+const sessionRepository =
+  require('../src/repositories/sessionRepository');
 
 // ======================================================
 // MOCK DE REPOSITORIO DE OPORTUNIDADES
@@ -64,30 +78,25 @@ const app =
 // TOKEN DE ORGANIZACIÓN
 // ======================================================
 
+const ID_USUARIO_ORGANIZACION =
+  '11111111-1111-4111-8111-111111111111';
+
+const ID_USUARIO_VOLUNTARIO =
+  '22222222-2222-4222-8222-222222222222';
+
+
 const tokenOrganizacion =
-  jwt.sign(
-    {
-      id: 'organizacion-test',
-      rol: 'ORGANIZACION',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: '1h',
-    }
-  );
+  generarTokenPrueba({
+    id: ID_USUARIO_ORGANIZACION,
+    rol: 'ORGANIZACION',
+  });
+
 
 const tokenVoluntario =
-  jwt.sign(
-    {
-      id: 'voluntario-test',
-      rol: 'VOLUNTARIO',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn: '1h',
-    }
-  );  
-
+  generarTokenPrueba({
+    id: ID_USUARIO_VOLUNTARIO,
+    rol: 'VOLUNTARIO',
+  });
 // ======================================================
 // CONFIGURACIÓN GENERAL
 // ======================================================
@@ -95,7 +104,9 @@ const tokenVoluntario =
 beforeEach(() => {
 
   jest.clearAllMocks();
-
+configurarRepositorioSesionPruebas(
+  sessionRepository
+);
 
   pool.query.mockResolvedValue({
     rows: [
@@ -404,13 +415,13 @@ describe(
         ).toBe(200);
 
 
-        expect(
-          oportunidadRepository
-            .buscarDetalleOportunidadVoluntario
-        ).toHaveBeenCalledWith(
-          idOportunidad,
-          'voluntario-test'
-        );
+       expect(
+  oportunidadRepository
+    .buscarDetalleOportunidadVoluntario
+).toHaveBeenCalledWith(
+  idOportunidad,
+  ID_USUARIO_VOLUNTARIO
+);
 
       }
     );
@@ -509,13 +520,13 @@ describe(
         ).toBe(404);
 
 
-        expect(
-          oportunidadRepository
-            .buscarDetalleOportunidadVoluntario
-        ).toHaveBeenCalledWith(
-          idOportunidad,
-          'voluntario-test'
-        );
+       expect(
+  oportunidadRepository
+    .buscarDetalleOportunidadVoluntario
+).toHaveBeenCalledWith(
+  idOportunidad,
+  ID_USUARIO_VOLUNTARIO
+);
 
       }
     );

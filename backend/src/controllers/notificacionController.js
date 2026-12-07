@@ -181,57 +181,73 @@ const contarMisNoLeidas = async (
 // ======================================================
 
 const registrarTokenDispositivo = async (
-  req,
-  res
+    req,
+    res
 ) => {
 
-  try {
+    try {
 
-    const idUsuario = req.user.id;
+        const idUsuario = req.user.id;
 
-    const {
-      token,
-      plataforma
-    } = req.body;
+        const idSesion = req.user.sid;
 
-
-    const dispositivo =
-      await tokenDispositivoService.registrarToken({
-        idUsuario,
-        token,
-        plataforma
-      });
+        const {
+            token,
+            plataforma
+        } = req.body;
 
 
-    return res.status(200).json({
+        const dispositivo =
+            await tokenDispositivoService.registrarToken({
 
-      mensaje:
-        'Dispositivo registrado correctamente',
+                idUsuario,
 
-      dispositivo
+                idSesion,
 
-    });
+                token,
 
-  }
-  catch (error) {
+                plataforma
 
-    console.error(
-      'Error al registrar dispositivo:',
-      error
-    );
+            });
 
-    return res.status(
-      error.status || 500
-    ).json({
 
-      mensaje:
-        error.status
-          ? error.message
-          : 'No se pudo registrar el dispositivo'
+        return res.status(200).json({
 
-    });
+            mensaje:
+                'Dispositivo registrado correctamente',
 
-  }
+            dispositivo
+
+        });
+
+    }
+
+    catch (error) {
+
+        const status =
+            error.status || 500;
+
+        console.error(
+            'Error al registrar dispositivo:',
+            {
+                status,
+                codigo: error.codigo || null
+            }
+        );
+
+        return res.status(status).json({
+
+            codigo:
+                error.codigo || 'ERROR_REGISTRO_DISPOSITIVO',
+
+            mensaje:
+                error.status
+                    ? error.message
+                    : 'No se pudo registrar el dispositivo'
+
+        });
+
+    }
 
 };
 
@@ -241,50 +257,65 @@ const registrarTokenDispositivo = async (
 // ======================================================
 
 const desactivarTokenDispositivo = async (
-  req,
-  res
+    req,
+    res
 ) => {
 
-  try {
+    try {
 
-    const idUsuario = req.user.id;
+        const idUsuario = req.user.id;
 
-    const { token } = req.body;
+        const idSesion = req.user.sid;
 
-
-    await tokenDispositivoService.desactivarToken({
-      idUsuario,
-      token
-    });
+        const { token } = req.body;
 
 
-    return res.status(200).json({
+        await tokenDispositivoService.desactivarToken({
 
-      mensaje:
-        'Dispositivo desactivado correctamente'
+            idUsuario,
 
-    });
+            idSesion,
 
-  }
-  catch (error) {
+            token
 
-    console.error(
-      'Error al desactivar dispositivo:',
-      error
-    );
+        });
 
-    return res.status(
-      error.status || 500
-    ).json({
 
-      mensaje:
-        error.status
-          ? error.message
-          : 'No se pudo desactivar el dispositivo'
+        return res.status(200).json({
 
-    });
+            mensaje:
+                'Dispositivo desactivado correctamente'
 
-  }
+        });
+
+    }
+
+    catch (error) {
+
+        const status =
+            error.status || 500;
+
+        console.error(
+            'Error al desactivar dispositivo:',
+            {
+                status,
+                codigo: error.codigo || null
+            }
+        );
+
+        return res.status(status).json({
+
+            codigo:
+                error.codigo || 'ERROR_DESACTIVACION_DISPOSITIVO',
+
+            mensaje:
+                error.status
+                    ? error.message
+                    : 'No se pudo desactivar el dispositivo'
+
+        });
+
+    }
 
 };
 

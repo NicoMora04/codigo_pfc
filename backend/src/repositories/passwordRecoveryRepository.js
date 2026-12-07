@@ -1,5 +1,6 @@
 const pool = require('../config/db');
-
+const sessionRepository =
+    require('./sessionRepository');
 
 // ======================================================
 // REPOSITORIO DE RECUPERACION DE CONTRASENA
@@ -608,7 +609,8 @@ async function bloquearTokenVigente(
 
 
 // ======================================================
-// 14. ACTUALIZAR CONTRASENA
+// 14. ACTUALIZAR CONTRASENA Y REVOCAR SESIONES
+// MEJORAS UI/UX - ACTIVIDAD 5.10
 // ======================================================
 
 async function actualizarPassword(
@@ -616,6 +618,8 @@ async function actualizarPassword(
     idUsuario,
     passwordHash
 ) {
+
+    // 1. Actualizar contraseña.
 
     const resultado = await client.query(
 
@@ -639,10 +643,32 @@ async function actualizarPassword(
     );
 
 
+    // 2. Revocar todas las sesiones existentes.
+
+    if (resultado.rowCount > 0) {
+
+        await sessionRepository.revocarSesionesUsuario(
+
+            client,
+
+            {
+
+                idUsuario,
+
+                motivo: 'RECUPERACION_PASSWORD'
+
+            }
+
+        );
+
+    }
+
+
+    // 3. Conservar el contrato original.
+
     return resultado.rowCount;
 
 }
-
 
 // ======================================================
 // 15. MARCAR TOKEN COMO UTILIZADO
@@ -722,6 +748,7 @@ async function consultarTokenVigente(tokenHash) {
     return resultado.rows[0]?.valido === true;
 
 }
+
 
 // ======================================================
 // EXPORTACIONES

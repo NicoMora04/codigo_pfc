@@ -167,14 +167,22 @@ const procesarRecibos = async () => {
 
         // Desactivar dispositivos inválidos
 
-        if (codigoError === 'DeviceNotRegistered') {
+       if (
+  codigoError === 'DeviceNotRegistered' &&
+  envio.id_sesion_destinataria
+) {
 
-          await tokenDispositivoRepository.desactivar(
-            envio.id_usuario,
-            envio.token
-          );
+  await tokenDispositivoRepository.desactivar(
 
-        }
+    envio.id_usuario,
+
+    envio.token,
+
+    envio.id_sesion_destinataria
+
+  );
+
+}
 
 
         // MessageRateExceeded es un error temporal.

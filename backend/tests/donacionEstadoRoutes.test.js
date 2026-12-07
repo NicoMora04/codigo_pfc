@@ -7,6 +7,22 @@ const request =
 const jwt =
   require('jsonwebtoken');
 
+  const {
+
+    configurarAutenticacionPruebas,
+
+    generarTokenPrueba,
+
+    crearEstadoAutenticacionPrueba,
+
+    consultarSesionPrueba,
+
+    configurarRepositorioSesionPruebas
+
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
+
 
 // ======================================================
 // MOCK DE BASE DE DATOS
@@ -20,7 +36,21 @@ jest.mock(
   })
 );
 
+jest.mock(
 
+    '../src/repositories/sessionRepository',
+
+    () => ({
+
+        consultarEstadoAutenticacion:
+            jest.fn()
+
+    })
+
+);
+
+const sessionRepository =
+    require('../src/repositories/sessionRepository');
 // ======================================================
 // MOCK DE REPOSITORIO
 // ======================================================
@@ -70,37 +100,23 @@ const idDonacion =
 
 
 const tokenOrganizacion =
-  jwt.sign(
-    {
-      id:
-        idUsuarioOrganizacion,
+    generarTokenPrueba({
 
-      rol:
-        'ORGANIZACION',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn:
-        '1h',
-    }
-  );
+        id: idUsuarioOrganizacion,
+
+        rol: 'ORGANIZACION'
+
+    });
 
 
 const tokenVoluntario =
-  jwt.sign(
-    {
-      id:
-        '11111111-1111-4111-8111-111111111111',
+    generarTokenPrueba({
 
-      rol:
-        'VOLUNTARIO',
-    },
-    process.env.JWT_SECRET,
-    {
-      expiresIn:
-        '1h',
-    }
-  );
+        id: '11111111-1111-4111-8111-111111111111',
+
+        rol: 'VOLUNTARIO'
+
+    });
 
 
 const donacionBase = {
@@ -142,7 +158,11 @@ const donacionBase = {
 beforeEach(() => {
 
   jest.clearAllMocks();
+configurarRepositorioSesionPruebas(
 
+    sessionRepository
+
+);
 
   pool.query
     .mockResolvedValue({

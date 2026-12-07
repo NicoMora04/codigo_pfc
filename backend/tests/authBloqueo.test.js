@@ -3,11 +3,15 @@
 // MEJORAS UI/UX - ACTIVIDAD 4.8
 // ======================================================
 
-process.env.JWT_SECRET = 'test-secret';
+const {
+  configurarAutenticacionPruebas,
+  generarTokenPrueba,
+  crearEstadoAutenticacionPrueba
+} = require('./helpers/sessionTestHelper');
+
+configurarAutenticacionPruebas();
 
 const request = require('supertest');
-const jwt = require('jsonwebtoken');
-
 jest.mock('../src/config/db', () => ({
   query: jest.fn(),
   connect: jest.fn(),
@@ -17,6 +21,12 @@ jest.mock('bcrypt', () => ({
   compare: jest.fn(),
   hash: jest.fn(),
 }));
+jest.mock('../src/repositories/sessionRepository', () => ({
+  consultarEstadoAutenticacion: jest.fn(),
+}));
+
+const sessionRepository =
+  require('../src/repositories/sessionRepository');
 
 const pool = require('../src/config/db');
 const bcrypt = require('bcrypt');
@@ -140,22 +150,37 @@ describe('Actividad 4.8 - Control de sesiones existentes', () => {
 
   test('rechaza un JWT válido cuando la cuenta se encuentra bloqueada', async () => {
 
-    const token = jwt.sign(
-      {
-        id: ID_USUARIO,
-        rol: 'ORGANIZACION',
-      },
-      process.env.JWT_SECRET,
-      {
-        expiresIn: '1h',
-      }
-    );
+    const ID_SESION =
+      '22222222-2222-4222-8222-222222222222';
 
-    pool.query.mockResolvedValue({
-      rows: [{
-        estado_cuenta: 'BLOQUEADA',
-      }],
+    const token = generarTokenPrueba({
+
+      id: ID_USUARIO,
+
+      rol: 'ORGANIZACION',
+
+      idSesion: ID_SESION
+
     });
+
+
+    sessionRepository.consultarEstadoAutenticacion
+      .mockResolvedValue(
+
+        crearEstadoAutenticacionPrueba({
+
+          idUsuario: ID_USUARIO,
+
+          idSesion: ID_SESION,
+
+          rol: 'ORGANIZACION',
+
+          estadoCuenta: 'BLOQUEADA'
+
+        })
+
+      );
+
 
     const response = await request(app)
       .get(
@@ -166,22 +191,35 @@ describe('Actividad 4.8 - Control de sesiones existentes', () => {
         `Bearer ${token}`
       );
 
-    expect(response.status).toBe(403);
 
-    expect(response.body.error).toBe(
-      'La cuenta no se encuentra activa'
+    expect(response.status)
+      .toBe(403);
+
+    expect(response.body.codigo)
+      .toBe('CUENTA_BLOQUEADA');
+
+    expect(response.body.error)
+      .toBe('La cuenta se encuentra bloqueada');
+
+
+    expect(
+      sessionRepository.consultarEstadoAutenticacion
+    ).toHaveBeenCalledTimes(1);
+
+
+    expect(
+      sessionRepository.consultarEstadoAutenticacion
+    ).toHaveBeenCalledWith(
+
+      ID_USUARIO,
+
+      ID_SESION
+
     );
 
-    expect(pool.query)
-      .toHaveBeenCalledTimes(1);
 
     expect(pool.query)
-      .toHaveBeenCalledWith(
-        expect.stringContaining(
-          'SELECT estado_cuenta'
-        ),
-        [ID_USUARIO]
-      );
+      .not.toHaveBeenCalled();
 
   });
 

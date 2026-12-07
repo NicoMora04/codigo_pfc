@@ -21,6 +21,8 @@ const crearPendientesPorOportunidad = async (
 
       id_token_dispositivo,
 
+      id_sesion_destinataria,
+
       estado
 
     )
@@ -31,19 +33,35 @@ const crearPendientesPorOportunidad = async (
 
       td.id_token_dispositivo,
 
+      td.id_sesion,
+
       'PENDIENTE'
 
     FROM notificacion n
 
     INNER JOIN token_dispositivo td
-
       ON td.id_usuario = n.id_usuario
+
+    INNER JOIN sesion_usuario su
+      ON su.id_sesion = td.id_sesion
+      AND su.id_usuario = td.id_usuario
+
+    INNER JOIN usuario u
+      ON u.id_usuario = td.id_usuario
 
     WHERE n.id_oportunidad = $1
 
       AND n.tipo = 'NUEVA_OPORTUNIDAD'
 
       AND td.activo = TRUE
+
+      AND u.estado_cuenta = 'ACTIVA'
+
+      AND su.revocado_en IS NULL
+
+      AND su.expira_en > NOW()
+
+      AND su.expira_absoluta_en > NOW()
 
     ON CONFLICT
       ON CONSTRAINT
@@ -59,16 +77,16 @@ const crearPendientesPorOportunidad = async (
 
       id_token_dispositivo,
 
+      id_sesion_destinataria,
+
       estado;
 
   `;
-
 
   const { rows } = await db.query(
     query,
     [idOportunidad]
   );
-
 
   return rows;
 
@@ -92,6 +110,8 @@ const crearPendientesPorNotificacion = async (
 
       id_token_dispositivo,
 
+      id_sesion_destinataria,
+
       estado
 
     )
@@ -102,6 +122,8 @@ const crearPendientesPorNotificacion = async (
 
       td.id_token_dispositivo,
 
+      td.id_sesion,
+
       'PENDIENTE'
 
     FROM notificacion n
@@ -109,9 +131,24 @@ const crearPendientesPorNotificacion = async (
     INNER JOIN token_dispositivo td
       ON td.id_usuario = n.id_usuario
 
+    INNER JOIN sesion_usuario su
+      ON su.id_sesion = td.id_sesion
+      AND su.id_usuario = td.id_usuario
+
+    INNER JOIN usuario u
+      ON u.id_usuario = td.id_usuario
+
     WHERE n.id_notificacion = $1
 
       AND td.activo = TRUE
+
+      AND u.estado_cuenta = 'ACTIVA'
+
+      AND su.revocado_en IS NULL
+
+      AND su.expira_en > NOW()
+
+      AND su.expira_absoluta_en > NOW()
 
     ON CONFLICT
       ON CONSTRAINT
@@ -127,6 +164,8 @@ const crearPendientesPorNotificacion = async (
 
       id_token_dispositivo,
 
+      id_sesion_destinataria,
+
       estado;
 
   `;
@@ -139,7 +178,6 @@ const crearPendientesPorNotificacion = async (
   return rows;
 
 };
-
 // ======================================================
 // RESERVAR ENVÍOS PUSH PENDIENTES
 // ACTIVIDAD 3.3.1
@@ -210,9 +248,13 @@ const reservarPendientes = async (limite = 10) => {
 
     RETURNING
 
-      ep.id_envio_push,
+  ep.id_envio_push,
 
-      ep.intentos,
+  ep.id_sesion_destinataria,
+
+  td.id_sesion AS id_sesion_dispositivo,
+
+  ep.intentos,
 
       n.id_notificacion,
 
@@ -454,11 +496,13 @@ const reservarRecibos = async (limite = 100) => {
       AND td.id_token_dispositivo =
           ep.id_token_dispositivo
 
-    RETURNING
+ RETURNING
 
-      ep.id_envio_push,
+  ep.id_envio_push,
 
-      ep.expo_ticket_id,
+  ep.id_sesion_destinataria,
+
+  ep.expo_ticket_id,
 
       ep.enviado_en,
 
@@ -717,6 +761,76 @@ const marcarOmitido = async (
 };
 
 // ======================================================
+// VERIFICAR DESTINATARIO ORIGINAL DEL ENVIO
+// AUTH-M09.3
+// ======================================================
+
+const esDestinatarioVigente = async (
+  idEnvioPush
+) => {
+
+  const query = `
+
+    SELECT EXISTS (
+
+      SELECT 1
+
+      FROM envio_push ep
+
+      INNER JOIN notificacion n
+        ON n.id_notificacion =
+          ep.id_notificacion
+
+      INNER JOIN token_dispositivo td
+        ON td.id_token_dispositivo =
+          ep.id_token_dispositivo
+
+      INNER JOIN sesion_usuario su
+        ON su.id_sesion =
+          ep.id_sesion_destinataria
+
+        AND su.id_sesion =
+          td.id_sesion
+
+        AND su.id_usuario =
+          td.id_usuario
+
+      INNER JOIN usuario u
+        ON u.id_usuario =
+          td.id_usuario
+
+      WHERE ep.id_envio_push = $1
+
+        AND ep.estado = 'EN_PROCESO'
+
+        AND ep.bloqueado_hasta > NOW()
+
+        AND n.id_usuario = td.id_usuario
+
+        AND td.activo = TRUE
+
+        AND u.estado_cuenta = 'ACTIVA'
+
+        AND su.revocado_en IS NULL
+
+        AND su.expira_en > NOW()
+
+        AND su.expira_absoluta_en > NOW()
+
+    ) AS vigente;
+
+  `;
+
+  const { rows } = await pool.query(
+    query,
+    [idEnvioPush]
+  );
+
+  return rows[0]?.vigente === true;
+
+};
+
+// ======================================================
 // EXPORTACIONES
 // ======================================================
 
@@ -741,6 +855,8 @@ module.exports = {
 
   esOportunidadNotificable,
 
-  marcarOmitido
+  marcarOmitido,
+
+  esDestinatarioVigente
 
 };
