@@ -3,7 +3,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-const source = file => readFileSync(new URL('../'+file,import.meta.url),'utf8');
+const source = file =>
+  readFileSync(
+    new URL('../' + file, import.meta.url),
+    'utf8'
+  ).replace(/\r\n/g, '\n');
 const app = source('App.js');
 function slice(start,end){const a=app.indexOf(start),b=app.indexOf(end,a+start.length);assert.ok(a>=0&&b>a);return app.slice(a,b);}
 function evaluate(code,env,result){return new Function(...Object.keys(env),code+'\nreturn '+result)(...Object.values(env));}
