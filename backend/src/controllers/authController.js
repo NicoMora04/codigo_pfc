@@ -1477,6 +1477,7 @@ exports.validateResetToken = async (req, res) => {
             o.cuit,
             o.descripcion AS descripcion_institucional,
             o.estado_verificacion,
+            o.foto_perfil_url,
 
             -- ============================================
             -- UBICACIÓN INSTITUCIONAL

@@ -78,6 +78,7 @@ React.useLayoutEffect(() => { if (!tabActive) { setConfirmacion(null); } }, [tab
   const oportunidadesFiltradas = oportunidades.filter((oportunidad) => {
   const coincideEstado =
     filtroEstado === 'TODAS' ||
+    (filtroEstado === 'CON_SOLICITUDES' && Number(oportunidad.inscripciones_pendientes) > 0) ||
     oportunidad.estado === filtroEstado;
 
   const coincideBusqueda =
@@ -137,6 +138,7 @@ React.useLayoutEffect(() => { if (!tabActive) { setConfirmacion(null); } }, [tab
 
   {[
     ['TODAS', 'Todas'],
+    ['CON_SOLICITUDES', 'Con solicitudes'],
     ['BORRADOR', 'Borradores'],
     ['PUBLICADA', 'Publicadas'],
     ['CERRADA', 'Cerradas'],

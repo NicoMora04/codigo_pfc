@@ -1406,6 +1406,9 @@ const confirmarLogoutRef = useRef(null);
   const [consultaDonacionActiva, setConsultaDonacionActiva] = useState(null);
   const [consultaDonacionesRecibidasActiva, setConsultaDonacionesRecibidasActiva] = useState(null);
   const [loadingConsultaOportunidadesOrg, setLoadingConsultaOportunidadesOrg] = useState(false);
+  const [errorInicioOrg, setErrorInicioOrg] = useState(false);
+  const [resumenInicioOrg, setResumenInicioOrg] = useState(null);
+  const [revisionInicioOrg, setRevisionInicioOrg] = useState(0);
   const solicitudOportunidadesOrgRef = useRef(0);
   const solicitudDonacionesRecibidasRef = useRef(0);
   const solicitudEstadisticasOrgRef = useRef(0);
@@ -3255,6 +3258,7 @@ return {
     );
 
     setLoadingConsultaOportunidadesOrg(true);
+    setErrorInicioOrg(false);
 
     try {
 
@@ -3302,6 +3306,7 @@ return {
 
         if (error.response?.status === 403) {
 
+            setErrorInicioOrg(true);
             setOportunidades([]);
 
             confirmarLectura(
@@ -3313,6 +3318,7 @@ return {
 
         }
 
+        setErrorInicioOrg(true);
         showAlert(
 
             'error',
@@ -7866,6 +7872,8 @@ useEffect(() => {
     setLoadingDatosOrganizacion(false);
     setLoadingPerfilPublicoOrganizacion(false);
     setOportunidades([]);
+    setErrorInicioOrg(false);
+    setResumenInicioOrg(null);
     setDonacionesRecibidas([]);
     setEstadoFiltroDonacionesRecibidas('TODAS');
     setDatosOrganizacion(null);
@@ -15287,6 +15295,38 @@ const handleOcultarTodasLasNotificaciones = () => (
 
 );
 
+// F3.A: lectura independiente del resumen, sin alterar filtros de donaciones ni AUTH.
+useEffect(() => {
+  if (currentScreen !== 'ORGANIZACION_INICIO') return;
+  const contexto = capturarContextoSesion();
+  if (!contextoSesionVigente(contexto)) return;
+  let cancelado = false;
+  const vigente = () => !cancelado && contextoSesionVigente(contexto);
+  setResumenInicioOrg(previous => ({ version: contexto.version, estado: 'cargando', organizacion: previous?.version === contexto.version ? previous.organizacion : null, donaciones: null }));
+  (async () => {
+    try {
+      const data = await obtenerMiOrganizacion(contexto.referencia);
+      if (!vigente()) return;
+      const organizacion = data?.organizacion;
+      if (!organizacion?.id_organizacion || !organizacion.estado_verificacion) throw new Error('Perfil inválido');
+      setResumenInicioOrg({ version: contexto.version, estado: 'listo', organizacion, donaciones: null });
+      if (organizacion.estado_verificacion !== 'VERIFICADA') return;
+      try {
+        const respuesta = await obtenerDonacionesRecibidas(contexto.referencia, 'PENDIENTE');
+        if (!vigente()) return;
+        if (!Array.isArray(respuesta?.donaciones)) throw new Error('Donaciones inválidas');
+        const donaciones = respuesta.donaciones.filter(d => d.estado === 'PENDIENTE').length;
+        setResumenInicioOrg({ version: contexto.version, estado: 'listo', organizacion, donaciones });
+      } catch (error) {
+        if (vigente()) setResumenInicioOrg({ version: contexto.version, estado: 'listo', organizacion, donaciones: null, errorDonaciones: true });
+      }
+    } catch (error) {
+      if (vigente()) setResumenInicioOrg({ version: contexto.version, estado: 'error' });
+    }
+  })();
+  return () => { cancelado = true; };
+}, [currentScreen, revisionInicioOrg]);
+
 // ======================================================
 // ACTUALIZAR CONTADOR DE NOTIFICACIONES
 // VOLUNTARIOS Y ORGANIZACIONES
@@ -16222,6 +16262,18 @@ const renderizarPantalla = (currentScreen, panelScrollRef) => {
 
 )}
 
+{currentScreen === 'ORGANIZACION_INICIO' && (
+  <View style={styles.stickyVolunteerHeader}>
+    <VolunteerHomeHeader mostrarBarra mostrarSaludo={false}
+      cantidadNoLeidas={cantidadNoLeidas}
+      onNotificaciones={async () => {
+        setCurrentScreen('ORGANIZACION_NOTIFICACIONES');
+        scrollRef.current?.scrollTo({ y: 0, animated: false });
+        await cargarNotificacionesVoluntario();
+      }} />
+  </View>
+)}
+
 {/* ================================================== */}
 {/* ENCABEZADO FIJO DEL INICIO ADMINISTRATIVO */}
 {/* ================================================== */}
@@ -16355,6 +16407,7 @@ bounces={
   contentContainerStyle={[
 
     styles.scrollContainer,
+    currentScreen === 'ORGANIZACION_INICIO' && styles.scrollContainerInicioSticky,
 
 (
     currentScreen === 'A01' ||
@@ -17448,6 +17501,16 @@ onCargarReputacion={
             'ORGANIZACION_INICIO' && (
 
             <InicioOrganizacionScreen
+              resumen={resumenInicioOrg?.version === versionSesionRef.current ? resumenInicioOrg : null}
+              errorOportunidades={errorInicioOrg}
+              oportunidadesConfirmadas={lecturaDisponible('cargarOportunidades')}
+              onReintentar={() => { setRevisionInicioOrg(v => v + 1); cargarOportunidades(); }}
+              onDonacionesPendientes={async () => {
+                setScrollYDonacionesRecibidas(0);
+                prepararScrollPestana('ORGANIZACION_DONACIONES');
+                setCurrentScreen('ORGANIZACION_DONACIONES');
+                await cargarDonacionesRecibidas('PENDIENTE');
+              }}
 
               oportunidades={
                 oportunidades
@@ -17479,8 +17542,11 @@ onCargarReputacion={
               }
 
 
-              onMisOportunidades={async () => {
-
+              onMisOportunidades={async (estado = 'TODAS', titulo = '') => {
+                setFiltroEstadoOrganizacion(estado);
+                setBusquedaOrganizacion(titulo);
+                setScrollYOrganizacion(0);
+                prepararScrollPestana('ORGANIZACION_HOME');
                 setCurrentScreen(
                   'ORGANIZACION_HOME'
                 );

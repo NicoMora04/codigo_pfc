@@ -166,7 +166,7 @@ function runtime() {
 function org(service) {
   const rt=runtime(),{state,base}=rt;
   rt.load=extract('cargarOportunidades','abrirGestionInscripciones',{
-    ...base, solicitudOportunidadesOrgRef:{current:0}, setLoadingConsultaOportunidadesOrg:x=>state.loading=x,
+    ...base, solicitudOportunidadesOrgRef:{current:0}, setLoadingConsultaOportunidadesOrg:x=>state.loading=x, setErrorInicioOrg:x=>state.homeError=x,
     obtenerMisOportunidades:service,setOportunidades:x=>state.results=typeof x==='function'?x(state.results):x,setTiposActividad:()=>{},setOportunidadEditando:()=>{},
   });
   return rt;
@@ -189,7 +189,7 @@ test('organization response after logout cannot restore previous data',async()=>
 });
 test('organization 403 removes previous opportunities and preserves existing empty state policy',async()=>{
   const rt=org(async()=>{throw {response:{status:403}}});rt.state.results=['old'];await rt.load();
-  assert.deepEqual(rt.state.results,[]);assert.equal(rt.state.loading,false);
+  assert.deepEqual(rt.state.results,[]);assert.equal(rt.state.loading,false);assert.equal(rt.state.homeError,true);
 });
 
 test(
@@ -343,4 +343,9 @@ test('failed donations filter keeps prior result and its corresponding filter',a
 test('donations from previous session are not committed',async()=>{
   const p=deferred(),rt=donations(()=>p.promise);const work=rt.load('TODAS');await tick();rt.versionSesionRef.current++;
   p.resolve({donaciones:['private']});await work;assert.deepEqual(rt.state.results,[]);
+});
+
+ test('failed organization read flags the dashboard without discarding confirmed data', async()=>{
+  const rt=org(async()=>{throw new Error('offline')}); rt.state.results=[{id:1}];
+  assert.equal(await rt.load(),false); assert.equal(rt.state.homeError,true); assert.deepEqual(rt.state.results,[{id:1}]);
 });
