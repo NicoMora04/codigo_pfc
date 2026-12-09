@@ -34,7 +34,7 @@ const probarPush = async () => {
   // 2. Preparar mensaje de prueba
 
   const titulo =
-    'Voluntariado Geolocalizado';
+    'GeoVolunteer';
 
   const mensaje =
     '¡Las notificaciones push están funcionando!';

@@ -52,7 +52,7 @@ import {
   desactivarDispositivoPush
 } from './src/services/notificacionesPush';
 
-import { SafeAreaProvider, SafeAreaView, } from 'react-native-safe-area-context';
+import { SafeAreaProvider, SafeAreaView, initialWindowMetrics, } from 'react-native-safe-area-context';
 
 import VolunteerHomeHeader
   from './src/components/home/VolunteerHomeHeader';
@@ -77,11 +77,11 @@ import {
   ScrollView,
   Modal,
   Text,
-  TouchableOpacity,
-  ActivityIndicator
+  TouchableOpacity
 } from 'react-native';
 
 import { colors } from './src/theme/colors';
+import StartupScreen from './src/components/branding/StartupScreen';
 
 import LoginScreen
   from './src/screens/LoginScreen';
@@ -405,6 +405,25 @@ export default function App() {
     ...Ionicons.font,
 
   });
+
+  const [startupMinimumElapsed, setStartupMinimumElapsed] = useState(false);
+  const [startupContentLaidOut, setStartupContentLaidOut] = useState(false);
+  const [startupFinished, setStartupFinished] = useState(false);
+  const startupFontsReady = Boolean(fontsLoaded || fontError);
+
+  // Keep the loading layer visible while the destination mounts and lays out.
+  useEffect(() => {
+    if (startupFinished || !startupMinimumElapsed || !startupFontsReady || !startupContentLaidOut) return;
+    let secondFrame;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => setStartupFinished(true));
+    });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      if (secondFrame != null) cancelAnimationFrame(secondFrame);
+    };
+  }, [startupFinished, startupMinimumElapsed, startupFontsReady, startupContentLaidOut]);
+
 
   const [
     currentScreen,
@@ -19253,60 +19272,18 @@ return true;
     );
   };
 
-  if (!fontsLoaded && !fontError) {
-
-    return (
-
-      <View
-
-        style={{
-
-          flex: 1,
-
-          backgroundColor: colors.background,
-
-          alignItems: 'center',
-
-          justifyContent: 'center',
-
-        }}
-
-      >
-
-        <ActivityIndicator
-
-          size="large"
-
-          color={colors.primary}
-
-        />
-
-        <Text
-
-          style={{
-
-            marginTop: 16,
-
-            fontSize: 15,
-
-            color: colors.textSecondary,
-
-          }}
-
-        >
-
-          Cargando aplicación...
-
-        </Text>
-
-      </View>
-
-    );
-
-  }
   return (
 
-    <SafeAreaProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <View style={styles.startupRoot}>
+        {startupFontsReady && (
+          <View
+            style={styles.startupContent}
+            onLayout={() => setStartupContentLaidOut(true)}
+            pointerEvents={startupFinished ? 'auto' : 'none'}
+            accessibilityElementsHidden={!startupFinished}
+            importantForAccessibility={startupFinished ? 'auto' : 'no-hide-descendants'}
+          >
 
       <StatusBar
 
@@ -19751,6 +19728,14 @@ return true;
         </View>
       </SafeAreaView>
       <SystemBarInset backgroundColor={pantallaAuthActiva ? fondoInferiorAuth : undefined} />
+          </View>
+        )}
+        {!startupFinished && (
+          <View style={styles.startupOverlay}>
+            <StartupScreen onMinimumElapsed={setStartupMinimumElapsed} />
+          </View>
+        )}
+      </View>
     </SafeAreaProvider>
 
   );
@@ -19763,6 +19748,10 @@ return true;
 
 const styles =
   StyleSheet.create({
+
+    startupRoot: { flex: 1, backgroundColor: colors.primarySoft },
+    startupContent: { flex: 1, backgroundColor: colors.white },
+    startupOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.primarySoft, zIndex: 100 },
 
     mainContainer: {
 

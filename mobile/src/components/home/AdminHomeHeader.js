@@ -7,6 +7,7 @@ import {
 
 import AppText from '../ui/AppText';
 import AppIcon from '../ui/AppIcon';
+import BrandLogo from '../branding/BrandLogo';
 
 import AnimatedPressable
   from '../motion/AnimatedPressable';
@@ -37,29 +38,17 @@ export default function AdminHomeHeader({
 
       <View style={styles.identity}>
 
-        <AppIcon
-
-          name="shield-checkmark-outline"
-
-          size={21}
-
-          color={colors.primary}
-
-        />
-
-        <AppText
-
-          variant="label"
-
-          color={colors.primary}
-
-          style={styles.eyebrow}
-
-        >
-
-          ADMINISTRACIÓN
-
-        </AppText>
+        <View style={styles.brandIcon}>
+          <BrandLogo size={34} inverse />
+        </View>
+        <View style={styles.brandText}>
+          <AppText variant="cardTitle" color={colors.primaryDark}>
+            GeoVolunteer
+          </AppText>
+          <AppText variant="label" color={colors.primary} style={styles.eyebrow}>
+            ADMINISTRACIÓN
+          </AppText>
+        </View>
 
       </View>
 
@@ -131,6 +120,20 @@ const styles = StyleSheet.create({
 
     gap: spacing.sm,
 
+  },
+
+  brandIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: radius.lg,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  brandText: {
+    flex: 1,
+    minWidth: 0,
   },
 
   eyebrow: {

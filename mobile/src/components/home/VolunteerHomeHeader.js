@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandLogo from '../branding/BrandLogo';
 
 import {
   View,
@@ -65,11 +66,7 @@ mostrarSaludo = true,
 
           <View style={styles.brandIcon}>
 
-            <AppIcon
-              name="heart-outline"
-              size={24}
-              color={colors.white}
-            />
+            <BrandLogo size={34} inverse />
 
           </View>
 
@@ -79,14 +76,14 @@ mostrarSaludo = true,
               variant="cardTitle"
               color={colors.primaryDark}
             >
-              Voluntariado
+              GeoVolunteer
             </AppText>
 
             <AppText
               variant="caption"
               color={colors.textSecondary}
             >
-              Geolocalizado
+              Voluntariado geolocalizado
             </AppText>
 
           </View>

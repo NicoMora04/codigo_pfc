@@ -860,7 +860,7 @@ const compartirPerfilPublico = async () => {
     await Share.share({
       title: 'Compartir perfil público',
       message:
-        `Conocé a ${nombre} en Voluntariado Geolocalizado y descubrí cómo colaborar con sus actividades solidarias.\n\n${url}`,
+        `Conocé a ${nombre} en GeoVolunteer y descubrí cómo colaborar con sus actividades solidarias.\n\n${url}`,
     });
 
   } catch (error) {

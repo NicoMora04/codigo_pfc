@@ -128,31 +128,11 @@ export default function BrandIdentity({
 
           >
 
-            Voluntariado
+            GeoVolunteer
 
           </AppText>
 
-          <AppText
 
-            variant="subtitle"
-
-            color={colors.primary}
-
-            style={[
-
-              styles.brandDescription,
-
-              compact && styles.brandDescriptionCompact,
-
-              vertical && styles.centerText,
-
-            ]}
-
-          >
-
-            Geolocalizado
-
-          </AppText>
 
         </View>
 
@@ -292,21 +272,11 @@ const styles = StyleSheet.create({
 
   brandName: {
 
-    fontSize: 27,
+    fontSize: 30,
 
-    lineHeight: 34,
+    lineHeight: 37,
 
     letterSpacing: -0.8,
-
-  },
-
-  brandDescription: {
-
-    fontSize: 21,
-
-    lineHeight: 27,
-
-    letterSpacing: 0.1,
 
   },
 
@@ -317,14 +287,6 @@ const styles = StyleSheet.create({
     lineHeight: 23,
 
     letterSpacing: -0.3,
-
-  },
-
-  brandDescriptionCompact: {
-
-    fontSize: 13,
-
-    lineHeight: 18,
 
   },
 
