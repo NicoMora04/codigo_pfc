@@ -249,7 +249,7 @@ exports.obtenerOcupacionOportunidades = async (
       o.cupo_total
 
     ORDER BY
-    porcentaje_ocupacion DESC,
+    porcentaje_ocupacion DESC NULLS LAST,
     o.titulo ASC
 
     LIMIT 5

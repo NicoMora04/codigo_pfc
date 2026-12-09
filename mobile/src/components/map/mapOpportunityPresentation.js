@@ -6,6 +6,7 @@ import { formatearFechaCorta, formatearHorario } from '../../utils/dateUtils.js'
 export function obtenerPresentacionPopup(oportunidad, rol = 'VOLUNTARIO', ahora = new Date()) {
   const o = oportunidad || {};
   const cupos = obtenerInformacionCupos({
+    cupoIlimitado: o.cupo_ilimitado,
     cupoTotal: o.cupo_total,
     cuposOcupados: o.cupos_ocupados,
     cuposDisponibles: o.cupos_disponibles,
@@ -39,7 +40,11 @@ export function obtenerPresentacionPopup(oportunidad, rol = 'VOLUNTARIO', ahora 
   const hora = formatearHorario(o.fecha_inicio);
   const fechaTexto = fecha ? (hora ? `${fecha} · ${hora} h` : fecha) : null;
   let cuposTexto = null;
-  if (rol === 'ORGANIZACION' && cupos.datosValidos && o.estado !== 'CANCELADA') {
+  if (cupos.ilimitado && rol === 'ORGANIZACION' && o.estado !== 'CANCELADA') {
+    cuposTexto = cupos.ocupados === null ? 'Cupos ilimitados' : `${cupos.ocupados} / ∞ cupos ocupados`;
+  } else if (cupos.ilimitado && vigente) {
+    cuposTexto = 'Cupos ilimitados';
+  } else if (rol === 'ORGANIZACION' && cupos.datosValidos && o.estado !== 'CANCELADA') {
     cuposTexto = `${cupos.ocupados} de ${cupos.total} cupos ocupados`;
   } else if (vigente && cupos.disponibilidadConfirmada !== null) {
     const n = cupos.disponibilidadConfirmada;

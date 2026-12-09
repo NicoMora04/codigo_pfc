@@ -7,6 +7,7 @@ import {
   KeyboardAvoidingView,
   Platform,
   ActivityIndicator,
+  Switch,
   useWindowDimensions,
 } from 'react-native';
 
@@ -45,6 +46,7 @@ import useReducedMotion from '../hooks/useReducedMotion';
 
 import {
   colors,
+  spacing,
   getCategoryVisual,
 } from '../theme';
 
@@ -2032,8 +2034,16 @@ export default function OportunidadFormScreen({
               {/* CUPO */}
 
               <View onLayout={registerField('cupo')}>
-
-                <CompactInput
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.sm, minHeight: 48 }}>
+                  <View style={{ flex: 1, marginRight: spacing.sm }}>
+                    <AppText variant="bodyMedium">Cupos ilimitados</AppText>
+                    <AppText variant="caption" color={colors.textSecondary}>Sin cantidad máxima de participantes.</AppText>
+                  </View>
+                  <Switch accessibilityLabel="Cupos ilimitados" value={form.cupoIlimitado === true}
+                    disabled={disabled} onValueChange={value => { setField('cupoIlimitado', value); setError(previous => previous?.field === 'cupo' ? null : previous); }}
+                    trackColor={{ true: colors.primary, false: colors.border }}/>
+                </View>
+                {!form.cupoIlimitado && <CompactInput
 
                   label="Cupo de voluntarios"
 
@@ -2055,7 +2065,7 @@ export default function OportunidadFormScreen({
 
                   error={fieldError('cupo')}
 
-                />
+                />}
 
               </View>
 
@@ -2642,7 +2652,7 @@ export default function OportunidadFormScreen({
                 {
                   reviewRow(
                     'Cupo',
-                    form.cupo,
+                    form.cupoIlimitado ? 'Cupos ilimitados' : form.cupo,
                     'people-outline'
                   )
                 }

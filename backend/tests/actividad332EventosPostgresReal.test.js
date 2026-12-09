@@ -1401,3 +1401,43 @@ describe('F3.C.17 - invariantes y concurrencia', () => {
     expect(resultado.estado).toBe('COMPLETADA');
   });
 });
+
+
+// MF-01: cupos ilimitados. Requiere migración 030 en codigo_pfc_test.
+// El beforeAll de esta suite comprueba el nombre de BD y el afterAll elimina los datos de prueba.
+describe('MF-01 - Cupos ilimitados en PostgreSQL real', () => {
+  test('dos aceptaciones concurrentes prosperan sin límite; no se permiten duplicados', async () => {
+    const op = await crearOportunidad('PUBLICADA', null);
+    const a = await inscripcionService.inscribirse(op, voluntarios[0]);
+    const b = await inscripcionService.inscribirse(op, voluntarios[1]);
+    expect(a.estado).toBe('PENDIENTE');
+    expect(b.estado).toBe('PENDIENTE');
+    await expect(inscripcionService.inscribirse(op, voluntarios[0])).rejects.toMatchObject({ status: 409 });
+    const resultados = await Promise.allSettled([
+      inscripcionService.aceptarInscripcion(a.id_inscripcion, idOrganizacion),
+      inscripcionService.aceptarInscripcion(b.id_inscripcion, idOrganizacion),
+    ]);
+    expect(resultados.every(r => r.status === 'fulfilled')).toBe(true);
+    const repo = require('../src/repositories/oportunidadRepository');
+    const rows = await repo.buscarOportunidadesPorOrganizacion(idOrganizacion);
+    expect(rows.find(o => o.id_oportunidad === op)).toMatchObject({cupo_total:null, cupo_ilimitado:true, cupos_ocupados:2, cupos_disponibles:null});
+  });
+  test('el cierre rechaza pendientes, conserva aceptadas y bloquea altas', async () => {
+    const op = await crearOportunidad('PUBLICADA', null);
+    const a = await inscripcionService.inscribirse(op, voluntarios[0]);
+    const b = await inscripcionService.inscribirse(op, voluntarios[1]);
+    await inscripcionService.aceptarInscripcion(a.id_inscripcion, idOrganizacion);
+    await oportunidadService.cerrarOportunidad(op, idOrganizacion);
+    const {rows} = await pool.query('SELECT id_inscripcion, estado FROM inscripcion WHERE id_oportunidad = $1', [op]);
+    expect(rows.find(i => i.id_inscripcion === a.id_inscripcion).estado).toBe('ACEPTADA');
+    expect(rows.find(i => i.id_inscripcion === b.id_inscripcion).estado).toBe('RECHAZADA');
+    await expect(inscripcionService.inscribirse(op, voluntarios[2])).rejects.toMatchObject({status:400});
+    await expect(inscripcionService.aceptarInscripcion(b.id_inscripcion, idOrganizacion)).rejects.toMatchObject({status:409});
+  });
+  test('la disponibilidad para push desaparece al cerrar una oportunidad ilimitada', async () => {
+    const op = await crearOportunidad('PUBLICADA', null);
+    expect(await push.esOportunidadNotificable(op)).toBe(true);
+    await oportunidadService.cerrarOportunidad(op, idOrganizacion);
+    expect(await push.esOportunidadNotificable(op)).toBe(false);
+  });
+});

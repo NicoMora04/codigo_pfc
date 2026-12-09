@@ -112,7 +112,7 @@ const cuposOcupados =
 const cupoTotal =
   disponibilidad.rows[0].cupo_total;
 
-if (cuposOcupados >= cupoTotal) {
+if (cupoTotal !== null && cuposOcupados >= cupoTotal) {
 
   const error = new Error(
     'La oportunidad no tiene cupos disponibles'
@@ -443,6 +443,7 @@ const cuposOcupados =
 
     // 3. Verificar capacidad
     if (
+        inscripcion.cupo_total !== null &&
         cuposOcupados >=
   inscripcion.cupo_total
     ) {

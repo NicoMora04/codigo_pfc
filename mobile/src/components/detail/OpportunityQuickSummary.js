@@ -125,7 +125,7 @@ export default function OpportunityQuickSummary({
 
   const textoCupos =
 
-    disponibles === null
+    informacionCupos?.ilimitado ? 'Cupos ilimitados' : disponibles === null
 
       ? 'Disponibilidad por consultar'
 
@@ -142,7 +142,7 @@ export default function OpportunityQuickSummary({
 
   const colorCupos =
 
-    disponibles === null
+    informacionCupos?.ilimitado ? colors.primaryDark : disponibles === null
 
       ? colors.textSecondary
 

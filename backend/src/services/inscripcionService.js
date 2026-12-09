@@ -57,6 +57,7 @@ const cantidadAceptadas =
     );
 
 if (
+  oportunidad.cupo_total !== null &&
   cantidadAceptadas >=
   oportunidad.cupo_total
 ) {

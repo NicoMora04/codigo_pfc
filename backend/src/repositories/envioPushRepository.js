@@ -673,7 +673,7 @@ const esOportunidadNotificable = async (
 
         AND o.fecha_fin > NOW()
 
-        AND (
+        AND (o.cupo_total IS NULL OR (
 
           SELECT COUNT(*)::INTEGER
 
@@ -682,9 +682,9 @@ const esOportunidadNotificable = async (
           WHERE i.id_oportunidad =
             o.id_oportunidad
 
-            AND i.estado = 'ACEPTADA'
+            AND i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
 
-        ) < o.cupo_total
+        ) < o.cupo_total)
 
       ) AS notificable
 

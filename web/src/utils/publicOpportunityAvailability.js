@@ -13,6 +13,7 @@ export function oportunidadPublicaEnCurso(oportunidad, ahora = Date.now()) {
 }
 
 export function oportunidadPublicaSinCupos(oportunidad) {
+  if (oportunidad?.cupo_ilimitado === true) return false
   const cupos = oportunidad?.cupos_disponibles
   return (typeof cupos === 'number' ||
     (typeof cupos === 'string' && cupos.trim() !== '')) &&

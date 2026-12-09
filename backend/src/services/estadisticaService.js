@@ -258,9 +258,7 @@ exports.obtenerEstadisticasOrganizacion = async (
           oportunidad.estado,
 
         cupoTotal:
-          Number(
-            oportunidad.cupo_total
-          ),
+          oportunidad.cupo_total == null ? null : Number(oportunidad.cupo_total),
 
         totalInscripciones:
           Number(
@@ -294,9 +292,7 @@ exports.obtenerEstadisticasOrganizacion = async (
           oportunidad.estado,
 
         cupoTotal:
-          Number(
-            oportunidad.cupo_total
-          ),
+          oportunidad.cupo_total == null ? null : Number(oportunidad.cupo_total),
 
         voluntariosAceptados:
           Number(
@@ -305,10 +301,7 @@ exports.obtenerEstadisticasOrganizacion = async (
           ),
 
         porcentajeOcupacion:
-          Number(
-            oportunidad
-              .porcentaje_ocupacion
-          )
+          oportunidad.porcentaje_ocupacion == null ? null : Number(oportunidad.porcentaje_ocupacion)
 
       })
     );

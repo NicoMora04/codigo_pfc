@@ -37,7 +37,8 @@ export function resolveInstitutionalPhoto(value, backendUrl) {
 export function planningCardData(summary) {
   const next = summary?.upcoming?.[0];
   if (!next) return null;
-  const occupied = Number(next.cupos_ocupados), capacity = Number(next.cupo_total);
+  const occupied = next.cupos_ocupados == null ? null : Number(next.cupos_ocupados);
+  const capacity = next.cupo_total == null ? null : Number(next.cupo_total);
   const capacityKnown = next.cupos_ocupados != null && next.cupo_total != null && Number.isFinite(occupied) && occupied >= 0 && Number.isFinite(capacity) && capacity > 0;
   return {
     date: new Date(next.fecha_inicio).toLocaleDateString('es-AR',{day:'numeric',month:'short'}).toUpperCase(),
@@ -47,7 +48,7 @@ export function planningCardData(summary) {
   next.localidad,
   next.provincia,
 ].filter(Boolean).join(', '),
-    capacityKnown, occupied, capacity, progress: capacityKnown ? capacityProgress(occupied, capacity) : 0,
+    ilimitado: next.cupo_ilimitado === true, capacityKnown, occupied, capacity, progress: capacityKnown ? capacityProgress(occupied, capacity) : 0,
     additionalCount: Math.max(0, summary.upcomingCount - 1),
   };
 }

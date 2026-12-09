@@ -85,7 +85,7 @@ const obtenerOportunidadesCandidatas =
       `,
 
       `
-      (
+      (o.cupo_total IS NULL OR (
         SELECT COUNT(*)::int
         FROM inscripcion i_cupo
         WHERE
@@ -93,7 +93,7 @@ const obtenerOportunidadesCandidatas =
             o.id_oportunidad
           AND
           i_cupo.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
-      ) < o.cupo_total
+      ) < o.cupo_total)
       `
     ];
 
@@ -204,7 +204,9 @@ const obtenerOportunidadesCandidatas =
         o.fecha_inicio,
         o.fecha_fin,
         o.urgencia,
+        o.estado,
         o.cupo_total,
+        (o.cupo_total IS NULL) AS cupo_ilimitado,
 
         ta.nombre AS tipo_actividad,
 
@@ -230,8 +232,8 @@ const obtenerOportunidadesCandidatas =
             i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
         ) AS cupos_ocupados,
 
-        GREATEST(
-          o.cupo_total -
+        CASE WHEN o.cupo_total IS NULL THEN NULL ELSE GREATEST(
+        o.cupo_total -
           (
             SELECT COUNT(*)::int
             FROM inscripcion i
@@ -242,7 +244,7 @@ const obtenerOportunidadesCandidatas =
               i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
           ),
           0
-        ) AS cupos_disponibles
+        ) END AS cupos_disponibles
 
       FROM oportunidad o
 

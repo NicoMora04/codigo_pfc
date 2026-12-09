@@ -37,6 +37,8 @@ const UMBRAL_ULTIMOS_CUPOS = 90;
 
 export default function OpportunityCapacity({
 
+  cupoIlimitado,
+
   cupoTotal,
 
   cuposOcupados,
@@ -53,6 +55,8 @@ export default function OpportunityCapacity({
 
 const {
 
+  ilimitado,
+
   total,
 
   ocupados,
@@ -65,6 +69,8 @@ const {
 
 } = obtenerInformacionCupos({
 
+  cupoIlimitado,
+
   cupoTotal,
 
   cuposOcupados,
@@ -76,6 +82,15 @@ const {
   // ====================================================
   // INFORMACIÓN NO DISPONIBLE
   // ====================================================
+
+  if (ilimitado) {
+    return (
+      <DetailSection title="Cupos de voluntariado" icon="people-outline" style={style}>
+        <AppText variant="sectionTitle" color={colors.primary}>Cupos ilimitados</AppText>
+        {ocupados !== null && <AppText variant="secondary" color={colors.textSecondary}>{ocupados} participantes con cupo ocupado</AppText>}
+      </DetailSection>
+    );
+  }
 
   if (!datosValidos) {
 

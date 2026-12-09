@@ -121,3 +121,20 @@ describe('F3.C.17: perfiles públicos y sincronización', () => {
     expect(screen.queryByText('Original')).toBeNull()
   })
 })
+
+
+describe('MF-01: presentación web de cupos ilimitados', () => {
+  it.each(['clasica','comunidad'])('la plantilla %s distingue capacidad ilimitada de cupo completo', async codigo => {
+    obtenerPerfilOrganizacion.mockResolvedValue(profile([
+      op('Ilimitada', {cupo_total:null,cupo_ilimitado:true,cupos_disponibles:null}),
+      op('Completa', {cupo_total:10,cupo_ilimitado:false,cupos_disponibles:0}),
+      op('Ilimitada cerrada', {estado:'CERRADA',cupo_total:null,cupo_ilimitado:true,cupos_disponibles:null}),
+    ], codigo))
+    await mount()
+    const tarjeta = screen.getByText('Ilimitada').closest('article')
+    expect(within(tarjeta).getByText('Cupos ilimitados')).toBeInTheDocument()
+    expect(within(tarjeta).queryByText('Sin cupos')).toBeNull()
+    expect(within(screen.getByText('Completa').closest('article')).getByText('Sin cupos')).toBeInTheDocument()
+    expect(screen.queryByText('Ilimitada cerrada')).toBeNull()
+  })
+})

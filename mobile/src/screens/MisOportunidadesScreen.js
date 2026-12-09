@@ -113,6 +113,7 @@ export function OrganizationOpportunityCapacity({
   detailed = false,
 }) {
   const info = obtenerInformacionCupos({
+    cupoIlimitado: oportunidad.cupo_ilimitado,
     cupoTotal: oportunidad.cupo_total,
     cuposOcupados: oportunidad.cupos_ocupados,
     cuposDisponibles: oportunidad.cupos_disponibles,
@@ -126,7 +127,9 @@ export function OrganizationOpportunityCapacity({
         color={colors.primaryDark}
       >
         {
-          info.datosValidos
+          info.ilimitado
+            ? (info.ocupados === null ? 'Cupos ilimitados' : `${info.ocupados} / ∞ cupos ocupados`)
+            : info.datosValidos
             ? `${info.ocupados}/${info.total} cupos ocupados`
             : 'Cupos no informados'
         }

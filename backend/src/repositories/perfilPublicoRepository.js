@@ -363,7 +363,17 @@ reputacion.calificaciones AS reputacion_calificaciones
       op.descripcion,
       op.fecha_inicio,
       op.fecha_fin,
-      op.urgencia
+      op.urgencia,
+      op.estado,
+      op.cupo_total,
+      (op.cupo_total IS NULL) AS cupo_ilimitado,
+      CASE WHEN op.cupo_total IS NULL THEN NULL ELSE GREATEST(
+        op.cupo_total - (
+          SELECT COUNT(*)::int FROM inscripcion i
+          WHERE i.id_oportunidad = op.id_oportunidad
+            AND i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
+        ), 0
+      ) END AS cupos_disponibles
 
     FROM oportunidad op
 
@@ -840,15 +850,16 @@ exports.obtenerPerfilPublicoPorSlug = async (
         op.descripcion,
         op.requisitos,
         op.cupo_total,
-        GREATEST(
-          op.cupo_total - (
+        (op.cupo_total IS NULL) AS cupo_ilimitado,
+        CASE WHEN op.cupo_total IS NULL THEN NULL ELSE GREATEST(
+        op.cupo_total - (
             SELECT COUNT(*)::int
             FROM inscripcion i
             WHERE i.id_oportunidad = op.id_oportunidad
               AND i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
           ),
           0
-        ) AS cupos_disponibles,
+        ) END AS cupos_disponibles,
         op.estado,
         op.fecha_inicio,
         op.fecha_fin,

@@ -483,6 +483,7 @@ if (errorDetalle || !oportunidad) {
 
 const informacionCupos =
   obtenerInformacionCupos({
+    cupoIlimitado: oportunidad.cupo_ilimitado,
 
     cupoTotal:
       oportunidad.cupo_total,
@@ -1055,6 +1056,7 @@ if (!tieneCoordenadasValidas(origenRuta)) {
             >
 
           <OpportunityCapacity
+            cupoIlimitado={oportunidad.cupo_ilimitado}
 
             cupoTotal={
               oportunidad.cupo_total

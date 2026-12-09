@@ -44,7 +44,7 @@ exports.crearOportunidad = async (datos) => {
       $1, $2, $3, $4, $5, $6, $7,
       $8, $9, $10, $11, $12, $13
     )
-    RETURNING *
+    RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado
     `,
     [
       idOrganizacion,
@@ -107,6 +107,7 @@ exports.buscarOportunidadPorId = async (idOportunidad) => {
     `
     SELECT
       o.*,
+      (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       u.latitud,
       u.longitud,
@@ -167,7 +168,7 @@ exports.actualizarOportunidad = async (idOportunidad, datos) => {
     WHERE id_oportunidad = $12
       AND estado = 'BORRADOR'
       AND eliminado_en IS NULL
-    RETURNING *
+    RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado
     `,
     [
       idTipoActividad,
@@ -218,7 +219,7 @@ exports.cancelarOportunidad = async (
 
       AND eliminado_en IS NULL
 
-    RETURNING *;
+    RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado;
 
   `;
 
@@ -271,7 +272,7 @@ exports.publicarOportunidad = async (
 
       AND tipo_ubicacion IS NOT NULL
 
-    RETURNING *;
+    RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado;
   `;
 
   const { rows } = await db.query(
@@ -294,6 +295,7 @@ exports.buscarOportunidadesPorOrganizacion = async (
     `
     SELECT
       o.*,
+      (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,
       u.latitud,
@@ -341,7 +343,7 @@ exports.buscarOportunidadesPorOrganizacion = async (
       AND o.estado = 'FINALIZADA'
 ) AS participaciones_pendientes,
 
-      GREATEST(
+      CASE WHEN o.cupo_total IS NULL THEN NULL ELSE GREATEST(
         o.cupo_total - (
           SELECT COUNT(*)::int
           FROM inscripcion i
@@ -353,7 +355,7 @@ exports.buscarOportunidadesPorOrganizacion = async (
 )
         ),
         0
-      ) AS cupos_disponibles
+      ) END AS cupos_disponibles
     FROM oportunidad o
     INNER JOIN tipo_actividad ta
       ON ta.id_tipo_actividad = o.id_tipo_actividad
@@ -406,7 +408,7 @@ exports.cerrarOportunidad = async (
         OR fecha_fin <= clock_timestamp()
       )
 
-    RETURNING *
+    RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado
     `,
     [
       idOportunidad,
@@ -473,7 +475,7 @@ exports.finalizarOportunidad = async (
     WHERE id_oportunidad = $1
       AND estado = 'CERRADA'
       AND eliminado_en IS NULL
-    RETURNING *
+    RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado
     `,
     [idOportunidad]
   );
@@ -501,7 +503,7 @@ exports.eliminarLogicamenteOportunidad = async (
         'CANCELADA'
       )
       AND eliminado_en IS NULL
-    RETURNING *;
+    RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado;
     `,
     [idOportunidad]
   );
@@ -730,6 +732,7 @@ if (idOrganizacion != null) {
   const query = `
     SELECT
       o.*,
+      (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,
       u.latitud,
@@ -750,7 +753,7 @@ if (idOrganizacion != null) {
 )
       ) AS cupos_ocupados,
 
-      GREATEST(
+      CASE WHEN o.cupo_total IS NULL THEN NULL ELSE GREATEST(
         o.cupo_total - (
           SELECT COUNT(*)::int
           FROM inscripcion i
@@ -762,7 +765,7 @@ if (idOrganizacion != null) {
 )
         ),
         0
-      ) AS cupos_disponibles
+      ) END AS cupos_disponibles
      
     FROM oportunidad o
     INNER JOIN tipo_actividad ta
@@ -801,6 +804,7 @@ exports.buscarOportunidadPublicadaPorId = async (
     `
     SELECT
       o.*,
+      (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,
       u.latitud,
@@ -820,8 +824,8 @@ exports.buscarOportunidadPublicadaPorId = async (
 )
         ) AS cupos_ocupados,
 
-        GREATEST(
-          o.cupo_total - (
+        CASE WHEN o.cupo_total IS NULL THEN NULL ELSE GREATEST(
+        o.cupo_total - (
             SELECT COUNT(*)::int
             FROM inscripcion i
             WHERE i.id_oportunidad = o.id_oportunidad
@@ -832,7 +836,7 @@ exports.buscarOportunidadPublicadaPorId = async (
 )
           ),
           0
-        ) AS cupos_disponibles
+        ) END AS cupos_disponibles
     FROM oportunidad o
     INNER JOIN tipo_actividad ta
       ON ta.id_tipo_actividad = o.id_tipo_actividad
@@ -878,6 +882,7 @@ exports.buscarDetalleOportunidadVoluntario = async (
     `
     SELECT
       o.*,
+      (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,
       (
@@ -902,7 +907,7 @@ exports.buscarDetalleOportunidadVoluntario = async (
 )
       ) AS cupos_ocupados,
 
-      GREATEST(
+      CASE WHEN o.cupo_total IS NULL THEN NULL ELSE GREATEST(
         o.cupo_total - (
           SELECT COUNT(*)::int
           FROM inscripcion i
@@ -914,7 +919,7 @@ exports.buscarDetalleOportunidadVoluntario = async (
 )
         ),
         0
-      ) AS cupos_disponibles
+      ) END AS cupos_disponibles
 
     FROM oportunidad o
 

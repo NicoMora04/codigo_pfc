@@ -41,3 +41,14 @@ describe('Disponibilidad pública de oportunidades', () => {
     expect(oportunidadPublicaSinCupos({ ...base, cupos_disponibles: '0' })).toBe(true)
   })
 })
+
+
+describe('MF-01: cupos ilimitados', () => {
+  it('no los confunde con cupo completo y conserva vigencia', () => {
+    const ilimitada = {...base, cupo_total:null, cupo_ilimitado:true, cupos_disponibles:null}
+    expect(oportunidadPublicaSinCupos(ilimitada)).toBe(false)
+    expect(oportunidadPublicaVigente(ilimitada, ahora)).toBe(true)
+    expect(oportunidadPublicaVigente({...ilimitada,estado:'CERRADA'}, ahora)).toBe(false)
+    expect(oportunidadPublicaVigente(ilimitada, Date.parse(ilimitada.fecha_fin))).toBe(false)
+  })
+})

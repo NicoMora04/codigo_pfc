@@ -343,6 +343,7 @@ const obtenerRecomendaciones = async (
         // ==============================================
 
         if (
+          oportunidad.cupo_ilimitado === true ||
           Number(
             oportunidad
               .cupos_disponibles

@@ -102,6 +102,7 @@ export default function OpportunityCard({
 
 const informacionCupos =
   obtenerInformacionCupos({
+    cupoIlimitado: oportunidad.cupo_ilimitado,
 
     cupoTotal:
       oportunidad.cupo_total,
@@ -120,7 +121,7 @@ const cupos =
 
 
 const tieneCuposInformados =
-  cupos !== null;
+  informacionCupos.ilimitado || cupos !== null;
 
 
 const sinCupos =
@@ -392,7 +393,7 @@ const distanciaFormateada = tieneDistancia
                   size={16}
 
                   color={
-                    cupos > 0
+                    informacionCupos.ilimitado || cupos > 0
                       ? colors.primary
                       : colors.textSecondary
                   }
@@ -404,7 +405,7 @@ const distanciaFormateada = tieneDistancia
                   variant="caption"
 
                   color={
-                    cupos > 0
+                    informacionCupos.ilimitado || cupos > 0
                       ? colors.primary
                       : colors.textSecondary
                   }
@@ -413,7 +414,7 @@ const distanciaFormateada = tieneDistancia
 
                 >
 
-                  {cupos === 0
+                  {informacionCupos.ilimitado ? 'Cupos ilimitados' : cupos === 0
 
                     ? 'Sin cupos'
 

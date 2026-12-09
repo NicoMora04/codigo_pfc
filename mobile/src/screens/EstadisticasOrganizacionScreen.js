@@ -431,17 +431,17 @@ function OccupationList({
           style={styles.occupationItem}
         >
 
-          <PercentageMetric
+          {item.cupoTotal === null ? <AppText variant="bodyMedium">{item.titulo} · Cupos ilimitados</AppText> : <PercentageMetric
             label={item.titulo}
             value={item.porcentajeOcupacion}
             warnOnOverflow
-          />
+          />}
 
           <AppText
             variant="caption"
             color={colors.textSecondary}
           >
-            {item.voluntariosAceptados} de {item.cupoTotal} cupos ocupados
+            {item.cupoTotal === null ? `${item.voluntariosAceptados} participantes con cupo ocupado` : `${item.voluntariosAceptados} de ${item.cupoTotal} cupos ocupados`}
           </AppText>
 
         </View>
@@ -802,7 +802,7 @@ const categoriasDonacion = (
           <StatisticsSection
             title="Ocupación de cupos"
             description="Ocupación registrada en tus oportunidades."
-            information="Relación entre las inscripciones aceptadas, completadas y ausentes, y el cupo total de cada oportunidad."
+            information="Relación entre las inscripciones aceptadas, completadas y ausentes, y el cupo total de cada oportunidad. Las oportunidades ilimitadas muestran participantes sin porcentaje."
             icon="people-outline"
           >
 

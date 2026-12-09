@@ -525,6 +525,7 @@ React.useEffect(() => {
   // ====================================================
 
   const capacity = obtenerInformacionCupos({
+    cupoIlimitado: oportunidad?.cupo_ilimitado,
 
     cupoTotal:
       oportunidad?.cupo_total,

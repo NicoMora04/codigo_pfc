@@ -78,7 +78,7 @@ function TaskCarousel({ tasks }) {
             <View style={styles.row}><View style={styles.flex}><AppText variant="display" color={t.color}>{t.value}</AppText><AppText variant="cardTitle" color={t.color}>{t.title}</AppText></View><View style={[styles.taskIcon, { backgroundColor: colors.white }]}><AppIcon name={t.icon} size={30} color={t.color} /></View></View>
             {t.description ? <Caption>{t.description}</Caption> : null}
             {t.planning && <View style={styles.planningDetails}>
-              {t.planning.capacityKnown ? <><View style={[styles.progress,{backgroundColor:`${t.color}20`}]}><View style={[styles.progressFill,{backgroundColor:t.color,width:`${t.planning.progress*100}%`}]}/></View><Caption>{t.planning.occupied}/{t.planning.capacity} cupos ocupados</Caption></> : <Caption>Disponibilidad de cupos no informada.</Caption>}
+              {t.planning.capacityKnown ? <><View style={[styles.progress,{backgroundColor:`${t.color}20`}]}><View style={[styles.progressFill,{backgroundColor:t.color,width:`${t.planning.progress*100}%`}]}/></View><Caption>{t.planning.occupied}/{t.planning.capacity} cupos ocupados</Caption></> : <Caption>{t.planning.ilimitado ? (t.planning.occupied == null ? 'Cupos ilimitados' : `${t.planning.occupied} / ∞ cupos ocupados`) : 'Disponibilidad de cupos no informada.'}</Caption>}
               {t.planning.additionalCount > 0 && <Caption color={t.color}>{t.planning.additionalCount} {t.planning.additionalCount === 1 ? 'actividad futura adicional' : 'actividades futuras adicionales'} · consultá Publicadas para verlas</Caption>}
             </View>}
           </>;

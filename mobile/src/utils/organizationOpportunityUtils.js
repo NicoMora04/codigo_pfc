@@ -51,6 +51,7 @@ export function formatOpportunityDate(value, short = false) {
 export function initialOpportunityForm(o = null) {
   return {
     titulo: o?.titulo ?? '', descripcion: o?.descripcion ?? '', requisitos: o?.requisitos ?? '',
+    cupoIlimitado: o?.cupo_ilimitado === true || (o != null && o.cupo_total === null),
     cupo: o?.cupo_total == null ? '' : String(o.cupo_total), idTipoActividad: o?.id_tipo_actividad ?? null,
     urgencia: o?.urgencia ?? '', fechaInicio: dateOrNull(o?.fecha_inicio), fechaFin: dateOrNull(o?.fecha_fin),
     tipoUbicacion: o?.tipo_ubicacion ?? '', radioKm: o?.radio_km == null ? '' : String(o.radio_km),
@@ -72,7 +73,7 @@ export function validateOpportunityStep(form, step, forPublish = false) {
     if (!form.idTipoActividad) return fail('idTipoActividad', 'Seleccioná un tipo de actividad.');
     if (!form.urgencia) return fail('urgencia', 'Seleccioná el nivel de urgencia.');
   } else if (step === 2) {
-    if (!form.cupo || !Number.isInteger(Number(form.cupo)) || Number(form.cupo) <= 0) return fail('cupo', 'Ingresá un cupo entero mayor a 0.');
+    if (!form.cupoIlimitado && (!form.cupo || !Number.isInteger(Number(form.cupo)) || Number(form.cupo) <= 0 || Number(form.cupo) > 2147483647)) return fail('cupo', 'Ingresá un cupo entero mayor a 0.');
   } else if (step === 3) {
     if (!dateOrNull(form.fechaInicio)) return fail('fechaInicio', 'Seleccioná la fecha de inicio.');
     if (!dateOrNull(form.fechaFin)) return fail('fechaFin', 'Seleccioná la fecha de fin.');
@@ -95,7 +96,7 @@ export function validateOpportunityForm(form, forPublish = false) {
 export function opportunityPayload(form, idUbicacion) {
   return {
     idTipoActividad: form.idTipoActividad, idUbicacion, titulo: form.titulo, descripcion: form.descripcion,
-    requisitos: form.requisitos || null, cupoTotal: Number(form.cupo),
+    requisitos: form.requisitos || null, cupoTotal: form.cupoIlimitado ? null : Number(form.cupo),
     fechaInicio: dateOrNull(form.fechaInicio)?.toISOString() ?? null,
     fechaFin: dateOrNull(form.fechaFin)?.toISOString() ?? null,
     urgencia: form.urgencia, tipoUbicacion: form.tipoUbicacion || null,

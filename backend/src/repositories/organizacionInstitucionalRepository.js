@@ -493,7 +493,18 @@ exports.obtenerFichaInstitucionalPorId =
 
                     op.fecha_fin,
 
-                    op.urgencia
+                    op.urgencia,
+                    op.estado,
+                    op.cupo_total,
+                    (op.cupo_total IS NULL) AS cupo_ilimitado,
+                    CASE WHEN op.cupo_total IS NULL THEN NULL ELSE GREATEST(
+                        op.cupo_total - (
+                            SELECT COUNT(*)::int
+                            FROM inscripcion i
+                            WHERE i.id_oportunidad = op.id_oportunidad
+                              AND i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
+                        ), 0
+                    ) END AS cupos_disponibles
 
 
                 FROM oportunidad op

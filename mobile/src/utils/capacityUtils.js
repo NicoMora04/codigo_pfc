@@ -31,6 +31,8 @@ export function obtenerCantidadCupos(valor) {
 
 export function obtenerInformacionCupos({
 
+  cupoIlimitado = false,
+
   cupoTotal,
 
   cuposOcupados,
@@ -38,6 +40,19 @@ export function obtenerInformacionCupos({
   cuposDisponibles,
 
 } = {}) {
+
+  if (cupoIlimitado === true) {
+    return {
+      total: null,
+      ocupados: obtenerCantidadCupos(cuposOcupados),
+      disponibles: null,
+      datosValidos: false, // No existe denominador para calcular un porcentaje.
+      porcentajeOcupacion: null,
+      disponibilidadConfirmada: null,
+      sinCupos: false,
+      ilimitado: true,
+    };
+  }
 
   const total =
     obtenerCantidadCupos(cupoTotal);
@@ -123,6 +138,8 @@ export function obtenerInformacionCupos({
 
 
   return {
+
+    ilimitado: false,
 
     total,
 

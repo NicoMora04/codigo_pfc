@@ -176,9 +176,9 @@ if (
     }
 
 
-    if (!Number.isInteger(cupoTotal) ||cupoTotal <= 0) {
+    if (cupoTotal !== null && (!Number.isInteger(cupoTotal) || cupoTotal <= 0 || cupoTotal > 2147483647)) {
     const error = new Error(
-        'El cupo total debe ser un número entero mayor que cero'
+        'El cupo total debe ser un entero positivo válido o null para cupos ilimitados'
     );
 
     error.status = 400;
@@ -447,11 +447,10 @@ exports.actualizarOportunidad = async (
     }
 
     if (
-    !Number.isInteger(cupoTotal) ||
-    cupoTotal <= 0
+    cupoTotal !== null && (!Number.isInteger(cupoTotal) || cupoTotal <= 0 || cupoTotal > 2147483647)
     ) {
     const error = new Error(
-        'El cupo total debe ser un número entero mayor que cero'
+        'El cupo total debe ser un entero positivo válido o null para cupos ilimitados'
     );
 
     error.status = 400;
