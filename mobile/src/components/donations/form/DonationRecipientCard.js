@@ -52,12 +52,12 @@ export default function DonationRecipientCard({
 
         {tieneLogo ? (
           <Image
-            source={{ uri: logoUri }}
-            resizeMode="contain"
-            style={styles.logo}
-            accessible={false}
-            onError={() => setErrorImagen(true)}
-          />
+  source={{ uri: logoUri }}
+  resizeMode="cover"
+  style={styles.logo}
+  accessible={false}
+  onError={() => setErrorImagen(true)}
+/>
         ) : (
           <AppIcon
             name="business-outline"

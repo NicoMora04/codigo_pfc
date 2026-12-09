@@ -1213,6 +1213,16 @@ describe('Actividad 4.7 - GET /api/admin/voluntarios', () => {
   // VOL-HTTP-07
   // ====================================================
 
+  test('P6 expone la foto solo en el listado administrativo autorizado y admite ausencia', async () => {
+    adminRepository.listarVoluntarios.mockResolvedValue([
+      { ...VOLUNTARIO_BASE, foto_perfil_url: '/uploads/perfiles/perfil-prueba.png' },
+      { ...VOLUNTARIO_BASE, foto_perfil_url: null },
+    ]);
+    const response = await listar();
+    expect(response.status).toBe(200);
+    expect(response.body.voluntarios.map(v => v.foto_perfil_url)).toEqual(['/uploads/perfiles/perfil-prueba.png', null]);
+  });
+
   test('normaliza los nombres y genera correctamente las iniciales', async () => {
 
     adminRepository.listarVoluntarios
@@ -1584,6 +1594,8 @@ describe('Actividad 4.7 - GET /api/admin/voluntarios', () => {
       'iniciales',
 
       'telefono',
+
+      'foto_perfil_url',
 
       'participacion',
 

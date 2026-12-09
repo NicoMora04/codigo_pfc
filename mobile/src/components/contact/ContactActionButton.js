@@ -8,6 +8,8 @@ import {
     Alert,
 } from 'react-native';
 
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+
 import AppIcon
     from '../ui/AppIcon';
 
@@ -29,6 +31,13 @@ import {
 // ======================================================
 
 const ACTIONS = {
+
+    gmail: {
+        icon: 'gmail',
+        label: 'Abrir aplicación de correo electrónico',
+        color: colors.primaryDark,
+        backgroundColor: colors.primarySoft,
+    },
 
     email: {
 
@@ -231,7 +240,7 @@ export default function ContactActionButton({
 
         >
 
-            <AppIcon
+            {type === 'gmail' ? <MaterialCommunityIcons name="gmail" size={23} color={config.color} /> : <AppIcon
 
                 name={config.icon}
 
@@ -239,7 +248,7 @@ export default function ContactActionButton({
 
                 color={config.color}
 
-            />
+            />}
 
         </AnimatedPressable>
 

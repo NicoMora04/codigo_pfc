@@ -328,11 +328,6 @@ const DONATION_STATES = [
     color: colors.info,
   },
 
-  {
-    id: 'COORDINADA',
-    label: 'Coordinadas',
-    color: colors.primaryLight,
-  },
 
   {
     id: 'RECIBIDA',

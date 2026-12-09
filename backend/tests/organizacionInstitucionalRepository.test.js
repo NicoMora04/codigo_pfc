@@ -530,7 +530,7 @@ describe('Repositorio institucional - oportunidades', () => {
   });
 
 
-  test('PI-38: exige cupos disponibles', async () => {
+  test('PI-38: incluye oportunidades con cupo completo', async () => {
 
     simularDetalle();
 
@@ -542,18 +542,18 @@ describe('Repositorio institucional - oportunidades', () => {
     const sql = obtenerSQL(1);
 
     expect(sql)
-      .toContain('op.cupo_total >');
+      .not.toMatch(/op\.cupo_total\s*>/i);
 
     expect(sql)
-      .toContain('COUNT(*)::int');
+      .not.toContain('COUNT(*)::int');
 
     expect(sql)
-      .toContain("i.estado = 'ACEPTADA'");
+      .not.toContain("i.estado = 'ACEPTADA'");
 
   });
 
 
-  test('PI-39: excluye oportunidades que comenzaron o finalizaron', async () => {
+  test('PI-39: incluye oportunidades en curso y excluye las vencidas', async () => {
 
     simularDetalle();
 
@@ -565,10 +565,10 @@ describe('Repositorio institucional - oportunidades', () => {
     const sql = obtenerSQL(1);
 
     expect(sql)
-      .toContain('op.fecha_inicio > NOW()');
+      .not.toMatch(/op\.fecha_inicio\s*>=?\s*NOW\(\)/i);
 
     expect(sql)
-      .toContain('op.fecha_fin >= NOW()');
+      .toContain('op.fecha_fin > NOW()');
 
   });
 

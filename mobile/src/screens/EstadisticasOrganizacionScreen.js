@@ -1,92 +1,493 @@
-import React from 'react';
+import React, { useState } from 'react';
 
 import {
   View,
-  Text,
-  ActivityIndicator,
   StyleSheet,
+  Pressable,
 } from 'react-native';
 
+import {
+  obtenerVisualCategoriaDonacion,
+} from '../utils/donationUtils';
+
+import AppText from '../components/ui/AppText';
+import OrganizationSectionHeader from '../components/ui/OrganizationSectionHeader';
+import AppIcon from '../components/ui/AppIcon';
+import InfoPopover from '../components/ui/InfoPopover';
+
+import StatisticsSection from '../components/statistics/StatisticsSection';
+import StatisticsDonutChart from '../components/statistics/StatisticsDonutChart';
+import StatisticsBarChart from '../components/statistics/StatisticsBarChart';
+import StatisticsProgressBar from '../components/statistics/StatisticsProgressBar';
+import StatisticsRanking from '../components/statistics/StatisticsRanking';
+import StatisticsSkeleton from '../components/statistics/StatisticsSkeleton';
+import StatisticsEmptyState from '../components/statistics/StatisticsEmptyState';
+
+import {
+  colors,
+  spacing,
+  radius,
+} from '../theme';
+
 
 // ======================================================
-// COMPONENTE AUXILIAR - BARRA DE PROGRESO
+// CONFIGURACIÓN DE PESTAÑAS
 // ======================================================
 
-function ProgressBar({
-  value = 0,
-  max = 100,
-}) {
+const TABS = [
+  {
+    id: 'participacion',
+    label: 'Participación',
+    icon: 'people-outline',
+  },
+  {
+    id: 'oportunidades',
+    label: 'Oportunidades',
+    icon: 'calendar-outline',
+  },
+  {
+    id: 'donaciones',
+    label: 'Donaciones',
+    icon: 'heart-outline',
+  },
+];
 
-  const porcentaje =
-    max > 0
-      ? Math.min(
-          (value / max) * 100,
-          100
-        )
-      : 0;
+
+// ======================================================
+// COLORES ESTADÍSTICOS
+// ======================================================
+
+const INSCRIPTION_COLORS = {
+  PENDIENTE: '#D97706',
+  ACEPTADA: '#1F6F5C',
+  RECHAZADA: '#C62828',
+  CANCELADA: '#64748B',
+  COMPLETADA: '#2563A6',
+  AUSENTE: '#7C3AED',
+};
 
 
+const DONATION_COLORS = {
+  PENDIENTE: '#D97706',
+  ACEPTADA: '#1F6F5C',
+  RECHAZADA: '#C62828',
+
+  RECIBIDA: '#16A34A',
+};
+
+
+const SUCCESS_COLOR = '#16A34A';
+const ERROR_COLOR = '#C62828';
+
+
+// ======================================================
+// FUNCIONES AUXILIARES
+// ======================================================
+
+function formatPercentage(value) {
+  const number = Number(value || 0);
+
+  return `${number.toFixed(1)}%`;
+}
+
+
+function distributionData(
+  values,
+  labels,
+  stateColors = {}
+) {
+  return Object.entries(labels).map(([key, label]) => ({
+    id: key,
+    label,
+    value: Number(values?.[key] || 0),
+    color: stateColors[key] || colors.primary,
+  }));
+}
+
+
+// ======================================================
+// ENCABEZADO PRINCIPAL
+// ======================================================
+
+function StatisticsLayout({ children }) {
   return (
+    <View style={styles.container}>
+      <OrganizationSectionHeader
+        title="Estadísticas"
+        subtitle="Conocé el desempeño de tu organización."
+      />
 
-    <View style={styles.progressTrack}>
+      {/* El encabezado ocupa todo el ancho. Solo el contenido lleva márgenes. */}
+      <View style={styles.content}>
+        {children}
+      </View>
+    </View>
+  );
+}
+
+
+// ======================================================
+// INDICADOR NUMÉRICO MINIMALISTA
+// ======================================================
+
+function MetricCard({
+  label,
+  value,
+  icon,
+  information,
+  valueColor = colors.primaryDark,
+  iconColor = colors.primary,
+  iconBackground = colors.primarySoft,
+}) {
+  return (
+    <View style={styles.metricRow}>
+
+      {/* Icono representativo */}
 
       <View
         style={[
-          styles.progressFill,
+          styles.metricIcon,
           {
-            width:
-              `${porcentaje}%`
-          }
+            backgroundColor: iconBackground,
+          },
         ]}
-      />
+      >
 
-    </View>
-
-  );
-
-}
-
-
-// ======================================================
-// COMPONENTE AUXILIAR - FILA DE ESTADO
-// ======================================================
-
-function EstadoBarra({
-  label,
-  value,
-  max,
-}) {
-
-  return (
-
-    <View style={styles.stateRow}>
-
-      <View style={styles.stateHeader}>
-
-        <Text style={styles.stateLabel}>
-          {label}
-        </Text>
-
-        <Text style={styles.stateValue}>
-          {value}
-        </Text>
+        <AppIcon
+          name={icon}
+          size={21}
+          color={iconColor}
+        />
 
       </View>
 
-      <ProgressBar
-        value={value}
-        max={max}
-      />
+
+      {/* Nombre del indicador */}
+
+      <AppText
+        variant="body"
+        color={colors.textStrong}
+        style={styles.metricLabel}
+      >
+        {label}
+      </AppText>
+
+
+      {/* Valor numérico */}
+
+      <AppText
+        variant="title"
+        color={valueColor}
+        style={styles.metricValue}
+      >
+        {value}
+      </AppText>
+
+
+      {/* Información contextual */}
+
+      {!!information && (
+
+        <InfoPopover
+          title={label}
+          description={information}
+          iconSize={18}
+          iconColor={colors.textSecondary}
+        />
+
+      )}
 
     </View>
-
   );
-
 }
 
 
 // ======================================================
-// SCREEN PRINCIPAL
+// GRUPO DE INDICADORES
+// ======================================================
+
+function MetricPair({
+  first,
+  second,
+}) {
+  return (
+    <View style={styles.metricList}>
+
+      <MetricCard {...first} />
+
+      <MetricCard {...second} />
+
+    </View>
+  );
+}
+
+
+// ======================================================
+// PESTAÑAS ESTADÍSTICAS
+// ======================================================
+
+function OrganizationStatisticsTabs({
+  value,
+  onChange,
+}) {
+  return (
+    <View style={styles.tabs}>
+
+      {TABS.map(tab => {
+
+        const selected = value === tab.id;
+
+        return (
+          <Pressable
+            key={tab.id}
+            onPress={() => onChange(tab.id)}
+            accessibilityRole="tab"
+            accessibilityLabel={tab.label}
+            accessibilityState={{ selected }}
+            style={[
+              styles.tab,
+              selected && styles.tabSelected,
+            ]}
+          >
+
+            <AppIcon
+              name={tab.icon}
+              size={20}
+              color={
+                selected
+                  ? colors.primary
+                  : colors.textSecondary
+              }
+            />
+
+            <AppText
+              variant="secondary"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
+              color={
+                selected
+                  ? colors.primaryDark
+                  : colors.textSecondary
+              }
+              style={[
+                styles.tabLabel,
+                selected && styles.tabLabelSelected,
+              ]}
+            >
+              {tab.label}
+            </AppText>
+
+          </Pressable>
+        );
+
+      })}
+
+    </View>
+  );
+}
+
+
+// ======================================================
+// INDICADOR PORCENTUAL
+// ======================================================
+
+function PercentageMetric({
+  label,
+  value,
+  information,
+  color = colors.primary,
+  warnOnOverflow = false,
+}) {
+
+  const percentage = Number(value || 0);
+
+  const exceeded =
+    warnOnOverflow && percentage > 100;
+
+  const indicatorColor = exceeded
+    ? ERROR_COLOR
+    : color;
+
+
+  // Limitar únicamente la representación visual.
+  // El porcentaje mostrado conserva su valor real.
+
+  const progress = Math.min(
+    100,
+    Math.max(0, percentage)
+  );
+
+
+  return (
+    <View style={styles.percentageMetric}>
+
+      <View style={styles.percentageHeader}>
+
+        <AppText
+          variant="body"
+          color={colors.textStrong}
+          style={styles.flex}
+        >
+          {label}
+        </AppText>
+
+
+        {!!information && (
+
+          <InfoPopover
+            title={label}
+            description={information}
+            iconSize={18}
+            iconColor={colors.textSecondary}
+          />
+
+        )}
+
+
+        <AppText
+          variant="label"
+          color={indicatorColor}
+          style={styles.percentageValue}
+        >
+          {formatPercentage(percentage)}
+        </AppText>
+
+      </View>
+
+
+      {/* Barra de progreso */}
+
+      <StatisticsProgressBar
+        percentage={progress}
+        color={indicatorColor}
+        height={8}
+      />
+
+
+      {/* Advertencia de sobreocupación */}
+
+      {exceeded && (
+
+        <View style={styles.occupationWarning}>
+
+          <AppIcon
+            name="warning-outline"
+            size={16}
+            color={ERROR_COLOR}
+          />
+
+          <AppText
+            variant="caption"
+            color={ERROR_COLOR}
+            style={styles.flex}
+          >
+            Supera el cupo definido.
+          </AppText>
+
+        </View>
+
+      )}
+
+    </View>
+  );
+}
+
+
+// ======================================================
+// OCUPACIÓN INDIVIDUAL DE OPORTUNIDADES
+// ======================================================
+
+function OccupationList({
+  data = [],
+}) {
+
+  const [expanded, setExpanded] = useState(false);
+
+
+  if (!data.length) {
+    return (
+      <StatisticsEmptyState
+        title="Sin información de ocupación"
+        description="La información aparecerá cuando tengas oportunidades con cupos definidos."
+        icon="people-outline"
+      />
+    );
+  }
+
+
+  const visibleItems = expanded
+    ? data
+    : data.slice(0, 4);
+
+
+  return (
+    <View style={styles.occupationList}>
+
+      {visibleItems.map(item => (
+
+        <View
+          key={item.idOportunidad}
+          style={styles.occupationItem}
+        >
+
+          <PercentageMetric
+            label={item.titulo}
+            value={item.porcentajeOcupacion}
+            warnOnOverflow
+          />
+
+          <AppText
+            variant="caption"
+            color={colors.textSecondary}
+          >
+            {item.voluntariosAceptados} de {item.cupoTotal} cupos ocupados
+          </AppText>
+
+        </View>
+
+      ))}
+
+
+      {/* Mostrar oportunidades adicionales */}
+
+      {data.length > 4 && (
+
+        <Pressable
+          onPress={() => setExpanded(previous => !previous)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded }}
+          style={styles.expandButton}
+        >
+
+          <AppText
+            variant="label"
+            color={colors.primary}
+          >
+            {expanded ? 'Ver menos' : 'Ver más'}
+          </AppText>
+
+          <AppIcon
+            name={
+              expanded
+                ? 'chevron-up-outline'
+                : 'chevron-down-outline'
+            }
+            size={18}
+            color={colors.primary}
+          />
+
+        </Pressable>
+
+      )}
+
+    </View>
+  );
+}
+
+
+// ======================================================
+// PANTALLA PRINCIPAL
 // ======================================================
 
 export default function EstadisticasOrganizacionScreen({
@@ -95,27 +496,48 @@ export default function EstadisticasOrganizacionScreen({
   conservarResultados = false,
 }) {
 
+  const [activeTab, setActiveTab] =
+    useState('participacion');
+
+
+  // ====================================================
+  // ESTADO DE CARGA
+  // ====================================================
+
   if (
-    (loading && !conservarResultados) ||
-    !estadisticas
+    loading &&
+    (!conservarResultados || !estadisticas)
   ) {
-
     return (
-
-      <View style={styles.container}>
-
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
+      <StatisticsLayout>
+        <StatisticsSkeleton
+          showHeader={false}
         />
-
-      </View>
-
+      </StatisticsLayout>
     );
-
   }
 
+
+  // ====================================================
+  // ESTADO SIN INFORMACIÓN
+  // ====================================================
+
+  if (!estadisticas) {
+    return (
+      <StatisticsLayout>
+        <StatisticsEmptyState
+          title="Estadísticas no disponibles"
+          description="Volvé a consultar las estadísticas para actualizar la información."
+          icon="analytics-outline"
+        />
+      </StatisticsLayout>
+    );
+  }
+
+
+  // ====================================================
+  // DATOS RECIBIDOS DEL BACKEND
+  // ====================================================
 
   const resumen =
     estadisticas.resumen || {};
@@ -130,771 +552,367 @@ export default function EstadisticasOrganizacionScreen({
     estadisticas.donaciones || {};
 
 
-  const estadosInscripciones =
-    inscripciones.porEstado || {};
-
-  const estadosDonaciones =
-    donaciones.porEstado || {};
-
-
-  const maxInscripciones =
-    Math.max(
-      ...Object.values(
-        estadosInscripciones
-      ),
-      1
-    );
-
-
-  const maxDonaciones =
-    Math.max(
-      ...Object.values(
-        estadosDonaciones
-      ),
-      1
-    );
-
-
-  const tiempoHoras =
-    Number(
-      inscripciones
-        .tiempoPromedioRespuestaHoras || 0
-    );
-
-
-  const tiempoRespuestaTexto =
-
-    tiempoHoras < 1
-
-      ? `${Math.round(
-          tiempoHoras * 60
-        )} min`
-
-      : `${tiempoHoras.toFixed(
-          1
-        )} h`;
-
-
-  return (
-
-    <View style={styles.container}>
-
-
-      {/* ================================================= */}
-      {/* ENCABEZADO */}
-      {/* ================================================= */}
-
-      <View style={styles.header}>
-
-        <Text style={styles.title}>
-          Mis estadísticas
-        </Text>
-
-        <Text style={styles.subtitle}>
-          Resumen de actividad, participación y donaciones de tu organización.
-        </Text>
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* RESUMEN GENERAL */}
-      {/* ================================================= */}
-
-      <Text style={styles.sectionTitle}>
-        Resumen general
-      </Text>
-
-      <Text style={styles.sectionSubtitle}>
-        Indicadores principales de la actividad de tu organización.
-      </Text>
-
-
-      <View style={styles.statsContainer}>
-
-        <View style={styles.statCard}>
-
-          <Text style={styles.statNumber}>
-            {
-              resumen
-                .oportunidadesActivas || 0
-            }
-          </Text>
-
-          <Text style={styles.statLabel}>
-            Oportunidades activas
-          </Text>
-
-        </View>
-
-
-        <View style={styles.statCard}>
-
-          <Text style={styles.statNumber}>
-            {
-              resumen
-                .inscripcionesRecibidas || 0
-            }
-          </Text>
-
-          <Text style={styles.statLabel}>
-            Inscripciones recibidas
-          </Text>
-
-        </View>
-
-
-        <View style={styles.statCard}>
-
-          <Text style={styles.statNumber}>
-            {
-              resumen
-                .participacionesCompletadas || 0
-            }
-          </Text>
-
-          <Text style={styles.statLabel}>
-            Participaciones completadas
-          </Text>
-
-        </View>
-
-
-        <View style={styles.statCard}>
-
-          <Text style={styles.statNumber}>
-            {
-              resumen
-                .donacionesRecibidas || 0
-            }
-          </Text>
-
-          <Text style={styles.statLabel}>
-            Donaciones recibidas
-          </Text>
-
-        </View>
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* PARTICIPACIÓN DE VOLUNTARIOS */}
-      {/* ================================================= */}
-
-      <View style={styles.sectionCard}>
-
-        <Text style={styles.sectionTitle}>
-          Participación de voluntarios
-        </Text>
-
-        <Text style={styles.sectionSubtitle}>
-          Indicadores sobre selección, asistencia y tiempos de respuesta.
-        </Text>
-
-
-        <View style={styles.metricBox}>
-
-          <View style={styles.metricHeader}>
-
-            <Text style={styles.metricLabel}>
-              Tasa de aceptación
-            </Text>
-
-            <Text style={styles.metricValue}>
-              {
-                Number(
-                  inscripciones
-                    .tasaAceptacion || 0
-                ).toFixed(1)
-              }
-              %
-            </Text>
-
-          </View>
-
-          <ProgressBar
-            value={
-              Number(
-                inscripciones
-                  .tasaAceptacion || 0
-              )
-            }
-            max={100}
-          />
-
-        </View>
-
-
-        <View style={styles.metricBox}>
-
-          <View style={styles.metricHeader}>
-
-            <Text style={styles.metricLabel}>
-              Participación efectiva
-            </Text>
-
-            <Text style={styles.metricValue}>
-              {
-                Number(
-                  inscripciones
-                    .tasaParticipacion || 0
-                ).toFixed(1)
-              }
-              %
-            </Text>
-
-          </View>
-
-          <ProgressBar
-            value={
-              Number(
-                inscripciones
-                  .tasaParticipacion || 0
-              )
-            }
-            max={100}
-          />
-
-        </View>
-
-
-        <View style={styles.responseTimeCard}>
-
-          <Text style={styles.responseTimeLabel}>
-            Tiempo promedio de respuesta
-          </Text>
-
-          <Text style={styles.responseTimeValue}>
-            {tiempoRespuestaTexto}
-          </Text>
-
-        </View>
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* ESTADO DE INSCRIPCIONES */}
-      {/* ================================================= */}
-
-      <View style={styles.sectionCard}>
-
-        <Text style={styles.sectionTitle}>
-          Estado de inscripciones
-        </Text>
-
-        <Text style={styles.sectionSubtitle}>
-          Distribución actual de las inscripciones recibidas.
-        </Text>
-
-
-        <EstadoBarra
-          label="Pendientes"
-          value={
-            estadosInscripciones
-              .PENDIENTE || 0
-          }
-          max={maxInscripciones}
-        />
-
-        <EstadoBarra
-          label="Aceptadas"
-          value={
-            estadosInscripciones
-              .ACEPTADA || 0
-          }
-          max={maxInscripciones}
-        />
-
-        <EstadoBarra
-          label="Rechazadas"
-          value={
-            estadosInscripciones
-              .RECHAZADA || 0
-          }
-          max={maxInscripciones}
-        />
-
-        <EstadoBarra
-          label="Canceladas"
-          value={
-            estadosInscripciones
-              .CANCELADA || 0
-          }
-          max={maxInscripciones}
-        />
-
-        <EstadoBarra
-          label="Completadas"
-          value={
-            estadosInscripciones
-              .COMPLETADA || 0
-          }
-          max={maxInscripciones}
-        />
-
-        <EstadoBarra
-          label="Ausentes"
-          value={
-            estadosInscripciones
-              .AUSENTE || 0
-          }
-          max={maxInscripciones}
-        />
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* OPORTUNIDADES */}
-      {/* ================================================= */}
-
-      <View style={styles.sectionCard}>
-
-        <Text style={styles.sectionTitle}>
-          Rendimiento de oportunidades
-        </Text>
-
-        <Text style={styles.sectionSubtitle}>
-          Compará convocatoria, participación y ocupación de cupos.
-        </Text>
-
-
-        <View style={styles.secondaryStats}>
-
-          <View style={styles.secondaryStat}>
-
-            <Text style={styles.secondaryValue}>
-              {
-                oportunidades.total || 0
-              }
-            </Text>
-
-            <Text style={styles.secondaryLabel}>
-              Oportunidades consideradas
-            </Text>
-
-          </View>
-
-
-          <View style={styles.secondaryStat}>
-
-            <Text style={styles.secondaryValue}>
-              {
-                Number(
-                  oportunidades
-                    .promedioInscripciones || 0
-                ).toFixed(2)
-              }
-            </Text>
-
-            <Text style={styles.secondaryLabel}>
-              Inscripciones promedio
-            </Text>
-
-          </View>
-
-        </View>
-
-
-        {/* =============================================== */}
-        {/* TOP PARTICIPACIÓN */}
-        {/* =============================================== */}
-
-        <Text style={styles.subsectionTitle}>
-          Mayor participación
-        </Text>
-
-
-        {
-          oportunidades
-            .topParticipacion
-            ?.length > 0
-
-            ? oportunidades
-                .topParticipacion
-                .map(
-                  (item) => (
-
-                    <View
-                      key={
-                        item.idOportunidad
-                      }
-                      style={
-                        styles.rankingCard
-                      }
-                    >
-
-                      <View
-                        style={
-                          styles.rankingPosition
-                        }
-                      >
-
-                        <Text
-                          style={
-                            styles.rankingPositionText
-                          }
-                        >
-                          {item.posicion}
-                        </Text>
-
-                      </View>
-
-
-                      <View
-                        style={
-                          styles.rankingContent
-                        }
-                      >
-
-                        <Text
-                          style={
-                            styles.rankingTitle
-                          }
-                        >
-                          {item.titulo}
-                        </Text>
-
-                        <Text
-                          style={
-                            styles.rankingInfo
-                          }
-                        >
-                          {
-                            item.totalInscripciones
-                          } inscripciones
-                        </Text>
-
-                        <Text
-                          style={
-                            styles.rankingInfo
-                          }
-                        >
-                          {
-                            item
-                              .participacionesCompletadas
-                          } participaciones efectivas
-                        </Text>
-
-                      </View>
-
-                    </View>
-
-                  )
-                )
-
-            : (
-
-              <Text style={styles.emptyText}>
-                Todavía no hay oportunidades con participación completada.
-              </Text>
-
-            )
-        }
-
-
-        {/* =============================================== */}
-        {/* OCUPACIÓN */}
-        {/* =============================================== */}
-
-        <Text style={styles.subsectionTitle}>
-          Ocupación de cupos
-        </Text>
-
-
-        {
-          oportunidades
-            .ocupacion
-            ?.length > 0
-
-            ? oportunidades
-                .ocupacion
-                .map(
-                  (item) => (
-
-                    <View
-                      key={
-                        item.idOportunidad
-                      }
-                      style={
-                        styles.occupationCard
-                      }
-                    >
-
-                      <View
-                        style={
-                          styles.occupationHeader
-                        }
-                      >
-
-                        <Text
-                          style={
-                            styles.occupationTitle
-                          }
-                        >
-                          {item.titulo}
-                        </Text>
-
-                        <Text
-                          style={
-                            styles.occupationPercentage
-                          }
-                        >
-                          {
-                            Number(
-                              item
-                                .porcentajeOcupacion || 0
-                            ).toFixed(1)
-                          }
-                          %
-                        </Text>
-
-                      </View>
-
-
-                      <ProgressBar
-                        value={
-                          Number(
-                            item
-                              .porcentajeOcupacion || 0
-                          )
-                        }
-                        max={100}
-                      />
-
-
-                      <Text
-                        style={
-                          styles.occupationInfo
-                        }
-                      >
-                        {
-                          item
-                            .voluntariosAceptados
-                        } de {
-                          item.cupoTotal
-                        } cupos ocupados
-                      </Text>
-
-                    </View>
-
-                  )
-                )
-
-            : (
-
-              <Text style={styles.emptyText}>
-                No hay información de ocupación disponible.
-              </Text>
-
-            )
-        }
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* DONACIONES */}
-      {/* ================================================= */}
-
-      <View style={styles.sectionCard}>
-
-        <Text style={styles.sectionTitle}>
-          Donaciones
-        </Text>
-
-        <Text style={styles.sectionSubtitle}>
-          Seguimiento de ofertas recibidas y donaciones concretadas.
-        </Text>
-
-
-        <View style={styles.secondaryStats}>
-
-          <View style={styles.secondaryStat}>
-
-            <Text style={styles.secondaryValue}>
-              {
-                donaciones
-                  .totalOfertas || 0
-              }
-            </Text>
-
-            <Text style={styles.secondaryLabel}>
-              Ofertas recibidas
-            </Text>
-
-          </View>
-
-
-          <View style={styles.secondaryStat}>
-
-            <Text style={styles.secondaryValue}>
-              {
-                donaciones
-                  .totalRecibidas || 0
-              }
-            </Text>
-
-            <Text style={styles.secondaryLabel}>
-              Donaciones concretadas
-            </Text>
-
-          </View>
-
-        </View>
-
-
-        <View style={styles.metricBox}>
-
-          <View style={styles.metricHeader}>
-
-            <Text style={styles.metricLabel}>
-              Tasa de concreción
-            </Text>
-
-            <Text style={styles.metricValue}>
-                {`${Number(
-                        donaciones.tasaConcrecion || 0
-                    ).toFixed(1)}%`}
-            </Text>
-
-          </View>
-
-          <ProgressBar
-            value={
-              Number(
-                donaciones
-                  .tasaConcrecion || 0
-              )
-            }
-            max={100}
-          />
-
-        </View>
-
-
-        <Text style={styles.subsectionTitle}>
-          Estado de donaciones
-        </Text>
-
-
-        <EstadoBarra
-          label="Pendientes"
-          value={
-            estadosDonaciones
-              .PENDIENTE || 0
-          }
-          max={maxDonaciones}
-        />
-
-        <EstadoBarra
-          label="Aceptadas"
-          value={
-            estadosDonaciones
-              .ACEPTADA || 0
-          }
-          max={maxDonaciones}
-        />
-
-        <EstadoBarra
-          label="Rechazadas"
-          value={
-            estadosDonaciones
-              .RECHAZADA || 0
-          }
-          max={maxDonaciones}
-        />
-
-        <EstadoBarra
-          label="Coordinadas"
-          value={
-            estadosDonaciones
-              .COORDINADA || 0
-          }
-          max={maxDonaciones}
-        />
-
-        <EstadoBarra
-          label="Recibidas"
-          value={
-            estadosDonaciones
-              .RECIBIDA || 0
-          }
-          max={maxDonaciones}
-        />
-
-
-        {/* =============================================== */}
-        {/* CATEGORÍAS */}
-        {/* =============================================== */}
-
-        <Text style={styles.subsectionTitle}>
-          Categorías más ofrecidas
-        </Text>
-
-
-        {
-          donaciones
-            .porCategoria
-            ?.length > 0
-
-            ? donaciones
-                .porCategoria
-                .map(
-                  (item) => (
-
-                    <View
-                      key={
-                        item.idCategoriaDonacion
-                      }
-                      style={
-                        styles.categoryRow
-                      }
-                    >
-
-                      <Text
-                        style={
-                          styles.categoryName
-                        }
-                      >
-                        {item.categoria}
-                      </Text>
-
-                      <Text
-                        style={
-                          styles.categoryValue
-                        }
-                      >
-                        {item.cantidad}
-                      </Text>
-
-                    </View>
-
-                  )
-                )
-
-            : (
-
-              <Text style={styles.emptyText}>
-                Todavía no hay categorías de donación registradas.
-              </Text>
-
-            )
-        }
-
-      </View>
-
-
-      <Text style={styles.footerText}>
-        Las estadísticas se calculan a partir de la actividad registrada por tu organización.
-      </Text>
-
-    </View>
-
+  // ====================================================
+  // DISTRIBUCIÓN DE ESTADOS DE INSCRIPCIONES
+  // ====================================================
+
+  const inscripcionesData = distributionData(
+    inscripciones.porEstado,
+    {
+      PENDIENTE: 'Pendientes',
+      ACEPTADA: 'Aceptadas',
+      RECHAZADA: 'Rechazadas',
+      CANCELADA: 'Canceladas',
+      COMPLETADA: 'Completadas',
+      AUSENTE: 'Ausentes',
+    },
+    INSCRIPTION_COLORS
   );
 
+
+  // ====================================================
+  // DISTRIBUCIÓN DE ESTADOS DE DONACIONES
+  // ====================================================
+
+  const donacionesData = distributionData(
+    donaciones.porEstado,
+    {
+      PENDIENTE: 'Pendientes',
+      ACEPTADA: 'Aceptadas',
+      RECHAZADA: 'Rechazadas',
+
+      RECIBIDA: 'Recibidas',
+    },
+    DONATION_COLORS
+  );
+
+
+  // ====================================================
+  // RANKING DE PARTICIPACIÓN
+  // ====================================================
+
+  const topParticipacion = (
+    oportunidades.topParticipacion || []
+  ).map(item => ({
+    id: String(item.idOportunidad),
+    label: item.titulo,
+    value: Number(
+      item.participacionesCompletadas || 0
+    ),
+  }));
+
+
+  // ====================================================
+  // CATEGORÍAS DE DONACIONES
+  // ====================================================
+
+const categoriasDonacion = (
+  donaciones.porCategoria || []
+).map(item => {
+
+  const visual = obtenerVisualCategoriaDonacion(
+    item.categoria
+  );
+
+  return {
+    id: String(item.idCategoriaDonacion),
+    label: item.categoria,
+    value: Number(item.cantidad || 0),
+    color: visual.iconColor,
+    backgroundColor: visual.backgroundColor,
+    icon: visual.icon,
+  };
+
+});
+  // ====================================================
+  // RENDER PRINCIPAL
+  // ====================================================
+
+  return (
+    <StatisticsLayout>
+
+      {/* ============================================== */}
+      {/* RESUMEN GENERAL                               */}
+      {/* ============================================== */}
+
+      <View style={styles.summary}>
+
+        <MetricPair
+
+          first={{
+            label: 'Oportunidades activas',
+            value: resumen.oportunidadesActivas || 0,
+            icon: 'calendar-outline',
+            information:
+              'Cantidad de oportunidades publicadas o cerradas que todavía no fueron finalizadas ni canceladas.',
+          }}
+
+          second={{
+            label: 'Inscripciones recibidas',
+            value: resumen.inscripcionesRecibidas || 0,
+            icon: 'people-outline',
+            information:
+              'Total de inscripciones recibidas por las oportunidades de tu organización.',
+          }}
+
+        />
+
+
+        <MetricPair
+
+          first={{
+            label: 'Participaciones completadas',
+            value: resumen.participacionesCompletadas || 0,
+            icon: 'checkmark-circle-outline',
+            information:
+              'Cantidad de participaciones registradas como completadas en las oportunidades de tu organización.',
+          }}
+
+          second={{
+            label: 'Donaciones recibidas',
+            value: resumen.donacionesRecibidas || 0,
+            icon: 'heart-outline',
+            information:
+              'Cantidad de donaciones registradas como recibidas por tu organización.',
+          }}
+
+        />
+
+      </View>
+
+
+      {/* ============================================== */}
+      {/* PESTAÑAS ESTADÍSTICAS                         */}
+      {/* ============================================== */}
+
+      <OrganizationStatisticsTabs
+        value={activeTab}
+        onChange={setActiveTab}
+      />
+
+
+      {/* ============================================== */}
+      {/* PARTICIPACIÓN                                 */}
+      {/* ============================================== */}
+
+      {activeTab === 'participacion' && (
+
+        <View style={styles.tabContent}>
+
+          <StatisticsSection
+            title="Participación de voluntarios"
+            description="Selección y participación en tus oportunidades."
+            icon="people-outline"
+            showDivider
+          >
+
+            <PercentageMetric
+              label="Tasa de aceptación"
+              value={inscripciones.tasaAceptacion}
+              information="Porcentaje de inscripciones aceptadas respecto de las solicitudes evaluadas. Incluye las completadas y ausentes. No considera las pendientes ni canceladas."
+            />
+
+            <PercentageMetric
+              label="Participación efectiva"
+              value={inscripciones.tasaParticipacion}
+              information="Porcentaje de participación efectiva calculado a partir de las inscripciones."
+            />
+
+          </StatisticsSection>
+
+
+          {/* Estados de inscripciones */}
+
+          <StatisticsSection
+            title="Estado de inscripciones"
+            description="Distribución de las solicitudes recibidas."
+            information="Muestra cuántas inscripciones se encuentran actualmente en cada estado."
+            icon="pie-chart-outline"
+          >
+
+            <StatisticsDonutChart
+              data={inscripcionesData}
+              totalLabel="Inscripciones"
+              emptyTitle="Sin inscripciones"
+              emptyDescription="La distribución aparecerá cuando recibas inscripciones."
+            />
+
+          </StatisticsSection>
+
+        </View>
+
+      )}
+
+
+      {/* ============================================== */}
+      {/* OPORTUNIDADES                                 */}
+      {/* ============================================== */}
+
+      {activeTab === 'oportunidades' && (
+
+        <View style={styles.tabContent}>
+
+          <MetricPair
+
+            first={{
+              label: 'Oportunidades',
+              value: oportunidades.total || 0,
+              icon: 'calendar-outline',
+              information:
+                'Total de oportunidades publicadas, cerradas y finalizadas.',
+            }}
+
+           second={{
+  label: 'Inscripciones promedio',
+  value: Number(
+    oportunidades.promedioInscripciones || 0
+  ).toFixed(2),
+  icon: 'analytics-outline',
+  information:
+    'Promedio de inscripciones por oportunidad, sin importar su estado.',
+}}
+
+          />
+
+
+          {/* Ranking de oportunidades */}
+
+          <StatisticsSection
+            title="Mayor participación"
+            description="Oportunidades con más participaciones completadas."
+            information="Ordena las oportunidades según la cantidad de participaciones completadas."
+            icon="trophy-outline"
+            showDivider
+          >
+
+            <StatisticsRanking
+              data={topParticipacion}
+              maxItems={5}
+              defaultIcon="calendar-outline"
+              unitLabel="participaciones"
+              emptyTitle="Sin participaciones completadas"
+              emptyDescription="El ranking aparecerá cuando se registren participaciones completadas."
+            />
+
+          </StatisticsSection>
+
+
+          {/* Ocupación de cupos */}
+
+          <StatisticsSection
+            title="Ocupación de cupos"
+            description="Ocupación registrada en tus oportunidades."
+            information="Relación entre las inscripciones aceptadas, completadas y ausentes, y el cupo total de cada oportunidad."
+            icon="people-outline"
+          >
+
+            <OccupationList
+              data={oportunidades.ocupacion || []}
+            />
+
+          </StatisticsSection>
+
+        </View>
+
+      )}
+
+
+      {/* ============================================== */}
+      {/* DONACIONES                                    */}
+      {/* ============================================== */}
+
+      {activeTab === 'donaciones' && (
+
+        <View style={styles.tabContent}>
+
+          <MetricPair
+
+            first={{
+              label: 'Ofertas recibidas',
+              value: donaciones.totalOfertas || 0,
+              icon: 'gift-outline',
+              information:
+                'Cantidad total de ofertas de donación recibidas por tu organización.',
+            }}
+
+            second={{
+              label: 'Donaciones concretadas',
+              value: donaciones.totalRecibidas || 0,
+              icon: 'checkmark-circle-outline',
+              valueColor: SUCCESS_COLOR,
+              iconColor: SUCCESS_COLOR,
+              iconBackground: '#DCFCE7',
+              information:
+                'Ofertas que finalizaron registradas como donaciones recibidas.',
+            }}
+
+          />
+
+
+          {/* Tasa de concreción */}
+
+          <StatisticsSection
+            title="Concreción de donaciones"
+            icon="checkmark-done-outline"
+            showDivider
+          >
+
+            <PercentageMetric
+              label="Tasa de concreción"
+              value={donaciones.tasaConcrecion}
+              color={SUCCESS_COLOR}
+              information="Porcentaje de ofertas que finalizaron como donaciones recibidas."
+            />
+
+          </StatisticsSection>
+
+
+          {/* Distribución de estados */}
+
+          <StatisticsSection
+            title="Estado de donaciones"
+            description="Distribución de las ofertas según su estado."
+            information="Cantidad de ofertas registradas en cada estado de donación."
+            icon="pie-chart-outline"
+            showDivider
+          >
+
+            <StatisticsDonutChart
+              data={donacionesData}
+              totalLabel="Donaciones"
+              emptyTitle="Sin donaciones registradas"
+              emptyDescription="La distribución aparecerá cuando recibas ofertas de donación."
+            />
+
+          </StatisticsSection>
+
+
+          {/* Categorías de donaciones */}
+
+          <StatisticsSection
+            title="Categorías más ofrecidas"
+            description="Tipos de donaciones más frecuentes."
+            information="Compara la cantidad de ofertas registradas para cada categoría."
+            icon="grid-outline"
+          >
+
+            <StatisticsBarChart
+              data={categoriasDonacion}
+              totalLabel="ofertas"
+              initialVisibleCount={4}
+              expandable
+              emptyTitle="Sin categorías registradas"
+              emptyDescription="Las categorías aparecerán cuando recibas ofertas de donación."
+            />
+
+          </StatisticsSection>
+
+        </View>
+
+      )}
+
+    </StatisticsLayout>
+  );
 }
 
 
@@ -902,627 +920,183 @@ export default function EstadisticasOrganizacionScreen({
 // ESTILOS
 // ======================================================
 
-const styles =
-  StyleSheet.create({
-
-    container: {
-
-      width: '100%',
-      maxWidth: 500,
-
-    },
-
-
-    loader: {
-
-      marginVertical: 40,
-
-    },
-
-
-    header: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 18,
-
-      marginBottom: 18,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      elevation: 2,
-
-      shadowColor: '#164C40',
-
-      shadowOffset: {
-        width: 0,
-        height: 2,
-      },
-
-      shadowOpacity: 0.08,
-
-      shadowRadius: 5,
-
-    },
-
-
-    title: {
-
-      fontSize: 26,
-      fontWeight: 'bold',
-
-      color: '#164C40',
-
-    },
-
-
-    subtitle: {
-
-      fontSize: 14,
-
-      color: '#5F6B76',
-
-      marginTop: 5,
-
-      lineHeight: 20,
-
-    },
-
-
-    sectionTitle: {
-
-      fontSize: 18,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-      marginBottom: 4,
-
-    },
-
-
-    sectionSubtitle: {
-
-      fontSize: 12,
-
-      color: '#5F6B76',
-
-      lineHeight: 17,
-
-      marginBottom: 12,
-
-    },
-
-
-    subsectionTitle: {
-
-      fontSize: 15,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-      marginTop: 18,
-
-      marginBottom: 10,
-
-    },
-
-
-    // ==================================================
-    // RESUMEN
-    // ==================================================
-
-    statsContainer: {
-
-      flexDirection: 'row',
-
-      flexWrap: 'wrap',
-
-      gap: 10,
-
-      marginBottom: 22,
-
-    },
-
-
-    statCard: {
-
-      width: '47%',
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 14,
-
-      padding: 16,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      alignItems: 'center',
-
-      justifyContent: 'center',
-
-      minHeight: 105,
-
-    },
-
-
-    statNumber: {
-
-      fontSize: 26,
-
-      fontWeight: '800',
-
-      color: '#1F6F5C',
-
-    },
-
-
-    statLabel: {
-
-      fontSize: 12,
-
-      color: '#5F6B76',
-
-      marginTop: 5,
-
-      textAlign: 'center',
-
-      lineHeight: 16,
-
-    },
-
-
-    // ==================================================
-    // TARJETAS GENERALES
-    // ==================================================
-
-    sectionCard: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 16,
-
-      marginBottom: 22,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      elevation: 1,
-
-      shadowColor: '#164C40',
-
-      shadowOffset: {
-        width: 0,
-        height: 2,
-      },
-
-      shadowOpacity: 0.05,
-
-      shadowRadius: 4,
-
-    },
-
-
-    // ==================================================
-    // MÉTRICAS
-    // ==================================================
-
-    metricBox: {
-
-      backgroundColor: '#F7FAF9',
-
-      borderRadius: 12,
-
-      padding: 12,
-
-      marginBottom: 12,
-
-    },
-
-
-    metricHeader: {
-
-      flexDirection: 'row',
-
-      justifyContent: 'space-between',
-
-      alignItems: 'center',
-
-      marginBottom: 8,
-
-    },
-
-
-    metricLabel: {
-
-      fontSize: 13,
-
-      fontWeight: '600',
-
-      color: '#34423E',
-
-    },
-
-
-    metricValue: {
-
-      fontSize: 17,
-
-      fontWeight: '800',
-
-      color: '#1F6F5C',
-
-    },
-
-
-    responseTimeCard: {
-
-      backgroundColor: '#EAF5F2',
-
-      borderRadius: 12,
-
-      padding: 14,
-
-      marginTop: 2,
-
-    },
-
-
-    responseTimeLabel: {
-
-      fontSize: 12,
-
-      color: '#5F6B76',
-
-    },
-
-
-    responseTimeValue: {
-
-      fontSize: 22,
-
-      fontWeight: '800',
-
-      color: '#164C40',
-
-      marginTop: 3,
-
-    },
-
-
-    // ==================================================
-    // BARRAS
-    // ==================================================
-
-    progressTrack: {
-
-      height: 8,
-
-      borderRadius: 8,
-
-      backgroundColor: '#E3E9E7',
-
-      overflow: 'hidden',
-
-    },
-
-
-    progressFill: {
-
-      height: '100%',
-
-      backgroundColor: '#1F6F5C',
-
-      borderRadius: 8,
-
-    },
-
-
-    stateRow: {
-
-      marginBottom: 12,
-
-    },
-
-
-    stateHeader: {
-
-      flexDirection: 'row',
-
-      justifyContent: 'space-between',
-
-      marginBottom: 6,
-
-    },
-
-
-    stateLabel: {
-
-      fontSize: 12,
-
-      color: '#34423E',
-
-    },
-
-
-    stateValue: {
-
-      fontSize: 12,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-    },
-
-
-    // ==================================================
-    // ESTADÍSTICAS SECUNDARIAS
-    // ==================================================
-
-    secondaryStats: {
-
-      flexDirection: 'row',
-
-      gap: 10,
-
-      marginBottom: 6,
-
-    },
-
-
-    secondaryStat: {
-
-      flex: 1,
-
-      backgroundColor: '#F7FAF9',
-
-      borderRadius: 12,
-
-      padding: 12,
-
-    },
-
-
-    secondaryValue: {
-
-      fontSize: 20,
-
-      fontWeight: '800',
-
-      color: '#1F6F5C',
-
-    },
-
-
-    secondaryLabel: {
-
-      fontSize: 11,
-
-      color: '#5F6B76',
-
-      marginTop: 4,
-
-      lineHeight: 15,
-
-    },
-
-
-    // ==================================================
-    // RANKING
-    // ==================================================
-
-    rankingCard: {
-
-      flexDirection: 'row',
-
-      alignItems: 'center',
-
-      backgroundColor: '#F7FAF9',
-
-      borderRadius: 12,
-
-      padding: 12,
-
-      marginBottom: 9,
-
-    },
-
-
-    rankingPosition: {
-
-      width: 34,
-      height: 34,
-
-      borderRadius: 17,
-
-      backgroundColor: '#EAF5F2',
-
-      alignItems: 'center',
-      justifyContent: 'center',
-
-      marginRight: 12,
-
-    },
-
-
-    rankingPositionText: {
-
-      color: '#1F6F5C',
-
-      fontWeight: '800',
-
-      fontSize: 14,
-
-    },
-
-
-    rankingContent: {
-
-      flex: 1,
-
-    },
-
-
-    rankingTitle: {
-
-      fontSize: 13,
-
-      fontWeight: '700',
-
-      color: '#164C40',
-
-    },
-
-
-    rankingInfo: {
-
-      fontSize: 11,
-
-      color: '#5F6B76',
-
-      marginTop: 2,
-
-    },
-
-
-    // ==================================================
-    // OCUPACIÓN
-    // ==================================================
-
-    occupationCard: {
-
-      marginBottom: 14,
-
-    },
-
-
-    occupationHeader: {
-
-      flexDirection: 'row',
-
-      justifyContent: 'space-between',
-
-      alignItems: 'center',
-
-      marginBottom: 7,
-
-    },
-
-
-    occupationTitle: {
-
-      flex: 1,
-
-      fontSize: 12,
-
-      fontWeight: '600',
-
-      color: '#34423E',
-
-      marginRight: 10,
-
-    },
-
-
-    occupationPercentage: {
-
-      fontSize: 12,
-
-      fontWeight: '800',
-
-      color: '#1F6F5C',
-
-    },
-
-
-    occupationInfo: {
-
-      fontSize: 10,
-
-      color: '#7A858F',
-
-      marginTop: 5,
-
-    },
-
-
-    // ==================================================
-    // CATEGORÍAS
-    // ==================================================
-
-    categoryRow: {
-
-      flexDirection: 'row',
-
-      justifyContent: 'space-between',
-
-      alignItems: 'center',
-
-      paddingVertical: 10,
-
-      borderBottomWidth: 1,
-
-      borderBottomColor: '#EEF2F1',
-
-    },
-
-
-    categoryName: {
-
-      fontSize: 12,
-
-      color: '#34423E',
-
-    },
-
-
-    categoryValue: {
-
-      fontSize: 13,
-
-      fontWeight: '800',
-
-      color: '#1F6F5C',
-
-    },
-
-
-    emptyText: {
-
-      fontSize: 12,
-
-      color: '#7A858F',
-
-      lineHeight: 17,
-
-      marginVertical: 5,
-
-    },
-
-
-    footerText: {
-
-      fontSize: 11,
-
-      color: '#7A858F',
-
-      textAlign: 'center',
-
-      lineHeight: 16,
-
-      marginBottom: 20,
-
-      paddingHorizontal: 20,
-
-    },
-
-  });
+const styles = StyleSheet.create({
+
+  // ====================================================
+  // CONTENEDOR GENERAL
+  // ====================================================
+
+  container: {
+    width: '100%',
+    alignSelf: 'stretch',
+    paddingBottom: spacing.xl,
+  },
+
+  content: {
+    width: '100%',
+    paddingHorizontal: 20,
+    paddingTop: spacing.md,
+    gap: spacing.md,
+  },
+
+  flex: {
+    flex: 1,
+    minWidth: 0,
+  },
+
+
+  // ====================================================
+  // RESUMEN GENERAL
+  // ====================================================
+
+  summary: {
+    width: '100%',
+    gap: 0,
+  },
+
+
+  // ====================================================
+  // INDICADORES MINIMALISTAS
+  // ====================================================
+
+  metricList: {
+    width: '100%',
+  },
+
+  metricRow: {
+    width: '100%',
+    minHeight: 60,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 10,
+    gap: 10,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
+  },
+
+  metricIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+
+  metricLabel: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+
+  metricValue: {
+    fontSize: 22,
+    lineHeight: 28,
+    fontWeight: '700',
+    flexShrink: 0,
+  },
+
+
+  // ====================================================
+  // PESTAÑAS
+  // ====================================================
+
+  tabs: {
+    width: '100%',
+    flexDirection: 'row',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.divider,
+  },
+
+  tab: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 58,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 5,
+    paddingHorizontal: 2,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 3,
+    borderBottomColor: 'transparent',
+  },
+
+  tabSelected: {
+    borderBottomColor: colors.primary,
+  },
+
+  tabLabel: {
+    width: '100%',
+    textAlign: 'center',
+    fontSize: 12,
+    lineHeight: 18,
+  },
+
+  tabLabelSelected: {
+    fontWeight: '700',
+  },
+
+  tabContent: {
+    width: '100%',
+    gap: spacing.md,
+  },
+
+
+  // ====================================================
+  // INDICADORES PORCENTUALES
+  // ====================================================
+
+  percentageMetric: {
+    width: '100%',
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+  },
+
+  percentageHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+
+  percentageValue: {
+    fontWeight: '700',
+    flexShrink: 0,
+  },
+
+
+  // ====================================================
+  // OCUPACIÓN DE CUPOS
+  // ====================================================
+
+  occupationList: {
+    gap: spacing.sm,
+  },
+
+  occupationItem: {
+    paddingBottom: spacing.md,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
+  },
+
+  occupationWarning: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+
+
+  // ====================================================
+  // EXPANSIÓN DE RESULTADOS
+  // ====================================================
+
+  expandButton: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+
+});

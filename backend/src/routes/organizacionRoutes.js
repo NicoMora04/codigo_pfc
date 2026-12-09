@@ -3,6 +3,7 @@ const express = require('express');
 const router = express.Router();
 
 const organizacionController = require('../controllers/organizacionController');
+const identidadController = require('../controllers/organizacionIdentidadController');
 
 const verificarToken = require('../middleware/authMiddleware');
 
@@ -73,6 +74,19 @@ const procesarImagenPerfil =
       );
 
   };
+
+// Identidad institucional propia: no exige verificación ni perfil público.
+const validarTipoInstitucional = (req, res, next) => {
+  if (!['logo', 'portada'].includes(req.params.tipo)) {
+    return res.status(400).json({ error: 'Tipo de imagen institucional inválido' });
+  }
+  req.imagenInstitucional = true;
+  next();
+};
+
+router.patch('/mi-organizacion/telefono', verificarToken, verificarRol('ORGANIZACION'), identidadController.actualizarTelefono);
+router.patch('/mi-organizacion/imagenes/:tipo', verificarToken, verificarRol('ORGANIZACION'), validarTipoInstitucional, procesarImagenPerfil, identidadController.guardarImagen);
+router.delete('/mi-organizacion/imagenes/:tipo', verificarToken, verificarRol('ORGANIZACION'), validarTipoInstitucional, identidadController.eliminarImagen);
 
 // ======================================================
 // ESTADO DE VERIFICACIÓN

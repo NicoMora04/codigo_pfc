@@ -96,13 +96,13 @@ describe(
                   idDonacion,
 
                 estado:
-                'COORDINADA',
+                'ACEPTADA',
 
               detalle_coordinacion:
                 'Viernes de 16:00 a 18:00 en la sede',
 
               telefono_contacto:
-                '+54 9 342 512-3456',
+                '+5493425123456',
               },
             ],
           }) // UPDATE
@@ -113,7 +113,9 @@ describe(
 
           .mockResolvedValueOnce({
             rows: [],
-          }); // COMMIT
+          }) // INSERT NOTIFICACION
+
+          .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
 
         const resultado =
@@ -128,16 +130,16 @@ describe(
                 'ACEPTADA',
 
               nuevoEstado:
-                'COORDINADA',
+                'ACEPTADA',
 
               observacion:
-                'Entrega coordinada con el donante',
+                'Datos de coordinación actualizados por la organización',
 
               detalleCoordinacion:
                 'Viernes de 16:00 a 18:00 en la sede',
 
               telefonoContacto:
-                '+54 9 342 512-3456',
+                '+5493425123456',
 
             });
 
@@ -145,7 +147,7 @@ describe(
         expect(
           resultado.estado
         ).toBe(
-          'COORDINADA'
+          'ACEPTADA'
         );
 
 
@@ -159,7 +161,7 @@ describe(
         expect(
           resultado.telefono_contacto
         ).toBe(
-          '+54 9 342 512-3456'
+          '+5493425123456'
         );
 
         expect(
@@ -171,10 +173,10 @@ describe(
           ),
 
           [
-            'COORDINADA',
+            'ACEPTADA',
             idDonacion,
             'Viernes de 16:00 a 18:00 en la sede',
-            '+54 9 342 512-3456'
+            '+5493425123456'
           ]
 
         );
@@ -230,13 +232,13 @@ describe(
                   idDonacion,
 
                 estado:
-                'COORDINADA',
+                'ACEPTADA',
 
               detalle_coordinacion:
                 'Viernes por la tarde',
 
               telefono_contacto:
-                '+54 9 342 512-3456',
+                '+5493425123456',
               },
             ],
           }) // UPDATE
@@ -264,16 +266,16 @@ describe(
                 'ACEPTADA',
 
               nuevoEstado:
-                'COORDINADA',
+                'ACEPTADA',
 
               observacion:
-                'Entrega coordinada con el donante',
+                'Datos de coordinación actualizados por la organización',
 
               detalleCoordinacion:
                 'Viernes por la tarde',
 
               telefonoContacto:
-                '+54 9 342 512-3456',
+                '+5493425123456',
 
             })
         ).rejects.toThrow(
@@ -304,3 +306,52 @@ describe(
 
   }
 );
+
+describe('Perfil de donante — control de propiedad', () => {
+  test('la consulta vincula el perfil con la donación y la organización autenticada', async () => {
+    const perfil = { nombre: 'Donante' };
+    pool.query.mockResolvedValueOnce({ rows: [perfil] });
+
+    expect(await donacionRepository.obtenerPerfilDonante(
+      idDonacion, idUsuarioOrganizacion
+    )).toEqual(perfil);
+
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain('WHERE d.id_donacion = $1');
+    expect(sql).toContain('AND o.id_usuario = $2');
+    expect(sql).toContain('ON pv.id_usuario = d.id_voluntario');
+    expect(params).toEqual([idDonacion, idUsuarioOrganizacion]);
+  });
+
+  test('sin una donación propia no devuelve datos de perfil', async () => {
+    pool.query.mockResolvedValueOnce({ rows: [] });
+    expect(await donacionRepository.obtenerPerfilDonante(
+      idDonacion, idUsuarioOrganizacion
+    )).toBeNull();
+  });
+});
+
+
+describe('Identidad del donante en las donaciones recibidas', () => {
+  test('el listado incluye nombre y fotografía y limita la consulta a la organización', async () => {
+    pool.query.mockResolvedValueOnce({ rows: [] });
+    await donacionRepository.listarDonacionesRecibidas(idUsuarioOrganizacion);
+
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain('AS donante_nombre');
+    expect(sql).toContain('AS donante_foto_perfil_url');
+    expect(sql).toContain('WHERE o.id_usuario = $1');
+    expect(params[0]).toBe(idUsuarioOrganizacion);
+  });
+
+  test('el detalle incluye la misma identidad bajo control de propiedad', async () => {
+    pool.query.mockResolvedValueOnce({ rows: [] });
+    await donacionRepository.obtenerDetalleDonacionRecibida(idDonacion, idUsuarioOrganizacion);
+
+    const [sql, params] = pool.query.mock.calls[0];
+    expect(sql).toContain('AS donante_nombre');
+    expect(sql).toContain('AS donante_foto_perfil_url');
+    expect(sql).toContain('AND o.id_usuario = $2');
+    expect(params).toEqual([idDonacion, idUsuarioOrganizacion]);
+  });
+});

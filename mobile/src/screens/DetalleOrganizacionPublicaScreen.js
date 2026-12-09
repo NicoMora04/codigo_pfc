@@ -693,6 +693,8 @@ return (
 
 <OrganizationContact
 
+    useGmailIcon
+
     email={organizacion.email_institucional}
 
     telefono={organizacion.telefono_institucional}

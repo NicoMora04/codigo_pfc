@@ -509,6 +509,8 @@ exports.listarVoluntarios = async () => {
 
       telefono,
 
+      foto_perfil_url: voluntario.foto_perfil_url || null,
+
 
       // ================================================
       // INDICADORES DE PARTICIPACIÓN

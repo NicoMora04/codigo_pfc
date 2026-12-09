@@ -14,14 +14,16 @@ exports.obtenerResumenOrganizacion = async (
     `
     SELECT
 
-      -- Oportunidades actualmente publicadas
+      -- Oportunidades activas pendientes de finalización
       (
         SELECT COUNT(*)::int
         FROM oportunidad o
         WHERE o.id_organizacion = $1
-            AND o.estado = 'PUBLICADA'
-            AND o.fecha_fin >= NOW()
-            AND o.eliminado_en IS NULL
+           AND o.estado IN (
+    'PUBLICADA',
+    'CERRADA'
+)
+AND o.eliminado_en IS NULL
       ) AS oportunidades_activas,
 
 

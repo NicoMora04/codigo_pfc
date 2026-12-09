@@ -505,22 +505,10 @@ exports.obtenerFichaInstitucionalPorId =
 
                     AND op.eliminado_en IS NULL
 
-                    AND op.fecha_inicio > NOW()
+                    -- Mostrar oportunidades publicadas y vigentes,
+-- incluyendo actividades en curso y con cupo completo.
 
-                    AND op.fecha_fin >= NOW()
-
-                    AND op.cupo_total > (
-
-                        SELECT COUNT(*)::int
-
-                        FROM inscripcion i
-
-                        WHERE i.id_oportunidad =
-                            op.id_oportunidad
-
-                        AND i.estado = 'ACEPTADA'
-
-                    )
+AND op.fecha_fin > NOW()
 
 
                 ORDER BY op.fecha_inicio ASC

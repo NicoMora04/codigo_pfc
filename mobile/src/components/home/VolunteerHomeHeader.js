@@ -25,6 +25,7 @@ import {
 export default function VolunteerHomeHeader({
 
   nombre,
+  onPerfil,
 
   cantidadNoLeidas = 0,
 
@@ -157,6 +158,7 @@ mostrarSaludo = true,
   ]}
 >
 
+        <View style={styles.greetingText}>
         <AppText
 
           variant="display"
@@ -188,6 +190,14 @@ mostrarSaludo = true,
           Encontrá tu próxima forma de ayudar.
 
         </AppText>
+        </View>
+        {typeof onPerfil === 'function' && (
+          <AnimatedPressable onPress={onPerfil} accessibilityRole="button"
+            accessibilityLabel="Mi perfil" scaleTo={animationScale.iconPressed}
+            style={styles.profileButton}>
+            <AppIcon name="person-outline" size={30} color={colors.primary} />
+          </AnimatedPressable>
+        )}
 
 
       </View>
@@ -322,7 +332,12 @@ greetingIndependent: {
 
   },
 
+  profileButton: { width: 54, height: 54, borderRadius: 27, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+
+  greetingText: { flex: 1, minWidth: 0 },
+
   greetingContainer: {
+    flexDirection: 'row', alignItems: 'center', gap: spacing.md,
 
     marginTop: spacing.lg,
 

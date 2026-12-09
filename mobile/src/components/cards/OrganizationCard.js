@@ -946,7 +946,7 @@ const manejarSeleccion = () => {
 
               style={styles.logoImage}
 
-              resizeMode="contain"
+              resizeMode="cover"
 
               accessible={false}
 

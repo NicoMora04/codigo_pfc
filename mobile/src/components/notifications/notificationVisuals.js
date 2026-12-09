@@ -32,7 +32,7 @@ const NOTIFICATION_VISUALS = Object.freeze({
 
   DONACION_COORDINADA: {
 
-    icon: 'gift-outline',
+    icon: 'checkmark-circle-outline',
 
     color: colors.primary,
 
@@ -40,6 +40,24 @@ const NOTIFICATION_VISUALS = Object.freeze({
 
   },
 
+
+  DONACION_COORDINACION_ACTUALIZADA: {
+    icon: 'calendar-outline',
+    color: colors.info,
+    backgroundColor: colors.infoSoft,
+  },
+
+  DONACION_RECHAZADA: {
+    icon: 'close-circle-outline',
+    color: colors.error,
+    backgroundColor: colors.surfaceSecondary,
+  },
+
+  DONACION_RECIBIDA: {
+    icon: 'checkmark-done-outline',
+    color: colors.primaryDark,
+    backgroundColor: colors.primarySoft,
+  },
 
   NUEVA_DONACION_ORGANIZACION: {
 
@@ -61,6 +79,25 @@ const NOTIFICATION_VISUALS = Object.freeze({
     backgroundColor: colors.surfaceSecondary,
 
   },
+  OPORTUNIDAD_CERRADA_AUTOMATICAMENTE: {
+
+  icon: 'lock-closed-outline',
+
+  color: colors.primaryDark,
+
+  backgroundColor: colors.primarySoft,
+
+},
+
+INSCRIPCION_RECHAZADA: {
+
+  icon: 'close-circle-outline',
+
+  color: colors.error,
+
+  backgroundColor: colors.surfaceSecondary,
+
+},
 
 
   OPORTUNIDAD_CANCELADA: {

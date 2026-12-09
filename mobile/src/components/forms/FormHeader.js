@@ -355,19 +355,22 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
 
-  backButton: {
-    minHeight: dimensions.minTouchTarget,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
+backButton: {
+  minHeight: dimensions.minTouchTarget,
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.xs,
+  marginLeft: -2,
+},
 
-  backIconButton: {
-    width: dimensions.minTouchTarget,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
+backIconButton: {
+  width: 44,
+  minHeight: 44,
+  alignItems: 'center',
+  justifyContent: 'center',
+  flexShrink: 0,
+  marginLeft: -12,
+},
 
   disabled: {
     opacity: 0.45,

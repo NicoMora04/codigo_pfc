@@ -1481,6 +1481,10 @@ describe('Actividad 4.7 - Repositorio de voluntarios', () => {
   // VOL-REP-04
   // ====================================================
 
+  test('P6 consulta la foto del perfil del voluntario', async () => {
+    expect(await consultarSQL()).toMatch(/pv\.foto_perfil_url/);
+  });
+
   test('no excluye a los voluntarios bloqueados', async () => {
 
     const sql = await consultarSQL();

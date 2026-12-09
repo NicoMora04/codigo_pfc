@@ -36,6 +36,7 @@ export default function OrganizationContact({
     telefono,
 
     onError,
+    useGmailIcon = false,
 
     style,
 
@@ -127,6 +128,7 @@ export default function OrganizationContact({
                             <ContactInfoField
 
                                 type="email"
+                                useGmailIcon={useGmailIcon}
 
                                 label="Correo electrónico"
 

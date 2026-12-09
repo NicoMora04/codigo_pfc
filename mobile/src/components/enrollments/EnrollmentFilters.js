@@ -2,7 +2,6 @@ import React from 'react';
 
 import {
   View,
-  ScrollView,
   StyleSheet,
 } from 'react-native';
 
@@ -26,7 +25,7 @@ import {
 import {
   FILTROS_INSCRIPCIONES,
 } from '../../utils/enrollmentUtils';
-import { SwipeExcludedScrollView } from '../navigation/SwipeGestureExclusion';
+import HorizontalEdgeScroll from '../ui/HorizontalEdgeScroll';
 
 
 
@@ -52,26 +51,16 @@ const ICONOS_FILTROS = Object.freeze({
 
   AUSENTE: 'person-remove-outline',
 
-  ACTIVIDAD_FINALIZADA: 'calendar-outline',
-
 });
 
 
 // ======================================================
-// DISTRIBUCIÓN EN DOS FILAS
+// DISTRIBUCIÓN EN UNA FILA
 // ======================================================
 
 const COLUMNAS_FILTROS = [
 
-  ['TODAS', 'PENDIENTE'],
-
-  ['ACEPTADA', 'RECHAZADA'],
-
-  ['CANCELADA', 'ACTIVIDAD_CANCELADA'],
-
-  ['COMPLETADA', 'AUSENTE'],
-
-  ['ACTIVIDAD_FINALIZADA'],
+  ...FILTROS_INSCRIPCIONES.map(({ key }) => [key]),
 
 ];
 
@@ -85,6 +74,7 @@ function EnrollmentFilterChip({
   filtro,
 
   activo,
+  cantidad,
 
   onPress,
 
@@ -107,7 +97,7 @@ function EnrollmentFilterChip({
 
       accessibilityRole="button"
 
-      accessibilityLabel={filtro.label}
+      accessibilityLabel={cantidad == null ? filtro.label : `${filtro.label}, ${cantidad}`}
 
       accessibilityState={{
         selected: activo,
@@ -146,7 +136,7 @@ function EnrollmentFilterChip({
 
       >
 
-        {filtro.label}
+        {filtro.label}{cantidad == null ? '' : ` · ${cantidad}`}
 
       </AppText>
 
@@ -164,6 +154,7 @@ function EnrollmentFilterChip({
 export default function EnrollmentFilters({
 
   filtroEstado = 'TODAS',
+  cantidades = {},
 
   onCambiarFiltroEstado,
 
@@ -350,11 +341,11 @@ export default function EnrollmentFilters({
 
     <View style={[styles.container, style]}>
 
-      <SwipeExcludedScrollView
+      <HorizontalEdgeScroll
 
         ref={scrollRef}
 
-        horizontal
+        inset={spacing.lg}
 
         showsHorizontalScrollIndicator={false}
 
@@ -415,6 +406,7 @@ export default function EnrollmentFilters({
                 key={filtro.key}
 
                 filtro={filtro}
+                cantidad={cantidades[filtro.key]}
 
                 activo={
                   filtroEstado === filtro.key
@@ -442,7 +434,7 @@ export default function EnrollmentFilters({
 
         ))}
 
-      </SwipeExcludedScrollView>
+      </HorizontalEdgeScroll>
 
 
       {/* INDICACIÓN DE DESPLAZAMIENTO */}
@@ -544,7 +536,7 @@ const styles = StyleSheet.create({
 
     borderRadius: radius.full,
 
-    backgroundColor: colors.surfaceSecondary,
+    backgroundColor: colors.surface,
 
     borderWidth: 1,
 
@@ -573,6 +565,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
 
     alignItems: 'center',
+    justifyContent: 'flex-end',
 
     gap: spacing.xxs,
 

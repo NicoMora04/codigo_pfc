@@ -2616,3 +2616,29 @@ test(
 
   
 );
+// F3.D - Regresión de alta: formatos JSON y precisión de PostgreSQL.
+describe('F3.D - Validación defensiva de donaciones', () => {
+  test.each([
+    ['cantidad', 0.001],
+    ['cantidad', 1.234],
+    ['cantidad', true],
+    ['cantidad', [1]],
+    ['id_categoria_donacion', 32768],
+    ['id_categoria_donacion', true],
+    ['descripcion', {}],
+    ['unidad', ['kg']],
+    ['condicion_bien', true],
+    ['id_organizacion', [idOrganizacion]],
+    ['id_ubicacion', false],
+    ['disponible_desde', ['2099-01-01']],
+  ])('rechaza %s=%j antes de persistir', async (campo, valor) => {
+    const response = await request(app)
+      .post('/api/donaciones')
+      .set('Authorization', `Bearer ${tokenVoluntario}`)
+      .set('Idempotency-Key', idempotencyKey)
+      .send({ ...donacionValida, [campo]: valor });
+
+    expect(response.status).toBe(400);
+    expect(donacionRepository.crearDonacionTransaccional).not.toHaveBeenCalled();
+  });
+});

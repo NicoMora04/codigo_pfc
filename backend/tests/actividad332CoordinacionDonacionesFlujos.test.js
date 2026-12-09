@@ -7,7 +7,8 @@ jest.mock('../src/config/db', () => ({
 }));
 
 jest.mock('../src/repositories/notificacionRepository', () => ({
-  crearPorDonacionCoordinada: jest.fn()
+  crearPorDonacionCoordinada: jest.fn(),
+  crearPorGestionDonacion: jest.fn()
 }));
 
 jest.mock('../src/repositories/envioPushRepository', () => ({
@@ -45,7 +46,9 @@ const ID_NOT =
 function clienteSimulado({
   estado = 'ACEPTADA',
   existe = true,
-  fallaHistorial = false
+  fallaHistorial = false,
+  detalleCoordinacion = null,
+  telefonoContacto = null
 } = {}) {
 
   const client = {
@@ -73,7 +76,9 @@ function clienteSimulado({
           rows: existe
             ? [{
                 id_donacion: ID_DON,
-                estado
+                estado,
+                detalle_coordinacion: detalleCoordinacion,
+                telefono_contacto: telefonoContacto
               }]
             : []
         };
@@ -138,6 +143,13 @@ const huboSQL = (client, sentencia) =>
   );
 
 
+const aceptar = () =>
+  donacionService.aceptarDonacion(
+    ID_DON, ID_USUARIO_ORG,
+    ' Retirar el jueves por la tarde ',
+    ' +54 9 342 555-1234 '
+  );
+
 const coordinar = () =>
 
   donacionService.coordinarDonacion(
@@ -165,6 +177,8 @@ beforeEach(() => {
     .crearPorDonacionCoordinada
     .mockResolvedValue([]);
 
+  notificaciones.crearPorGestionDonacion.mockResolvedValue([]);
+
   push.crearPendientesPorNotificacion
     .mockResolvedValue([]);
 
@@ -183,7 +197,7 @@ describe(
       'guarda coordinación, notifica y encola push en una transacción',
       async () => {
 
-        const client = clienteSimulado();
+        const client = clienteSimulado({ estado: 'PENDIENTE' });
 
         notificaciones
           .crearPorDonacionCoordinada
@@ -191,10 +205,10 @@ describe(
             { id_notificacion: ID_NOT }
           ]);
 
-        const resultado = await coordinar();
+        const resultado = await aceptar();
 
         expect(resultado.estado)
-          .toBe('COORDINADA');
+          .toBe('ACEPTADA');
 
         expect(
           resultado.detalle_coordinacion
@@ -240,12 +254,12 @@ expect(
       'coordina sin push si no se generan notificaciones',
       async () => {
 
-        const client = clienteSimulado();
+        const client = clienteSimulado({ estado: 'PENDIENTE' });
 
-        const resultado = await coordinar();
+        const resultado = await aceptar();
 
         expect(resultado.estado)
-          .toBe('COORDINADA');
+          .toBe('ACEPTADA');
 
         expect(
           push.crearPendientesPorNotificacion
@@ -259,21 +273,22 @@ expect(
 
 
     test(
-      'aceptar una donación no genera aviso de coordinación',
+      'editar coordinación genera un aviso propio sin duplicar el de aceptación',
       async () => {
 
         const client = clienteSimulado({
-          estado: 'PENDIENTE'
+          estado: 'ACEPTADA'
         });
 
         const resultado =
-          await donacionService.aceptarDonacion(
-            ID_DON,
-            ID_USUARIO_ORG
-          );
+          await coordinar();
 
         expect(resultado.estado)
           .toBe('ACEPTADA');
+
+        expect(notificaciones.crearPorGestionDonacion).toHaveBeenCalledWith(
+          ID_DON, 'DONACION_COORDINACION_ACTUALIZADA', client
+        );
 
         expect(
           notificaciones.crearPorDonacionCoordinada
@@ -290,12 +305,50 @@ expect(
     );
 
 
+    test('guardar la misma coordinación no modifica historial ni notifica', async () => {
+      const client = clienteSimulado({
+        estado: 'ACEPTADA',
+        detalleCoordinacion: 'Retirar el jueves por la tarde',
+        telefonoContacto: '+5493425551234',
+      });
+
+      await expect(coordinar()).resolves.toMatchObject({ estado: 'ACEPTADA' });
+      expect(client.query.mock.calls.some(([sql]) => sql.trim().startsWith('UPDATE donacion')))
+        .toBe(false);
+      expect(notificaciones.crearPorGestionDonacion).not.toHaveBeenCalled();
+      expect(push.crearPendientesPorNotificacion).not.toHaveBeenCalled();
+      expect(huboSQL(client, 'COMMIT')).toBe(true);
+    });
+
+    test('rechazo notifica al donante y encola push en la misma transacción', async () => {
+      const client = clienteSimulado({ estado: 'PENDIENTE' });
+      notificaciones.crearPorGestionDonacion.mockResolvedValue([{ id_notificacion: ID_NOT }]);
+
+      await expect(donacionService.rechazarDonacion(ID_DON, ID_USUARIO_ORG, 'Sin espacio'))
+        .resolves.toMatchObject({ estado: 'RECHAZADA' });
+      expect(notificaciones.crearPorGestionDonacion).toHaveBeenCalledWith(
+        ID_DON, 'DONACION_RECHAZADA', client
+      );
+      expect(push.crearPendientesPorNotificacion).toHaveBeenCalledWith(ID_NOT, client);
+      expect(huboSQL(client, 'COMMIT')).toBe(true);
+    });
+
+    test('falla del aviso de recepción revierte estado e historial', async () => {
+      const client = clienteSimulado({ estado: 'ACEPTADA' });
+      notificaciones.crearPorGestionDonacion.mockRejectedValue(new Error('Falla aviso'));
+
+      await expect(donacionService.marcarDonacionRecibida(ID_DON, ID_USUARIO_ORG))
+        .rejects.toThrow('Falla aviso');
+      expect(huboSQL(client, 'ROLLBACK')).toBe(true);
+      expect(huboSQL(client, 'COMMIT')).toBe(false);
+    });
+
     test(
       'marcar como recibida no duplica el aviso de coordinación',
       async () => {
 
         const client = clienteSimulado({
-          estado: 'COORDINADA'
+          estado: 'ACEPTADA'
         });
 
         const resultado =
@@ -306,6 +359,10 @@ expect(
 
         expect(resultado.estado)
           .toBe('RECIBIDA');
+
+        expect(notificaciones.crearPorGestionDonacion).toHaveBeenCalledWith(
+          ID_DON, 'DONACION_RECIBIDA', client
+        );
 
         expect(
           notificaciones.crearPorDonacionCoordinada
@@ -375,7 +432,7 @@ expect(
       'revierte la coordinación cuando falla la notificación',
       async () => {
 
-        const client = clienteSimulado();
+        const client = clienteSimulado({ estado: 'PENDIENTE' });
 
         notificaciones
           .crearPorDonacionCoordinada
@@ -384,7 +441,7 @@ expect(
           );
 
         await expect(
-          coordinar()
+          aceptar()
         ).rejects.toThrow(
           'Falla notificación'
         );
@@ -406,7 +463,7 @@ expect(
       'revierte la coordinación cuando falla el envío push',
       async () => {
 
-        const client = clienteSimulado();
+        const client = clienteSimulado({ estado: 'PENDIENTE' });
 
         notificaciones
           .crearPorDonacionCoordinada
@@ -420,7 +477,7 @@ expect(
           );
 
         await expect(
-          coordinar()
+          aceptar()
         ).rejects.toThrow(
           'Falla push'
         );
@@ -440,11 +497,11 @@ expect(
       async () => {
 
         const client = clienteSimulado({
-          fallaHistorial: true
+          estado: 'PENDIENTE', fallaHistorial: true
         });
 
         await expect(
-          coordinar()
+          aceptar()
         ).rejects.toThrow(
           'Falla historial'
         );

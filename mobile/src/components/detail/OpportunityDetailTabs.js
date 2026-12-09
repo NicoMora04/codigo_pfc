@@ -77,8 +77,9 @@ function DetailTabItem({
 
   vertical,
 
-}) {
+  compact,
 
+}) {
   return (
 
     <AnimatedPressable
@@ -97,15 +98,12 @@ function DetailTabItem({
 
       scaleTo={animationScale.chipPressed}
 
-      style={[
-
-        styles.tab,
-
-        vertical && styles.tabVertical,
-
-        activa && styles.tabActive,
-
-      ]}
+   style={[
+  styles.tab,
+  compact && !vertical && styles.tabCompact,
+  vertical && styles.tabVertical,
+  activa && styles.tabActive,
+]}
 
     >
 
@@ -170,15 +168,12 @@ function DetailTabItem({
 
         align="center"
 
-        style={[
-
-          styles.tabLabel,
-
-          activa && styles.tabLabelActive,
-
-          vertical && styles.tabLabelVertical,
-
-        ]}
+    style={[
+  styles.tabLabel,
+  compact && !vertical && styles.tabLabelCompact,
+  activa && styles.tabLabelActive,
+  vertical && styles.tabLabelVertical,
+]}
 
       >
 
@@ -233,12 +228,16 @@ export default function OpportunityDetailTabs({
   const { width, fontScale } =
     useWindowDimensions();
 
+const usarModoCompacto =
+  opciones.length > 3;
 
-  const usarDistribucionVertical =
-
-    width < 340 ||
-
-    fontScale > 1.3;
+const usarDistribucionVertical =
+  width < 340 ||
+  fontScale > 1.3 ||
+  (
+    usarModoCompacto &&
+    fontScale > 1.1
+  );
 
 
   return (
@@ -266,6 +265,7 @@ export default function OpportunityDetailTabs({
           key={opcion.id}
 
           opcion={opcion}
+          compact={usarModoCompacto}
 
           activa={value === opcion.id}
 
@@ -483,5 +483,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.primary,
 
   },
+  tabCompact: {
+  paddingHorizontal: 1,
+},
+
+tabLabelCompact: {
+  fontSize: 10.5,
+  lineHeight: 15,
+},
 
 });

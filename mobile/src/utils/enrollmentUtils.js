@@ -32,13 +32,6 @@ export const FILTROS_INSCRIPCIONES = Object.freeze([
 
   { key: 'AUSENTE', label: 'Ausentes' },
 
-  {
-
-  key: 'ACTIVIDAD_FINALIZADA',
-
-  label: 'Actividades finalizadas',
-
-},
 
 ]);
 
@@ -88,16 +81,7 @@ export function obtenerEstadoVisualInscripcion(inscripcion) {
   }
 
 
-  // 3. Actividad finalizada sin otro resultado definitivo.
-
-  if (inscripcion.oportunidad_estado === 'FINALIZADA') {
-
-    return 'ACTIVIDAD_FINALIZADA';
-
-  }
-
-
-  // 4. Estado original de la inscripción.
+  // Una actividad finalizada conserva el estado individual de la inscripción.
 
   return inscripcion.estado ?? null;
 
@@ -254,59 +238,168 @@ export function obtenerResumenInscripciones(
 // DETERMINAR SI SE PUEDE CANCELAR
 // ======================================================
 
-export function puedeCancelarInscripcion(inscripcion) {
+export function puedeCancelarInscripcion(
+  inscripcion,
+  ahora = new Date()
+) {
 
   if (!inscripcion) {
-
     return false;
-
   }
 
+  const estadoInscripcion =
+    inscripcion.estado;
+
+  const estadoOportunidad =
+    inscripcion.oportunidad_estado;
 
   if (
-
-    ![
-      'PENDIENTE',
-      'ACEPTADA',
-    ].includes(inscripcion.estado)
-
+    !['PENDIENTE', 'ACEPTADA']
+      .includes(estadoInscripcion)
   ) {
-
     return false;
-
   }
-
 
   if (
+    inscripcion.fecha_fin == null
+  ) {
+    return false;
+  }
 
-    [
-      'CANCELADA',
-      'FINALIZADA',
-    ].includes(inscripcion.oportunidad_estado)
+  const fechaFin =
+    new Date(inscripcion.fecha_fin).getTime();
 
+  const momentoActual =
+    ahora.getTime();
+
+  if (
+    !Number.isFinite(fechaFin) ||
+    !Number.isFinite(momentoActual) ||
+    fechaFin <= momentoActual
+  ) {
+    return false;
+  }
+
+  // Oportunidad publicada y vigente.
+  // Permite retirar solicitudes y cancelar aceptaciones.
+
+  if (estadoOportunidad === 'PUBLICADA') {
+    return true;
+  }
+
+  // Oportunidad cerrada.
+  // Solo aceptadas y hasta 24 horas antes del inicio.
+
+  if (
+    estadoOportunidad === 'CERRADA' &&
+    estadoInscripcion === 'ACEPTADA'
   ) {
 
-    return false;
+    if (inscripcion.fecha_inicio == null) {
+      return false;
+    }
+
+    const fechaInicio =
+      new Date(inscripcion.fecha_inicio).getTime();
+
+    if (!Number.isFinite(fechaInicio)) {
+      return false;
+    }
+
+    const horasMinimas = 24;
+
+    const plazoMinimo =
+      horasMinimas * 60 * 60 * 1000;
+
+    return (
+      fechaInicio - momentoActual >= plazoMinimo
+    );
 
   }
 
-
-  const fechaInicio =
-    new Date(inscripcion.fecha_inicio);
-
-
-  const fechaLimite = new Date(
-
-    fechaInicio.getTime() -
-    3 * 24 * 60 * 60 * 1000
-
-  );
-
-
-  return new Date() <= fechaLimite;
+  return false;
 
 }
 
+// ======================================================
+// MOTIVO DE CANCELACIÓN NO DISPONIBLE
+// F3.C.17
+// ======================================================
+
+export function obtenerMotivoCancelacionNoDisponible(
+  inscripcion,
+  ahora = new Date()
+) {
+
+  if (!inscripcion) {
+    return null;
+  }
+
+  if (
+    !['PENDIENTE', 'ACEPTADA']
+      .includes(inscripcion.estado)
+  ) {
+    return null;
+  }
+
+  if (
+    puedeCancelarInscripcion(inscripcion, ahora)
+  ) {
+    return null;
+  }
+
+  if (
+    inscripcion.oportunidad_estado === 'FINALIZADA'
+  ) {
+
+    return 'Actividad finalizada.';
+
+  }
+
+  if (
+    inscripcion.oportunidad_estado === 'CANCELADA'
+  ) {
+
+    return 'Actividad cancelada.';
+
+  }
+
+  if (inscripcion.fecha_fin != null) {
+
+    const fechaFin =
+      new Date(inscripcion.fecha_fin).getTime();
+
+    if (
+      Number.isFinite(fechaFin) &&
+      fechaFin <= ahora.getTime()
+    ) {
+
+      return 'La actividad ha terminado.';
+
+    }
+
+  }
+
+  if (
+    inscripcion.oportunidad_estado === 'CERRADA' &&
+    inscripcion.estado === 'ACEPTADA'
+  ) {
+
+    return 'Finalizó el plazo para darte de baja.';
+
+  }
+
+  if (
+    inscripcion.oportunidad_estado === 'CERRADA'
+  ) {
+
+    return 	'Inscripciones cerradas.';
+
+  }
+
+  return null;
+
+}
 // ======================================================
 // DETERMINAR SI SE PUEDE QUITAR DEL LISTADO
 // ======================================================
@@ -326,16 +419,7 @@ export function puedeOcultarInscripcion(inscripcion) {
 
     inscripcion.estado === 'CANCELADA' ||
 
-    inscripcion.oportunidad_estado === 'CANCELADA' ||
-
-    (
-
-      inscripcion.oportunidad_estado === 'FINALIZADA' &&
-
-      ['PENDIENTE', 'ACEPTADA']
-        .includes(inscripcion.estado)
-
-    )
+    inscripcion.oportunidad_estado === 'CANCELADA'
 
   );
 

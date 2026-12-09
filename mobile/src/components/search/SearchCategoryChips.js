@@ -7,7 +7,6 @@ import React, {
 
 import {
   View,
-  ScrollView,
   StyleSheet,
 } from 'react-native';
 
@@ -32,7 +31,8 @@ import {
 
 import CarouselHint
   from '../ui/CarouselHint';
-import { SwipeExcludedScrollView } from '../navigation/SwipeGestureExclusion';
+import HorizontalEdgeScroll from '../ui/HorizontalEdgeScroll';
+import { horizontalRevealOffset } from '../../utils/horizontalEdgeScrollUtils';
 
 
 // ======================================================
@@ -158,10 +158,7 @@ const mostrarIndicadorDesplazamiento =
 
     scrollRef.current?.scrollTo({
 
-      x: Math.max(
-        0,
-        posicion - spacing.sm
-      ),
+      x: horizontalRevealOffset(posicion, spacing.lg, spacing.sm),
 
       animated: !reduceMotion,
 
@@ -200,11 +197,11 @@ const mostrarIndicadorDesplazamiento =
       </AppText>
 
 
-     <SwipeExcludedScrollView
+     <HorizontalEdgeScroll
 
   ref={scrollRef}
 
-  horizontal
+  inset={spacing.lg}
 
   nestedScrollEnabled
 
@@ -357,7 +354,7 @@ const mostrarIndicadorDesplazamiento =
 
         })}
 
-         </SwipeExcludedScrollView>
+         </HorizontalEdgeScroll>
 
       {/* ===============================================
           INDICADOR INFERIOR DE DESPLAZAMIENTO

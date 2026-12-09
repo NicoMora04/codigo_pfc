@@ -1,5 +1,6 @@
 
 import React from 'react';
+import EnrollmentManagement from '../components/enrollments/EnrollmentManagement';
 
 import {
   View,
@@ -19,6 +20,7 @@ import * as Location from 'expo-location';
 import OpportunityEnrollmentBar
   from '../components/detail/OpportunityEnrollmentBar';
 
+import { AppText } from '../components/ui';
 import DetailHeader from '../components/detail/DetailHeader';
 import OpportunityDetailHero from '../components/detail/OpportunityDetailHero';
 import OpportunitySchedule from '../components/detail/OpportunitySchedule';
@@ -59,11 +61,7 @@ import {
   obtenerInformacionCupos,
 } from '../utils/capacityUtils';
 
-import {
-
-  obtenerEstadoVisualInscripcion,
-
-} from '../utils/enrollmentUtils';
+import { obtenerEstadoVisualInscripcion } from '../utils/enrollmentUtils';
 
 import AnimatedEntrance
   from '../components/motion/AnimatedEntrance';
@@ -90,6 +88,8 @@ export default function DetalleOportunidadScreen({
   origenDetalle = null,
 
   onVolver,
+  onVerOrganizacion,
+  posicionInicial = 0,
 
   onInscribirse,
 
@@ -98,6 +98,12 @@ export default function DetalleOportunidadScreen({
   estadoUbicacion,
 
   estadoInscripcion,
+  inscripcionPropia,
+  onCancelarInscripcion,
+  onOcultarInscripcion,
+  onCalificarOrganizacion,
+  gestionInscripcionCargando = false,
+  loadingCalificacion = false,
 
 }) {
 
@@ -134,29 +140,46 @@ export default function DetalleOportunidadScreen({
 
 const [pestanaActiva, setPestanaActiva] =
   React.useState(
-    DETAIL_TABS.INFORMACION
+    origenDetalle === 'MIS_INSCRIPCIONES'
+      ? DETAIL_TABS.PARTICIPACION
+      : DETAIL_TABS.INFORMACION
   );
 
   const scrollDetalleRef =
   React.useRef(null);
 
+  const posicionDetalleRef = React.useRef(posicionInicial);
+  const restauracionInicialRef = React.useRef(true);
+  const posicionPendienteRef = React.useRef(posicionInicial > 0 ? posicionInicial : null);
+  const alturaVisibleRef = React.useRef(0);
+  const alturaContenidoRef = React.useRef(0);
+
+  const restaurarPosicionInicial = () => {
+    if (posicionPendienteRef.current === null || !scrollDetalleRef.current ||
+        alturaVisibleRef.current <= 0 || alturaContenidoRef.current <= 0) return;
+
+    const posicion = Math.min(
+      posicionPendienteRef.current,
+      Math.max(0, alturaContenidoRef.current - alturaVisibleRef.current)
+    );
+    posicionPendienteRef.current = null;
+    posicionDetalleRef.current = posicion;
+    scrollDetalleRef.current.scrollTo({ y: posicion, animated: false });
+  };
+
   React.useEffect(() => {
+    if (!oportunidad?.id_oportunidad) return;
 
-  scrollDetalleRef.current?.scrollTo({
+    if (restauracionInicialRef.current) {
+      restauracionInicialRef.current = false;
+      // El desplazamiento se restaura cuando el contenido tiene dimensiones.
+      return;
+    }
 
-    y: 0,
-
-    animated: false,
-
-  });
-
-}, [
-
-  pestanaActiva,
-
-  oportunidad?.id_oportunidad,
-
-]);
+    posicionPendienteRef.current = null;
+    posicionDetalleRef.current = 0;
+    scrollDetalleRef.current?.scrollTo({ y: 0, animated: false });
+  }, [pestanaActiva, oportunidad?.id_oportunidad]);
 
   // ====================================================
   // UBICACIÓN DE REFERENCIA
@@ -500,16 +523,16 @@ const tieneInscripcion =
   Boolean(estadoInscripcionNormalizado);
 
 
-const estadoVisualParticipacion =
-
-  obtenerEstadoVisualInscripcion({
-
-    estado: estadoInscripcionNormalizado,
-
-    oportunidad_estado:
-      estadoOportunidadNormalizado,
-
-  });  
+const estadoVisualParticipacion = obtenerEstadoVisualInscripcion({
+  estado: estadoInscripcionNormalizado,
+  oportunidad_estado: estadoOportunidadNormalizado,
+}) || (
+  estadoOportunidadNormalizado === 'CANCELADA'
+    ? 'ACTIVIDAD_CANCELADA'
+    : estadoOportunidadNormalizado === 'FINALIZADA'
+      ? 'ACTIVIDAD_FINALIZADA'
+      : null
+);  
 
   // ====================================================
   // CAMBIAR MEDIO DE TRANSPORTE
@@ -850,6 +873,19 @@ if (!tieneCoordenadasValidas(origenRuta)) {
     <ScrollView
 
       ref={scrollDetalleRef}
+      onLayout={event => {
+        alturaVisibleRef.current = event.nativeEvent.layout.height;
+        restaurarPosicionInicial();
+      }}
+      onContentSizeChange={(_width, height) => {
+        alturaContenidoRef.current = height;
+        restaurarPosicionInicial();
+      }}
+      onScrollBeginDrag={() => { posicionPendienteRef.current = null; }}
+      onScroll={event => {
+        posicionDetalleRef.current = Math.max(0, event.nativeEvent.contentOffset.y);
+      }}
+      scrollEventThrottle={16}
 
       style={styles.scrollArea}
 
@@ -878,8 +914,12 @@ if (!tieneCoordenadasValidas(origenRuta)) {
           >
 
           <OpportunityDetailHero
+            mostrarEstado
 
             oportunidad={oportunidad}
+            onVerOrganizacion={typeof onVerOrganizacion === 'function'
+              ? () => onVerOrganizacion(posicionDetalleRef.current)
+              : undefined}
 
           />
 
@@ -931,11 +971,25 @@ if (!tieneCoordenadasValidas(origenRuta)) {
 
         >
 
-          <OpportunityLocation
+          <OpportunityLocation oportunidad={oportunidad}>
 
-            oportunidad={oportunidad}
+            {tieneUbicacionOportunidad ? (
+              <OpportunityMapCard
+                oportunidades={oportunidadesMapa}
+                variante="detail"
+                ubicacionUsuario={ubicacionVisual}
+                tipoUbicacionUsuario={tipoUbicacionVisual}
+                rutaCoordenadas={rutaCoordenadasMapa}
+                zoom={15}
+                integrado
+              />
+            ) : (
+              <AppText variant="secondary" color={colors.textSecondary}>
+                No hay coordenadas disponibles para mostrar el mapa.
+              </AppText>
+            )}
 
-          />
+          </OpportunityLocation>
 
 
           {!ruta &&
@@ -953,33 +1007,6 @@ if (!tieneCoordenadasValidas(origenRuta)) {
                 esAproximada={esAproximada}
 
               />
-
-          )}
-
-
-          {tieneUbicacionOportunidad && (
-
-            <OpportunityMapCard
-
-              oportunidades={oportunidadesMapa}
-
-              variante="detail"
-
-              ubicacionUsuario={ubicacionVisual}
-
-              tipoUbicacionUsuario={
-                tipoUbicacionVisual
-              }
-
-              rutaCoordenadas={
-                rutaCoordenadasMapa
-              }
-
-              zoom={15}
-
-              mostrarEncabezado={true}
-
-            />
 
           )}
 
@@ -1045,6 +1072,7 @@ if (!tieneCoordenadasValidas(origenRuta)) {
 
 
           <OpportunityEnrollment
+          oportunidad={oportunidad}
 
           estadoInscripcion={
             estadoVisualParticipacion
@@ -1059,6 +1087,18 @@ if (!tieneCoordenadasValidas(origenRuta)) {
           mostrarAccion={false}
 
         />
+
+        {origenDetalle === 'MIS_INSCRIPCIONES' && inscripcionPropia && (
+          <EnrollmentManagement
+            key={inscripcionPropia.id_inscripcion}
+            inscripcion={{ ...inscripcionPropia, oportunidad_estado: oportunidad.estado, fecha_inicio: oportunidad.fecha_inicio, fecha_fin: oportunidad.fecha_fin }}
+            onCancelar={onCancelarInscripcion}
+            onOcultar={onOcultarInscripcion}
+            onCalificar={onCalificarOrganizacion}
+            loading={gestionInscripcionCargando}
+            loadingCalificacion={loadingCalificacion}
+          />
+        )}
 
          </AnimatedEntrance>
 
@@ -1078,6 +1118,8 @@ if (!tieneCoordenadasValidas(origenRuta)) {
     estadoInscripcion={
       estadoVisualParticipacion
     }
+
+    oportunidad={oportunidad}
 
     tieneInscripcion={tieneInscripcion}
 

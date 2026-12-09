@@ -1,6 +1,10 @@
 import useTabActive from '../components/navigation/TabActivityContext';
 import React from 'react';
 
+import {
+  filtrarOportunidadesPublicadasVigentes,
+} from '../utils/opportunityAvailability';
+
 import * as Location from 'expo-location';
 
 import OpportunityMapCard
@@ -54,9 +58,11 @@ import {
 import useDebouncedSearch
   from '../hooks/useDebouncedSearch';
 
+  import useOpportunityClock
+  from '../hooks/useOpportunityClock';
 
 export default function BuscarOportunidadesScreen({
-  oportunidades = [],
+  oportunidades: oportunidadesRecibidas = [],
   loading,
   conservarResultados = false,
   tiposActividad = [],
@@ -79,7 +85,23 @@ onCambiarModoVisualizacion,
 
 memoriaVistaMapa = null,
 }) {
+  
+ const ahora = useOpportunityClock();
 
+const oportunidades = React.useMemo(
+
+  () =>
+    filtrarOportunidadesPublicadasVigentes(
+
+      oportunidadesRecibidas,
+
+      new Date(ahora)
+
+    ),
+
+  [oportunidadesRecibidas, ahora]
+
+);
  
 
 const cambiarModoVisualizacion = modo => {

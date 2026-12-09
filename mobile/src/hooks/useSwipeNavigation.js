@@ -142,13 +142,23 @@ export default function useSwipeNavigation({ screen, sessionVersion, enabled, ca
       // La pista tiene posiciones absolutas estables. Durante un swipe
       // caliente el valor ya corresponde al desplazamiento real del dedo.
       // Si no hay ambas vistas preparadas, no atravesamos páginas vacías.
-      if (!resetChanged && !reduceMotion && canSlideDeck(previousDeck, deck)) {
-        if (!matchingSwipe) setPosition(deckPosition(previousDeck));
-        resetPosition(true, matchingSwipe ? 'swipe' : 'button');
-      } else {
-        setPosition(deckPosition(deck));
-      }
-      reportTabPerformance('screen-change', { from: origin, to: screen, retained: !!deck.warm, animated: !resetChanged && !reduceMotion && canSlideDeck(previousDeck, deck), input: matchingSwipe ? 'swipe' : 'navigation' });
+if (
+  !resetChanged &&
+  !reduceMotion &&
+  canSlideDeck(previousDeck, deck)
+) {
+  resetPosition(
+    true,
+    matchingSwipe ? 'swipe' : 'button'
+  );
+} else {
+  setPosition(deckPosition(deck));
+}
+      reportTabPerformance('screen-change', { from: origin, to: screen, retained: !!deck.warm, animated:
+  !resetChanged &&
+  !reduceMotion &&
+  canSlideDeck(previousDeck, deck),
+   input: matchingSwipe ? 'swipe' : 'navigation' });
     } else if (!previousDeck && matchingSwipe) {
       setPosition(reduceMotion ? 0 : request.direction * SWIPE_RULES.entrance);
       if (!reduceMotion) resetPosition(true);

@@ -554,7 +554,9 @@ exports.aceptarDonacion =
         await donacionService
           .aceptarDonacion(
             req.params.id,
-            req.user.id
+            req.user.id,
+            req.body?.detalle_coordinacion,
+            req.body?.telefono_contacto
           );
 
 
@@ -562,7 +564,7 @@ exports.aceptarDonacion =
         .status(200)
         .json({
           mensaje:
-            'Donación aceptada correctamente',
+            'Donación aceptada y coordinada correctamente',
 
           donacion
         });
@@ -667,8 +669,8 @@ exports.coordinarDonacion =
           .coordinarDonacion(
             req.params.id,
             req.user.id,
-            req.body.detalle_coordinacion,
-            req.body.telefono_contacto
+            req.body?.detalle_coordinacion,
+            req.body?.telefono_contacto
           );
 
 
@@ -677,7 +679,7 @@ exports.coordinarDonacion =
         .json({
 
           mensaje:
-            'Donación coordinada correctamente',
+            'Datos de coordinación actualizados correctamente',
 
           donacion
 
@@ -764,3 +766,34 @@ exports.marcarDonacionRecibida =
     }
 
   };
+
+// ======================================================
+// CONSULTAR PERFIL DEL DONANTE CON CONTROL DE PROPIEDAD
+// ======================================================
+
+exports.obtenerPerfilDonante = async (req, res) => {
+  try {
+    const perfil = await donacionService.obtenerPerfilDonante(
+      req.params.id,
+      req.user.id
+    );
+
+    return res.status(200).json({ perfil });
+  } catch (error) {
+    const status = error.status || 500;
+
+    if (status >= 500) {
+      console.error('ERROR AL CONSULTAR PERFIL DEL DONANTE:', error);
+
+      return res.status(status).json({
+        codigo: 'ERROR_PERFIL_DONANTE',
+        error: 'No se pudo consultar el perfil del donante',
+      });
+    }
+
+    return res.status(status).json({
+      codigo: error.codigo || 'ERROR_PERFIL_DONANTE',
+      error: error.message,
+    });
+  }
+};

@@ -1,6 +1,7 @@
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
+const { randomUUID } = require('crypto');
 
 
 // ======================================================
@@ -205,8 +206,9 @@ const storage = {
         .toLowerCase();
 
 
-    const nombreArchivo =
-      `perfil-${Date.now()}-${Math.round(
+    const nombreArchivo = req.imagenInstitucional === true
+      ? `institucional-${randomUUID()}${extension}`
+      : `perfil-${Date.now()}-${Math.round(
         Math.random() * 1e9
       )}${extension}`;
 

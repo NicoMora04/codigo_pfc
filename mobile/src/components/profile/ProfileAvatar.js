@@ -1,6 +1,6 @@
 import React, {
   useState,
-  useEffect,
+  useRef,
 } from 'react';
 
 import {
@@ -73,14 +73,10 @@ export default function ProfileAvatar({
 
 }) {
 
-  const [imageError, setImageError] =
-    useState(false);
-
-  useEffect(() => {
-
-    setImageError(false);
-
-  }, [imageSource]);
+  const imageKey = imageSource?.uri ?? imageSource ?? null;
+  const currentImage = useRef(imageKey);
+  currentImage.current = imageKey;
+  const [failedImage, setFailedImage] = useState(null);
 
 
   const iniciales =
@@ -93,7 +89,7 @@ export default function ProfileAvatar({
 
 
   const mostrarImagen =
-    !!imageSource && !imageError;
+    !!imageSource && failedImage !== imageKey;
 
 
   return (
@@ -125,13 +121,14 @@ export default function ProfileAvatar({
 
         <Image
 
+          key={String(imageKey)}
           source={imageSource}
 
           resizeMode="cover"
 
           style={styles.image}
 
-          onError={() => setImageError(true)}
+          onError={() => { if (currentImage.current === imageKey) setFailedImage(imageKey); }}
 
         />
 

@@ -45,9 +45,6 @@ export default function EnrollmentGrid({
 
   onVerDetalle,
 
-  onCancelar,
-
-  onOcultar,
 
   onCalificar,
 
@@ -239,9 +236,6 @@ export default function EnrollmentGrid({
 
         onVerDetalle={onVerDetalle}
 
-        onCancelar={onCancelar}
-
-        onOcultar={onOcultar}
 
         onCalificar={onCalificar}
 

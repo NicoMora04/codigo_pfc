@@ -166,7 +166,7 @@ function runtime() {
 function org(service) {
   const rt=runtime(),{state,base}=rt;
   rt.load=extract('cargarOportunidades','abrirGestionInscripciones',{
-    ...base, solicitudOportunidadesOrgRef:{current:0}, setLoadingConsultaOportunidadesOrg:x=>state.loading=x, setErrorInicioOrg:x=>state.homeError=x,
+    ...base, solicitudOportunidadesOrgRef:{current:0}, consultaNormalOportunidadesOrgRef:{current:null}, setLoadingConsultaOportunidadesOrg:x=>state.loading=x, setErrorInicioOrg:x=>state.homeError=x,
     obtenerMisOportunidades:service,setOportunidades:x=>state.results=typeof x==='function'?x(state.results):x,setTiposActividad:()=>{},setOportunidadEditando:()=>{},
   });
   return rt;
@@ -318,28 +318,75 @@ test(
 );
 
 function donations(service) {
-  const rt=runtime(),{state,base}=rt;
-  rt.load=extract('cargarDonacionesRecibidas','cargarDetalleDonacionRecibida',{
-    ...base, readKey, solicitudDonacionesRecibidasRef:{current:0}, estadoFiltroDonacionesRecibidas:'TODAS',
-    setConsultaDonacionesRecibidasActiva:x=>state.active=x,setLoadingDonacionesRecibidas:x=>state.loading=x,
-    obtenerDonacionesRecibidas:service,setDonacionesRecibidas:x=>state.results=typeof x==='function'?x(state.results):x,setEstadoFiltroDonacionesRecibidas:x=>state.filter=x,
-  });return rt;
+  const rt = runtime();
+  const { state, base } = rt;
+
+  rt.load = extract('cargarDonacionesRecibidas', 'cargarDetalleDonacionRecibida', {
+    ...base,
+    readKey,
+    solicitudDonacionesRecibidasRef: { current: 0 },
+    estadoFiltroDonacionesRecibidas: 'TODAS',
+    setConsultaDonacionesRecibidasActiva: x => state.active = x,
+    setLoadingDonacionesRecibidas: x => state.loading = x,
+    setErrorListadoRecibido: x => state.error = x,
+    obtenerDonacionesRecibidas: service,
+    setDonacionesRecibidas: x => state.results = typeof x === 'function'
+      ? x(state.results)
+      : x,
+    setEstadoFiltroDonacionesRecibidas: x => state.filter = x,
+  });
+
+  return rt;
 }
-test('donations only confirm the new filter after its response succeeds',async()=>{
-  const pending=deferred(),rt=donations(()=>pending.promise);rt.state.results=['old'];
-  const p=rt.load('PENDIENTE');await tick();assert.equal(rt.state.filter,'TODAS');assert.equal(rt.state.active,readKey(1,'PENDIENTE'));
-  pending.resolve({donaciones:['new']});await p;assert.equal(rt.state.filter,'PENDIENTE');assert.deepEqual(rt.state.results,['new']);
+
+test('donations only confirm the new filter after its response succeeds', async () => {
+  const pending = deferred();
+  const rt = donations(() => pending.promise);
+  rt.state.results = ['old'];
+
+  const p = rt.load('PENDIENTE');
+  await tick();
+  assert.equal(rt.state.filter, 'TODAS');
+  assert.equal(rt.state.active, readKey(1, 'PENDIENTE'));
+
+  pending.resolve({ donaciones: ['new'] });
+  await p;
+  assert.equal(rt.state.filter, 'PENDIENTE');
+  assert.deepEqual(rt.state.results, ['new']);
+  assert.equal(rt.state.error, null);
 });
-test('older donations filter cannot overwrite newer filter',async()=>{
-  const a=deferred(),b=deferred();const rt=donations((token,filter)=>filter==='TODAS'?a.promise:b.promise);
-  const p=rt.load('TODAS');await tick();const q=rt.load('PENDIENTE');await tick();
-  b.resolve({donaciones:['new']});await q;a.resolve({donaciones:['old']});await p;
-  assert.equal(rt.state.filter,'PENDIENTE');assert.deepEqual(rt.state.results,['new']);
+
+test('older donations filter cannot overwrite newer filter', async () => {
+  const a = deferred();
+  const b = deferred();
+  const rt = donations((token, filter) => filter === 'TODAS' ? a.promise : b.promise);
+
+  const p = rt.load('TODAS');
+  await tick();
+  const q = rt.load('PENDIENTE');
+  await tick();
+  b.resolve({ donaciones: ['new'] });
+  await q;
+  a.resolve({ donaciones: ['old'] });
+  await p;
+
+  assert.equal(rt.state.filter, 'PENDIENTE');
+  assert.deepEqual(rt.state.results, ['new']);
 });
-test('failed donations filter keeps prior result and its corresponding filter',async()=>{
-  const rt=donations(async()=>{throw Error('network')});rt.state.results=['old'];await rt.load('PENDIENTE');
-  assert.deepEqual(rt.state.results,['old']);assert.equal(rt.state.filter,'TODAS');assert.equal(rt.state.loading,false);assert.equal(rt.state.alerts.length,1);
+
+test('failed donations filter keeps prior result and its corresponding filter', async () => {
+  const rt = donations(async () => { throw Error('network'); });
+  rt.state.results = ['old'];
+  await rt.load('PENDIENTE');
+
+  assert.deepEqual(rt.state.results, ['old']);
+  assert.equal(rt.state.filter, 'TODAS');
+  assert.equal(rt.state.loading, false);
+  // El nuevo diseño presenta el error dentro del listado, no en una alerta.
+  assert.equal(rt.state.error, 'Ocurrió un error al consultar las donaciones recibidas.');
+  assert.equal(rt.state.alerts.length, 0);
 });
+
 test('donations from previous session are not committed',async()=>{
   const p=deferred(),rt=donations(()=>p.promise);const work=rt.load('TODAS');await tick();rt.versionSesionRef.current++;
   p.resolve({donaciones:['private']});await work;assert.deepEqual(rt.state.results,[]);
@@ -348,4 +395,32 @@ test('donations from previous session are not committed',async()=>{
  test('failed organization read flags the dashboard without discarding confirmed data', async()=>{
   const rt=org(async()=>{throw new Error('offline')}); rt.state.results=[{id:1}];
   assert.equal(await rt.load(),false); assert.equal(rt.state.homeError,true); assert.deepEqual(rt.state.results,[{id:1}]);
+});
+
+test('F3C17 silent read updates without loading or alerts', async()=>{
+  const pending=deferred(),rt=org(()=>pending.promise);rt.state.results=['old'];
+  const p=rt.load({silenciosa:true});await tick();assert.equal(rt.state.loading,false);
+  assert.deepEqual(rt.state.results,['old']);pending.resolve({oportunidades:['new']});
+  assert.equal(await p,true);assert.deepEqual(rt.state.results,['new']);assert.equal(rt.state.alerts.length,0);
+});
+test('F3C17 silent error preserves confirmed data and does not alert',async()=>{
+  const rt=org(async()=>{throw new Error('offline')});rt.state.results=['old'];
+  assert.equal(await rt.load({silenciosa:true}),false);assert.deepEqual(rt.state.results,['old']);
+  assert.equal(rt.state.alerts.length,0);assert.equal(rt.state.loading,false);
+});
+test('F3C17 silent read cannot displace an active normal read',async()=>{
+  const pending=deferred();let calls=0;const rt=org(()=>{calls++;return pending.promise});
+  const p=rt.load();await tick();assert.equal(await rt.load({silenciosa:true}),false);assert.equal(calls,1);
+  pending.resolve({oportunidades:['normal']});assert.equal(await p,true);assert.deepEqual(rt.state.results,['normal']);
+});
+test('F3C17 normal read supersedes a pending silent read',async()=>{
+  const a=deferred(),b=deferred();let calls=0;const rt=org(()=>[a,b][calls++].promise);
+  const p=rt.load({silenciosa:true});await tick();const q=rt.load();await tick();
+  b.resolve({oportunidades:['new']});assert.equal(await q,true);a.resolve({oportunidades:['old']});
+  assert.equal(await p,false);assert.deepEqual(rt.state.results,['new']);
+});
+test('F3C17 invalidated silent context discards its result',async()=>{
+  const pending=deferred(),rt=org(()=>pending.promise);let active=true;rt.state.results=['old'];
+  const p=rt.load({silenciosa:true,sigueVigente:()=>active});await tick();active=false;
+  pending.resolve({oportunidades:['stale']});assert.equal(await p,false);assert.deepEqual(rt.state.results,['old']);
 });

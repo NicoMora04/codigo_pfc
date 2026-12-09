@@ -65,6 +65,9 @@ jest.mock(
     obtenerDetalleDonacionRecibida:
       jest.fn(),
 
+    obtenerPerfilDonante:
+      jest.fn(),
+
     cambiarEstadoDonacionOrganizacion:
       jest.fn(),
 
@@ -383,7 +386,8 @@ describe(
             .set(
               'Authorization',
               `Bearer ${tokenOrganizacion}`
-            );
+            )
+            .send({ detalle_coordinacion: 'Entrega el viernes', telefono_contacto: '+5493425123456' });
 
 
         expect(
@@ -492,7 +496,7 @@ describe(
         ...donacionBase,
 
         estado:
-          'COORDINADA',
+          'ACEPTADA',
 
         detalle_coordinacion:
           'Viernes de 16:00 a 18:00 en la sede',
@@ -541,10 +545,10 @@ describe(
           'ACEPTADA',
 
         nuevoEstado:
-          'COORDINADA',
+          'ACEPTADA',
 
         observacion:
-          'Entrega coordinada con el donante',
+          'Datos de coordinación actualizados por la organización',
 
         detalleCoordinacion:
           'Viernes de 16:00 a 18:00 en la sede',
@@ -677,7 +681,7 @@ test(
 
 
     test(
-      'marca como recibida una donación coordinada',
+      'marca como recibida una donación aceptada',
       async () => {
 
         donacionRepository
@@ -713,7 +717,7 @@ test(
           expect.objectContaining({
 
             estadoActualEsperado:
-              'COORDINADA',
+              'ACEPTADA',
 
             nuevoEstado:
               'RECIBIDA',
@@ -772,7 +776,7 @@ describe(
 
         const error =
           new Error(
-            'La donación debe encontrarse en estado COORDINADA'
+            'La donación debe encontrarse en estado ACEPTADA'
           );
 
         error.status =
@@ -805,7 +809,7 @@ describe(
         expect(
           response.body.error
         ).toBe(
-          'La donación debe encontrarse en estado COORDINADA'
+          'La donación debe encontrarse en estado ACEPTADA'
         );
 
       }
@@ -840,7 +844,8 @@ describe(
             .set(
               'Authorization',
               `Bearer ${tokenOrganizacion}`
-            );
+            )
+            .send({ detalle_coordinacion: 'Entrega el viernes', telefono_contacto: '+5493425123456' });
 
 
         expect(
@@ -859,3 +864,105 @@ describe(
 
   }
 );
+
+describe('Aceptar y coordinar en una sola operación', () => {
+  test.each([
+    {},
+    { detalle_coordinacion: '', telefono_contacto: '+5493425123456' },
+    { detalle_coordinacion: 'Entrega', telefono_contacto: '' },
+    { detalle_coordinacion: 'Entrega', telefono_contacto: 'incorrecto' },
+    { detalle_coordinacion: 'x'.repeat(501), telefono_contacto: '+5493425123456' },
+    { detalle_coordinacion: {}, telefono_contacto: '+5493425123456' },
+  ])('rechaza datos de aceptación inválidos: %j', async (datos) => {
+    const response = await request(app)
+      .patch(`/api/donaciones/recibidas/${idDonacion}/aceptar`)
+      .set('Authorization', `Bearer ${tokenOrganizacion}`)
+      .send(datos);
+    expect(response.status).toBe(400);
+    expect(donacionRepository.cambiarEstadoDonacionOrganizacion).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Perfil autorizado del donante — F3.D', () => {
+  const url = `/api/donaciones/recibidas/${idDonacion}/donante`;
+
+  test('la organización autenticada recibe el perfil vinculado a su donación', async () => {
+    const perfil = { id_voluntario: donacionBase.id_voluntario, nombre: 'Donante' };
+    donacionRepository.obtenerPerfilDonante.mockResolvedValueOnce(perfil);
+
+    const response = await request(app).get(url)
+      .set('Authorization', `Bearer ${tokenOrganizacion}`);
+
+    expect(response.status).toBe(200);
+    expect(response.body.perfil).toEqual(perfil);
+    expect(donacionRepository.obtenerPerfilDonante).toHaveBeenCalledWith(
+      idDonacion, idUsuarioOrganizacion
+    );
+  });
+
+  test('una donación ajena o inexistente no revela el perfil', async () => {
+    donacionRepository.obtenerPerfilDonante.mockResolvedValueOnce(null);
+
+    const response = await request(app).get(url)
+      .set('Authorization', `Bearer ${tokenOrganizacion}`);
+
+    expect(response.status).toBe(404);
+    expect(response.body.codigo).toBe('DONANTE_NO_ENCONTRADO');
+    expect(response.body.perfil).toBeUndefined();
+  });
+
+  test('la ruta existe pero exige autenticación antes de consultar datos', async () => {
+    const response = await request(app).get(url);
+
+    expect(response.status).toBe(401);
+    expect(response.body.codigo).toBe('ACCESS_TOKEN_REQUERIDO');
+    expect(donacionRepository.obtenerPerfilDonante).not.toHaveBeenCalled();
+  });
+
+  test('un error del repositorio no expone detalles internos', async () => {
+    donacionRepository.obtenerPerfilDonante.mockRejectedValueOnce(
+      new Error('Error interno simulado de PostgreSQL')
+    );
+
+    const response = await request(app).get(url)
+      .set('Authorization', `Bearer ${tokenOrganizacion}`);
+
+    expect(response.status).toBe(500);
+    expect(response.body.codigo).toBe('ERROR_PERFIL_DONANTE');
+    expect(response.body.error).not.toContain('PostgreSQL');
+    expect(response.body.perfil).toBeUndefined();
+  });
+
+  test('el rol voluntario no puede consultar este endpoint', async () => {
+    const response = await request(app).get(url)
+      .set('Authorization', `Bearer ${tokenVoluntario}`);
+
+    expect(response.status).toBe(403);
+    expect(donacionRepository.obtenerPerfilDonante).not.toHaveBeenCalled();
+  });
+
+  test('un identificador inválido no llega al repositorio', async () => {
+    const response = await request(app).get('/api/donaciones/recibidas/no-valido/donante')
+      .set('Authorization', `Bearer ${tokenOrganizacion}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.codigo).toBe('IDENTIFICADOR_DONACION_INVALIDO');
+    expect(donacionRepository.obtenerPerfilDonante).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Motivo de rechazo obligatorio — F3.D', () => {
+  test.each([undefined, '', '   ', 'x'.repeat(501)])(
+    'rechaza un motivo inválido sin cambiar el estado', async (observacion) => {
+      const response = await request(app)
+        .patch(`/api/donaciones/recibidas/${idDonacion}/rechazar`)
+        .set('Authorization', `Bearer ${tokenOrganizacion}`)
+        .send({ observacion });
+
+      expect(response.status).toBe(400);
+      expect(donacionRepository.cambiarEstadoDonacionOrganizacion).not.toHaveBeenCalled();
+    }
+  );
+});

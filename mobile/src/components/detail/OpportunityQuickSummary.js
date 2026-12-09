@@ -157,13 +157,15 @@ export default function OpportunityQuickSummary({
   // UBICACIÓN GENERAL
   // ====================================================
 
-  const ubicacion = [
+const ubicacion = [
 
-    oportunidad.localidad,
+  oportunidad.direccion,
 
-    oportunidad.provincia,
+  oportunidad.localidad,
 
-  ]
+  oportunidad.provincia,
+
+]
 
     .filter(valor =>
 

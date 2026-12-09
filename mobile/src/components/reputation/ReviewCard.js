@@ -17,7 +17,6 @@ import RatingStars from './RatingStars';
 import {
   colors,
   spacing,
-  radius,
 } from '../../theme';
 
 
@@ -153,7 +152,7 @@ export default function ReviewCard({
 
       name={authorIcon}
 
-      size={24}
+      size={20}
 
       color={colors.primaryDark}
 
@@ -169,7 +168,7 @@ export default function ReviewCard({
 
     imageSource={authorImage}
 
-    size={46}
+    size={36}
 
     borderWidth={0}
 
@@ -365,17 +364,10 @@ const styles = StyleSheet.create({
 
     width: '100%',
 
-    backgroundColor: colors.surface,
-
-    borderRadius: radius.lg,
-
-    borderWidth: 1,
-
-    borderColor: colors.border,
-
-    padding: spacing.md,
-
-    gap: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+    paddingVertical: spacing.sm,
+    gap: spacing.xs,
 
   },
 
@@ -411,7 +403,7 @@ const styles = StyleSheet.create({
 
     alignItems: 'center',
 
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
 
     flexWrap: 'wrap',
 
@@ -443,12 +435,6 @@ commentBox: {
 
   alignItems: 'flex-start',
 
-  backgroundColor: colors.surfaceSecondary,
-
-  borderRadius: radius.md,
-
-  padding: spacing.sm,
-
   gap: spacing.xs,
 
 },
@@ -464,11 +450,11 @@ commentText: {
 },
 authorIconContainer: {
 
-  width: 46,
+  width: 36,
 
-  height: 46,
+  height: 36,
 
-  borderRadius: 23,
+  borderRadius: 18,
 
   backgroundColor: colors.primarySoft,
 

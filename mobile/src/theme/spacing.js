@@ -57,7 +57,7 @@ export const dimensions = {
 
   bottomNavHeight: 64,
 
-  mapPreviewHeight: 240,
+  mapPreviewHeight: 330,
 
   mapDefaultHeight: 400,
 

@@ -49,6 +49,8 @@ export default function OpportunityLocation({
 
   oportunidad,
 
+  children,
+
   style,
 
 }) {
@@ -286,6 +288,8 @@ export default function OpportunityLocation({
           </View>
 
         )}
+
+        {children}
 
       </DetailSection>
 

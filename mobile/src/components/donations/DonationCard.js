@@ -31,6 +31,8 @@ import {
 
 } from '../../utils/donationUtils';
 
+import { normalizarEstadoDonacion } from '../../utils/donationLifecycle';
+
 
 // ======================================================
 // TARJETA REUTILIZABLE DE DONACIÓN
@@ -43,6 +45,8 @@ export default function DonationCard({
   counterpartName,
 
   counterpartLabel,
+
+  showCounterpart = true,
 
   onPress,
 
@@ -208,7 +212,8 @@ if (isGrid) {
 
         accessibilityLabel={
 
-          `${categoria}, ${nombreContraparte}, ${cantidad}`
+          [categoria, showCounterpart && nombreContraparte, cantidad]
+            .filter(Boolean).join(', ')
 
         }
 
@@ -248,7 +253,7 @@ if (isGrid) {
 
             size={thumbnailSize}
 
-            resizeMode="contain"
+            resizeMode="cover"
 
             decorative
 
@@ -279,7 +284,7 @@ if (isGrid) {
           </AppText>
 
 
-          {!!counterpartLabel && (
+          {showCounterpart && !!counterpartLabel && (
 
             <AppText
 
@@ -298,21 +303,16 @@ if (isGrid) {
           )}
 
 
-          <AppText
-
-            variant="secondary"
-
-            color={colors.textSecondary}
-
-            numberOfLines={1}
-
-            style={styles.gridCounterpart}
-
-          >
-
-            {nombreContraparte}
-
-          </AppText>
+          {showCounterpart && (
+            <AppText
+              variant="secondary"
+              color={colors.textSecondary}
+              numberOfLines={1}
+              style={styles.gridCounterpart}
+            >
+              {nombreContraparte}
+            </AppText>
+          )}
 
 
           <AppText
@@ -434,7 +434,8 @@ if (isGrid) {
 
         accessibilityLabel={
 
-          `${categoria}, ${nombreContraparte}, ${cantidad}`
+          [categoria, showCounterpart && nombreContraparte, cantidad]
+            .filter(Boolean).join(', ')
 
         }
 
@@ -496,7 +497,7 @@ if (isGrid) {
             </AppText>
 
 
-            {!!counterpartLabel && (
+            {showCounterpart && !!counterpartLabel && (
 
               <AppText
 
@@ -513,21 +514,16 @@ if (isGrid) {
             )}
 
 
-            <AppText
-
-              variant="secondary"
-
-              color={colors.textSecondary}
-
-              numberOfLines={2}
-
-              style={styles.counterpart}
-
-            >
-
-              {nombreContraparte}
-
-            </AppText>
+            {showCounterpart && (
+              <AppText
+                variant="secondary"
+                color={colors.textSecondary}
+                numberOfLines={2}
+                style={styles.counterpart}
+              >
+                {nombreContraparte}
+              </AppText>
+            )}
 
 
             <AppText
@@ -604,7 +600,7 @@ if (isGrid) {
 
         {/* AVISO CONTEXTUAL */}
 
-        {donacion?.estado === 'ACEPTADA' && (
+        {normalizarEstadoDonacion(donacion?.estado) === 'ACEPTADA' && (
 
           <View style={styles.coordinationNotice}>
 
@@ -614,7 +610,7 @@ if (isGrid) {
 
               size={15}
 
-              color={colors.warning}
+              color={colors.success}
 
             />
 
@@ -623,13 +619,13 @@ if (isGrid) {
 
               variant="caption"
 
-              color={colors.warning}
+              color={colors.success}
 
               style={styles.coordinationText}
 
             >
 
-              Pendiente de coordinación
+              Entrega coordinada
 
             </AppText>
 

@@ -170,6 +170,15 @@ export function validarCantidad(valor) {
   }
 
 
+  // La base de datos conserva dos decimales. No aceptar valores que
+  // se redondearían al guardar, incluidos valores positivos menores a 0,01.
+  // Se admiten ceros finales y ambos separadores decimales de la interfaz.
+  if (!/^\d+(?:[.,]\d{1,2}0*)?$/.test(String(valor).trim())) {
+
+    return 'La cantidad admite hasta dos decimales.';
+
+  }
+
   return null;
 
 }

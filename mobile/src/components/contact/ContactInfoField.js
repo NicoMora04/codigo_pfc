@@ -53,6 +53,7 @@ export default function ContactInfoField({
     value,
 
     allowWhatsApp = false,
+    useGmailIcon = false,
 
     fallback = 'No informado',
 
@@ -166,7 +167,7 @@ export default function ContactInfoField({
 
                     <ContactActionButton
 
-                        type={type}
+                        type={type === 'email' && useGmailIcon ? 'gmail' : type}
 
                         url={primaryUrl}
 

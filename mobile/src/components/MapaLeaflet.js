@@ -32,6 +32,8 @@ import {
 
 import useReducedMotion
   from '../hooks/useReducedMotion';
+import useOpportunityClock from '../hooks/useOpportunityClock';
+import { obtenerPresentacionPopup } from './map/mapOpportunityPresentation';
 
 import { colors } from '../theme';
 
@@ -84,6 +86,7 @@ function MapaLeaflet({
   onVerDetalle,
 
   mostrarBotonDetalle = true,
+  rolPopup = 'VOLUNTARIO',
 
   ubicacionUsuario = null,
 
@@ -106,6 +109,7 @@ memoriaVistaMapa = null,
 }) {
 
 const reduceMotion = useReducedMotion();
+const ahoraPopup = useOpportunityClock(mostrarBotonDetalle && Array.isArray(oportunidades) && oportunidades.length > 0);
 const tabActivity = useTabActivityRef();
 // ======================================================
 // ESTADO DE INICIALIZACIÓN DEL MAPA
@@ -292,6 +296,13 @@ const centroLongitud =
 // RECUPERAR CONTEXTO GEOGRÁFICO GUARDADO
 // ======================================================
 
+// El contenido del popup puede cambiar sin alterar las coordenadas.
+// Recuperar la última vista guardada si se reconstruye el HTML por ese motivo.
+const firmaPopups = JSON.stringify([rolPopup, mostrarBotonDetalle,
+  oportunidadesValidas.map(o => [o.titulo, o.organizacion, o.tipo_actividad,
+    mostrarBotonDetalle ? obtenerPresentacionPopup(o, rolPopup, new Date(ahoraPopup)) : null])
+]);
+
 const vistaInicialGuardada = useMemo(() => {
 
   const contexto = memoriaVistaMapa?.current;
@@ -336,6 +347,8 @@ const vistaInicialGuardada = useMemo(() => {
   memoriaVistaMapa,
 
   claveMapa,
+
+  firmaPopups,
 
   reduceMotion,
 
@@ -389,6 +402,8 @@ const vistaInicialGuardada = useMemo(() => {
 
               {
                 mostrarBotonDetalle,
+                rol: rolPopup,
+                ahora: new Date(ahoraPopup),
               }
 
             );
@@ -454,7 +469,7 @@ const vistaInicialGuardada = useMemo(() => {
 
               maxWidth: 250,
 
-              maxHeight: 240,
+              maxHeight: 270,
 
               autoPan: true,
 
@@ -527,6 +542,8 @@ const vistaInicialGuardada = useMemo(() => {
 
             {
               mostrarBotonDetalle,
+              rol: rolPopup,
+              ahora: new Date(ahoraPopup),
             }
 
           );
@@ -614,7 +631,7 @@ const dimensionesAgrupacion =
 
     maxWidth: 250,
 
-    maxHeight: 240,
+    maxHeight: 270,
 
     autoPan: true,
 
@@ -665,6 +682,8 @@ const contenidoPopup = crearPopupOportunidad(
 
   {
     mostrarBotonDetalle,
+    rol: rolPopup,
+    ahora: new Date(ahoraPopup),
   }
 
 );
@@ -740,7 +759,7 @@ return `
 
       maxWidth: 250,
 
-      maxHeight: 210,
+      maxHeight: ${mostrarBotonDetalle ? 270 : 210},
 
       autoPan: true,
 

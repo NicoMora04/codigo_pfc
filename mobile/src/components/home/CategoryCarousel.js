@@ -3,7 +3,6 @@ import React, {
 } from 'react';
 import {
   View,
-  ScrollView,
   StyleSheet,
   useWindowDimensions,
 } from 'react-native';
@@ -24,7 +23,7 @@ import {
   animationScale,
   getCategoryVisual,
 } from '../../theme';
-import { SwipeExcludedScrollView } from '../navigation/SwipeGestureExclusion';
+import HorizontalEdgeScroll from '../ui/HorizontalEdgeScroll';
 
 
 
@@ -211,9 +210,9 @@ const hayMasCategorias =
       />
 
 
-      <SwipeExcludedScrollView
+      <HorizontalEdgeScroll
 
-        horizontal
+        inset={spacing.lg}
 
         nestedScrollEnabled
 
@@ -275,7 +274,7 @@ const hayMasCategorias =
 
         ))}
 
-      </SwipeExcludedScrollView>
+      </HorizontalEdgeScroll>
 
 
       <View style={styles.hintContainer}>

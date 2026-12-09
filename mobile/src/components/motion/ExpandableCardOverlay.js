@@ -1,3 +1,4 @@
+import { StatusBar } from 'expo-status-bar';
 import TabScopedModal from '../navigation/TabScopedModal';
 import React, {
 
@@ -16,7 +17,6 @@ import React, {
 import {
 
   Animated,
-
 
   View,
 
@@ -48,8 +48,6 @@ import {
 } from '../../theme';
 import { SwipeExcludedAnimatedView, SwipeExcludedSafeAreaView } from '../navigation/SwipeGestureExclusion';
 
-
-
 // ======================================================
 // TARJETA EXPANDIBLE REUTILIZABLE
 //
@@ -66,9 +64,13 @@ export default function ExpandableCardOverlay({
 
   compactContent,
 
+  fullScreenContent = null,
+
   children,
 
   onClose,
+
+  onBeforeClose,
 
   closeOnBackdrop = true,
 
@@ -90,7 +92,6 @@ export default function ExpandableCardOverlay({
 
   const reduceMotion =
     useReducedMotion(null);
-
 
   // ====================================================
   // ESTADOS Y REFERENCIAS
@@ -115,7 +116,6 @@ export default function ExpandableCardOverlay({
   const mountedRef =
     useRef(true);
 
-
   const [
     modalReady,
     setModalReady,
@@ -135,7 +135,6 @@ export default function ExpandableCardOverlay({
     contentReady,
     setContentReady,
   ] = useState(false);
-
 
   // ====================================================
   // MEDIR ÁREA SEGURA DISPONIBLE
@@ -204,7 +203,6 @@ export default function ExpandableCardOverlay({
 
   };
 
-
   // ====================================================
   // GEOMETRÍA DE ORIGEN Y DESTINO
   // ====================================================
@@ -241,7 +239,6 @@ export default function ExpandableCardOverlay({
 
     );
 
-
     const expandedX =
 
       (viewport.width - expandedWidth) / 2;
@@ -249,7 +246,6 @@ export default function ExpandableCardOverlay({
     const expandedY =
 
       (viewport.height - expandedHeight) / 2;
-
 
     const validOrigin =
 
@@ -271,13 +267,11 @@ export default function ExpandableCardOverlay({
 
       origin.height > 0;
 
-
     const initialWidth = validOrigin
 
       ? origin.width
 
       : expandedWidth * 0.88;
-
 
     const initialHeight = validOrigin
 
@@ -285,20 +279,17 @@ export default function ExpandableCardOverlay({
 
       : expandedHeight * 0.88;
 
-
     const initialX = validOrigin
 
       ? origin.x - viewport.x
 
       : (viewport.width - initialWidth) / 2;
 
-
     const initialY = validOrigin
 
       ? origin.y - viewport.y
 
       : (viewport.height - initialHeight) / 2;
-
 
     const initialCenterX =
       initialX + initialWidth / 2;
@@ -311,7 +302,6 @@ export default function ExpandableCardOverlay({
 
     const expandedCenterY =
       expandedY + expandedHeight / 2;
-
 
     return {
 
@@ -353,7 +343,6 @@ export default function ExpandableCardOverlay({
 
   ]);
 
-
   // ====================================================
   // ANIMACIÓN DE APERTURA
   // ====================================================
@@ -378,7 +367,6 @@ export default function ExpandableCardOverlay({
 
     progress.setValue(0);
 
-
     if (reduceMotion) {
 
       progress.setValue(1);
@@ -390,7 +378,6 @@ export default function ExpandableCardOverlay({
       return;
 
     }
-
 
     animationRef.current = Animated.timing(
 
@@ -413,7 +400,6 @@ export default function ExpandableCardOverlay({
       }
 
     );
-
 
     animationRef.current.start(
       ({ finished }) => {
@@ -448,7 +434,6 @@ export default function ExpandableCardOverlay({
 
   ]);
 
-
   // ====================================================
   // CIERRE
   // ====================================================
@@ -469,13 +454,17 @@ export default function ExpandableCardOverlay({
 
     }
 
+    // Una vista secundaria puede consumir el regreso sin cerrar la tarjeta.
+    if (onBeforeClose) {
+      onBeforeClose();
+      return;
+    }
 
     closingRef.current = true;
 
     setInteractionReady(false);
 
     animationRef.current?.stop();
-
 
     const finishClose = () => {
 
@@ -486,7 +475,6 @@ export default function ExpandableCardOverlay({
       }
 
     };
-
 
     if (
 
@@ -503,7 +491,6 @@ export default function ExpandableCardOverlay({
       return;
 
     }
-
 
     animationRef.current = Animated.timing(
 
@@ -526,7 +513,6 @@ export default function ExpandableCardOverlay({
       }
 
     );
-
 
     animationRef.current.start(
       ({ finished }) => {
@@ -555,8 +541,9 @@ export default function ExpandableCardOverlay({
 
     onClose,
 
-  ]);
+    onBeforeClose,
 
+  ]);
 
   // ====================================================
   // CONTROL DE VISIBILIDAD
@@ -591,7 +578,6 @@ export default function ExpandableCardOverlay({
     progress,
 
   ]);
-
 
   // ====================================================
   // INICIAR CUANDO EL MODAL ESTÉ PREPARADO
@@ -629,7 +615,6 @@ export default function ExpandableCardOverlay({
 
   ]);
 
-
   // ====================================================
   // LIMPIEZA
   // ====================================================
@@ -648,7 +633,6 @@ export default function ExpandableCardOverlay({
 
   }, []);
 
-
   // ====================================================
   // INTERPOLACIONES DE OPACIDAD
   // ====================================================
@@ -666,7 +650,6 @@ export default function ExpandableCardOverlay({
       extrapolate: 'clamp',
 
     });
-
 
   const compactOpacity =
     progress.interpolate({
@@ -689,7 +672,6 @@ export default function ExpandableCardOverlay({
 
     });
 
-
   const expandedOpacity =
     progress.interpolate({
 
@@ -710,7 +692,6 @@ export default function ExpandableCardOverlay({
       extrapolate: 'clamp',
 
     });
-
 
   // ====================================================
   // TRANSFORMACIONES NATIVAS
@@ -792,7 +773,6 @@ export default function ExpandableCardOverlay({
 
     : [];
 
-
   const expandedTransform = geometry
 
     ? [
@@ -869,7 +849,6 @@ export default function ExpandableCardOverlay({
 
     : [];
 
-
   // ====================================================
   // PRESENTACIÓN
   // ====================================================
@@ -917,7 +896,6 @@ export default function ExpandableCardOverlay({
           ]}
 
         />
-
 
         {/* RESPETAR BARRAS DEL SISTEMA */}
 
@@ -970,7 +948,6 @@ export default function ExpandableCardOverlay({
 
             />
 
-
             {modalReady && geometry && (
 
               <>
@@ -1017,7 +994,6 @@ export default function ExpandableCardOverlay({
 
                 </Animated.View>
 
-
                 {/* CAPA DEL DETALLE EXPANDIDO */}
 
                 <Animated.View
@@ -1026,7 +1002,7 @@ export default function ExpandableCardOverlay({
 
                   pointerEvents={
 
-                    interactionReady
+                    interactionReady && !fullScreenContent
 
                       ? 'auto'
 
@@ -1036,7 +1012,7 @@ export default function ExpandableCardOverlay({
 
                   importantForAccessibility={
 
-                    interactionReady
+                    interactionReady && !fullScreenContent
 
                       ? 'auto'
 
@@ -1098,6 +1074,29 @@ export default function ExpandableCardOverlay({
 
         </SwipeExcludedSafeAreaView>
 
+        {/* El perfil cubre también el área de la barra de estado.
+            El detalle conserva su geometría y permanece montado. */}
+        {fullScreenContent && (
+          <View
+            style={styles.fullScreenLayer}
+            accessibilityViewIsModal
+          >
+            <StatusBar style="light" />
+
+            <SafeAreaView
+              edges={['top']}
+              style={styles.fullScreenTop}
+            />
+
+            <SwipeExcludedSafeAreaView
+              edges={['left', 'right', 'bottom']}
+              style={styles.fullScreenBody}
+            >
+              {fullScreenContent}
+            </SwipeExcludedSafeAreaView>
+          </View>
+        )}
+
       </SafeAreaProvider>
 
     </TabScopedModal>
@@ -1105,7 +1104,6 @@ export default function ExpandableCardOverlay({
   );
 
 }
-
 
 // ======================================================
 // ESTILOS
@@ -1125,6 +1123,20 @@ const styles = StyleSheet.create({
 
     overflow: 'hidden',
 
+  },
+
+  fullScreenLayer: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: colors.white,
+  },
+
+  fullScreenTop: {
+    backgroundColor: colors.primary,
+  },
+
+  fullScreenBody: {
+    flex: 1,
+    backgroundColor: colors.white,
   },
 
   backdrop: {

@@ -83,10 +83,7 @@ const listarPorUsuario = async (
 
           AND o.eliminado_en IS NULL
 
-          AND o.fecha_inicio > NOW()
-
-          AND o.fecha_fin >= NOW()
-
+          AND o.fecha_fin > NOW()
           AND (
 
             SELECT COUNT(*)::INTEGER
@@ -443,11 +440,11 @@ const crearPorDonacionCoordinada = async (
 
       d.id_voluntario,
 
-      'Donación coordinada',
+      'Donación aceptada',
 
       'La organización ' ||
       o.razon_social ||
-      ' coordinó la entrega de tu donación. ' ||
+      ' aceptó tu donación y coordinó su entrega. ' ||
       'Consultá los detalles en Mis Donaciones.',
 
       'DONACION_COORDINADA',
@@ -464,15 +461,14 @@ const crearPorDonacionCoordinada = async (
 
     WHERE d.id_donacion = $1
 
-      AND d.estado = 'COORDINADA'
+      AND d.estado = 'ACEPTADA'
 
       AND u.rol = 'VOLUNTARIO'
 
       AND u.estado_cuenta = 'ACTIVA'
 
-    ON CONFLICT
-      ON CONSTRAINT
-        uq_notificacion_usuario_tipo_donacion
+    ON CONFLICT (id_usuario, tipo, id_donacion)
+      WHERE tipo <> 'DONACION_COORDINACION_ACTUALIZADA'
 
     DO NOTHING
 
@@ -605,11 +601,11 @@ const crearPorNuevaDonacionOrganizacion = async (
 
       u.id_usuario,
 
-      'Nueva donación recibida',
+      'Nuevo ofrecimiento',
 
-      'Recibiste una nueva donación de ' ||
+      'Recibiste un nuevo ofrecimiento de ' ||
       c.nombre ||
-      '. Revisá Donaciones recibidas para gestionarla.',
+      '. Consultá los detalles para gestionarlo.',
 
       'NUEVA_DONACION_ORGANIZACION',
 
@@ -635,9 +631,8 @@ const crearPorNuevaDonacionOrganizacion = async (
 
       AND u.estado_cuenta = 'ACTIVA'
 
-    ON CONFLICT
-      ON CONSTRAINT
-        uq_notificacion_usuario_tipo_donacion
+    ON CONFLICT (id_usuario, tipo, id_donacion)
+      WHERE tipo <> 'DONACION_COORDINACION_ACTUALIZADA'
 
     DO NOTHING
 
@@ -694,9 +689,16 @@ const crearPorOportunidadCancelada = async (
 
       'Actividad cancelada',
 
-      'La organización canceló la actividad "' ||
-      o.titulo ||
-      '" en la que estabas inscripto.',
+      CASE
+        WHEN i.estado = 'PENDIENTE' THEN
+          'La organización canceló la actividad "' ||
+          o.titulo ||
+          '". Tu solicitud fue rechazada debido a la cancelación.'
+        ELSE
+          'La organización canceló la actividad "' ||
+          o.titulo ||
+          '" en la que estabas inscripto.'
+      END,
 
       'OPORTUNIDAD_CANCELADA',
 
@@ -923,6 +925,216 @@ const ocultarTodasLasNotificaciones = async (
   return resultado.rowCount;
 
 };
+
+// ======================================================
+// NOTIFICACIÓN POR RECHAZO AUTOMÁTICO DE INSCRIPCIÓN
+// F3.C.17
+// ======================================================
+
+const crearPorRechazoAutomaticoInscripcion = async (
+  idInscripcion,
+  db = pool
+) => {
+
+  const query = `
+    INSERT INTO notificacion (
+      id_usuario,
+      titulo,
+      mensaje,
+      tipo,
+      id_inscripcion
+    )
+
+    SELECT
+
+      i.id_voluntario,
+
+      'Inscripciones cerradas',
+
+      'Tu solicitud para participar en "' ||
+      o.titulo ||
+      '" no fue aceptada debido al cierre de las inscripciones.',
+
+      'INSCRIPCION_RECHAZADA',
+
+      i.id_inscripcion
+
+    FROM inscripcion i
+
+    INNER JOIN oportunidad o
+      ON o.id_oportunidad = i.id_oportunidad
+
+    INNER JOIN usuario u
+      ON u.id_usuario = i.id_voluntario
+
+    WHERE i.id_inscripcion = $1
+
+      AND i.estado = 'RECHAZADA'
+
+      AND u.rol = 'VOLUNTARIO'
+
+      AND u.estado_cuenta = 'ACTIVA'
+
+    ON CONFLICT
+      ON CONSTRAINT
+        uq_notificacion_usuario_tipo_inscripcion
+
+    DO NOTHING
+
+    RETURNING
+      id_notificacion,
+      id_usuario,
+      titulo,
+      mensaje,
+      tipo,
+      id_inscripcion,
+      creada_en;
+  `;
+
+  const { rows } = await db.query(
+    query,
+    [idInscripcion]
+  );
+
+  return rows;
+
+};
+
+// ======================================================
+// NOTIFICACIÓN DE CIERRE AUTOMÁTICO
+// F3.C.17
+// ======================================================
+
+const crearPorCierreAutomaticoOportunidad = async (
+  idOportunidad,
+  db = pool
+) => {
+
+  const query = `
+
+    INSERT INTO notificacion (
+
+      id_usuario,
+      titulo,
+      mensaje,
+      tipo,
+      id_oportunidad
+
+    )
+
+    SELECT
+
+      u.id_usuario,
+
+      'Inscripciones cerradas',
+
+      'Las inscripciones de "' ||
+      o.titulo ||
+      '" se cerraron automáticamente al alcanzar la fecha de finalización. Ya podés gestionar la finalización de la actividad.',
+
+      'OPORTUNIDAD_CERRADA_AUTOMATICAMENTE',
+
+      o.id_oportunidad
+
+    FROM oportunidad o
+
+    INNER JOIN organizacion org
+      ON org.id_organizacion = o.id_organizacion
+
+    INNER JOIN usuario u
+      ON u.id_usuario = org.id_usuario
+
+    WHERE o.id_oportunidad = $1
+
+      AND o.estado = 'CERRADA'
+
+      AND u.rol = 'ORGANIZACION'
+
+      AND u.estado_cuenta = 'ACTIVA'
+
+    ON CONFLICT
+      ON CONSTRAINT
+        uq_notificacion_usuario_tipo_oportunidad
+
+    DO NOTHING
+
+    RETURNING
+
+      id_notificacion,
+      id_usuario,
+      titulo,
+      mensaje,
+      tipo,
+      id_oportunidad,
+      creada_en;
+
+  `;
+
+  const { rows } = await db.query(
+    query,
+    [idOportunidad]
+  );
+
+  return rows;
+
+};
+
+// ======================================================
+// F3.D - NOTIFICACIONES POR GESTIÓN DE DONACIONES
+// ======================================================
+
+const EVENTOS_GESTION_DONACION = Object.freeze({
+  DONACION_RECHAZADA: {
+    estado: 'RECHAZADA',
+    titulo: 'Donación rechazada',
+    mensaje: 'La organización no pudo aceptar tu ofrecimiento. Consultá el motivo del rechazo.',
+  },
+  DONACION_RECIBIDA: {
+    estado: 'RECIBIDA',
+    titulo: 'Donación recibida',
+    mensaje: 'La organización confirmó la recepción de tu aporte. ¡Gracias por contribuir con tu comunidad!',
+  },
+  DONACION_COORDINACION_ACTUALIZADA: {
+    estado: 'ACEPTADA',
+    titulo: 'Coordinación actualizada',
+    mensaje: 'La organización actualizó los datos de entrega de tu donación. Consultá la nueva información.',
+  },
+});
+
+// Se llama dentro de la transacción que modifica la donación. Las ediciones
+// sin cambios efectivos se descartan bajo el bloqueo de la fila de donación.
+const crearPorGestionDonacion = async (idDonacion, tipo, db) => {
+  const evento = EVENTOS_GESTION_DONACION[tipo];
+
+  if (!Object.hasOwn(EVENTOS_GESTION_DONACION, tipo)) {
+    throw new Error('Tipo de evento de donación no válido');
+  }
+
+  const query = `
+    INSERT INTO notificacion (
+      id_usuario, titulo, mensaje, tipo, id_donacion
+    )
+    SELECT d.id_voluntario, $2, $3, $4, d.id_donacion
+    FROM donacion d
+    INNER JOIN usuario u ON u.id_usuario = d.id_voluntario
+    WHERE d.id_donacion = $1
+      AND d.estado = $5
+      AND u.rol = 'VOLUNTARIO'
+      AND u.estado_cuenta = 'ACTIVA'
+    ON CONFLICT (id_usuario, tipo, id_donacion)
+      WHERE tipo <> 'DONACION_COORDINACION_ACTUALIZADA'
+    DO NOTHING
+    RETURNING id_notificacion, id_usuario, titulo, mensaje,
+      tipo, id_donacion, creada_en;
+  `;
+
+  const { rows } = await db.query(query, [
+    idDonacion, evento.titulo, evento.mensaje, tipo, evento.estado,
+  ]);
+
+  return rows;
+};
+
 // ======================================================
 // EXPORTACIONES
 // ======================================================
@@ -955,10 +1167,14 @@ module.exports = {
 
   crearPorDonacionCoordinada,
 
+  crearPorGestionDonacion,
+
   crearPorCancelacionInscripcionAceptada,
 
   crearPorNuevaDonacionOrganizacion,
+  crearPorCierreAutomaticoOportunidad,
 
-  crearPorOportunidadCancelada
+  crearPorOportunidadCancelada,
+  crearPorRechazoAutomaticoInscripcion,
 
 };

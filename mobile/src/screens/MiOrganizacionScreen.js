@@ -1,16 +1,37 @@
 import React from 'react';
+import * as ImagePicker from 'expo-image-picker';
+import BottomSheet from '../components/overlays/BottomSheet';
+import ConfirmModal from '../components/ConfirmModal';
+import AnimatedPressable from '../components/motion/AnimatedPressable';
+import ScreenTransition from '../components/motion/ScreenTransition';
+import AppIcon from '../components/ui/AppIcon';
+import AppText from '../components/ui/AppText';
+import ExpandableText from '../components/ui/ExpandableText';
+import ProfileActionRow from '../components/profile/ProfileActionRow';
+import ReputationSection from '../components/reputation/ReputationSection';
+import { normalizarResumenReputacion } from '../components/reputation/ReputationSummary';
+import MapaLeaflet from '../components/MapaLeaflet';
+import FormPhoneInput, { PHONE_COUNTRIES } from '../components/forms/FormPhoneInput';
+import useTabActive from '../components/navigation/TabActivityContext';
+import { prepararFotoVoluntario } from '../utils/volunteerPhotoSelection';
+import { obtenerCelularArgentinaEditable, construirTelefonoInternacional, validarTelefonoArgentina, formatearCelularArgentina } from '../utils/telefono';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import ProfileIdentity from '../components/profile/ProfileIdentity';
+import ProfileInfoRow from '../components/profile/ProfileInfoRow';
+import ScreenHeader from '../components/ui/ScreenHeader';
+import { colors, spacing, radius, getCategoryVisual } from '../theme';
 
 import {
   View,
+  Platform,
   Text,
   TextInput,
   Image,
-  TouchableOpacity,
   ActivityIndicator,
   StyleSheet,
   Linking,
+  Share,
 } from 'react-native';
-
 import {
   WEB_URL,
   BACKEND_URL
@@ -29,13 +50,27 @@ import PerfilOcultoNotice
 import { SwipeExcludedTextInput } from '../components/navigation/SwipeGestureExclusion';
 
 
+// El perfil público y la identidad institucional tienen permisos independientes.
+const obtenerAccesosPublicos = (verificacion, perfil, consultado) => {
+  if (verificacion !== 'VERIFICADA') return { habilitado: false, etiqueta: 'Requiere verificación', visible: false };
+  if (!consultado) return { habilitado: true, etiqueta: 'Estado no disponible', visible: false };
+  const etiquetas = { PUBLICADO: 'Publicado', BORRADOR: 'Borrador', NO_PUBLICADO: 'No publicado', OCULTO: 'Oculto' };
+  return { habilitado: true, etiqueta: perfil ? (etiquetas[perfil.estado_publicacion] || 'Estado no disponible') : 'Sin crear',
+    visible: perfil?.estado_publicacion === 'PUBLICADO' && Boolean(perfil?.slug) };
+};
+
 export default function MiOrganizacionScreen({
   organizacion,
   loading,
   perfilPublico,
   loadingPerfilPublico,
+  perfilPublicoConsultado = false,
+  onRecargarPerfilPublico,
   onLogout,
-  onVerReputacion,
+  reputacion,
+  loadingReputacion = false,
+  errorReputacion = null,
+  onCargarReputacion,
   onGuardarDescripcion,
   guardandoDescripcion = false,
   onGuardarTiposActividad,
@@ -43,6 +78,10 @@ export default function MiOrganizacionScreen({
   onGuardarUbicacion,
   guardandoUbicacion = false,
   onSwipeBlockedChange,
+  onGuardarTelefono,
+  onGuardarImagen,
+  onEliminarImagen,
+  guardandoIdentidad = false,
 
 }) {
 
@@ -120,6 +159,7 @@ const iniciarEdicionTiposActividad = async () => {
   setErrorTiposActividad('');
 
   setCargandoTiposActividad(true);
+  const contexto = contextoIdentidad.current;
 
   try {
 
@@ -127,6 +167,7 @@ const iniciarEdicionTiposActividad = async () => {
 
     const data =
       await obtenerTiposActividad();
+    if (contexto !== contextoIdentidad.current) return;
 
     if (
       !Array.isArray(data?.tiposActividad) ||
@@ -148,6 +189,7 @@ const iniciarEdicionTiposActividad = async () => {
   }
   catch (error) {
 
+    if (contexto !== contextoIdentidad.current) return;
     console.log(
       'ERROR AL CARGAR TIPOS DE ACTIVIDAD:',
       error
@@ -162,7 +204,7 @@ const iniciarEdicionTiposActividad = async () => {
   }
   finally {
 
-    setCargandoTiposActividad(false);
+    if (contexto === contextoIdentidad.current) setCargandoTiposActividad(false);
 
   }
 
@@ -241,12 +283,13 @@ const guardarTiposActividad = async () => {
 
   setErrorTiposActividad('');
 
-  const guardadoCorrectamente =
+  const contexto = contextoIdentidad.current;
+    const guardadoCorrectamente =
     await onGuardarTiposActividad(
       tiposSeleccionados
     );
 
-  if (guardadoCorrectamente) {
+  if (guardadoCorrectamente && contexto === contextoIdentidad.current) {
 
     setEditandoTiposActividad(false);
 
@@ -515,8 +558,7 @@ const guardarNuevaUbicacion = async () => {
     !ubicacion.direccion ||
     !ubicacion.localidad ||
     !ubicacion.provincia ||
-    !Number.isFinite(ubicacion.latitud) ||
-    !Number.isFinite(ubicacion.longitud)
+    !coordenadasVistaPrevia
   ) {
 
     setErrorUbicacion(
@@ -531,13 +573,14 @@ const guardarNuevaUbicacion = async () => {
   setErrorUbicacion('');
 
 
-  const guardadoCorrectamente =
+  const contexto = contextoIdentidad.current;
+    const guardadoCorrectamente =
     await onGuardarUbicacion(
       ubicacion
     );
 
 
-  if (guardadoCorrectamente) {
+  if (guardadoCorrectamente && contexto === contextoIdentidad.current) {
 
     cancelarEdicionUbicacion();
 
@@ -587,12 +630,13 @@ const guardarNuevaUbicacion = async () => {
       return;
     }
 
+    const contexto = contextoIdentidad.current;
     const guardadoCorrectamente =
       await onGuardarDescripcion(
         descripcionEditable
       );
 
-    if (guardadoCorrectamente) {
+    if (guardadoCorrectamente && contexto === contextoIdentidad.current) {
 
       setEditandoDescripcion(false);
 
@@ -605,1180 +649,487 @@ const guardarNuevaUbicacion = async () => {
 // ACTIVIDAD 3.5.1
 // ======================================================
 
-const imagenes =
-  Array.isArray(perfilPublico?.imagenes)
-    ? perfilPublico.imagenes
-    : [];
-
-const logo = imagenes.find(
-  imagen =>
-    imagen.tipo === 'LOGO' &&
-    imagen.url &&
-    imagen.visible !== false
+// La identidad de la aplicación proviene exclusivamente de la organización.
+const obtenerUrlImagen = url => {
+  if (typeof url !== 'string' || !url.trim()) return null;
+  const valor = url.trim();
+  if (/^https?:\/\//i.test(valor)) return valor;
+  if (!/^\/?uploads\//i.test(valor)) return null;
+  return `${BACKEND_URL}${valor.startsWith('/') ? '' : '/'}${valor}`;
+};
+const logoUrl = obtenerUrlImagen(organizacion?.foto_perfil_url);
+const portadaUrl = obtenerUrlImagen(organizacion?.portada_url);
+const activo = useTabActive();
+const [reputacionVisible, setReputacionVisible] = React.useState(false);
+const resumenReputacion = reputacion?.resumen;
+const { promedio, tieneValoraciones } = normalizarResumenReputacion(resumenReputacion);
+const promedioReputacion = tieneValoraciones ? promedio.toFixed(1).replace('.', ',') : '—';
+// El endpoint institucional no expone la identidad de quien califica.
+const valoracionesReputacion = Array.isArray(reputacion?.calificaciones)
+  ? reputacion.calificaciones.map(calificacion => ({
+      id: calificacion.id_calificacion,
+      authorName: 'Voluntario anónimo',
+      activityName: calificacion.oportunidad_titulo,
+      rating: calificacion.puntuacion,
+      comment: calificacion.comentario,
+      date: calificacion.creada_en,
+    })) : [];
+const alternarSeccionReputacion = () => {
+  if (!reputacionVisible && !reputacion && !loadingReputacion && !errorReputacion) {
+    onCargarReputacion?.();
+  }
+  setReputacionVisible(!reputacionVisible);
+};
+const [editandoTelefono, setEditandoTelefono] = React.useState(false);
+const [telefonoEditable, setTelefonoEditable] = React.useState('');
+const [errorTelefono, setErrorTelefono] = React.useState(null);
+const [tipoImagen, setTipoImagen] = React.useState('logo');
+const [menuImagen, setMenuImagen] = React.useState(false);
+const [confirmarImagen, setConfirmarImagen] = React.useState(null);
+const [procesandoIdentidad, setProcesandoIdentidad] = React.useState(false);
+const [errorImagen, setErrorImagen] = React.useState(null);
+const identidadEnCurso = React.useRef(false);
+const contextoIdentidad = React.useRef(0);
+const eliminarAlCerrarMenu = React.useRef(null);
+React.useEffect(() => {
+  // Un cambio de pestaña o de organización invalida el editor abierto.
+  eliminarAlCerrarMenu.current = null;
+  setMenuImagen(false);
+  setConfirmarImagen(null);
+  setEditandoTelefono(false);
+  setEditandoDescripcion(false);
+  setEditandoTiposActividad(false);
+  setEditandoUbicacion(false);
+  setCargandoTiposActividad(false);
+  setReputacionVisible(false);
+  return () => { ++contextoIdentidad.current; };
+}, [activo, organizacion?.id_organizacion]);
+const ocupadoIdentidad = guardandoIdentidad || procesandoIdentidad || guardandoDescripcion || guardandoTiposActividad || guardandoUbicacion;
+const puedeEditarIdentidad = activo && !!organizacion?.id_organizacion && !ocupadoIdentidad && !cargandoTiposActividad && !editandoDescripcion && !editandoTiposActividad && !editandoUbicacion;
+const telefonoNormalizado = construirTelefonoInternacional('+549', telefonoEditable);
+const telefonoValido = validarTelefonoArgentina(telefonoEditable);
+const iniciarEdicionTelefono = () => {
+  if (!puedeEditarIdentidad) return;
+  setTelefonoEditable(obtenerCelularArgentinaEditable(organizacion?.telefono));
+  setErrorTelefono(null);
+  setEditandoTelefono(true);
+};
+const guardarTelefono = async () => {
+  if (identidadEnCurso.current || ocupadoIdentidad || !activo) return;
+  if (!telefonoValido) {
+    setErrorTelefono('Ingresá los 10 dígitos de tu celular, incluyendo el código de área.');
+    return;
+  }
+  if (telefonoNormalizado === organizacion?.telefono) return;
+  identidadEnCurso.current = true;
+  setProcesandoIdentidad(true);
+  const contexto = contextoIdentidad.current;
+  try {
+    const ok = await onGuardarTelefono?.(telefonoNormalizado);
+    if (contexto === contextoIdentidad.current && ok) setEditandoTelefono(false);
+  } catch (error) {
+    if (contexto === contextoIdentidad.current) setErrorTelefono(error.message || 'No se pudo actualizar el teléfono.');
+  } finally {
+    identidadEnCurso.current = false;
+    setProcesandoIdentidad(false);
+  }
+};
+const abrirMenuImagen = tipo => {
+  if (!puedeEditarIdentidad || editandoTelefono) return;
+  setTipoImagen(tipo);
+  setErrorImagen(null);
+  setMenuImagen(true);
+};
+const seleccionarImagen = async () => {
+  if (identidadEnCurso.current || ocupadoIdentidad || !activo) return;
+  identidadEnCurso.current = true;
+  setProcesandoIdentidad(true);
+  setErrorImagen(null);
+  const contexto = contextoIdentidad.current;
+  try {
+    const permiso = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (contexto !== contextoIdentidad.current) return;
+    if (!permiso.granted) throw new Error('Habilitá el acceso a las fotos en los permisos de la aplicación.');
+    const resultado = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, allowsMultipleSelection: false, quality: 1 });
+    if (contexto !== contextoIdentidad.current || resultado.canceled) return;
+    const imagen = prepararFotoVoluntario(resultado.assets?.[0]);
+    const ok = await onGuardarImagen?.(tipoImagen, imagen);
+    if (contexto === contextoIdentidad.current && ok) setMenuImagen(false);
+  } catch (error) {
+    if (contexto === contextoIdentidad.current) setErrorImagen(error.message || 'No se pudo seleccionar la imagen.');
+  } finally {
+    identidadEnCurso.current = false;
+    setProcesandoIdentidad(false);
+  }
+};
+const eliminarImagen = async () => {
+  if (!confirmarImagen || identidadEnCurso.current || ocupadoIdentidad || !activo) return;
+  identidadEnCurso.current = true;
+  setProcesandoIdentidad(true);
+  const contexto = contextoIdentidad.current;
+  try {
+    const ok = await onEliminarImagen?.(confirmarImagen);
+    if (contexto === contextoIdentidad.current && ok) setConfirmarImagen(null);
+  } finally {
+    identidadEnCurso.current = false;
+    setProcesandoIdentidad(false);
+  }
+};
+const imagenActual = tipoImagen === 'logo' ? organizacion?.foto_perfil_url : organizacion?.portada_url;
+const imagenExistente = typeof imagenActual === 'string' && !!imagenActual.trim();
+const nombreImagen = tipoImagen === 'logo' ? 'Logo institucional' : 'Foto de portada';
+const botonCamara = tipo => (
+  <AnimatedPressable style={styles.cameraButton} disabled={!puedeEditarIdentidad || editandoTelefono}
+    accessibilityRole="button" accessibilityLabel={tipo === 'logo' ? 'Editar logo institucional' : 'Editar foto de portada'}
+    onPress={() => abrirMenuImagen(tipo)}>
+    <AppIcon name="camera" size={20} color={colors.white} />
+  </AnimatedPressable>
 );
 
-const obtenerUrlImagen = (url) => {
-
-  if (!url) {
-    return null;
-  }
-
-  if (
-    url.startsWith('http://') ||
-    url.startsWith('https://')
-  ) {
-    return url;
-  }
-
-  return `${BACKEND_URL}${url.startsWith('/') ? '' : '/'}${url}`;
-
-};
-
-const logoUrl = obtenerUrlImagen(logo?.url);
+// E.7: los tres editores comparten las acciones del teléfono, sin alterar los servicios.
+const puedeAbrirEditor = puedeEditarIdentidad && !editandoTelefono && !menuImagen &&
+  !confirmarImagen && !cargandoTiposActividad;
+const encabezadoEditor = (titulo, icono, editando, onPress, cargando = false) => (
+  <View style={styles.institutionalHeader}>
+    <View style={styles.institutionalIcon}><AppIcon name={icono} size={20} color={colors.primary} /></View>
+    <AppText variant="label" color={colors.primaryDark} style={styles.institutionalTitle}>{titulo}</AppText>
+    {!editando && <AnimatedPressable style={styles.editPhoneButton} disabled={!puedeAbrirEditor || cargando}
+      accessibilityRole="button" accessibilityLabel={`Editar ${titulo.toLowerCase()}`} onPress={onPress}>
+      {cargando ? <ActivityIndicator color={colors.primary} /> : <AppIcon name="create-outline" size={20} color={colors.primary} />}
+    </AnimatedPressable>}
+  </View>
+);
+const accionesEditor = (label, cancelar, guardar, ocupado, invalido = false) => (
+  <View style={styles.phoneEditActions}>
+    <AnimatedPressable style={[styles.phoneActionButton, styles.phoneCancelButton]} disabled={ocupado}
+      accessibilityRole="button" accessibilityLabel={`Cancelar edición de ${label}`} onPress={cancelar}>
+      <AppIcon name="close-outline" size={23} color={colors.textSecondary} />
+    </AnimatedPressable>
+    <AnimatedPressable style={[styles.phoneActionButton, styles.phoneSaveButton, (ocupado || invalido) && { opacity: 0.45 }]}
+      disabled={ocupado || invalido} accessibilityRole="button" accessibilityLabel={`Guardar ${label}`} onPress={guardar}>
+      {ocupado ? <ActivityIndicator color={colors.white} /> : <AppIcon name="checkmark-outline" size={23} color={colors.white} />}
+    </AnimatedPressable>
+  </View>
+);
+const coordenadasVistaPrevia = React.useMemo(() => {
+  if (!ubicacionSeleccionada) return null;
+  const { latitud, longitud } = ubicacionSeleccionada;
+  if (![latitud, longitud].every(valor => ['number', 'string'].includes(typeof valor) && String(valor).trim() !== '')) return null;
+  const lat = Number(latitud), lng = Number(longitud);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+  return { latitud: lat, longitud: lng, nombre: organizacion?.razon_social || 'Organización',
+    direccion: ubicacionSeleccionada.detalle || ubicacionSeleccionada.nombre };
+}, [ubicacionSeleccionada, organizacion?.razon_social]);
 
 // MOD-71: bloquear el swipe durante edición en línea o guardado.
-const bloquearSwipePerfil = editandoDescripcion || editandoTiposActividad ||
+const bloquearSwipePerfil = activo && (editandoDescripcion || editandoTiposActividad ||
   editandoUbicacion || cargandoTiposActividad || guardandoDescripcion ||
-  guardandoTiposActividad || guardandoUbicacion;
+  guardandoTiposActividad || guardandoUbicacion || editandoTelefono || menuImagen ||
+  Boolean(confirmarImagen) || ocupadoIdentidad);
 React.useLayoutEffect(() => {
   onSwipeBlockedChange?.(bloquearSwipePerfil);
 }, [onSwipeBlockedChange, bloquearSwipePerfil]);
 React.useLayoutEffect(() => () => onSwipeBlockedChange?.(false), [onSwipeBlockedChange]);
 
 
+  const accesosPublicos = obtenerAccesosPublicos(organizacion?.estado_verificacion, perfilPublico, perfilPublicoConsultado);
+  const [errorEnlace, setErrorEnlace] = React.useState(null);
+  const abrirPortal = async (ruta) => {
+    setErrorEnlace(null);
+    try { await Linking.openURL(`${WEB_URL}${ruta}`); }
+    catch { setErrorEnlace('No se pudo abrir el portal web. Volvé a intentarlo.'); }
+  };
+
+  // Compartir el enlace del perfil público institucional.
+const compartirPerfilPublico = async () => {
+
+  if (!accesosPublicos.visible || loadingPerfilPublico) {
+    return;
+  }
+
+  setErrorEnlace(null);
+
+  const nombre =
+    organizacion?.razon_social || 'nuestra organización';
+
+  const url =
+    `${WEB_URL}/organizaciones/${encodeURIComponent(perfilPublico.slug)}`;
+
+  try {
+
+    await Share.share({
+      title: 'Compartir perfil público',
+      message:
+        `Conocé a ${nombre} en Voluntariado Geolocalizado y descubrí cómo colaborar con sus actividades solidarias.\n\n${url}`,
+    });
+
+  } catch (error) {
+
+    setErrorEnlace(
+      'No se pudo compartir el perfil público. Volvé a intentarlo.'
+    );
+
+  }
+
+};
+
   return (
 
     <View style={styles.container}>
 
 
-      {/* ================================================= */}
-      {/* ENCABEZADO */}
-      {/* ================================================= */}
-
-      <View style={styles.header}>
-
-        <View>
-
-          <Text style={styles.title}>
-            Mi organización
-          </Text>
-
-
-          <Text style={styles.subtitle}>
-            Información de la cuenta institucional.
-          </Text>
-
-        </View>
-
-
-        <TouchableOpacity
-          onPress={
-            onLogout
-          }
-        >
-
-          <Text style={styles.logoutText}>
-            Cerrar sesión
-          </Text>
-
-        </TouchableOpacity>
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* IDENTIDAD */}
-      {/* ================================================= */}
-
-      <View style={styles.identityCard}>
-
-        <View style={styles.iconCircle}>
-
-          {logoUrl ? (
-
-            <Image
-              source={{
-                uri: logoUrl
-              }}
-              style={styles.logoImage}
-              resizeMode="cover"
-            />
-
-          ) : (
-
-            <Text style={styles.icon}>
-              🏢
-            </Text>
-
-          )}
-
-        </View>
-
-
-        <Text style={styles.organizationName}>
-
-          {organizacion
-            ?.razon_social ||
-            'Organización'}
-
-        </Text>
-
-
-       <View
-  style={[
-    styles.statusBadge,
-
-    organizacion?.estado_verificacion === 'VERIFICADA'
-
-      ? styles.statusVerified
-
-      : styles.statusPending,
-
-  ]}
->
-
-          <Text style={styles.statusText}>
-
-            {organizacion
-              ?.estado_verificacion ||
-              'PENDIENTE'}
-
-          </Text>
-
-        </View>
-
-      </View>
-
-
-      {/* ================================================= */}
-      {/* INFORMACIÓN */}
-      {/* ================================================= */}
-
+      <ProfileIdentity
+        name={organizacion?.razon_social || 'Organización'}
+        variant="green"
+        avatarSize={112}
+        avatarBorderRadius={radius.xl}
+        imageSource={logoUrl ? { uri: logoUrl } : null}
+        coverImageSource={portadaUrl ? { uri: portadaUrl } : null}
+        avatarAction={organizacion?.id_organizacion ? botonCamara('logo') : null}
+        coverAction={organizacion?.id_organizacion ? botonCamara('portada') : null}
+        fallbackIcon="business-outline"
+        badgeLabel={organizacion?.estado_verificacion === 'VERIFICADA' ? 'Organización verificada' : organizacion?.estado_verificacion === 'PENDIENTE' ? 'Verificación pendiente' : undefined}
+        badgeIcon={organizacion?.estado_verificacion === 'VERIFICADA' ? 'checkmark-circle-outline' : 'time-outline'}
+        badgeColor={organizacion?.estado_verificacion === 'PENDIENTE' ? '#92400E' : colors.primary}
+        badgeBackground={organizacion?.estado_verificacion === 'PENDIENTE' ? '#FFF3DB' : colors.primarySoft}
+        coverSpacing={56}
+        coverHeader={<>
+          {Platform.OS === 'android' && <SafeAreaView edges={['top']} pointerEvents="none" />}
+          <ScreenHeader title="Mi organización" eyebrow="TU CUENTA"
+            subtitle="Tu espacio institucional" variant="green" gradientColors={null}
+            layout="expanded" showDivider={false}
+            style={{ backgroundColor: 'transparent', minHeight: 116, paddingHorizontal: 20, paddingTop: spacing.lg, paddingBottom: spacing.xs }} />
+        </>}
+      />
       <View style={styles.infoCard}>
-
-        <Text style={styles.sectionTitle}>
-          Información institucional
-        </Text>
-
-
-        <View style={styles.infoRow}>
-
-          <Text style={styles.infoLabel}>
-            Razón social
-          </Text>
-
-          <Text style={styles.infoValue}>
-            {organizacion
-              ?.razon_social ||
-              'No disponible'}
-          </Text>
-
-        </View>
-
-
-        <View style={styles.separator} />
-
-
-        <View style={styles.infoRow}>
-
-          <Text style={styles.infoLabel}>
-            CUIT
-          </Text>
-
-          <Text style={styles.infoValue}>
-            {organizacion
-              ?.cuit ||
-              'No disponible'}
-          </Text>
-
-        </View>
-
-
-        <View style={styles.separator} />
-
-
-        <View style={styles.infoRow}>
-
-          <Text style={styles.infoLabel}>
-            Correo electrónico
-          </Text>
-
-          <Text style={styles.infoValue}>
-            {organizacion
-              ?.email ||
-              'No disponible'}
-          </Text>
-
-        </View>
-
-
-        <View style={styles.separator} />
-
-
-        <View style={styles.infoRow}>
-
-          <Text style={styles.infoLabel}>
-            Estado de verificación
-          </Text>
-
-          <Text style={styles.infoValue}>
-            {organizacion
-              ?.estado_verificacion ||
-              'No disponible'}
-          </Text>
-
-        </View>
-
-
-        <View style={styles.separator} />
-
-
-        <View style={styles.infoRow}>
-
-          <Text style={styles.infoLabel}>
-            Estado de cuenta
-          </Text>
-
-          <Text style={styles.infoValue}>
-            {organizacion
-              ?.estado_cuenta ||
-              'No disponible'}
-          </Text>
-
-          {/* ================================================= */}
-{/* TIPOS DE ACTIVIDAD INSTITUCIONALES */}
-{/* ACTIVIDAD 3.5.1 */}
-{/* ================================================= */}
-
-<View style={styles.separator} />
-
-<View style={styles.infoRow}>
-
-  <Text style={styles.infoLabel}>
-    Áreas de actividad
-  </Text>
-
-
-  {!editandoTiposActividad ? (
-
-    // ================================================
-    // MODO VISUALIZACIÓN
-    // ================================================
-
-    <View>
-
-      <View style={styles.tiposContainer}>
-
-        {organizacion?.tipos_actividad?.length > 0 ? (
-
-          organizacion.tipos_actividad.map(tipo => (
-
-            <View
-
-              key={String(tipo.id_tipo_actividad)}
-
-              style={styles.tipoActualChip}
-
-            >
-
-              <Text style={styles.tipoActualText}>
-                {tipo.nombre}
-              </Text>
-
+        <Text style={styles.sectionTitle}>INFORMACIÓN INSTITUCIONAL</Text>
+        {loading && !organizacion && <ActivityIndicator color={colors.primary} />}
+        <ProfileInfoRow icon="business-outline" label="Razón social" value={organizacion?.razon_social} fallback="No disponible" />
+        <ProfileInfoRow icon="card-outline" label="CUIT" value={organizacion?.cuit} fallback="No disponible" />
+        <ProfileInfoRow icon="mail-outline" label="Correo electrónico" value={organizacion?.email} fallback="No disponible" />
+        {editandoTelefono ? (
+          <ScreenTransition transitionKey="editar-telefono-institucional" duration={180} direction="up" offset={4}>
+          <View style={styles.phoneEditContainer}>
+            <FormPhoneInput label="Teléfono institucional" country={PHONE_COUNTRIES[0]} required
+              value={telefonoEditable} onChangeText={valor => { setTelefonoEditable(valor); setErrorTelefono(null); }}
+              error={errorTelefono} disabled={ocupadoIdentidad} returnKeyType="done" onSubmitEditing={guardarTelefono} />
+            <View style={styles.phoneEditActions}>
+              <AnimatedPressable style={[styles.phoneActionButton, styles.phoneCancelButton]} disabled={ocupadoIdentidad}
+                accessibilityRole="button" accessibilityLabel="Cancelar edición del teléfono" onPress={() => { setEditandoTelefono(false); setErrorTelefono(null); }}>
+                <AppIcon name="close-outline" size={23} color={colors.textSecondary} />
+              </AnimatedPressable>
+              <AnimatedPressable style={[styles.phoneActionButton, styles.phoneSaveButton, (ocupadoIdentidad || !telefonoValido || telefonoNormalizado === organizacion?.telefono) && { opacity: 0.45 }]}
+                disabled={ocupadoIdentidad || !telefonoValido || telefonoNormalizado === organizacion?.telefono}
+                accessibilityRole="button" accessibilityLabel="Guardar teléfono" onPress={guardarTelefono}>
+                {procesandoIdentidad ? <ActivityIndicator color={colors.white} /> : <AppIcon name="checkmark-outline" size={23} color={colors.white} />}
+              </AnimatedPressable>
             </View>
-
-          ))
-
+          </View>
+          </ScreenTransition>
         ) : (
-
-          <Text style={styles.descripcionInstitucional}>
-            No se especificaron áreas de actividad.
-          </Text>
-
+          <ProfileInfoRow icon="call-outline" label="Teléfono" value={formatearCelularArgentina(organizacion?.telefono)} fallback="No registrado"
+            rightContent={organizacion?.id_organizacion ? (
+              <AnimatedPressable style={styles.editPhoneButton} disabled={!puedeEditarIdentidad || menuImagen || Boolean(confirmarImagen)}
+                accessibilityRole="button" accessibilityLabel="Editar teléfono" onPress={iniciarEdicionTelefono}>
+                <AppIcon name="create-outline" size={20} color={colors.primary} />
+              </AnimatedPressable>
+            ) : null} />
         )}
-
-      </View>
-
-
-      {/* MENSAJE DE ERROR */}
-
-      {!!errorTiposActividad && (
-
-        <Text style={styles.tiposError}>
-          {errorTiposActividad}
-        </Text>
-
-      )}
-
-
-      {/* BOTÓN EDITAR */}
-
-      <TouchableOpacity
-
-        style={[
-          styles.editarDescripcionButton,
-
-          cargandoTiposActividad && {
-            opacity: 0.6
-          }
-        ]}
-
-        onPress={iniciarEdicionTiposActividad}
-
-        disabled={cargandoTiposActividad}
-
-      >
-
-        {cargandoTiposActividad ? (
-
-          <ActivityIndicator
-            size="small"
-            color="#1F6F5C"
-          />
-
-        ) : (
-
-          <Text style={styles.editarDescripcionText}>
-            ✏️ Editar áreas de actividad
-          </Text>
-
-        )}
-
-      </TouchableOpacity>
-
-    </View>
-
-  ) : (
-
-    // ================================================
-    // MODO EDICIÓN
-    // ================================================
-
-    <View>
-
-      <Text style={styles.tiposAyuda}>
-        Seleccioná las actividades que realiza tu
-        organización. Debés mantener al menos una.
-      </Text>
-
-
-      {/* CATÁLOGO DE ACTIVIDADES */}
-
-      <View style={styles.tiposContainer}>
-
-        {tiposDisponibles.map(tipo => {
-
-          const seleccionado =
-            tiposSeleccionados.includes(
-              Number(tipo.id_tipo_actividad)
-            );
-
-          return (
-
-            <TouchableOpacity
-
-              key={String(tipo.id_tipo_actividad)}
-
-              style={[
-                styles.tipoSeleccionable,
-
-                seleccionado &&
-                  styles.tipoSeleccionableActivo
-              ]}
-
-              onPress={() =>
-                alternarTipoActividad(
-                  tipo.id_tipo_actividad
-                )
-              }
-
-              disabled={guardandoTiposActividad}
-
-            >
-
-              <Text
-                style={[
-                  styles.tipoSeleccionableText,
-
-                  seleccionado &&
-                    styles.tipoSeleccionableTextActivo
-                ]}
-              >
-
-                {seleccionado ? '✓ ' : ''}
-                {tipo.nombre}
-
-              </Text>
-
-            </TouchableOpacity>
-
-          );
-
-        })}
-
-      </View>
-
-
-      {/* CONTADOR */}
-
-      <Text style={styles.tiposContador}>
-
-        {tiposSeleccionados.length}
-        {' '}
-        {tiposSeleccionados.length === 1
-          ? 'actividad seleccionada'
-          : 'actividades seleccionadas'}
-
-      </Text>
-
-
-      {/* ERRORES */}
-
-      {!!errorTiposActividad && (
-
-        <Text style={styles.tiposError}>
-          {errorTiposActividad}
-        </Text>
-
-      )}
-
-
-      {/* BOTONES */}
-
-      <View style={styles.descripcionActions}>
-
-        <TouchableOpacity
-
-          style={styles.cancelarDescripcionButton}
-
-          onPress={cancelarEdicionTiposActividad}
-
-          disabled={guardandoTiposActividad}
-
-        >
-
-          <Text style={styles.cancelarDescripcionText}>
-            Cancelar
-          </Text>
-
-        </TouchableOpacity>
-
-
-        <TouchableOpacity
-
-          style={[
-            styles.guardarDescripcionButton,
-
-            guardandoTiposActividad && {
-              opacity: 0.6
-            }
-          ]}
-
-          onPress={guardarTiposActividad}
-
-          disabled={guardandoTiposActividad}
-
-        >
-
-          <Text style={styles.guardarDescripcionText}>
-
-            {guardandoTiposActividad
-              ? 'Guardando...'
-              : 'Guardar cambios'}
-
-          </Text>
-
-        </TouchableOpacity>
-
-      </View>
-
-    </View>
-
-  )}
-
-</View>
-{/* ================================================= */}
-{/* UBICACIÓN INSTITUCIONAL */}
-{/* ACTIVIDAD 3.5.1 */}
-{/* ================================================= */}
-
-<View style={styles.separator} />
-
-<View style={styles.infoRow}>
-
-  <Text style={styles.infoLabel}>
-    Ubicación institucional
-  </Text>
-
-
-  {!editandoUbicacion ? (
-
-    // ================================================
-    // MODO VISUALIZACIÓN
-    // ================================================
-
-    <View>
-
-      <Text style={styles.ubicacionActual}>
-
-        📍 {
-          organizacion
-            ?.ubicacion_institucional
-            ?.direccion ||
-
-          'No se especificó una dirección institucional.'
-        }
-
-      </Text>
-
-
-      {!!organizacion
-        ?.ubicacion_institucional
-        ?.localidad && (
-
-        <Text style={styles.ubicacionDetalle}>
-
-          {[
-            organizacion
-              .ubicacion_institucional
-              .localidad,
-
-            organizacion
-              .ubicacion_institucional
-              .provincia
-          ]
-            .filter(Boolean)
-            .join(', ')}
-
-        </Text>
-
-      )}
-
-
-      {/* BOTÓN EDITAR */}
-
-      <TouchableOpacity
-
-        style={styles.editarDescripcionButton}
-
-        onPress={iniciarEdicionUbicacion}
-
-      >
-
-        <Text style={styles.editarDescripcionText}>
-          ✏️ Editar ubicación
-        </Text>
-
-      </TouchableOpacity>
-
-    </View>
-
-  ) : (
-
-    // ================================================
-    // MODO EDICIÓN
-    // ================================================
-
-    <View>
-
-      <Text style={styles.ubicacionAyuda}>
-        Buscá y seleccioná la nueva ubicación
-        institucional de tu organización.
-      </Text>
-
-
-      {/* DIRECCIÓN ACTUAL */}
-
-      <Text style={styles.ubicacionActualLabel}>
-        Ubicación actual
-      </Text>
-
-      <Text style={styles.ubicacionDetalle}>
-
-        {organizacion
-          ?.ubicacion_institucional
-          ?.direccion ||
-          'No disponible'}
-
-      </Text>
-
-
-      {/* CAMPO DE BÚSQUEDA */}
-
-      <SwipeExcludedTextInput
-
-        style={styles.ubicacionInput}
-
-        placeholder="Buscá una dirección o localidad..."
-
-        placeholderTextColor="#9CA3AF"
-
-        value={busquedaUbicacion}
-
-        onChangeText={cambiarBusquedaUbicacion}
-
-        editable={!guardandoUbicacion}
-
-        autoCorrect={false}
-
-      />
-
-
-      {/* INDICADOR DE BÚSQUEDA */}
-
-      {buscandoUbicacion && (
-
-        <ActivityIndicator
-
-          size="small"
-
-          color="#1F6F5C"
-
-          style={styles.ubicacionLoader}
-
-        />
-
-      )}
-
-
-      {/* RESULTADOS DE GEOAPIFY */}
-
-      {!ubicacionSeleccionada &&
-        resultadosUbicacion.length > 0 && (
-
-        <View style={styles.resultadosUbicacion}>
-
-          {resultadosUbicacion.map(
-            (resultado, index) => (
-
-              <TouchableOpacity
-
-                key={
-                  resultado.placeId ||
-                  `ubicacion-${index}`
-                }
-
-                style={styles.resultadoUbicacion}
-
-                onPress={() =>
-                  seleccionarNuevaUbicacion(
-                    resultado
-                  )
-                }
-
-                disabled={guardandoUbicacion}
-
-              >
-
-                <Text style={styles.resultadoUbicacionNombre}>
-
-                  📍 {resultado.nombre}
-
-                </Text>
-
-
-                {!!resultado.detalle && (
-
-                  <Text style={styles.resultadoUbicacionDetalle}>
-
-                    {resultado.detalle}
-
-                  </Text>
-
-                )}
-
-              </TouchableOpacity>
-
-            )
+        {/* F3.E.7: editores institucionales en línea. */}
+        <View style={styles.institutionalSection}>
+          {encabezadoEditor('Áreas de actividad', 'grid-outline', editandoTiposActividad,
+            iniciarEdicionTiposActividad, cargandoTiposActividad)}
+          {!editandoTiposActividad ? (
+            <>
+              <View style={styles.tiposContainer}>
+                {organizacion?.tipos_actividad?.length > 0 ? organizacion.tipos_actividad.map(tipo => (
+                  <View key={String(tipo.id_tipo_actividad)} style={styles.institutionalChip}>
+                    <AppText variant="caption" color={colors.primaryDark}>{tipo.nombre}</AppText>
+                  </View>
+                )) : <AppText variant="secondary" color={colors.textSecondary}>No se especificaron áreas de actividad.</AppText>}
+              </View>
+              {!!errorTiposActividad && <AppText variant="caption" color={colors.error}>{errorTiposActividad}</AppText>}
+            </>
+          ) : (
+            <ScreenTransition transitionKey="editar-actividades-institucionales" duration={180} direction="up" offset={4}>
+              <AppText variant="secondary" color={colors.textSecondary}>Seleccioná al menos un área de actividad.</AppText>
+              <View style={styles.activityOptions}>
+                {tiposDisponibles.map(tipo => {
+                  const id = Number(tipo.id_tipo_actividad);
+                  const seleccionado = tiposSeleccionados.includes(id);
+                  const visual = getCategoryVisual(tipo.nombre);
+                  return (
+                    <AnimatedPressable key={String(id)}
+                      style={[styles.activityOption, seleccionado && styles.activitySelected]}
+                      disabled={guardandoTiposActividad} onPress={() => alternarTipoActividad(id)}
+                      accessibilityRole="checkbox" accessibilityLabel={tipo.nombre} accessibilityState={{ checked: seleccionado, disabled: guardandoTiposActividad }}>
+                      <View style={[styles.activityIcon, { backgroundColor: visual.backgroundColor }]}>
+                        <AppIcon name={visual.icon} size={21} color={visual.iconColor} />
+                      </View>
+                      <AppText variant="secondary" color={colors.textStrong} style={styles.activityName}>{tipo.nombre}</AppText>
+                      <AppIcon name={seleccionado ? 'checkbox' : 'square-outline'} size={23}
+                        color={seleccionado ? colors.primary : colors.textSecondary} />
+                    </AnimatedPressable>
+                  );
+                })}
+              </View>
+              {!!errorTiposActividad && <AppText variant="caption" color={colors.error}>{errorTiposActividad}</AppText>}
+              {accionesEditor('áreas de actividad', cancelarEdicionTiposActividad, guardarTiposActividad,
+                guardandoTiposActividad, tiposSeleccionados.length === 0)}
+            </ScreenTransition>
           )}
-
         </View>
-
-      )}
-
-
-      {/* UBICACIÓN SELECCIONADA */}
-
-      {!!ubicacionSeleccionada && (
-
-        <View style={styles.ubicacionSeleccionadaCard}>
-
-          <Text style={styles.ubicacionSeleccionadaTitulo}>
-
-            ✓ Ubicación seleccionada
-
-          </Text>
-
-
-          <Text style={styles.ubicacionSeleccionadaTexto}>
-
-            {ubicacionSeleccionada.detalle ||
-              ubicacionSeleccionada.nombre}
-
-          </Text>
-
-
-          <Text style={styles.ubicacionSeleccionadaDetalle}>
-
-            {[
-              ubicacionSeleccionada.localidad,
-              ubicacionSeleccionada.provincia
-            ]
-              .filter(Boolean)
-              .join(', ')}
-
-          </Text>
-
+        <View style={styles.institutionalSection}>
+          {encabezadoEditor('Ubicación institucional', 'location-outline', editandoUbicacion, iniciarEdicionUbicacion)}
+          {!editandoUbicacion ? (
+            <>
+              <AppText variant="body">{organizacion?.ubicacion_institucional?.direccion || 'No se especificó una dirección institucional.'}</AppText>
+              <AppText variant="secondary" color={colors.textSecondary}>
+                {[organizacion?.ubicacion_institucional?.localidad, organizacion?.ubicacion_institucional?.provincia].filter(Boolean).join(', ')}
+              </AppText>
+            </>
+          ) : (
+            <ScreenTransition transitionKey="editar-ubicacion-institucional" duration={180} direction="up" offset={4}>
+              <AppText variant="secondary" color={colors.textSecondary}>Buscá y seleccioná una dirección de los resultados.</AppText>
+              <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: spacing.sm }}>Ubicación actual</AppText>
+              <AppText variant="body">{organizacion?.ubicacion_institucional?.direccion || 'No disponible'}</AppText>
+              <SwipeExcludedTextInput style={styles.ubicacionInput} placeholder="Buscá una dirección o localidad..."
+                placeholderTextColor={colors.textSecondary} accessibilityLabel="Buscar ubicación institucional"
+                value={busquedaUbicacion} onChangeText={cambiarBusquedaUbicacion} editable={!guardandoUbicacion} autoCorrect={false} />
+              {buscandoUbicacion && <ActivityIndicator color={colors.primary} style={styles.ubicacionLoader} />}
+              {!ubicacionSeleccionada && resultadosUbicacion.length > 0 && (
+                <View style={styles.resultadosUbicacion}>
+                  {resultadosUbicacion.map((resultado, index) => (
+                    <AnimatedPressable key={resultado.placeId || `ubicacion-${index}`} style={styles.resultadoUbicacion}
+                      onPress={() => seleccionarNuevaUbicacion(resultado)} disabled={guardandoUbicacion} accessibilityRole="button">
+                      <AppText variant="body">{resultado.nombre}</AppText>
+                      {!!resultado.detalle && <AppText variant="caption" color={colors.textSecondary}>{resultado.detalle}</AppText>}
+                    </AnimatedPressable>
+                  ))}
+                </View>
+              )}
+              {!!ubicacionSeleccionada && (
+                <View style={styles.selectedLocation}>
+                  <View style={styles.selectedLocationTitle}>
+                    <AppIcon name="checkmark-circle-outline" size={20} color={colors.primary} />
+                    <AppText variant="label" color={colors.primary}>Ubicación seleccionada</AppText>
+                  </View>
+                  <AppText variant="body">{ubicacionSeleccionada.detalle || ubicacionSeleccionada.nombre}</AppText>
+                  <AppText variant="caption" color={colors.textSecondary}>{[ubicacionSeleccionada.localidad, ubicacionSeleccionada.provincia].filter(Boolean).join(', ')}</AppText>
+                  {coordenadasVistaPrevia && <MapaLeaflet ubicacionInstitucional={coordenadasVistaPrevia} height={180} zoom={15}
+                    borderRadius={radius.md} mostrarZoom={true} mostrarControlCentrado={false} mostrarBotonDetalle={false} />}
+                </View>
+              )}
+              {!!errorUbicacion && <AppText variant="caption" color={colors.error}>{errorUbicacion}</AppText>}
+              {accionesEditor('ubicación', cancelarEdicionUbicacion, guardarNuevaUbicacion,
+                guardandoUbicacion, !ubicacionSeleccionada)}
+            </ScreenTransition>
+          )}
         </View>
-
-      )}
-
-
-      {/* ERRORES */}
-
-      {!!errorUbicacion && (
-
-        <Text style={styles.tiposError}>
-          {errorUbicacion}
-        </Text>
-
-      )}
-
-
-      {/* BOTONES */}
-
-      <View style={styles.descripcionActions}>
-
-        <TouchableOpacity
-
-          style={styles.cancelarDescripcionButton}
-
-          onPress={cancelarEdicionUbicacion}
-
-          disabled={guardandoUbicacion}
-
-        >
-
-          <Text style={styles.cancelarDescripcionText}>
-            Cancelar
-          </Text>
-
-        </TouchableOpacity>
-
-
-        <TouchableOpacity
-
-          style={[
-            styles.guardarDescripcionButton,
-
-            (
-              guardandoUbicacion ||
-              !ubicacionSeleccionada
-            ) && {
-              opacity: 0.6
-            }
-          ]}
-
-          onPress={guardarNuevaUbicacion}
-
-          disabled={
-            guardandoUbicacion ||
-            !ubicacionSeleccionada
-          }
-
-        >
-
-          <Text style={styles.guardarDescripcionText}>
-
-            {guardandoUbicacion
-              ? 'Guardando...'
-              : 'Guardar cambios'}
-
-          </Text>
-
-        </TouchableOpacity>
-
-      </View>
-
-    </View>
-
-  )}
-
-</View>
-
+        <View style={[styles.institutionalSection, { borderBottomWidth: 0 }]}>
+          {encabezadoEditor('Descripción institucional', 'document-text-outline', editandoDescripcion, iniciarEdicionDescripcion)}
+          {!editandoDescripcion ? (
+            organizacion?.descripcion_institucional?.trim() ? (
+              <ExpandableText text={organizacion.descripcion_institucional.trim()} maxLines={4}
+                accessibilityName="Descripción institucional" />
+            ) : (
+              <AppText variant="body">No se especificó una descripción institucional.</AppText>
+            )
+          ) : (
+            <ScreenTransition transitionKey="editar-descripcion-institucional" duration={180} direction="up" offset={4}>
+              <SwipeExcludedTextInput style={styles.descripcionInput} value={descripcionEditable} onChangeText={setDescripcionEditable}
+                placeholder="Describí las actividades que realiza tu organización..." placeholderTextColor={colors.textSecondary}
+                accessibilityLabel="Descripción institucional" multiline numberOfLines={5} maxLength={500}
+                textAlignVertical="top" editable={!guardandoDescripcion} />
+              <AppText variant="caption" color={colors.textSecondary} style={{ marginTop: spacing.xs }}>{descripcionEditable.length}/500 caracteres</AppText>
+              {accionesEditor('descripción', cancelarEdicionDescripcion, guardarDescripcion, guardandoDescripcion)}
+            </ScreenTransition>
+          )}
         </View>
-
-        {/* ================================================= */}
-{/* DESCRIPCIÓN INSTITUCIONAL */}
-{/* ACTIVIDAD 3.5.1 */}
-{/* ================================================= */}
-
-<View style={styles.separator} />
-
-<View style={styles.infoRow}>
-
-  <Text style={styles.infoLabel}>
-    Descripción institucional
-  </Text>
-
-
-  {!editandoDescripcion ? (
-
-    // ================================================
-    // MODO VISUALIZACIÓN
-    // ================================================
-
-    <View>
-
-      <Text style={styles.descripcionInstitucional}>
-
-        {organizacion
-          ?.descripcion_institucional?.trim() ||
-          'No se especificó una descripción institucional.'}
-
-      </Text>
-
-
-      <TouchableOpacity
-
-        style={styles.editarDescripcionButton}
-
-        onPress={iniciarEdicionDescripcion}
-
-      >
-
-        <Text style={styles.editarDescripcionText}>
-          ✏️ Editar descripción
-        </Text>
-
-      </TouchableOpacity>
-
-    </View>
-
-  ) : (
-
-    // ================================================
-    // MODO EDICIÓN
-    // ================================================
-
-    <View>
-
-      <SwipeExcludedTextInput
-
-        style={styles.descripcionInput}
-
-        value={descripcionEditable}
-
-        onChangeText={setDescripcionEditable}
-
-        placeholder="Describí las actividades que realiza tu organización..."
-
-        placeholderTextColor="#9CA3AF"
-
-        multiline
-
-        numberOfLines={5}
-
-        maxLength={500}
-
-        textAlignVertical="top"
-
-        editable={!guardandoDescripcion}
-
-      />
-
-
-      {/* CONTADOR DE CARACTERES */}
-
-      <Text style={styles.contadorCaracteres}>
-
-        {descripcionEditable.length}/500 caracteres
-
-      </Text>
-
-
-      {/* BOTONES */}
-
-      <View style={styles.descripcionActions}>
-
-        {/* CANCELAR */}
-
-        <TouchableOpacity
-
-          style={styles.cancelarDescripcionButton}
-
-          onPress={cancelarEdicionDescripcion}
-
-          disabled={guardandoDescripcion}
-
-        >
-
-          <Text style={styles.cancelarDescripcionText}>
-            Cancelar
-          </Text>
-
-        </TouchableOpacity>
-
-
-        {/* GUARDAR */}
-
-        <TouchableOpacity
-
-          style={[
-            styles.guardarDescripcionButton,
-
-            guardandoDescripcion && {
-              opacity: 0.6
-            }
-          ]}
-
-          onPress={guardarDescripcion}
-
-          disabled={guardandoDescripcion}
-
-        >
-
-          <Text style={styles.guardarDescripcionText}>
-
-            {guardandoDescripcion
-              ? 'Guardando...'
-              : 'Guardar cambios'}
-
-          </Text>
-
-        </TouchableOpacity>
-
-      </View>
-
-    </View>
-
-  )}
-
-</View>
-
       </View>
       
-      {/* ================================================= */}
-      {/* MI REPUTACIÓN - ACTIVIDAD 3.2.2 */}
-      {/* ================================================= */}
-
-      <View style={styles.reputationCard}>
-
-        <Text style={styles.sectionTitle}>
-          Mi reputación
-        </Text>
-
-        <Text style={styles.reputationIcon}>
-          ⭐
-        </Text>
-
-        <Text style={styles.reputationDescription}>
-          Consultá las calificaciones y comentarios
-          que recibiste de los voluntarios por las
-          actividades realizadas.
-        </Text>
-
-        <TouchableOpacity
-          style={[
-            styles.reputationButton,
-            !onVerReputacion && {
-              opacity: 0.5
-            }
-          ]}
-          onPress={onVerReputacion}
-          disabled={!onVerReputacion}
-        >
-
-          <Text style={styles.reputationButtonText}>
-            Ver mi reputación
-          </Text>
-
-        </TouchableOpacity>
-
-      </View>
-
-      {/* ================================================= */}
-      {/* PERFIL PÚBLICO - ACTIVIDAD 3.6.1 */}
-      {/* ================================================= */}
-
-      <View style={styles.publicProfileCard}>
-
-        <Text style={styles.sectionTitle}>
-          Perfil público
-        </Text>
-
-
-        {loadingPerfilPublico ? (
-
-          <ActivityIndicator
-            size="small"
-            color="#1F6F5C"
-            style={styles.publicProfileLoader}
-          />
-
-        ) : (
-
-          <>
-
-            <View
-              style={[
-                styles.publicProfileStatusBadge,
-
-                !perfilPublico
-                  ? styles.publicProfileStatusMissing
-
-                  : perfilPublico.estado_publicacion ===
-                      'PUBLICADO'
-                    ? styles.publicProfileStatusPublished
-
-                    : perfilPublico.estado_publicacion ===
-                        'OCULTO'
-                      ? styles.publicProfileStatusHidden
-
-                      : styles.publicProfileStatusDraft
-              ]}
-            >
-
-              <Text
-                style={
-                  styles.publicProfileStatusText
-                }
-              >
-
-                {!perfilPublico
-                  ? 'SIN CREAR'
-
-                  : perfilPublico
-                      .estado_publicacion}
-
-              </Text>
-
-            </View>
-            {/* AVISO DE MODERACIÓN ADMINISTRATIVA */}
-
-            <PerfilOcultoNotice
-
-              perfil={perfilPublico}
-
-              style={styles.publicProfileModerationNotice}
-
-            />
-
-
-
-            {perfilPublico?.estado_publicacion ===
-                'PUBLICADO' &&
-              perfilPublico?.slug && (
-
-                <TouchableOpacity
-                  style={
-                    styles.publicProfileWebButton
-                  }
-                  onPress={() =>
-                    Linking.openURL(
-                      `${WEB_URL}/organizaciones/${perfilPublico.slug}`
-                    )
-                  }
-                >
-
-                  <Text
-                    style={
-                      styles.publicProfileWebButtonText
-                    }
-                  >
-                    Ver mi perfil público en la web
-                  </Text>
-
-                </TouchableOpacity>
-              )}
-            
-            <TouchableOpacity
-              style={
-                styles.managePublicProfileButton
-              }
-              onPress={() =>
-                Linking.openURL(
-                  `${WEB_URL}/mi-perfil`
-                )
-              }
-            >
-
-              <Text
-                style={
-                  styles.managePublicProfileButtonText
-                }
-              >
-                Administrar perfil en la web
-              </Text>
-
-            </TouchableOpacity>
-
-            <Text
-              style={
-                styles.publicProfileDescription
-              }
-            >
-
-             {perfilPublico?.estado_publicacion !== 'OCULTO' && (
-
-  <Text
-    style={styles.publicProfileDescription}
-  >
-
-    {!perfilPublico
-
-      ? 'Tu organización todavía no tiene un perfil público. Podrás crearlo y completar la información institucional visible para los visitantes.'
-
-      : perfilPublico.estado_publicacion === 'PUBLICADO'
-
-        ? 'Tu perfil se encuentra publicado y visible para los visitantes del portal web.'
-
-        : perfilPublico.estado_publicacion === 'BORRADOR'
-
-          ? 'Tu perfil está guardado como borrador. Podrás seguir completándolo antes de publicarlo.'
-
-          : perfilPublico.estado_publicacion === 'NO_PUBLICADO'
-
-            ? 'Tu perfil existe, pero actualmente no está disponible en el portal público.'
-
-            : 'El perfil público existe y puede gestionarse desde el portal web.'
-
-    }
-
-  </Text>
-
-)}
-            </Text>
-
-            <View style={styles.publicProfileGuide}>
-
-              <Text style={styles.publicProfileGuideTitle}>
-                Gestión del perfil
-              </Text>
-
-             <Text style={styles.publicProfileGuideText}>
-
-  {!perfilPublico
-
-    ? 'Para comenzar, ingresá al portal web con la misma cuenta de tu organización y completá tu perfil institucional.'
-
-    : perfilPublico.estado_publicacion === 'OCULTO'
-
-      ? 'Ingresá al editor web para revisar y corregir el contenido de tu perfil.'
-
-      : 'La edición, selección de plantilla, previsualización y publicación del perfil se realizará desde el portal web.'
-
-  }
-
-</Text>
-            </View>
-
-          </>
-
+      <View style={styles.accessSection}>
+        <Text style={styles.sectionTitle}>REPUTACIÓN</Text>
+        <ProfileActionRow icon="star-outline" title="Mi reputación"
+          description="Consultá las valoraciones recibidas" iconColor={colors.warning}
+          iconBackground={colors.warningSoft} value={promedioReputacion}
+          onPress={alternarSeccionReputacion} showChevron expanded={reputacionVisible} divider={false} />
+        {reputacionVisible && (
+          <ScreenTransition transitionKey="reputacion-expandida" direction="up" duration={220} offset={5}>
+            <ReputationSection resumen={resumenReputacion} valoraciones={valoracionesReputacion}
+              loading={loadingReputacion} error={errorReputacion} onRetry={onCargarReputacion}
+              summaryTitle="Reputación general" reviewsTitle="Mis valoraciones"
+              emptyTitle="Todavía no recibiste valoraciones"
+              emptyDescription="Cuando los voluntarios califiquen tu organización, podrás consultar tus valoraciones en esta sección."
+              style={styles.reputationContainer} />
+          </ScreenTransition>
         )}
-
       </View>
 
+      <View style={styles.accessSection}>
+        <Text style={styles.sectionTitle}>PERFIL PÚBLICO WEB</Text>
+        {!organizacion?.estado_verificacion ? (
+          <ActivityIndicator color={colors.primary} style={styles.publicProfileLoader} />
+        ) : !accesosPublicos.habilitado ? (
+          <ProfileActionRow icon="lock-closed-outline" title="Perfil público web"
+            description="Disponible cuando tu organización esté verificada." disabled showChevron={false} divider={false} />
+        ) : (
+          <>
+            {loadingPerfilPublico ? <ActivityIndicator color={colors.primary} style={styles.publicProfileLoader} /> : (
+              <>
+                <View style={styles.publicStatusLine}>
+                  <AppText variant="secondary" color={colors.textSecondary}>Estado del perfil</AppText>
+                  <AppText variant="label" color={perfilPublico?.estado_publicacion === 'PUBLICADO' && perfilPublicoConsultado ? colors.success : perfilPublico?.estado_publicacion === 'OCULTO' && perfilPublicoConsultado ? colors.error : colors.textSecondary}>{accesosPublicos.etiqueta}</AppText>
+                </View>
+                {perfilPublicoConsultado && <PerfilOcultoNotice perfil={perfilPublico} style={styles.publicProfileModerationNotice} />}
+                {!perfilPublicoConsultado && <ProfileActionRow icon="refresh-outline" title="Volver a consultar el estado" onPress={onRecargarPerfilPublico} />}
+                {accesosPublicos.visible && <ProfileActionRow icon="globe-outline" title="Ver perfil público" description="Abrir en el navegador"
+                  onPress={() => abrirPortal(`/organizaciones/${encodeURIComponent(perfilPublico.slug)}`)} />}
+              </>
+            )}
+            <ProfileActionRow
+  icon="create-outline"
+  title={perfilPublicoConsultado && !perfilPublico
+    ? 'Crear perfil público'
+    : 'Administrar perfil público'}
+  description="Gestioná tu perfil desde el portal web"
+  onPress={() => abrirPortal('/mi-perfil')}
+  divider={accesosPublicos.visible && !loadingPerfilPublico}
+/>
+
+{accesosPublicos.visible && !loadingPerfilPublico && (
+  <ProfileActionRow
+    icon="share-social-outline"
+    title="Compartir perfil público"
+    description="Compartí el enlace de tu organización"
+    onPress={compartirPerfilPublico}
+    divider={false}
+  />
+)}
+            {!!errorEnlace && <AppText variant="caption" color={colors.error} accessibilityLiveRegion="polite">{errorEnlace}</AppText>}
+          </>
+        )}
+      </View>
+      <View style={styles.accessSection}>
+        <Text style={styles.sectionTitle}>CUENTA</Text>
+        <ProfileActionRow icon="log-out-outline" title="Cerrar sesión" onPress={onLogout} destructive showChevron={false} divider={false} />
+      </View>
+      <BottomSheet visible={menuImagen} title={nombreImagen} closeDisabled={ocupadoIdentidad} dismissOnBackdrop={!ocupadoIdentidad}
+        onClose={() => setMenuImagen(false)} onClosed={() => {
+          const tipo = eliminarAlCerrarMenu.current;
+          eliminarAlCerrarMenu.current = null;
+          if (activo && tipo) setConfirmarImagen(tipo);
+        }}>
+        <ProfileActionRow icon="image-outline" title={imagenExistente ? 'Cambiar imagen' : 'Seleccionar foto de la galería'} disabled={ocupadoIdentidad} showChevron={false} onPress={seleccionarImagen} />
+        {imagenExistente && <ProfileActionRow icon="trash-outline" title="Eliminar imagen" destructive disabled={ocupadoIdentidad} showChevron={false}
+          onPress={() => { eliminarAlCerrarMenu.current = tipoImagen; setMenuImagen(false); }} />}
+        <ProfileActionRow icon="close-outline" title="Cancelar" disabled={ocupadoIdentidad} showChevron={false} divider={false} onPress={() => setMenuImagen(false)} />
+        {procesandoIdentidad && <ActivityIndicator color={colors.primary} />}
+        {!!errorImagen && <AppText color={colors.error}>{errorImagen}</AppText>}
+      </BottomSheet>
+      <ConfirmModal visible={Boolean(confirmarImagen)} title={confirmarImagen === 'portada' ? 'Eliminar foto de portada' : 'Eliminar logo institucional'}
+        message={confirmarImagen === 'portada' ? 'Volverás a mostrar la portada verde predeterminada. ¿Deseás eliminar la imagen?' : 'Volverás a mostrar las iniciales. ¿Deseás eliminar la imagen?'}
+        confirmText="Eliminar" cancelText="Cancelar" destructive loading={ocupadoIdentidad} onConfirm={eliminarImagen} onCancel={() => setConfirmarImagen(null)} />
     </View>
 
   );
@@ -1788,11 +1139,31 @@ React.useLayoutEffect(() => () => onSwipeBlockedChange?.(false), [onSwipeBlocked
 
 const styles =
   StyleSheet.create({
+    institutionalSection: { paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.divider, gap: spacing.sm },
+    institutionalHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+    institutionalIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
+    institutionalTitle: { flex: 1, minWidth: 0 },
+    institutionalChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.primarySoft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
+    activityOptions: { gap: spacing.xs, marginVertical: spacing.sm },
+    activityOption: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.white },
+    activitySelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+    activityIcon: { width: 38, height: 38, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+    activityName: { flex: 1, minWidth: 0, fontWeight: '500', lineHeight: 20 },
+    selectedLocation: { marginVertical: spacing.sm, gap: spacing.xs },
+    selectedLocationTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+    cameraButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+    editPhoneButton: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.primarySoft, alignItems: 'center', justifyContent: 'center' },
+    phoneEditContainer: { width: '100%', paddingVertical: spacing.sm, gap: spacing.sm },
+    phoneEditActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs },
+    phoneActionButton: { width: 44, height: 44, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
+    phoneCancelButton: { backgroundColor: colors.surfaceSecondary, borderWidth: 1, borderColor: colors.border },
+    phoneSaveButton: { backgroundColor: colors.primary },
 
     container: {
 
       width: '100%',
-      maxWidth: 500,
+      backgroundColor: colors.white,
+      paddingBottom: spacing.md,
 
     },
 
@@ -1952,28 +1323,18 @@ const styles =
 
 
     infoCard: {
-
-      backgroundColor: '#FFFFFF',
-
-      borderRadius: 16,
-
-      padding: 18,
-
-      borderWidth: 1,
-      borderColor: '#DDE5E2',
-
-      marginBottom: 18,
-
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.lg,
+      marginBottom: spacing.md,
     },
-
 
     sectionTitle: {
 
-      fontSize: 17,
-      fontWeight: '700',
-      color: '#164C40',
-
-      marginBottom: 14,
+      fontSize: 12,
+      letterSpacing: 0.8,
+      fontWeight: '600',
+      color: colors.primaryDark,
+      marginBottom: spacing.xs,
 
     },
 
@@ -2053,249 +1414,10 @@ const styles =
 // REPUTACIÓN DE ORGANIZACIÓN - ACTIVIDAD 3.2.2
 // ======================================================
 
-reputationCard: {
-  backgroundColor: '#FFFFFF',
-
-  borderRadius: 16,
-
-  padding: 20,
-
-  marginBottom: 18,
-
-  borderWidth: 1,
-  borderColor: '#DDE5E2',
-
-  alignItems: 'center',
-},
-
-reputationIcon: {
-  fontSize: 42,
-
-  marginBottom: 10,
-},
-
-reputationDescription: {
-  fontSize: 14,
-
-  color: '#5F6B76',
-
-  textAlign: 'center',
-
-  lineHeight: 21,
-
-  marginBottom: 20,
-},
-
-reputationButton: {
-  width: '100%',
-
-  minHeight: 46,
-
-  borderRadius: 10,
-
-  backgroundColor: '#1F6F5C',
-
-  alignItems: 'center',
-  justifyContent: 'center',
-},
-
-reputationButtonText: {
-  color: '#FFFFFF',
-
-  fontWeight: '700',
-
-  fontSize: 14,
-},
-
-publicProfileCard: {
-
-  backgroundColor: '#FFFFFF',
-
-  borderRadius: 16,
-
-  padding: 18,
-
-  borderWidth: 1,
-  borderColor: '#DDE5E2',
-
-  marginBottom: 18,
-
-},
-
-
-publicProfileLoader: {
-
-  marginVertical: 18,
-
-},
-
-
-publicProfileStatusBadge: {
-
-  alignSelf: 'flex-start',
-
-  paddingHorizontal: 11,
-  paddingVertical: 6,
-
-  borderRadius: 20,
-
-  marginBottom: 12,
-
-},
-
-
-publicProfileStatusPublished: {
-
-  backgroundColor: '#D9F2E8',
-
-},
-
-
-publicProfileStatusDraft: {
-
-  backgroundColor: '#FFF3CD',
-
-},
-
-
-publicProfileStatusMissing: {
-
-  backgroundColor: '#EEF1F0',
-
-},
-
-
-publicProfileStatusHidden: {
-
-  backgroundColor: '#F8D7DA',
-
-},
-
-
-publicProfileStatusText: {
-
-  fontSize: 11,
-
-  fontWeight: '700',
-
-  color: '#164C40',
-
-},
-
-
-publicProfileDescription: {
-
-  fontSize: 14,
-
-  color: '#5F6B76',
-
-  lineHeight: 21,
-
-  marginBottom: 16,
-
-},
-
-
-publicProfileGuide: {
-
-  marginTop: 14,
-
-  padding: 14,
-
-  borderRadius: 12,
-
-  backgroundColor: '#EAF5F2',
-
-  borderWidth: 1,
-
-  borderColor: '#CFE4DE',
-
-},
-
-
-publicProfileGuideTitle: {
-
-  fontSize: 13,
-
-  fontWeight: '700',
-
-  color: '#164C40',
-
-  marginBottom: 5,
-
-},
-
-
-publicProfileGuideText: {
-
-  fontSize: 12,
-
-  color: '#5F6B76',
-
-  lineHeight: 18,
-
-},
-
-publicProfileWebButton: {
-
-  minHeight: 46,
-
-  marginTop: 14,
-
-  borderRadius: 10,
-
-  backgroundColor: '#1F6F5C',
-
-  alignItems: 'center',
-  justifyContent: 'center',
-
-  paddingHorizontal: 14,
-
-},
-
-
-publicProfileWebButtonText: {
-
-  color: '#FFFFFF',
-
-  fontSize: 14,
-  fontWeight: '700',
-
-  textAlign: 'center',
-
-},
-
-managePublicProfileButton: {
-
-  minHeight: 46,
-
-  marginTop: 10,
-
-  borderRadius: 10,
-
-  borderWidth: 1,
-  borderColor: '#1F6F5C',
-
-  backgroundColor: '#FFFFFF',
-
-  alignItems: 'center',
-  justifyContent: 'center',
-
-  paddingHorizontal: 14,
-
-},
-
-
-managePublicProfileButtonText: {
-
-  color: '#1F6F5C',
-
-  fontSize: 14,
-  fontWeight: '700',
-
-  textAlign: 'center',
-
-},
+reputationContainer: { paddingVertical: spacing.md },
+accessSection: { marginHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.sm, borderTopWidth: 1, borderTopColor: colors.divider },
+publicStatusLine: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
+publicProfileLoader: { marginVertical: spacing.md },
 logoImage: {
   width: 90,
   height: 90,

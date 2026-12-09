@@ -1478,6 +1478,8 @@ exports.validateResetToken = async (req, res) => {
             o.descripcion AS descripcion_institucional,
             o.estado_verificacion,
             o.foto_perfil_url,
+            o.portada_url,
+            o.telefono,
 
             -- ============================================
             -- UBICACIÓN INSTITUCIONAL
@@ -1615,14 +1617,15 @@ exports.obtenerMiVoluntario = async (
     const resultado =
       await pool.query(
         `
-        SELECT
-          u.id_usuario,
-          u.email,
-          u.estado_cuenta,
+       SELECT
+  u.id_usuario,
+  u.email,
+  u.estado_cuenta,
 
-          pv.nombre,
-          pv.apellido,
-          pv.telefono
+  pv.nombre,
+  pv.apellido,
+  pv.telefono,
+  pv.foto_perfil_url
 
         FROM usuario u
 

@@ -165,6 +165,7 @@ function EnrollmentStep({
 export default function OpportunityEnrollment({
 
    estadoInscripcion,
+  oportunidad,
 
   tieneInscripcion,
 
@@ -194,7 +195,11 @@ if (estadoNormalizado !== '') {
 
   const descripcion =
 
-    obtenerMensajeParticipacion(
+    estadoNormalizado === 'ACEPTADA' && oportunidad?.estado === 'FINALIZADA'
+      ? 'La organización aún no ha registrado tu participación en esta actividad.'
+      : estadoNormalizado === 'ACEPTADA' && oportunidad?.estado === 'CANCELADA'
+        ? 'La organización canceló esta actividad. Ya no será posible participar en ella.'
+        : obtenerMensajeParticipacion(
 
       estadoNormalizado,
 

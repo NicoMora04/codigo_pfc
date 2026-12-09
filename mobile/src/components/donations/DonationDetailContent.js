@@ -32,6 +32,11 @@ import {
 } from '../../utils/donationUtils';
 
 import {
+  normalizarEstadoDonacion,
+  muestraCoordinacionDonacion,
+} from '../../utils/donationLifecycle';
+
+import {
   formatearUbicacion,
 } from '../../utils/formatearUbicacion';
 
@@ -254,6 +259,7 @@ export default function DonationDetailContent({
   showTimeline = true,
 
   actions,
+  donor,
 
 }) {
 
@@ -285,7 +291,7 @@ export default function DonationDetailContent({
 
 
   const estado =
-    donacion.estado;
+    normalizarEstadoDonacion(donacion.estado);
 
   const esVoluntario =
     role === 'VOLUNTARIO';
@@ -312,8 +318,86 @@ export default function DonationDetailContent({
       showsVerticalScrollIndicator
 
       nestedScrollEnabled
+      keyboardShouldPersistTaps="handled"
 
     >
+
+      {/* INFORMACIÓN GENERAL */}
+
+      <DetailSection
+        title="Detalles del aporte"
+      >
+
+        <DetailField
+
+          label="Descripción"
+
+          value={donacion.descripcion}
+
+        />
+
+        <DetailRow
+
+          label="Cantidad"
+
+          value={formatearCantidadDonacion(
+
+            donacion.cantidad,
+
+            donacion.unidad
+
+          )}
+
+        />
+
+        <DetailRow
+
+          label="Categoría"
+
+          value={donacion.categoria}
+
+        />
+
+        <DetailRow
+
+          label="Condición"
+
+          value={
+            donacion.condicion_bien
+          }
+
+        />
+
+        <DetailRow
+
+          label="Disponible desde"
+
+          value={formatearFechaDonacion(
+
+            donacion.disponible_desde,
+
+            'compact'
+
+          )}
+
+        />
+
+        <DetailRow
+
+          label="Fecha de registro"
+
+          value={formatearFechaDonacion(
+
+            donacion.creada_en,
+
+            'compact'
+
+          )}
+
+        />
+
+      </DetailSection>
+
 
       {/* SEGUIMIENTO */}
 
@@ -353,36 +437,11 @@ export default function DonationDetailContent({
       )}
 
 
-      {/* DONACIÓN ACEPTADA */}
-
-      {estado === 'ACEPTADA' && (
-
+      {donor && (
         <DetailSection>
-
-          <DetailNotice
-
-            title="Pendiente de coordinación"
-
-            icon="calendar-outline"
-
-            tone="success"
-
-            description={
-
-              esVoluntario
-
-                ? 'La organización aceptó tu aporte. Cuando coordine la entrega, podrás consultar acá los detalles y el teléfono de contacto.'
-
-                : 'La donación fue aceptada y está pendiente de coordinar su entrega.'
-
-            }
-
-          />
-
+          {donor}
         </DetailSection>
-
       )}
-
 
       {/* DONACIÓN RECHAZADA */}
 
@@ -415,10 +474,7 @@ export default function DonationDetailContent({
 
       {/* COORDINACIÓN */}
 
-      {(
-        estado === 'COORDINADA' ||
-        estado === 'RECIBIDA'
-      ) && (
+      {muestraCoordinacionDonacion(estado) && (
 
         <DetailSection
           title="Datos de coordinación"
@@ -517,83 +573,6 @@ export default function DonationDetailContent({
         </DetailSection>
 
       )}
-
-
-      {/* INFORMACIÓN GENERAL */}
-
-      <DetailSection
-        title="Detalles del aporte"
-      >
-
-        <DetailRow
-
-          label="Categoría"
-
-          value={donacion.categoria}
-
-        />
-
-        <DetailRow
-
-          label="Cantidad"
-
-          value={formatearCantidadDonacion(
-
-            donacion.cantidad,
-
-            donacion.unidad
-
-          )}
-
-        />
-
-        <DetailRow
-
-          label="Condición"
-
-          value={
-            donacion.condicion_bien
-          }
-
-        />
-
-        <DetailRow
-
-          label="Disponible desde"
-
-          value={formatearFechaDonacion(
-
-            donacion.disponible_desde,
-
-            'compact'
-
-          )}
-
-        />
-
-        <DetailRow
-
-          label="Fecha de registro"
-
-          value={formatearFechaDonacion(
-
-            donacion.creada_en,
-
-            'compact'
-
-          )}
-
-        />
-
-        <DetailField
-
-          label="Descripción"
-
-          value={donacion.descripcion}
-
-        />
-
-      </DetailSection>
 
 
       {/* UBICACIÓN */}
@@ -801,9 +780,11 @@ export default function DonationDetailContent({
 
       {/* ACCIONES ESPECÍFICAS DEL ROL */}
 
-      {actions != null && (
+      {actions != null && (esVoluntario || ['PENDIENTE', 'ACEPTADA'].includes(estado)) && (
 
-        <DetailSection>
+        <DetailSection
+          style={!esVoluntario ? styles.finalActionsSection : undefined}
+        >
           {actions}
         </DetailSection>
 
@@ -837,6 +818,12 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.divider,
     gap: spacing.sm,
+  },
+
+  // El margen inferior del contenido se conserva; no se dibuja una
+  // línea después de las últimas acciones de gestión de Organización.
+  finalActionsSection: {
+    borderBottomWidth: 0,
   },
 
   sectionTitle: {

@@ -68,7 +68,7 @@ const obtenerOportunidadesCandidatas =
 
   `o.estado = 'PUBLICADA'`,
 
-  `o.fecha_inicio > NOW()`,
+  `o.fecha_fin > NOW()`,
 
   `o.eliminado_en IS NULL`,
 
@@ -92,7 +92,7 @@ const obtenerOportunidadesCandidatas =
           i_cupo.id_oportunidad =
             o.id_oportunidad
           AND
-          i_cupo.estado = 'ACEPTADA'
+          i_cupo.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
       ) < o.cupo_total
       `
     ];
@@ -227,7 +227,7 @@ const obtenerOportunidadesCandidatas =
             i.id_oportunidad =
               o.id_oportunidad
             AND
-            i.estado = 'ACEPTADA'
+            i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
         ) AS cupos_ocupados,
 
         GREATEST(
@@ -239,7 +239,7 @@ const obtenerOportunidadesCandidatas =
               i.id_oportunidad =
                 o.id_oportunidad
               AND
-              i.estado = 'ACEPTADA'
+              i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
           ),
           0
         ) AS cupos_disponibles

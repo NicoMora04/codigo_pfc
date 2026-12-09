@@ -1,11 +1,11 @@
 import useTabActive from '../components/navigation/TabActivityContext';
 import React from 'react';
-import ConfirmModal from '../components/ConfirmModal';
 import CalificacionModal from '../components/CalificacionModal';
 import {
   AppText,
 } from '../components/ui';
-
+import useOpportunityClock
+  from '../hooks/useOpportunityClock';
 import {
   View,
   StyleSheet,
@@ -29,10 +29,7 @@ import SkeletonLoader, {
 import {
 
   filtrarInscripciones,
-
-  puedeCancelarInscripcion,
-
-  puedeOcultarInscripcion,
+  FILTROS_INSCRIPCIONES,
 
   obtenerResumenInscripciones,
 
@@ -105,10 +102,6 @@ const ESTADOS_VACIOS_INSCRIPCIONES = Object.freeze({
     title: 'No tenés ausencias registradas',
   },
 
-  ACTIVIDAD_FINALIZADA: {
-    icon: 'calendar-outline',
-    title: 'No tenés actividades finalizadas',
-  },
 
 });
 
@@ -128,10 +121,6 @@ export default function MisInscripcionesScreen({
 
   onVerDetalle,
 
-  onOcultar,
-
-  onCancelar,
-
   filtroEstado,
 
   onCambiarFiltroEstado,
@@ -144,7 +133,7 @@ export default function MisInscripcionesScreen({
 
 }) {
 
- 
+ useOpportunityClock();
 // ======================================================
 // CONTROL DE ACCIONES DISPONIBLES
 // ======================================================
@@ -161,16 +150,11 @@ const accionesBloqueadas =
   loadingCalificacion;
 
 const [
-  confirmacion,
-  setConfirmacion
-] = React.useState(null);
-
-const [
   inscripcionACalificar,
   setInscripcionACalificar
 ] = React.useState(null);
 const tabActive = useTabActive();
-React.useLayoutEffect(() => { if (!tabActive) { setConfirmacion(null); setInscripcionACalificar(null); } }, [tabActive]);
+React.useLayoutEffect(() => { if (!tabActive) { setInscripcionACalificar(null); } }, [tabActive]);
 
 
 // ======================================================
@@ -235,106 +219,6 @@ const enviarCalificacion = async (
     setInscripcionACalificar(null);
 
   }
-
-};
-
-const cerrarConfirmacion = () => {
-  setConfirmacion(null);
-};
-
-const confirmarAccion = () => {
-
-  if (!confirmacion) {
-    return;
-  }
-
-  const accion =
-    confirmacion.onConfirm;
-
-  setConfirmacion(null);
-
-  accion();
-
-};
-
-// ======================================================
-// SOLICITAR CONFIRMACIÓN DE CANCELACIÓN
-// ======================================================
-
-const solicitarCancelacion = inscripcion => {
-
-if (
-  accionesBloqueadas ||
-  !puedeCancelarInscripcion(inscripcion) ||
-  typeof onCancelar !== 'function'
-) {
-
-  return;
-
-}
-  const estabaAceptada =
-    inscripcion.estado === 'ACEPTADA';
-
-  const mensajeBase =
-    'Si cancelás tu inscripción, no podrás volver a inscribirte en esta actividad. Esta acción no se puede deshacer.';
-
-  const mensaje = estabaAceptada
-
-    ? `${mensajeBase}\n\nTu cupo quedará disponible para otro voluntario.`
-
-    : mensajeBase;
-
-  setConfirmacion({
-     icon: 'close-circle-outline',
-
-    title: '¿Cancelar inscripción?',
-
-    message: mensaje,
-
-    confirmText: 'Cancelar inscripción',
-
-    destructive: true,
-
-    onConfirm: () =>
-      onCancelar(inscripcion.id_inscripcion),
-
-  });
-
-};
-
-
-// ======================================================
-// SOLICITAR CONFIRMACIÓN DE OCULTAMIENTO
-// ======================================================
-
-const solicitarOcultamiento = inscripcion => {
-
- if (
-  accionesBloqueadas ||
-  !puedeOcultarInscripcion(inscripcion) ||
-  typeof onOcultar !== 'function'
-) {
-
-  return;
-
-}
-  setConfirmacion({
-
-     icon: 'trash-outline',
-
-    title: '¿Quitar inscripción?',
-
-    message:
-      'Esta inscripción se quitará definitivamente de tu listado. No podrás volver a recuperarla.',
-
-    confirmText: 'Quitar',
-
-    destructive: true,
-
-    onConfirm: () =>
-      onOcultar(inscripcion.id_inscripcion),
-
-  });
 
 };
 
@@ -671,6 +555,9 @@ const [
  <EnrollmentFilters
 
   filtroEstado={filtroEstado}
+  cantidades={inscripcionesCargadas ? Object.fromEntries(
+    FILTROS_INSCRIPCIONES.map(({ key }) => [key, filtrarInscripciones(inscripciones, key).length])
+  ) : {}}
 
   onCambiarFiltroEstado={cambiarFiltroInscripciones}
 
@@ -837,10 +724,6 @@ const [
 
   onVerDetalle={onVerDetalle}
 
-  onCancelar={solicitarCancelacion}
-
-  onOcultar={solicitarOcultamiento}
-
   onCalificar={abrirCalificacion}
 
   loading={loading}
@@ -856,30 +739,6 @@ const [
 
       )}
       </ScreenTransition>
-
-<ConfirmModal
-
-  visible={confirmacion !== null}
-
-  icon={confirmacion?.icon}
-
-  title={confirmacion?.title}
-
-  message={confirmacion?.message}
-
-  confirmText={confirmacion?.confirmText}
-
-  cancelText="Volver"
-
-  destructive={confirmacion?.destructive}
-
-  onCancel={cerrarConfirmacion}
-
-  onConfirm={confirmarAccion}
-
-  loading={loading}
-
-/>
 
   {/* ====================================================== */}
 {/* MODAL PARA CALIFICAR ORGANIZACIÓN */}

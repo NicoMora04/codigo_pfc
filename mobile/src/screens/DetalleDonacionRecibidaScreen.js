@@ -5,13 +5,16 @@ import React, {
 import {
   ActivityIndicator,
   Image,
-  Modal,
+  LayoutAnimation,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+
+import TabScopedModal from '../components/navigation/TabScopedModal';
+import useReducedMotion from '../hooks/useReducedMotion';
 
 import BASE_URL
   from '../config/api';
@@ -26,10 +29,12 @@ import FormPhoneInput
 import {
   validarTelefonoArgentina,
   construirTelefonoInternacional,
+  obtenerCelularArgentinaEditable,
 } from '../utils/telefono';
 
 export default function DetalleDonacionRecibidaScreen({
   donacion,
+  embedded = false,
   loading,
   loadingAccion,
   onVolver,
@@ -38,6 +43,20 @@ export default function DetalleDonacionRecibidaScreen({
   onCoordinar,
   onMarcarRecibida,
 }) {
+
+  const reduceMotion = useReducedMotion();
+  const [mostrarCoordinacion, setMostrarCoordinacion] = useState(false);
+
+  const alternarCoordinacion = (visible) => {
+    if (!reduceMotion) {
+      LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    }
+    setMostrarCoordinacion(visible);
+  };
+
+  React.useEffect(() => {
+    setMostrarCoordinacion(false);
+  }, [donacion?.id_donacion, donacion?.estado]);
 
   const [
     accionPendiente,
@@ -61,6 +80,11 @@ const [
   telefonoContacto,
   setTelefonoContacto
 ] = useState('');
+
+React.useEffect(() => {
+  setDetalleCoordinacion(donacion?.detalle_coordinacion || '');
+  setTelefonoContacto(obtenerCelularArgentinaEditable(donacion?.telefono_contacto));
+}, [donacion?.id_donacion, donacion?.detalle_coordinacion, donacion?.telefono_contacto]);
 
 // ======================================================
 // VALIDACIÓN DEL CELULAR DE COORDINACIÓN
@@ -191,105 +215,58 @@ const coordinacionValida =
   // CONFIRMAR ACCIÓN
   // ======================================================
 
-  const confirmarAccion =
-    async () => {
+  const confirmarAccion = async () => {
+    if (!accionPendiente || !donacion || loadingAccion) {
+      return;
+    }
 
-      if (
-        !accionPendiente ||
-        !donacion
-      ) {
+    const accion = accionPendiente;
+    const requiereCoordinacion = ['ACEPTAR', 'COORDINAR'].includes(accion);
 
-        return;
+    if (requiereCoordinacion && !coordinacionValida) {
+      return;
+    }
 
+    if (accion === 'RECHAZAR' && !observacionRechazo.trim()) {
+      return;
+    }
+
+    const telefonoInternacional = requiereCoordinacion
+      ? construirTelefonoInternacional('+549', telefonoContacto)
+      : null;
+
+    if (requiereCoordinacion && !telefonoInternacional) {
+      return;
+    }
+
+    setAccionPendiente(null);
+
+    if (requiereCoordinacion) {
+      const ejecutar = accion === 'ACEPTAR' ? onAceptar : onCoordinar;
+      const ok = await ejecutar?.(
+        donacion,
+        detalleCoordinacion.trim(),
+        telefonoInternacional
+      );
+
+      if (ok) {
+        alternarCoordinacion(false);
       }
+      return;
+    }
 
-
-      const accion =
-  accionPendiente;
-
-if (loadingAccion) {
-  return;
-}
-
-if (
-  accion === 'COORDINAR' &&
-  !coordinacionValida
-) {
-  return;
-}
-
-setAccionPendiente(null);
-
-
-      if (
-        accion === 'ACEPTAR'
-      ) {
-
-        await onAceptar?.(
-          donacion
-        );
-
-        return;
-
+    if (accion === 'RECHAZAR') {
+      const ok = await onRechazar?.(donacion, observacionRechazo.trim());
+      if (ok) {
+        setObservacionRechazo('');
       }
+      return;
+    }
 
-
-      if (
-        accion === 'RECHAZAR'
-      ) {
-
-        await onRechazar?.(
-          donacion,
-          observacionRechazo
-        );
-
-        setObservacionRechazo(
-          ''
-        );
-
-        return;
-
-      }
-
-
-  if (accion === 'COORDINAR') {
-
-  const telefonoInternacional =
-    construirTelefonoInternacional(
-      '+549',
-      telefonoContacto
-    );
-
-  if (!telefonoInternacional) {
-    return;
-  }
-
-  await onCoordinar?.(
-    donacion,
-    detalleCoordinacion.trim(),
-    telefonoInternacional
-  );
-
-  setDetalleCoordinacion('');
-
-  setTelefonoContacto('');
-
-  return;
-
-}
-
-
-      if (
-        accion === 'RECIBIR'
-      ) {
-
-        await onMarcarRecibida?.(
-          donacion
-        );
-
-      }
-
-    };
+    if (accion === 'RECIBIR') {
+      await onMarcarRecibida?.(donacion);
+    }
+  };
 
 
   const obtenerTituloConfirmacion =
@@ -327,13 +304,13 @@ setAccionPendiente(null);
       ) {
 
         case 'ACEPTAR':
-          return '¿Querés aceptar esta donación?';
+          return '¿Querés aceptar esta donación y comunicar los datos de entrega al donante?';
 
         case 'RECHAZAR':
           return '¿Querés rechazar esta donación? Esta acción no podrá revertirse.';
 
         case 'COORDINAR':
-          return '¿Confirmás que la entrega fue coordinada con el donante?';
+          return '¿Confirmás la actualización de los datos de coordinación?';
 
         case 'RECIBIR':
           return '¿Confirmás que la organización recibió efectivamente estos bienes?';
@@ -427,6 +404,292 @@ setAccionPendiente(null);
       donacion.imagen_url
     );
 
+
+  // Una sección por estado. El formulario se abre solamente al solicitarlo.
+  const pendiente = donacion.estado === 'PENDIENTE';
+  const aceptada = donacion.estado === 'ACEPTADA';
+
+  const cancelarCoordinacion = () => {
+    setDetalleCoordinacion(donacion.detalle_coordinacion || '');
+    setTelefonoContacto(obtenerCelularArgentinaEditable(donacion.telefono_contacto));
+    alternarCoordinacion(false);
+  };
+
+  const accionesGestion = (
+    <>
+      {(pendiente || aceptada) && (
+        <View style={[styles.actionsContainer, embedded && styles.embeddedActions]}>
+          <Text style={styles.actionsTitle}>
+            {mostrarCoordinacion ? 'Coordinar entrega' : 'Gestionar donación'}
+          </Text>
+
+          {!mostrarCoordinacion ? (
+            <>
+              {aceptada && !embedded && (
+                <View style={styles.coordinationCard}>
+                  <Text style={styles.label}>Detalle acordado</Text>
+                  <Text style={styles.value}>{donacion.detalle_coordinacion || 'Sin información'}</Text>
+                  <Text style={styles.label}>Teléfono de contacto</Text>
+                  <Text style={styles.value}>{donacion.telefono_contacto || 'Sin información'}</Text>
+                </View>
+              )}
+
+              <TouchableOpacity
+                style={[styles.actionButton, styles.acceptButton]}
+                accessibilityRole="button"
+                disabled={loadingAccion}
+                onPress={() => pendiente
+                  ? alternarCoordinacion(true)
+                  : setAccionPendiente('RECIBIR')}
+              >
+                <Text style={styles.actionButtonText}>
+                  {pendiente ? 'Aceptar y coordinar' : 'Confirmar recepción'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.actionButton, pendiente ? styles.rejectOutline : styles.secondaryOutline]}
+                accessibilityRole="button"
+                disabled={loadingAccion}
+                onPress={() => pendiente
+                  ? setAccionPendiente('RECHAZAR')
+                  : alternarCoordinacion(true)}
+              >
+                <Text style={pendiente ? styles.rejectText : styles.secondaryText}>
+                  {pendiente ? 'Rechazar donación' : 'Editar coordinación'}
+                </Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <Text style={styles.fieldLabel}>Detalle de coordinación *</Text>
+              <TextInput
+                style={styles.textArea}
+                placeholder="Indicá cuándo y dónde se realizará la entrega."
+                placeholderTextColor="#8A9692"
+                multiline
+                maxLength={500}
+                value={detalleCoordinacion}
+                onChangeText={setDetalleCoordinacion}
+                editable={!loadingAccion}
+              />
+
+              <FormPhoneInput
+                label="Celular de contacto"
+                required
+                value={telefonoContacto}
+                onChangeText={setTelefonoContacto}
+                disabled={loadingAccion}
+                error={telefonoContacto.length > 0 && !telefonoContactoValido
+                  ? 'Ingresá un celular válido de 10 dígitos.'
+                  : undefined}
+                helperText="Este contacto será visible para el donante."
+                style={{ marginTop: 14 }}
+              />
+
+              <TouchableOpacity
+                style={[styles.actionButton, styles.acceptButton,
+                  (!coordinacionValida || loadingAccion) && styles.disabledButton]}
+                accessibilityRole="button"
+                disabled={loadingAccion || !coordinacionValida}
+                onPress={() => setAccionPendiente(pendiente ? 'ACEPTAR' : 'COORDINAR')}
+              >
+                <Text style={styles.actionButtonText}>
+                  {pendiente ? 'Confirmar aceptación' : 'Guardar coordinación'}
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.actionButton}
+                accessibilityRole="button"
+                disabled={loadingAccion}
+                onPress={cancelarCoordinacion}
+              >
+                <Text style={styles.secondaryText}>Cancelar</Text>
+              </TouchableOpacity>
+            </>
+          )}
+        </View>
+      )}
+
+      {!embedded && donacion.estado === 'RECIBIDA' && (
+        <View style={styles.coordinationCard}>
+          <Text style={styles.coordinationTitle}>Datos de coordinación</Text>
+          <Text style={styles.label}>Detalle acordado</Text>
+          <Text style={styles.value}>{donacion.detalle_coordinacion || 'Sin información'}</Text>
+          <Text style={styles.label}>Teléfono de contacto</Text>
+          <Text style={styles.value}>{donacion.telefono_contacto || 'Sin información'}</Text>
+        </View>
+      )}
+
+      {/* ==================================================
+          TERMINALES
+      ================================================== */}
+
+      {!embedded && donacion.estado ===
+        'RECHAZADA' && (
+
+        <View style={styles.terminalCard}>
+
+          <Text style={styles.terminalTitle}>
+            Donación rechazada
+          </Text>
+
+          <Text style={styles.terminalText}>
+            Esta oferta se encuentra cerrada y no admite nuevas acciones.
+          </Text>
+
+        </View>
+
+      )}
+
+
+      {!embedded && donacion.estado ===
+        'RECIBIDA' && (
+
+        <View style={styles.terminalCard}>
+
+          <Text style={styles.terminalTitle}>
+            Donación recibida
+          </Text>
+
+          <Text style={styles.terminalText}>
+            La entrega fue completada. Este estado es definitivo.
+          </Text>
+
+        </View>
+
+      )}
+
+
+      {loadingAccion && (
+
+        <ActivityIndicator
+          size="small"
+          color="#1F6F5C"
+          style={styles.actionLoader}
+        />
+
+      )}
+
+    </>
+  );
+
+  const modalConfirmacion = (
+    <>
+      {/* ==================================================
+          MODAL DE CONFIRMACIÓN
+      ================================================== */}
+
+      <TabScopedModal
+        transparent
+        animationType="fade"
+        visible={
+          accionPendiente !== null
+        }
+        onRequestClose={() =>
+          setAccionPendiente(
+            null
+          )
+        }
+      >
+
+        <View style={styles.modalOverlay}>
+
+          <View style={styles.modalCard}>
+
+            <Text style={styles.modalTitle}>
+              {obtenerTituloConfirmacion()}
+            </Text>
+
+
+            <Text style={styles.modalText}>
+              {obtenerMensajeConfirmacion()}
+            </Text>
+
+
+            {accionPendiente ===
+              'RECHAZAR' && (
+
+              <>
+
+                <Text style={styles.modalLabel}>
+                  Motivo del rechazo *
+                </Text>
+
+                <TextInput
+                  style={styles.textArea}
+                  placeholder="Ingresá el motivo del rechazo"
+                  maxLength={500}
+                  placeholderTextColor="#8A9692"
+                  multiline
+                  value={
+                    observacionRechazo
+                  }
+                  onChangeText={
+                    setObservacionRechazo
+                  }
+                />
+
+              </>
+
+            )}
+
+
+            <View style={styles.modalActions}>
+
+              <TouchableOpacity
+                style={styles.modalCancelButton}
+                onPress={() =>
+                  setAccionPendiente(
+                    null
+                  )
+                }
+              >
+
+                <Text style={styles.modalCancelText}>
+                  Cancelar
+                </Text>
+
+              </TouchableOpacity>
+
+
+              <TouchableOpacity
+                style={[
+                  styles.modalConfirmButton,
+                  accionPendiente === 'RECHAZAR' && styles.rejectButton,
+                  (loadingAccion || (accionPendiente === 'RECHAZAR' && !observacionRechazo.trim())) && styles.disabledButton,
+                ]}
+                disabled={loadingAccion || (accionPendiente === 'RECHAZAR' && !observacionRechazo.trim())}
+                onPress={
+                  confirmarAccion
+                }
+              >
+
+                <Text style={styles.modalConfirmText}>
+                  Confirmar
+                </Text>
+
+              </TouchableOpacity>
+
+            </View>
+
+          </View>
+
+        </View>
+
+      </TabScopedModal>
+    </>
+  );
+
+  if (embedded) {
+    return (
+      <View>
+        {accionesGestion}
+        {modalConfirmacion}
+      </View>
+    );
+  }
 
   // ======================================================
   // VISTA
@@ -602,429 +865,15 @@ setAccionPendiente(null);
           </Text>
 
 
-          {/* ==================================================
-              PENDIENTE
-          ================================================== */}
-
-          {donacion.estado ===
-            'PENDIENTE' && (
-
-            <View style={styles.actionsContainer}>
-
-              <Text style={styles.actionsTitle}>
-                Gestionar ofrecimiento
-              </Text>
-
-
-              <Text style={styles.actionsHelp}>
-                Podés aceptar la donación o rechazarla.
-              </Text>
-
-
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  styles.acceptButton,
-                ]}
-                disabled={loadingAccion}
-                onPress={() =>
-                  setAccionPendiente(
-                    'ACEPTAR'
-                  )
-                }
-              >
-
-                <Text style={styles.actionButtonText}>
-                  Aceptar donación
-                </Text>
-
-              </TouchableOpacity>
-
-
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  styles.rejectButton,
-                ]}
-                disabled={loadingAccion}
-                onPress={() =>
-                  setAccionPendiente(
-                    'RECHAZAR'
-                  )
-                }
-              >
-
-                <Text style={styles.actionButtonText}>
-                  Rechazar donación
-                </Text>
-
-              </TouchableOpacity>
-
-            </View>
-
-          )}
-
-          {/* ==================================================
-              DONACIÓN ACEPTADA - AVISO DE COORDINACIÓN
-              MEJORA UX - ACTIVIDAD 3.3.2
-          ================================================== */}
-
-          {donacion.estado === 'ACEPTADA' && (
-
-            <View style={styles.acceptedNoticeCard}>
-
-              <Text style={styles.acceptedNoticeTitle}>
-                ✓ Donación aceptada
-              </Text>
-
-              <Text style={styles.acceptedNoticeText}>
-                Aceptaste esta donación, pero la entrega
-                todavía no está coordinada.
-
-                {'\n\n'}
-
-                Completá los datos de coordinación y
-                presioná «Coordinar entrega» para informar
-                al voluntario cómo se realizará.
-              </Text>
-
-            </View>
-
-          )}
-          {/* ==================================================
-              ACEPTADA
-          ================================================== */}
-
-          {donacion.estado ===
-            'ACEPTADA' && (
-
-            <View style={styles.actionsContainer}>
-
-              <Text style={styles.actionsTitle}>
-                Coordinar entrega
-              </Text>
-
-
-              <Text style={styles.actionsHelp}>
-                Indicá cómo se realizará la entrega y un teléfono de la organización para que el donante pueda comunicarse ante cualquier inconveniente.
-              </Text>
-
-
-              <Text style={styles.fieldLabel}>
-                Detalle de coordinación *
-              </Text>
-
-              <TextInput
-                style={styles.textArea}
-                placeholder="Ej.: viernes de 16:00 a 18:00 en la sede de la organización"
-                placeholderTextColor="#8A9692"
-                multiline
-                maxLength={500}
-                value={
-                  detalleCoordinacion
-                }
-                onChangeText={
-                  setDetalleCoordinacion
-                }
-                editable={
-                  !loadingAccion
-                }
-              />
-
-
-          <FormPhoneInput
-
-  label="Celular de contacto"
-
-  required
-
-  value={telefonoContacto}
-
-  onChangeText={setTelefonoContacto}
-
-  disabled={loadingAccion}
-
-  error={
-    telefonoContacto.length > 0 &&
-    !telefonoContactoValido
-      ? 'Ingresá un celular válido de 10 dígitos.'
-      : undefined
-  }
-
-  helperText="Ingresá un celular con WhatsApp activo. Será visible para el donante para facilitar la coordinación de la entrega."
-
-  style={{
-    marginTop: 14,
-  }}
-
-/>
-
-
-            <TouchableOpacity
-
-  style={[
-    styles.actionButton,
-    styles.acceptButton,
-
-    !coordinacionValida &&
-      styles.disabledButton,
-  ]}
-
-  disabled={
-    loadingAccion ||
-    !coordinacionValida
-  }
-
-  onPress={() =>
-    setAccionPendiente('COORDINAR')
-  }
-
->
-
-  <Text style={styles.actionButtonText}>
-    Coordinar entrega
-  </Text>
-
-</TouchableOpacity>
-
-            </View>
-
-          )}
-
-          {/* ==================================================
-                DATOS DE COORDINACIÓN
-            ================================================== */}
-
-            {(
-              donacion.estado === 'COORDINADA' ||
-              donacion.estado === 'RECIBIDA'
-            ) && (
-
-              <View style={styles.coordinationCard}>
-
-                <Text style={styles.coordinationTitle}>
-                  Datos de coordinación
-                </Text>
-
-
-                <Text style={styles.label}>
-                  Detalle acordado
-                </Text>
-
-                <Text style={styles.value}>
-                  {donacion.detalle_coordinacion ||
-                    'Sin información'}
-                </Text>
-
-
-                <Text style={styles.label}>
-                  Teléfono de contacto
-                </Text>
-
-                <Text style={styles.value}>
-                  {donacion.telefono_contacto ||
-                    'Sin información'}
-                </Text>
-
-              </View>
-
-            )}
-
-
-          {/* ==================================================
-              COORDINADA
-          ================================================== */}
-
-          {donacion.estado ===
-            'COORDINADA' && (
-
-            <View style={styles.actionsContainer}>
-
-              <Text style={styles.actionsTitle}>
-                Entrega coordinada
-              </Text>
-
-
-              <Text style={styles.actionsHelp}>
-                Cuando recibas los bienes, confirmá la recepción.
-              </Text>
-
-
-              <TouchableOpacity
-                style={[
-                  styles.actionButton,
-                  styles.acceptButton,
-                ]}
-                disabled={loadingAccion}
-                onPress={() =>
-                  setAccionPendiente(
-                    'RECIBIR'
-                  )
-                }
-              >
-
-                <Text style={styles.actionButtonText}>
-                  Marcar como recibida
-                </Text>
-
-              </TouchableOpacity>
-
-            </View>
-
-          )}
-
-
-          {/* ==================================================
-              TERMINALES
-          ================================================== */}
-
-          {donacion.estado ===
-            'RECHAZADA' && (
-
-            <View style={styles.terminalCard}>
-
-              <Text style={styles.terminalTitle}>
-                Donación rechazada
-              </Text>
-
-              <Text style={styles.terminalText}>
-                Esta oferta se encuentra cerrada y no admite nuevas acciones.
-              </Text>
-
-            </View>
-
-          )}
-
-
-          {donacion.estado ===
-            'RECIBIDA' && (
-
-            <View style={styles.terminalCard}>
-
-              <Text style={styles.terminalTitle}>
-                Donación recibida
-              </Text>
-
-              <Text style={styles.terminalText}>
-                La entrega fue completada. Este estado es definitivo.
-              </Text>
-
-            </View>
-
-          )}
-
-
-          {loadingAccion && (
-
-            <ActivityIndicator
-              size="small"
-              color="#1F6F5C"
-              style={styles.actionLoader}
-            />
-
-          )}
+          {accionesGestion}
 
         </View>
 
       </View>
 
 
-      {/* ==================================================
-          MODAL DE CONFIRMACIÓN
-      ================================================== */}
+      {modalConfirmacion}
 
-      <Modal
-        transparent
-        animationType="fade"
-        visible={
-          accionPendiente !== null
-        }
-        onRequestClose={() =>
-          setAccionPendiente(
-            null
-          )
-        }
-      >
-
-        <View style={styles.modalOverlay}>
-
-          <View style={styles.modalCard}>
-
-            <Text style={styles.modalTitle}>
-              {obtenerTituloConfirmacion()}
-            </Text>
-
-
-            <Text style={styles.modalText}>
-              {obtenerMensajeConfirmacion()}
-            </Text>
-
-
-            {accionPendiente ===
-              'RECHAZAR' && (
-
-              <>
-
-                <Text style={styles.modalLabel}>
-                  Motivo del rechazo
-                </Text>
-
-                <TextInput
-                  style={styles.textArea}
-                  placeholder="Opcional"
-                  placeholderTextColor="#8A9692"
-                  multiline
-                  value={
-                    observacionRechazo
-                  }
-                  onChangeText={
-                    setObservacionRechazo
-                  }
-                />
-
-              </>
-
-            )}
-
-
-            <View style={styles.modalActions}>
-
-              <TouchableOpacity
-                style={styles.modalCancelButton}
-                onPress={() =>
-                  setAccionPendiente(
-                    null
-                  )
-                }
-              >
-
-                <Text style={styles.modalCancelText}>
-                  Cancelar
-                </Text>
-
-              </TouchableOpacity>
-
-
-              <TouchableOpacity
-                style={styles.modalConfirmButton}
-                onPress={
-                  confirmarAccion
-                }
-              >
-
-                <Text style={styles.modalConfirmText}>
-                  Confirmar
-                </Text>
-
-              </TouchableOpacity>
-
-            </View>
-
-          </View>
-
-        </View>
-
-      </Modal>
 
     </View>
 
@@ -1227,6 +1076,36 @@ backButtonText: {
       borderTopColor: '#E6F2EF',
     },
 
+
+    embeddedActions: {
+      marginTop: 0,
+      paddingTop: 0,
+      borderTopWidth: 0,
+    },
+
+    rejectOutline: {
+      backgroundColor: '#FFFFFF',
+      borderWidth: 1,
+      borderColor: '#A94442',
+    },
+
+    rejectText: {
+      color: '#A94442',
+      fontSize: 14,
+      fontWeight: '600',
+    },
+
+    secondaryOutline: {
+      backgroundColor: '#FFFFFF',
+      borderWidth: 1,
+      borderColor: '#1F6F5C',
+    },
+
+    secondaryText: {
+      color: '#1F6F5C',
+      fontSize: 14,
+      fontWeight: '600',
+    },
 
     actionsTitle: {
       fontSize: 17,

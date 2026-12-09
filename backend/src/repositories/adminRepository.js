@@ -423,6 +423,7 @@ exports.listarVoluntarios = async () => {
       pv.nombre,
       pv.apellido,
       pv.telefono,
+      pv.foto_perfil_url,
 
 
       -- ================================================

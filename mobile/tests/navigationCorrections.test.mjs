@@ -42,7 +42,7 @@ function adminRuntime(active='ADMIN_HOME'){
     setFiltroInicialOrganizacionesAdmin:v=>calls.push(['filter',v]),setBusquedaOrganizacionesAdmin:v=>calls.push(['search',v]),
     scrollRef:{current:{scrollTo:v=>calls.push(['scroll',v])}},setCurrentScreen:v=>calls.push(['screen',v]),
     cargarOrganizacionesPendientes:async()=>{calls.push(['load','org']);return true},cargarVoluntariosAdmin:async()=>{calls.push(['load','vol']);return true}};
-  return {env,calls,go:evaluate(slice('const navegarComunidadAdmin =','// ======================================================\n// PANTALLAS CON ENCABEZADO VERDE'),env,'navegarComunidadAdmin')};
+  return {env,calls,go:evaluate(slice('const navegarComunidadAdmin =','  const pantallasConEncabezadoVerde ='),env,'navegarComunidadAdmin')};
 }
 test('volver a Comunidad Organizaciones conserva filtros, búsqueda y posición',async()=>{
   const r=adminRuntime();await r.go('ADMIN_ORGANIZACIONES');assert.deepEqual(r.calls,[['screen','ADMIN_ORGANIZACIONES'],['load','org']]);
@@ -76,14 +76,14 @@ test('cierre de contexto limpia filtros, subvista, scroll y origen del formulari
   for(const x of ["setFiltroInicialOrganizacionesAdmin('TODAS')","setBusquedaOrganizacionesAdmin('')","setFiltroVoluntariosAdmin('TODOS')","setBusquedaVoluntariosAdmin('')","setSubvistaComunidadAdmin('ADMIN_ORGANIZACIONES')",'origenFormularioOportunidadRef.current = null','scrollComunidadAdminRef.current =']) assert.ok(reset.includes(x),x);
 });
 test('rama secundaria se monta fuera del contenedor animado',()=>{
-  const branch=slice('      {deck ? (\n        <SwipeScreenContainer','      {(\n        currentScreen ===');
+  const branch=slice('          {deck ? (','          {(\n            currentScreen ===');
   assert.equal((branch.match(/<SwipeScreenContainer/g)||[]).length,1);
   assert.match(branch,/<\/SwipeScreenContainer>\s*\) : \(\s*<RetainedTabDeck[^>]*deck=\{null\}/);
   assert.match(branch,/key=\{`deck:\$\{versionSesionRef.current\}:\$\{deck.group\[0\]\}:\$\{deck.width\}:\$\{revisionPista\}`\}/);
 });
 function donationRuntime(origin){
   const calls=[];const env={origenFormularioDonacion:{current:origin},invalidarAperturaOrganizacionDonacion:()=>calls.push('invalidate'),restauracionScrollVoluntario:{current:null},scrollYDonacion:135,setCurrentScreen:s=>calls.push(s)};
-  const go=evaluate(slice('const volverDesdeFormularioDonacion =','// REGISTRAR DONACIÓN\n// MEJORAS UI/UX'),env,'volverDesdeFormularioDonacion');return {env,calls,go};
+  const go=evaluate(slice('const volverDesdeFormularioDonacion =','  const handleRegistrarDonacion ='),env,'volverDesdeFormularioDonacion');return {env,calls,go};
 }
 test('donación desde tarjeta vuelve al listado y restaura scroll',()=>{const r=donationRuntime('VOLUNTARIO_DONAR');r.go();assert.deepEqual(r.calls,['invalidate','VOLUNTARIO_DONAR']);assert.deepEqual(r.env.restauracionScrollVoluntario.current,{pantalla:'VOLUNTARIO_DONAR',posicion:135});});
 test('donación desde detalle vuelve a la ficha institucional',()=>{const r=donationRuntime('DETALLE_ORGANIZACION_DONACION');r.go();assert.deepEqual(r.calls,['DETALLE_ORGANIZACION_DONACION']);assert.equal(r.env.restauracionScrollVoluntario.current,null);});
@@ -92,7 +92,8 @@ for(const [name,next,dest,posKey,pos] of [
  ['GESTION_INSCRIPCIONES','PERFIL_VOLUNTARIO_ORGANIZACION','ORGANIZACION_HOME','scrollYOrganizacionGuardado',95],
  ['PERFIL_VOLUNTARIO_ORGANIZACION','OPORTUNIDAD_FORM','GESTION_INSCRIPCIONES','unused',0],
 ])test('retorno de '+name+' restaura únicamente el destino esperado',()=>{
-  const calls=[];const env={restauracionScrollVoluntario:{current:null},setCurrentScreen:s=>calls.push(s),[posKey]:pos,setInscripcionesOrganizacion:()=>{},setOportunidadGestionando:()=>{},setPerfilVoluntarioOrganizacion:()=>{}};
+  const calls=[];const env={restauracionScrollVoluntario:{current:null},setCurrentScreen:s=>calls.push(s),[posKey]:pos,setInscripcionesOrganizacion:()=>{},setOportunidadGestionando:()=>{},setPerfilVoluntarioOrganizacion:()=>{},origenInscripcionesOrgRef:{current:null},detalleOportunidadOrgRef:{current:null},versionSesionRef:{current:4},origenPerfilConsultadoRef:{current:{origen:"GESTION_INSCRIPCIONES",session:4,vista:{}}},transicionSesionRef:{current:false},setLoadingPerfilVoluntarioOrganizacion:()=>{}};
+  if(name==='PERFIL_VOLUNTARIO_ORGANIZACION') env.origenInscripcionesOrgRef.current={session:4};
   const nameFn='volverNativo_'+name;const go=evaluate(slice('const '+nameFn+' =','const volverNativo_'+next+' ='),env,nameFn);go();assert.deepEqual(calls,[dest]);assert.deepEqual(env.restauracionScrollVoluntario.current,{pantalla:dest,posicion:pos});
 });
 
@@ -102,4 +103,16 @@ test('retroceso nativo de Mi organización reinicia pista y restaura Inicio por 
   evaluate('const go=()=>{if(false){} '+branch+'};',env,'go')();
   assert.deepEqual(calls,[['revision',1],['screen','ORGANIZACION_INICIO']]);assert.deepEqual(env.restauracionScrollVoluntario.current,{pantalla:'ORGANIZACION_INICIO',posicion:0});
   assert.match(app,/resetKey: revisionPista/);
+});
+
+test('perfil desde Participación restaura pestaña y posición de la misma sesión',()=>{
+ const calls=[]; const env={origenPerfilConsultadoRef:{current:{origen:'ORGANIZACION_OPORTUNIDAD_DETALLE',session:4,vista:{posicion:230}}},detalleOportunidadOrgRef:{current:{session:4,id:'op'}},versionSesionRef:{current:4},transicionSesionRef:{current:false},setPerfilVoluntarioOrganizacion:()=>{},setLoadingPerfilVoluntarioOrganizacion:()=>{},restauracionScrollVoluntario:{current:null},setCurrentScreen:s=>calls.push(s)};
+ const go=evaluate(slice('const volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION =','const volverNativo_OPORTUNIDAD_FORM ='),env,'volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION');go();assert.deepEqual(calls,['ORGANIZACION_OPORTUNIDAD_DETALLE']);assert.equal(env.detalleOportunidadOrgRef.current.tab,'PARTICIPACION');assert.equal(env.detalleOportunidadOrgRef.current.posicionPerfil,230);assert.equal(env.origenPerfilConsultadoRef.current,null);go();assert.equal(calls.length,1);
+});
+test('retorno del perfil no cruza sesiones',()=>{
+ const env={origenPerfilConsultadoRef:{current:{origen:'GESTION_INSCRIPCIONES',session:3,vista:{}}},versionSesionRef:{current:4},transicionSesionRef:{current:false},setPerfilVoluntarioOrganizacion:()=>{},setLoadingPerfilVoluntarioOrganizacion:()=>{},setCurrentScreen:()=>assert.fail('navegación de sesión anterior')};evaluate(slice('const volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION =','const volverNativo_OPORTUNIDAD_FORM ='),env,'volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION')();assert.equal(env.origenPerfilConsultadoRef.current,null);
+});
+
+test('retorno a gestión conserva filtro búsqueda y desplazamiento',()=>{
+ const calls=[];const env={origenPerfilConsultadoRef:{current:{origen:'GESTION_INSCRIPCIONES',session:4,vista:{filtro:'ACEPTADA',busqueda:'Jose',posicion:180}}},origenInscripcionesOrgRef:{current:{session:4,origen:'ORGANIZACION_HOME'}},versionSesionRef:{current:4},transicionSesionRef:{current:false},setPerfilVoluntarioOrganizacion:()=>{},setLoadingPerfilVoluntarioOrganizacion:()=>{},restauracionScrollVoluntario:{current:null},setCurrentScreen:s=>calls.push(s)};evaluate(slice('const volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION =','const volverNativo_OPORTUNIDAD_FORM ='),env,'volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION')();assert.deepEqual(calls,['GESTION_INSCRIPCIONES']);assert.deepEqual(env.origenInscripcionesOrgRef.current,{session:4,origen:'ORGANIZACION_HOME',filtroInicial:'ACEPTADA',busquedaPerfil:'Jose',posicionPerfil:180});
 });

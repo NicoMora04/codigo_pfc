@@ -1,5 +1,8 @@
 const inscripcionRepository = require('../repositories/inscripcionRepository');
 const oportunidadRepository = require('../repositories/oportunidadRepository');
+const {
+  puedeCancelarInscripcion
+} = require('../utils/inscripcionRules');
 const uuidRegex =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -21,14 +24,17 @@ const inscribirse = async (idOportunidad, idVoluntario) => {
   }
 
  
-    const ahora = new Date();
-    const fechaInicio = new Date(oportunidad.fecha_inicio);
+  const ahora = new Date();
+const fechaFin = new Date(oportunidad.fecha_fin);
 
-    if (fechaInicio <= ahora) {
-        const error = new Error('La oportunidad ya comenzó o se encuentra vencida');
-        error.status = 400;
-        throw error;
-    }
+if (fechaFin <= ahora) {
+    const error = new Error(
+        'La oportunidad alcanzó su fecha de finalización y ya no admite inscripciones'
+    );
+
+    error.status = 400;
+    throw error;
+}
 
   // 3. Verificar que el voluntario no tenga ya una inscripción
   const inscripcionExistente =
@@ -300,6 +306,23 @@ const rechazarInscripcion = async (
 
     throw error;
   }
+  if (
+  inscripcion.oportunidad_estado !== 'PUBLICADA' ||
+
+  inscripcion.eliminado_en ||
+
+  new Date(inscripcion.fecha_fin).getTime() <= Date.now()
+) {
+
+  const error = new Error(
+    'La oportunidad ya no admite el rechazo manual de solicitudes'
+  );
+
+  error.status = 409;
+
+  throw error;
+
+}
 
 
   if (
@@ -395,21 +418,11 @@ const esActividadCancelada =
   inscripcion.oportunidad_estado === 'CANCELADA';
 
 
-const esActividadFinalizadaSinResultado =
-
-  inscripcion.oportunidad_estado === 'FINALIZADA' &&
-
-  ['PENDIENTE', 'ACEPTADA']
-    .includes(inscripcion.estado);
-
-
 const puedeOcultarse =
 
   esInscripcionRechazadaOCancelada ||
 
-  esActividadCancelada ||
-
-  esActividadFinalizadaSinResultado;
+  esActividadCancelada;
 
 
 if (!puedeOcultarse) {
@@ -518,52 +531,25 @@ const cancelarInscripcionVoluntario = async (
   }
 
 
-  // 5. La actividad no debe estar cancelada ni finalizada
-  if (
-    [
-      'CANCELADA',
-      'FINALIZADA'
-    ].includes(
-      inscripcion.oportunidad_estado
-    )
-  ) {
+ // ======================================================
+// 5. VALIDAR NUEVA REGLA DE CANCELACIÓN
+// F3.C.17
+// ======================================================
 
-    const error = new Error(
-      'No se puede cancelar la inscripción porque la actividad ya fue cancelada o finalizada'
-    );
+if (
+  inscripcion.eliminado_en ||
+  !puedeCancelarInscripcion(inscripcion)
+) {
 
-    error.status = 409;
-    throw error;
-  }
+  const error = new Error(
+    'La inscripción ya no se encuentra dentro del plazo permitido para cancelarla'
+  );
 
+  error.status = 409;
 
-  // 6. Verificar límite de 3 días
-  const fechaInicio =
-    new Date(
-      inscripcion.fecha_inicio
-    );
+  throw error;
 
-  const fechaLimite =
-    new Date(
-      fechaInicio.getTime() -
-      3 * 24 * 60 * 60 * 1000
-    );
-
-  const ahora =
-    new Date();
-
-
-  if (
-    ahora > fechaLimite
-  ) {
-
-    const error = new Error(
-      'La inscripción solo puede cancelarse hasta 3 días antes del inicio de la actividad'
-    );
-
-    error.status = 409;
-    throw error;
-  }
+}
 
 
   // 7. Cancelar

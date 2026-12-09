@@ -349,8 +349,9 @@ const ESTADOS_DONACION = {
   RECHAZADA:
     'Rechazada',
 
+  // Compatibilidad visual con respuestas anteriores a la migración.
   COORDINADA:
-    'Coordinada',
+    'Aceptada',
 
   RECIBIDA:
     'Recibida',

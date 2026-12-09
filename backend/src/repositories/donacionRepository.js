@@ -676,6 +676,8 @@ exports.listarDonacionesRecibidas =
         SELECT
           d.id_donacion,
           d.id_voluntario,
+          concat_ws(' ', pv.nombre, pv.apellido) AS donante_nombre,
+          pv.foto_perfil_url AS donante_foto_perfil_url,
           d.id_organizacion,
 
           d.id_categoria_donacion,
@@ -707,6 +709,9 @@ exports.listarDonacionesRecibidas =
         INNER JOIN organizacion o
           ON o.id_organizacion =
             d.id_organizacion
+
+        INNER JOIN perfil_voluntario pv
+          ON pv.id_usuario = d.id_voluntario
 
         INNER JOIN categoria_donacion cd
           ON cd.id_categoria_donacion =
@@ -754,6 +759,8 @@ exports.obtenerDetalleDonacionRecibida =
         SELECT
           d.id_donacion,
           d.id_voluntario,
+          concat_ws(' ', pv.nombre, pv.apellido) AS donante_nombre,
+          pv.foto_perfil_url AS donante_foto_perfil_url,
           d.id_organizacion,
 
           d.id_categoria_donacion,
@@ -770,6 +777,13 @@ exports.obtenerDetalleDonacionRecibida =
           d.estado,
           d.detalle_coordinacion,
           d.telefono_contacto,
+          (
+            SELECT h.observacion
+            FROM historial_estado_donacion h
+            WHERE h.id_donacion = d.id_donacion
+              AND h.estado = 'RECHAZADA'
+            LIMIT 1
+          ) AS motivo_rechazo,
 
           d.creada_en,
           d.actualizada_en,
@@ -787,6 +801,9 @@ exports.obtenerDetalleDonacionRecibida =
         INNER JOIN organizacion o
           ON o.id_organizacion =
             d.id_organizacion
+
+        INNER JOIN perfil_voluntario pv
+          ON pv.id_usuario = d.id_voluntario
 
         INNER JOIN categoria_donacion cd
           ON cd.id_categoria_donacion =
@@ -852,8 +869,7 @@ exports.cambiarEstadoDonacionOrganizacion =
         await client.query(
           `
           SELECT
-            d.id_donacion,
-            d.estado
+            d.*
           FROM donacion d
 
           INNER JOIN organizacion o
@@ -913,12 +929,24 @@ exports.cambiarEstadoDonacionOrganizacion =
       }
 
 
+      // Reintentar el mismo guardado no genera historial ni avisos nuevos.
+      // La comparación se realiza bajo FOR UPDATE para serializar las ediciones.
+      const esEdicion = estadoActualEsperado === 'ACEPTADA' &&
+        nuevoEstado === 'ACEPTADA';
+
+      if (esEdicion &&
+          donacionActual.detalle_coordinacion === detalleCoordinacion &&
+          donacionActual.telefono_contacto === telefonoContacto) {
+        await client.query('COMMIT');
+        return donacionActual;
+      }
+
       // ==================================================
       // 3. ACTUALIZAR ESTADO PRINCIPAL
       // ==================================================
       //
       // Los datos de coordinación solamente se escriben
-      // cuando la transición lleva a COORDINADA.
+      // al aceptar o editar una donación ACEPTADA.
       //
       // En las demás transiciones se conservan los valores
       // existentes.
@@ -932,14 +960,14 @@ exports.cambiarEstadoDonacionOrganizacion =
 
             detalle_coordinacion =
               CASE
-                WHEN $1::varchar = 'COORDINADA'
+                WHEN $1::varchar = 'ACEPTADA'
                   THEN $3::text
                 ELSE detalle_coordinacion
               END,
 
             telefono_contacto =
               CASE
-                WHEN $1::varchar = 'COORDINADA'
+                WHEN $1::varchar = 'ACEPTADA'
                   THEN $4::varchar
                 ELSE telefono_contacto
               END,
@@ -991,40 +1019,44 @@ exports.cambiarEstadoDonacionOrganizacion =
         ]
       );
 
-      // ======================================================
-// 5. GENERAR NOTIFICACIÓN SI LA DONACIÓN FUE COORDINADA
-// ACTIVIDAD 3.3.2
-// ======================================================
+      // ==================================================
+      // 5. REGISTRAR NOTIFICACIÓN Y ENVÍOS PUSH PENDIENTES
+      // ==================================================
 
-if (nuevoEstado === 'COORDINADA') {
+      let notificaciones = [];
 
-  const notificaciones =
-    await notificacionRepository
-      .crearPorDonacionCoordinada(
-        idDonacion,
-        client
-      );
+      if (estadoActualEsperado === 'PENDIENTE' && nuevoEstado === 'ACEPTADA') {
+        notificaciones = await notificacionRepository.crearPorDonacionCoordinada(
+          idDonacion,
+          client
+        );
+      } else {
+        const tipo = esEdicion
+          ? 'DONACION_COORDINACION_ACTUALIZADA'
+          : nuevoEstado === 'RECHAZADA'
+            ? 'DONACION_RECHAZADA'
+            : nuevoEstado === 'RECIBIDA'
+              ? 'DONACION_RECIBIDA'
+              : null;
 
+        if (tipo) {
+          notificaciones = await notificacionRepository.crearPorGestionDonacion(
+            idDonacion,
+            tipo,
+            client
+          );
+        }
+      }
 
-  // ====================================================
-  // 6. REGISTRAR ENVÍOS PUSH PENDIENTES
-  // ====================================================
-
-  for (const notificacion of notificaciones) {
-
-    await envioPushRepository
-      .crearPendientesPorNotificacion(
-        notificacion.id_notificacion,
-        client
-      );
-
-  }
-
-}
-
+      for (const notificacion of notificaciones) {
+        await envioPushRepository.crearPendientesPorNotificacion(
+          notificacion.id_notificacion,
+          client
+        );
+      }
 
       // ==================================================
-      // 5. CONFIRMAR
+      // 6. CONFIRMAR
       // ==================================================
 
       await client.query(
@@ -1051,3 +1083,123 @@ if (nuevoEstado === 'COORDINADA') {
     }
 
   };
+
+// Perfil del donante: la propiedad se verifica en la misma consulta SQL.
+exports.obtenerPerfilDonante = async (idDonacion, idUsuarioOrganizacion) => {
+  const query = `
+    SELECT
+
+      -- DONACIÓN
+      d.id_donacion,
+
+      -- VOLUNTARIO
+      pv.id_usuario AS id_voluntario,
+      pv.nombre,
+      pv.apellido,
+      pv.telefono,
+      pv.foto_perfil_url,
+
+      -- CUENTA
+      u.email,
+
+      -- REPUTACIÓN
+      reputacion.promedio,
+      reputacion.cantidad,
+      reputacion.distribucion,
+      reputacion.calificaciones
+
+    FROM donacion d
+
+    INNER JOIN organizacion o
+      ON o.id_organizacion = d.id_organizacion
+
+    INNER JOIN perfil_voluntario pv
+      ON pv.id_usuario = d.id_voluntario
+
+    INNER JOIN usuario u
+      ON u.id_usuario = d.id_voluntario
+
+    LEFT JOIN LATERAL (
+
+      SELECT
+
+        ROUND(
+          AVG(c.puntuacion)::numeric,
+          1
+        ) AS promedio,
+
+        COUNT(c.id_calificacion)::integer
+          AS cantidad,
+
+        jsonb_build_object(
+
+          '5', COUNT(*) FILTER (
+            WHERE c.puntuacion = 5
+          ),
+
+          '4', COUNT(*) FILTER (
+            WHERE c.puntuacion = 4
+          ),
+
+          '3', COUNT(*) FILTER (
+            WHERE c.puntuacion = 3
+          ),
+
+          '2', COUNT(*) FILTER (
+            WHERE c.puntuacion = 2
+          ),
+
+          '1', COUNT(*) FILTER (
+            WHERE c.puntuacion = 1
+          )
+
+        ) AS distribucion,
+
+        COALESCE(
+
+          jsonb_agg(
+
+            jsonb_build_object(
+
+              'puntuacion',
+              c.puntuacion,
+
+              'comentario',
+              c.comentario
+
+            )
+
+            ORDER BY
+              c.creada_en DESC,
+              c.id_calificacion DESC
+
+          ),
+
+          '[]'::jsonb
+
+        ) AS calificaciones
+
+      FROM inscripcion historial
+
+      INNER JOIN calificacion c
+        ON c.id_inscripcion =
+          historial.id_inscripcion
+
+      WHERE historial.id_voluntario =
+        d.id_voluntario
+
+        AND historial.estado = 'COMPLETADA'
+
+        AND c.autor_rol = 'ORGANIZACION'
+
+    ) reputacion ON TRUE
+
+    -- CONTROLES DE ACCESO
+    WHERE d.id_donacion = $1
+
+      AND o.id_usuario = $2;
+  `;
+
+  const { rows } = await pool.query(query, [idDonacion, idUsuarioOrganizacion]);
+  return rows[0] || null;
+};

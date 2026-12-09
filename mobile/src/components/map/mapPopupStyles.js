@@ -82,7 +82,7 @@ export const mapPopupStyles = `
   width: 100%;
 
   padding: 12px;
-  padding-top: 30px;
+  padding-top: 32px;
 
 }
 
@@ -139,7 +139,7 @@ export const mapPopupStyles = `
 
   color: ${colors.textStrong};
 
-  margin: 8px 0 3px;
+  margin: 9px 0 5px;
 
   overflow-wrap: anywhere;
 
@@ -153,7 +153,9 @@ export const mapPopupStyles = `
 
 .map-popup-organization {
 
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 5px;
 
   font-size: 12px;
   line-height: 1.4;
@@ -192,12 +194,33 @@ export const mapPopupStyles = `
 
   padding: 6px 9px;
 
-  margin-top: 10px;
+  margin-top: 0;
 
   border-radius: 8px;
 
 }
 
+
+.map-popup-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 8px;
+}
+.map-popup-status:empty { display: none; }
+.map-popup-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.map-popup-organization span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* =================================================== */
 /* METADATOS                                           */
@@ -209,9 +232,9 @@ export const mapPopupStyles = `
 
   flex-direction: column;
 
-  gap: 7px;
+  gap: 5px;
 
-  margin-top: 12px;
+  margin-top: 8px;
 
 }
 
@@ -255,9 +278,9 @@ export const mapPopupStyles = `
 
   align-items: center;
 
-  gap: 7px;
+  gap: 5px;
 
-  margin-top: 12px;
+  margin-top: 8px;
 
   font-size: 12px;
 
@@ -346,7 +369,7 @@ export const mapPopupStyles = `
   margin-top: 8px;
 
   border: none;
-  border-radius: 9px;
+  border-radius: 11px;
 
   background: ${colors.primaryDark};
   color: ${colors.white};

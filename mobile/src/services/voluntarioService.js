@@ -72,9 +72,7 @@ export const actualizarDatosPersonalesVoluntario =
 
       `${BASE_URL}/voluntarios/perfil`,
 
-      {
-        telefono: datos.telefono
-      },
+      Object.fromEntries(['nombre', 'apellido', 'telefono'].filter(campo => Object.prototype.hasOwnProperty.call(datos, campo)).map(campo => [campo, datos[campo]])),
 
       authHeaders(token)
 
@@ -127,3 +125,17 @@ export const obtenerRecomendacionesVoluntario =
     return response.data;
 
   };
+
+export async function subirFotoVoluntario(token, imagen) {
+  const form = new FormData();
+  form.append('imagen', { uri: imagen.uri, name: imagen.name, type: imagen.type });
+  const respuesta = await axios.post(`${BASE_URL}/voluntarios/perfil/foto`, form, {
+    ...authHeaders(token), timeout: 45000,
+  });
+  return respuesta.data;
+}
+
+export async function eliminarFotoVoluntario(token) {
+  const respuesta = await axios.delete(`${BASE_URL}/voluntarios/perfil/foto`, authHeaders(token));
+  return respuesta.data;
+}

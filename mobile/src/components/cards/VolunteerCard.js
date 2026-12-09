@@ -1,6 +1,7 @@
 import { useTabActivityRef } from '../navigation/TabActivityContext';
 import React, {
   useRef,
+  useMemo,
 } from 'react';
 
 import {
@@ -12,6 +13,9 @@ import {
   AppText,
   AppIcon,
 } from '../ui';
+
+import ProfileAvatar from '../profile/ProfileAvatar';
+import { resolverFotoVoluntario } from '../../utils/volunteerAvatarUtils';
 
 import AnimatedPressable
   from '../motion/AnimatedPressable';
@@ -181,78 +185,18 @@ export function VolunteerAvatar({
   );
 
 
+  const uri = resolverFotoVoluntario(voluntario?.foto_perfil_url);
+  const imageSource = useMemo(() => uri ? { uri } : null, [uri]);
   return (
-
-    <View
-
-      style={[
-
-        styles.avatar,
-
-        {
-
-          width: size,
-
-          height: size,
-
-          borderRadius: size / 2,
-
-        },
-
-        style,
-
-      ]}
-
-      accessible={false}
-
-    >
-
-      {iniciales ? (
-
-        <AppText
-
-          variant="cardTitle"
-
-          color={colors.primaryDark}
-
-          numberOfLines={1}
-
-          style={{
-
-            fontSize: Math.round(
-              size * 0.32
-            ),
-
-            lineHeight: Math.round(
-              size * 0.40
-            ),
-
-          }}
-
-        >
-
-          {iniciales}
-
-        </AppText>
-
-      ) : (
-
-        <AppIcon
-
-          name="person-outline"
-
-          size={Math.round(size * 0.42)}
-
-          color={colors.primary}
-
-        />
-
-      )}
-
-    </View>
-
+    <ProfileAvatar
+      initials={iniciales || ''}
+      imageSource={imageSource}
+      size={size}
+      borderWidth={0}
+      foregroundColor={colors.primaryDark}
+      style={style}
+    />
   );
-
 }
 
 

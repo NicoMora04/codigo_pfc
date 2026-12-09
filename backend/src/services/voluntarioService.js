@@ -128,15 +128,30 @@ const actualizarIntereses = async (
 // ACTUALIZAR TELÉFONO DEL VOLUNTARIO
 // ACTIVIDAD 3.5.1
 // ======================================================
+// ======================================================
+// ACTUALIZAR DATOS PERSONALES DEL VOLUNTARIO
+// F3.C - EDICIÓN DEL PERFIL
+// ======================================================
 
 const actualizarDatosPersonales = async (
   idUsuario,
   datos
 ) => {
 
-  // ==================================================
-  // 1. VALIDAR ESTRUCTURA DE LA SOLICITUD
-  // ==================================================
+  const errorValidacion = mensaje => {
+
+    const error = new Error(mensaje);
+
+    error.status = 400;
+
+    throw error;
+
+  };
+
+
+  // ====================================================
+  // 1. VALIDAR ESTRUCTURA
+  // ====================================================
 
   if (
     !datos ||
@@ -144,139 +159,172 @@ const actualizarDatosPersonales = async (
     Array.isArray(datos)
   ) {
 
-    const error = new Error(
+    errorValidacion(
       'Los datos enviados no son válidos'
     );
 
-    error.status = 400;
-    throw error;
-
   }
 
 
-  // ==================================================
+  // ====================================================
   // 2. RESTRINGIR CAMPOS MODIFICABLES
-  // ==================================================
+  // ====================================================
 
   const camposPermitidos = [
+    'nombre',
+    'apellido',
     'telefono'
   ];
 
-  const camposRecibidos =
-    Object.keys(datos);
+  const camposRecibidos = Object.keys(datos);
 
-  const contieneCamposNoPermitidos =
+  if (camposRecibidos.length === 0) {
+
+    errorValidacion(
+      'Debe enviarse al menos un campo para actualizar'
+    );
+
+  }
+
+  if (
     camposRecibidos.some(
-      campo =>
-        !camposPermitidos.includes(campo)
+      campo => !camposPermitidos.includes(campo)
+    )
+  ) {
+
+    errorValidacion(
+      'Solo está permitido modificar el nombre, apellido y teléfono'
     );
 
-  if (contieneCamposNoPermitidos) {
+  }
 
-    const error = new Error(
-      'Solo está permitido modificar el teléfono'
-    );
+  const datosNormalizados = {};
 
-    error.status = 400;
-    throw error;
+
+  // ====================================================
+  // 3. VALIDAR NOMBRE Y APELLIDO
+  // ====================================================
+
+  for (const campo of ['nombre', 'apellido']) {
+
+    if (
+      !Object.prototype.hasOwnProperty.call(
+        datos,
+        campo
+      )
+    ) {
+
+      continue;
+
+    }
+
+    const valor = datos[campo];
+
+    if (typeof valor !== 'string') {
+
+      errorValidacion(
+        `El campo ${campo} debe enviarse como texto`
+      );
+
+    }
+
+    const normalizado = valor
+      .trim()
+      .replace(/\s+/g, ' ');
+
+    if (normalizado.length === 0) {
+
+      errorValidacion(
+        `El campo ${campo} no puede estar vacío`
+      );
+
+    }
+
+    if (normalizado.length > 100) {
+
+      errorValidacion(
+        `El campo ${campo} no puede superar los 100 caracteres`
+      );
+
+    }
+
+    if (
+      /[\u0000-\u001F\u007F]/.test(normalizado)
+    ) {
+
+      errorValidacion(
+        `El campo ${campo} contiene caracteres no válidos`
+      );
+
+    }
+
+    datosNormalizados[campo] = normalizado;
 
   }
 
 
-  // ==================================================
-  // 3. VERIFICAR PRESENCIA DEL TELÉFONO
-  // ==================================================
+  // ====================================================
+  // 4. VALIDAR TELÉFONO
+  // ====================================================
 
   if (
-    !Object.prototype.hasOwnProperty.call(
+    Object.prototype.hasOwnProperty.call(
       datos,
       'telefono'
     )
   ) {
 
-    const error = new Error(
-      'Debe enviarse el campo telefono'
-    );
+    const { telefono } = datos;
 
-    error.status = 400;
-    throw error;
+    if (
+      telefono !== null &&
+      typeof telefono !== 'string'
+    ) {
 
-  }
+      errorValidacion(
+        'El teléfono debe enviarse como texto o null'
+      );
 
+    }
 
-  // ==================================================
-  // 4. VALIDAR TIPO DE DATO
-  // ==================================================
-
-  const { telefono } = datos;
-
-  if (
-    telefono !== null &&
-    typeof telefono !== 'string'
-  ) {
-
-    const error = new Error(
-      'El teléfono debe enviarse como texto o null'
-    );
-
-    error.status = 400;
-    throw error;
-
-  }
-
-
- // ==================================================
-// 5. NORMALIZAR TELEFONO
-// ==================================================
-
-const telefonoNormalizado =
-    normalizarTelefonoVoluntario(
+    const telefonoNormalizado =
+      normalizarTelefonoVoluntario(
         telefono
-    );
+      );
 
+    if (
+      telefono !== null &&
+      telefono.trim() !== '' &&
+      !telefonoNormalizado
+    ) {
 
-// ==================================================
-// 6. VALIDAR FORMATO
-// ==================================================
-
-if (
-
-    telefono !== null &&
-
-    telefono.trim() !== '' &&
-
-    !telefonoNormalizado
-
-) {
-
-    const error = new Error(
-
+      errorValidacion(
         'Ingresá un número de teléfono válido'
+      );
 
-    );
+    }
 
-    error.status = 400;
+    datosNormalizados.telefono =
+      telefonoNormalizado;
 
-    throw error;
+  }
 
-}
-  // ==================================================
-  // 7. ACTUALIZAR TELÉFONO
-  // ==================================================
+
+  // ====================================================
+  // 5. ACTUALIZAR PERFIL
+  // ====================================================
 
   const voluntarioActualizado =
     await voluntarioRepository
       .actualizarDatosPersonales(
         idUsuario,
-        {
-          telefono: telefonoNormalizado
-        }
+        datosNormalizados
       );
 
 
-  // ==================================================
-  // 8. VERIFICAR EXISTENCIA DEL PERFIL
-  // ==================================================
+  // ====================================================
+  // 6. VERIFICAR EXISTENCIA
+  // ====================================================
 
   if (!voluntarioActualizado) {
 
@@ -285,14 +333,10 @@ if (
     );
 
     error.status = 404;
+
     throw error;
 
   }
-
-
-  // ==================================================
-  // 9. DEVOLVER PERFIL ACTUALIZADO
-  // ==================================================
 
   return voluntarioActualizado;
 

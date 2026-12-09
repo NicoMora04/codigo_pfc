@@ -5,6 +5,7 @@ import React, {
 import {
   View,
   StyleSheet,
+  useWindowDimensions,
 } from 'react-native';
 
 import {
@@ -54,6 +55,7 @@ export default function OpportunityMapCard({
 
   style,
   mostrarEncabezado = true,
+  integrado = false,
   memoriaVistaMapa = null,
   rutaCoordenadas = RUTA_VACIA,
 
@@ -61,6 +63,8 @@ export default function OpportunityMapCard({
 
 }) {
 
+  const { height: alturaVentana } = useWindowDimensions();
+  const memoriaLocal = React.useRef(null);
   const esVistaPrevia =
     variante === 'preview';
 
@@ -191,7 +195,7 @@ const hayRuta =
 
       ? 320
 
-      : dimensions.mapDefaultHeight;
+      : Math.max(dimensions.mapDefaultHeight, Math.min(560, Math.round(alturaVentana * 0.62)));
 
   const textoCantidad =
 
@@ -208,11 +212,11 @@ const hayRuta =
 
   return (
 
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, !esDetalle && styles.minimal, integrado && styles.integrated, style]}>
 
       {/* ENCABEZADO */}
 
-      {!esVistaPrevia && mostrarEncabezado && (
+      {!esVistaPrevia && !integrado && mostrarEncabezado && (
 
         <View style={styles.header}>
 
@@ -363,11 +367,11 @@ mostrarControlEncuadre={true}
 
   memoriaVistaMapa={
 
-    esVistaPrevia || esDetalle
+    esDetalle
 
       ? null
 
-      : memoriaVistaMapa
+      : memoriaVistaMapa || memoriaLocal
 
   }
 
@@ -514,6 +518,19 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
 
+  minimal: {
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+  },
+
+  integrated: {
+    padding: 0,
+    borderWidth: 0,
+    backgroundColor: 'transparent',
+    marginTop: spacing.sm,
+  },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -540,10 +557,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
-    padding: spacing.sm,
-    backgroundColor: colors.primarySoft,
-    borderRadius: radius.sm,
-    marginBottom: spacing.sm,
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.xs,
   },
 
   summaryText: {
@@ -564,8 +579,7 @@ const styles = StyleSheet.create({
 
   action: {
     marginTop: spacing.sm,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
+
   },
 
 });

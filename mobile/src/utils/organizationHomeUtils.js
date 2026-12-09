@@ -42,7 +42,11 @@ export function planningCardData(summary) {
   return {
     date: new Date(next.fecha_inicio).toLocaleDateString('es-AR',{day:'numeric',month:'short'}).toUpperCase(),
     title: next.titulo,
-    location: [next.localidad, next.provincia].filter(Boolean).join(', '),
+    location: [
+  next.direccion,
+  next.localidad,
+  next.provincia,
+].filter(Boolean).join(', '),
     capacityKnown, occupied, capacity, progress: capacityKnown ? capacityProgress(occupied, capacity) : 0,
     additionalCount: Math.max(0, summary.upcomingCount - 1),
   };

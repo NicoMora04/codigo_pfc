@@ -300,7 +300,7 @@ const actualizarDatosPersonales = async (
     return res.status(200).json({
 
       mensaje:
-  'Teléfono actualizado correctamente',
+  'Daros personales actualizados correctamente',
 
       voluntario:
         voluntarioActualizado
@@ -314,8 +314,8 @@ const actualizarDatosPersonales = async (
     // 5. MANEJAR ERRORES
     // ==================================================
 
-   console.error(
-  'ERROR AL ACTUALIZAR TELÉFONO:',
+ console.error(
+  'ERROR AL ACTUALIZAR DATOS PERSONALES:',
   error
 );
     const status =
@@ -328,10 +328,9 @@ const actualizarDatosPersonales = async (
     return res.status(status).json({
 
       error:
-        status === 500
-          ? 'No se pudo actualizar el teléfono'
-          : error.message
-
+  status === 500
+    ? 'No se pudieron actualizar los datos personales'
+    : error.message
     });
 
   }

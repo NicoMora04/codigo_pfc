@@ -14,6 +14,9 @@ const reciboPushWorker =
   const passwordRecoveryService =
   require('./services/passwordRecoveryService');
 
+  const cierreOportunidadWorker =
+  require('./services/cierreOportunidadWorker');
+
 const pool = require('./config/db');
 const authRoutes = require('./routes/authRoutes'); // Importamos las rutas de auth
 const adminRoutes = require('./routes/adminRoutes');
@@ -154,7 +157,8 @@ if (require.main === module) {
 const INTERVALO_LIMPIEZA_RECUPERACION =
   60 * 60 * 1000;
 
-
+const INTERVALO_CIERRE_OPORTUNIDADES =
+  30 * 1000;
   // ====================================================
   // CONTROL DE EJECUCIONES SIMULTÁNEAS
   // ====================================================
@@ -163,7 +167,7 @@ const INTERVALO_LIMPIEZA_RECUPERACION =
 
   let procesandoRecibos = false;
   let procesandoLimpiezaRecuperacion = false;
-
+let procesandoCierreOportunidades = false;
 
   // ====================================================
   // PROCESAR ENVÍOS PENDIENTES
@@ -327,7 +331,63 @@ const ejecutarLimpiezaRecuperacion = async () => {
 
 };
 
+// ====================================================
+// CIERRE AUTOMÁTICO DE OPORTUNIDADES
+// F3.C.17
+// ====================================================
 
+const ejecutarCierreOportunidades = async () => {
+
+  if (procesandoCierreOportunidades) {
+
+    return;
+
+  }
+
+
+  procesandoCierreOportunidades = true;
+
+
+  try {
+
+    const resultado =
+      await cierreOportunidadWorker
+        .procesarLote();
+
+
+    if (resultado.total > 0) {
+
+      console.log(
+
+        '[CIERRE] Procesamiento de oportunidades:',
+
+        resultado
+
+      );
+
+    }
+
+  }
+
+  catch (error) {
+
+    console.error(
+
+      '[CIERRE] Error al procesar oportunidades:',
+
+      error.message
+
+    );
+
+  }
+
+  finally {
+
+    procesandoCierreOportunidades = false;
+
+  }
+
+};
   // ====================================================
   // INICIAR SERVIDOR EXPRESS
   // ====================================================
@@ -338,6 +398,11 @@ const ejecutarLimpiezaRecuperacion = async () => {
       `Servidor backend corriendo en el puerto ${PORT}`
     );
 
+    // Facilita identificar el proceso correcto durante las pruebas F3.D.
+    console.log(
+      '[F3.D-03] Perfil del donante: GET /api/donaciones/recibidas/:id/donante'
+    );
+
 
     // Ejecutar una primera revisión
     // al iniciar el backend.
@@ -346,7 +411,7 @@ const ejecutarLimpiezaRecuperacion = async () => {
 
     ejecutarProcesadorRecibos();
     ejecutarLimpiezaRecuperacion();
-
+    ejecutarCierreOportunidades();
 
     // ==================================================
     // PROGRAMAR EJECUCIONES PERIÓDICAS
@@ -364,7 +429,13 @@ const ejecutarLimpiezaRecuperacion = async () => {
 
 );
 
+setInterval(
 
+  ejecutarCierreOportunidades,
+
+  INTERVALO_CIERRE_OPORTUNIDADES
+
+);
     setInterval(
       ejecutarProcesadorRecibos,
       INTERVALO_RECIBOS
@@ -381,6 +452,11 @@ const ejecutarLimpiezaRecuperacion = async () => {
     console.log(
 
   '[RECUPERACION] Procesador de limpieza iniciado (1 h)'
+
+);
+console.log(
+
+  '[CIERRE] Procesador de oportunidades vencidas iniciado (30 s)'
 
 );
 

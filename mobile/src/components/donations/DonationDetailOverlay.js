@@ -60,6 +60,10 @@ export default function DonationDetailOverlay({
   counterpartName,
 
   actions,
+  donor,
+  donorProfile,
+  onBackFromDonorProfile,
+  closeDisabled = false,
 
 }) {
 
@@ -101,6 +105,9 @@ export default function DonationDetailOverlay({
       closeDuration={280}
 
       onClose={onClose}
+      closeDisabled={closeDisabled}
+      onBeforeClose={donorProfile ? onBackFromDonorProfile : undefined}
+      fullScreenContent={donorProfile}
 
       compactContent={
 
@@ -111,6 +118,8 @@ export default function DonationDetailOverlay({
             donacion={preview}
 
             variant="grid"
+
+            showCounterpart={role !== 'ORGANIZACION'}
 
             counterpartName={
 
@@ -138,6 +147,13 @@ export default function DonationDetailOverlay({
 }) => (
 
         <View style={styles.container}>
+          {/* Mantener el contenido montado conserva su scroll y sus formularios. */}
+          <View
+            style={styles.detailLayer}
+            pointerEvents={donorProfile ? 'none' : 'auto'}
+            importantForAccessibility={donorProfile ? 'no-hide-descendants' : 'auto'}
+            accessibilityElementsHidden={Boolean(donorProfile)}
+          >
 
           {/* ENCABEZADO FIJO */}
 
@@ -280,19 +296,15 @@ export default function DonationDetailOverlay({
             </AppText>
 
 
-            <AppText
-
-              variant="secondary"
-
-              color={colors.textSecondary}
-
-              style={styles.counterpart}
-
-            >
-
-              {contraparte}
-
-            </AppText>
+            {role !== 'ORGANIZACION' && (
+              <AppText
+                variant="secondary"
+                color={colors.textSecondary}
+                style={styles.counterpart}
+              >
+                {contraparte}
+              </AppText>
+            )}
 
 
             <DonationStatusBadge
@@ -332,7 +344,7 @@ export default function DonationDetailOverlay({
 
               >
 
-                Consultando tu donación...
+                {role === 'ORGANIZACION' ? 'Consultando el aporte...' : 'Consultando tu donación...'}
 
               </AppText>
 
@@ -434,6 +446,7 @@ export default function DonationDetailOverlay({
               role={role}
 
               actions={actions}
+              donor={donor}
 
             />
 
@@ -456,6 +469,7 @@ export default function DonationDetailOverlay({
             </View>
 
           )}
+          </View>
 
         </View>
 
@@ -477,6 +491,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.white,
+  },
+
+  detailLayer: {
+    flex: 1,
   },
 
   previewCard: {

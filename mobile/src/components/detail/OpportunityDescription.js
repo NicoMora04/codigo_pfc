@@ -13,6 +13,9 @@ import {
 import DetailSection
   from './DetailSection';
 
+import ExpandableText
+  from '../ui/ExpandableText';
+
 import {
   colors,
   spacing,
@@ -98,24 +101,38 @@ export default function OpportunityDescription({
 
         </AppText>
 
-        <AppText
+        {descripcionValida ? (
 
-          variant="body"
+          <ExpandableText
 
-          color={
-            descripcionValida
-              ? colors.text
-              : colors.textSecondary
-          }
+            text={descripcionValida}
 
-          style={styles.descriptionText}
+            maxLines={4}
 
-        >
+            textStyle={styles.descriptionText}
 
-          {descripcionValida ||
-            'La organización no proporcionó una descripción adicional de esta oportunidad.'}
+            accessibilityName="Descripción de la oportunidad"
 
-        </AppText>
+          />
+
+        ) : (
+
+          <AppText
+
+            variant="body"
+
+            color={colors.textSecondary}
+
+            style={styles.descriptionText}
+
+          >
+
+            La organización no proporcionó
+            una descripción adicional de esta oportunidad.
+
+          </AppText>
+
+        )}
 
       </View>
 
@@ -150,8 +167,11 @@ export default function OpportunityDescription({
             accessibilityRole="header"
 
             style={[
+
               styles.blockTitle,
+
               styles.flexText,
+
             ]}
 
           >
@@ -165,19 +185,17 @@ export default function OpportunityDescription({
 
         {requisitosValidos ? (
 
-          <AppText
+          <ExpandableText
 
-            variant="body"
+            text={requisitosValidos}
 
-            color={colors.text}
+            maxLines={4}
 
-            style={styles.descriptionText}
+            textStyle={styles.descriptionText}
 
-          >
+            accessibilityName="Requisitos de la oportunidad"
 
-            {requisitosValidos}
-
-          </AppText>
+          />
 
         ) : (
 
@@ -233,13 +251,11 @@ const styles = StyleSheet.create({
 
   },
 
-
   block: {
 
     gap: spacing.xs,
 
   },
-
 
   blockTitle: {
 
@@ -247,13 +263,11 @@ const styles = StyleSheet.create({
 
   },
 
-
   descriptionText: {
 
     lineHeight: 24,
 
   },
-
 
   divider: {
 
@@ -265,7 +279,6 @@ const styles = StyleSheet.create({
 
   },
 
-
   sectionHeader: {
 
     flexDirection: 'row',
@@ -275,7 +288,6 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
 
   },
-
 
   emptyRequirements: {
 
@@ -292,7 +304,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceSecondary,
 
   },
-
 
   flexText: {
 

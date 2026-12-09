@@ -1,6 +1,9 @@
 const oportunidadRepository =
   require('../repositories/oportunidadRepository');
-
+const inscripcionRepository =
+  require('../repositories/inscripcionRepository');
+const cierreOportunidadService =
+  require('./cierreOportunidadService');
 
   // ======================================================
 // COLA PERSISTENTE DE NOTIFICACIONES PUSH
@@ -581,6 +584,12 @@ exports.actualizarOportunidad = async (
     datos
   );
 
+if (!oportunidadActualizada) {
+  const error = new Error('La oportunidad ya no puede modificarse');
+  error.status = 409;
+  throw error;
+}
+
 return oportunidadActualizada;
 
 };
@@ -632,16 +641,14 @@ exports.cancelarOportunidad = async (
   oportunidad
 );
 
-  if (
-    !['BORRADOR', 'PUBLICADA'].includes(oportunidad.estado)
-  ) {
-    const error = new Error(
-      'La oportunidad no puede cancelarse en su estado actual'
-    );
+if (oportunidad.estado !== 'PUBLICADA') {
+  const error = new Error(
+    'Solo se pueden cancelar oportunidades publicadas'
+  );
 
-    error.status = 409;
-    throw error;
-  }
+  error.status = 409;
+  throw error;
+}
 
   // ======================================================
     // CANCELAR OPORTUNIDAD Y GENERAR NOTIFICACIONES
@@ -688,7 +695,7 @@ exports.cancelarOportunidad = async (
 
 
       // ==================================================
-      // 3. GENERAR NOTIFICACIONES PARA LOS INSCRIPTOS
+      // 3. GENERAR NOTIFICACIONES ANTES DE CAMBIAR LOS ESTADOS
       // ==================================================
 
       const notificaciones =
@@ -697,6 +704,14 @@ exports.cancelarOportunidad = async (
             idOportunidad,
             client
           );
+
+
+      // Rechazar las solicitudes pendientes dentro de la misma transacción.
+      // Las notificaciones se generan antes para conservar el estado previo.
+      await inscripcionRepository.rechazarPendientesPorCierre(
+        idOportunidad,
+        client
+      );
 
 
       // ==================================================
@@ -717,7 +732,7 @@ exports.cancelarOportunidad = async (
 
 
       // ==================================================
-      // 5. CONFIRMAR TRANSACCIÓN
+      // 6. CONFIRMAR TRANSACCIÓN
       // ==================================================
 
       await client.query(
@@ -1083,9 +1098,10 @@ exports.cerrarOportunidad = async (
     throw error;
   }
 
-  return await oportunidadRepository.cerrarOportunidad(
-    idOportunidad
-  );
+ return await cierreOportunidadService.cerrar(
+  idOportunidad,
+  idOrganizacion
+);
 };
 
 
@@ -1142,9 +1158,17 @@ exports.finalizarOportunidad = async (
     throw error;
   }
 
-  return await oportunidadRepository.finalizarOportunidad(
+  const oportunidadFinalizada = await oportunidadRepository.finalizarOportunidad(
     idOportunidad
   );
+
+  if (!oportunidadFinalizada) {
+    const error = new Error('La oportunidad ya no puede finalizarse');
+    error.status = 409;
+    throw error;
+  }
+
+  return oportunidadFinalizada;
 };
 
 

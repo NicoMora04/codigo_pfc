@@ -53,7 +53,8 @@ import {
   radius,
 
 } from '../theme';
-import { SwipeExcludedScrollView, SwipeExcludedTextInput } from '../components/navigation/SwipeGestureExclusion';
+import { SwipeExcludedTextInput } from '../components/navigation/SwipeGestureExclusion';
+import HorizontalEdgeScroll from '../components/ui/HorizontalEdgeScroll';
 
 
 
@@ -513,9 +514,9 @@ const cerrarDetalleExpandido = () => {
           FILTROS POR ESTADO
       ============================================== */}
 
-    <SwipeExcludedScrollView
+    <HorizontalEdgeScroll
 
-  horizontal
+  inset={spacing.lg}
 
   nestedScrollEnabled
 
@@ -619,7 +620,7 @@ const cerrarDetalleExpandido = () => {
         })}
         
 
-      </SwipeExcludedScrollView>
+      </HorizontalEdgeScroll>
 
       {/* ==============================================
     INDICADOR DE DESPLAZAMIENTO HORIZONTAL

@@ -48,7 +48,7 @@ function clienteSimulado({
   cupoTotal = 3,
   aceptadas = 0,
   estadoOportunidad = 'PUBLICADA',
-  antesDelInicio = true,
+  antesDelFin = true,
   eliminada = false,
   existe = true,
   actualiza = true
@@ -70,7 +70,7 @@ function clienteSimulado({
 
       // Buscar inscripción para aceptación.
 
-      if (s.includes('FOR UPDATE OF o')) {
+      if (s.startsWith('SELECT') && s.includes('FOR UPDATE OF o')) {
 
         return {
         rows: existe ? [{
@@ -79,7 +79,7 @@ function clienteSimulado({
           estado,
           cupo_total: cupoTotal,
           oportunidad_estado: estadoOportunidad,
-          antes_del_inicio: antesDelInicio,
+          antes_del_fin: antesDelFin,
           eliminado_en: eliminada ? new Date() : null
         }] : []
       };
@@ -100,7 +100,7 @@ if (
       // Buscar inscripción para cancelación.
 
       if (
-        s.startsWith('SELECT estado') &&
+        s.startsWith('SELECT estado,') &&
         s.includes('FOR UPDATE')
       ) {
 
@@ -113,7 +113,7 @@ if (
 
       if (
         s.startsWith('UPDATE inscripcion') &&
-        s.includes("estado = 'ACEPTADA'")
+        s.includes("SET estado = 'ACEPTADA'")
       ) {
 
         return {
@@ -129,7 +129,7 @@ if (
 
       if (
         s.startsWith('UPDATE inscripcion') &&
-        s.includes("estado = 'CANCELADA'")
+        s.includes("SET estado = 'CANCELADA'")
       ) {
 
         return {
@@ -227,16 +227,16 @@ test(
 
 
 // ======================================================
-// PRUEBA 2: ACTIVIDAD QUE YA COMENZÓ
+// PRUEBA 2: ACTIVIDAD VENCIDA
 // ======================================================
 
 test(
-  'rechaza aceptar inscripciones cuando la actividad ya comenzó',
+  'rechaza aceptar inscripciones cuando la actividad alcanzó su fecha de fin',
   async () => {
 
     const client = clienteSimulado({
       estadoOportunidad: 'PUBLICADA',
-      antesDelInicio: false
+      antesDelFin: false
     });
 
     await expect(
@@ -709,7 +709,11 @@ describe('Actividad 4.8 - Creación de inscripciones', () => {
           .mockResolvedValueOnce({
             rows: [{
               id_oportunidad: ID_OP,
+              cupo_total: 3,
             }],
+          })
+          .mockResolvedValueOnce({
+            rows: [{ cantidad: 0 }],
           })
           .mockResolvedValueOnce({
             rows: [inscripcionCreada],
@@ -752,6 +756,12 @@ describe('Actividad 4.8 - Creación de inscripciones', () => {
 
       expect(client.query).toHaveBeenNthCalledWith(
         3,
+        expect.stringContaining('AS cantidad'),
+        [ID_OP]
+      );
+
+      expect(client.query).toHaveBeenNthCalledWith(
+        4,
         expect.stringContaining('INSERT INTO inscripcion'),
         [ID_OP, ID_VOL]
       );

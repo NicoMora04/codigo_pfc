@@ -14,6 +14,7 @@ import {
 import AppText from '../components/ui/AppText';
 import AppIcon from '../components/ui/AppIcon';
 import BackButton from '../components/ui/BackButton';
+import OrganizationSectionHeader from '../components/ui/OrganizationSectionHeader';
 
 import EmptyState
   from '../components/feedback/EmptyState';
@@ -47,6 +48,12 @@ import {
 
 export default function MisDonacionesScreen({
 
+  role = 'VOLUNTARIO',
+  accionesDetalle,
+  donanteDetalle,
+  perfilDonanteDetalle,
+  onVolverPerfilDonante,
+  bloquearCierreDetalle = false,
   donaciones = [],
   loading = false,
   cargadas = false,
@@ -78,6 +85,8 @@ export default function MisDonacionesScreen({
   // ====================================================
   // REFERENCIAS
   // ====================================================
+
+  const esOrganizacion = role === 'ORGANIZACION';
 
   const posicionInicial =
     useRef(initialScrollY).current;
@@ -337,8 +346,10 @@ const manejarActualizacionManual = async () => {
 
           variant="grid"
 
+          showCounterpart={!esOrganizacion}
+
           counterpartName={
-            item.organizacion
+            esOrganizacion ? item.donante_nombre : item.organizacion
           }
 
           disabled={
@@ -382,7 +393,12 @@ const manejarActualizacionManual = async () => {
   // TÍTULO DESPLAZABLE DE LA PANTALLA
   // ====================================================
 
-  const renderPageHeading = () => (
+  const renderPageHeading = () => esOrganizacion ? (
+    <OrganizationSectionHeader
+      title="Donaciones"
+      subtitle="Gestioná los aportes de tu comunidad."
+    />
+  ) : (
 
     <View style={styles.pageHeading}>
 
@@ -398,7 +414,7 @@ const manejarActualizacionManual = async () => {
 
       >
 
-        Mis donaciones
+        {esOrganizacion ? 'Donaciones recibidas' : 'Mis donaciones'}
 
       </AppText>
 
@@ -413,7 +429,7 @@ const manejarActualizacionManual = async () => {
 
       >
 
-        Seguí el estado de tus aportes.
+        {esOrganizacion ? 'Gestioná los aportes de tu comunidad.' : 'Seguí el estado de tus aportes.'}
 
       </AppText>
 
@@ -574,7 +590,7 @@ const manejarActualizacionManual = async () => {
 
       accessible
 
-      accessibilityLabel="Cargando tus donaciones"
+      accessibilityLabel="Cargando donaciones"
 
       accessibilityState={{
 
@@ -663,7 +679,7 @@ const manejarActualizacionManual = async () => {
 
             ? 'No hay donaciones con este estado'
 
-            : 'Todavía no realizaste donaciones'
+            : (esOrganizacion ? 'Todavía no recibiste donaciones' : 'Todavía no realizaste donaciones')
 
         }
 
@@ -671,9 +687,9 @@ const manejarActualizacionManual = async () => {
 
           estadoFiltro
 
-            ? 'Consultá tus otros aportes cambiando el filtro.'
+            ? (esOrganizacion ? 'Cambiá el filtro para consultar otros aportes.' : 'Consultá tus otros aportes cambiando el filtro.')
 
-            : 'Tus aportes aparecerán acá.'
+            : (esOrganizacion ? 'Los ofrecimientos de tu comunidad aparecerán acá.' : 'Tus aportes aparecerán acá.')
 
         }
 
@@ -683,7 +699,7 @@ const manejarActualizacionManual = async () => {
 
             ? 'Ver todas'
 
-            : 'Realizar una donación'
+            : (esOrganizacion ? 'Actualizar listado' : 'Realizar una donación')
 
         }
 
@@ -693,7 +709,7 @@ const manejarActualizacionManual = async () => {
 
             ? () => manejarCambioFiltro(null)
 
-            : onVolver
+            : (esOrganizacion ? onReintentar : onVolver)
 
         }
 
@@ -730,13 +746,19 @@ const manejarActualizacionManual = async () => {
 
         return (
 
-          <View style={styles.stickyFilters}>
+          <View
+            style={[
+              styles.stickyFilters,
+              esOrganizacion && styles.organizationStickyFilters,
+            ]}
+          >
 
             <DonationFilters
 
               value={estadoFiltro}
 
               onChange={manejarCambioFiltro}
+              disabled={esOrganizacion && loading}
 
               compact
 
@@ -854,6 +876,7 @@ const manejarActualizacionManual = async () => {
           ENCABEZADO PERMANENTE - VOLVER
       ================================================= */}
 
+      {!esOrganizacion && (
       <View style={styles.fixedHeader}>
 
         <View style={styles.backRow}>
@@ -862,7 +885,7 @@ const manejarActualizacionManual = async () => {
 
             onPress={onVolver}
 
-            accessibilityLabel="Volver a Donar"
+            accessibilityLabel={esOrganizacion ? "Volver al inicio" : "Volver a Donar"}
 
             variant="light"
 
@@ -873,6 +896,7 @@ const manejarActualizacionManual = async () => {
         </View>
 
       </View>
+      )}
 
 
       {/* =================================================
@@ -961,7 +985,17 @@ onRefresh={manejarActualizacionManual}
             onReintentarDetalle
           }
 
-          role="VOLUNTARIO"
+          role={role}
+
+          counterpartName={esOrganizacion
+            ? (donacionDetalle || detalleExpandido.preview)?.donante_nombre
+            : undefined}
+
+          actions={accionesDetalle}
+          donor={donanteDetalle}
+          donorProfile={perfilDonanteDetalle}
+          onBackFromDonorProfile={onVolverPerfilDonante}
+          closeDisabled={bloquearCierreDetalle}
 
         />
 
@@ -1078,6 +1112,12 @@ const styles = StyleSheet.create({
 
   },
 
+
+  // En Organización el encabezado compartido ya tiene un separador.
+  // El voluntario conserva el borde superior de sus filtros.
+  organizationStickyFilters: {
+    borderTopWidth: 0,
+  },
 
   // ====================================================
   // LISTADO DESPLAZABLE

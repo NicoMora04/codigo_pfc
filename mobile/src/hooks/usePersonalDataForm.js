@@ -42,7 +42,8 @@ const normalizarDatos = datos => ({
 
 const validarDatos = (
   datos,
-  phoneOnly = false
+  phoneOnly = false,
+  nameOnly = false
 ) => {
 
   const errores = {};
@@ -88,7 +89,7 @@ const validarDatos = (
 
 if (
 
-    datos.telefono &&
+    !nameOnly && datos.telefono &&
 
     !validarTelefonoArgentina(datos.telefono)
 
@@ -115,6 +116,7 @@ export default function usePersonalDataForm({
   guardando = false,
 
   phoneOnly = false,
+  nameOnly = false,
 
 } = {}) {
 
@@ -183,14 +185,14 @@ return (
 
   actuales.apellido !== originales.apellido ||
 
-  actuales.telefono !== originales.telefono
+  (!nameOnly && actuales.telefono !== originales.telefono)
 
 );
 
   }, [
     datos,
     datosIniciales,
-    phoneOnly
+    phoneOnly, nameOnly
   ]);
 
 
@@ -246,7 +248,7 @@ return (
 
     ? ['telefono']
 
-    : ['nombre', 'apellido', 'telefono']
+    : nameOnly ? ['nombre', 'apellido'] : ['nombre', 'apellido', 'telefono']
 
 ).includes(campo)
 
@@ -332,7 +334,7 @@ return (
 
 
     const erroresValidacion =
-  validarDatos(valores, phoneOnly);
+  validarDatos(valores, phoneOnly, nameOnly);
 
 
     setErrores(erroresValidacion);
@@ -375,7 +377,7 @@ const datosEnviar = phoneOnly
 
     }
 
-    : {
+    : nameOnly ? { nombre: valores.nombre, apellido: valores.apellido } : {
 
         nombre: valores.nombre,
 

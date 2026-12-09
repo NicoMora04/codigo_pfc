@@ -72,6 +72,7 @@ export const getNotificationAction = (
     // ==================================================
 
     case 'INSCRIPCION_ACEPTADA':
+case 'INSCRIPCION_RECHAZADA':
 
       if (
 
@@ -95,10 +96,13 @@ export const getNotificationAction = (
 
 
     // ==================================================
-    // VOLUNTARIO - DONACIÓN COORDINADA
+    // VOLUNTARIO - GESTIÓN DE DONACIONES
     // ==================================================
 
     case 'DONACION_COORDINADA':
+    case 'DONACION_COORDINACION_ACTUALIZADA':
+    case 'DONACION_RECHAZADA':
+    case 'DONACION_RECIBIDA':
 
       if (
 
@@ -114,7 +118,7 @@ export const getNotificationAction = (
 
       return {
 
-        label: 'Ver mis donaciones',
+        label: notificacion.id_donacion ? 'Ver donación' : 'Ver mis donaciones',
 
         onPress: onVerDonaciones,
 
@@ -154,7 +158,8 @@ export const getNotificationAction = (
     // ORGANIZACIÓN - INSCRIPCIÓN CANCELADA
     // ==================================================
 
-    case 'INSCRIPCION_CANCELADA_ORGANIZACION':
+    case 'OPORTUNIDAD_CERRADA_AUTOMATICAMENTE':
+case 'INSCRIPCION_CANCELADA_ORGANIZACION':
 
       if (
 

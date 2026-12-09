@@ -165,6 +165,8 @@ exports.actualizarOportunidad = async (idOportunidad, datos) => {
       radio_km = $11,
       actualizado_en = CURRENT_TIMESTAMP
     WHERE id_oportunidad = $12
+      AND estado = 'BORRADOR'
+      AND eliminado_en IS NULL
     RETURNING *
     `,
     [
@@ -187,9 +189,7 @@ exports.actualizarOportunidad = async (idOportunidad, datos) => {
 };
 
 
-// ======================================================
-// CANCELAR OPORTUNIDAD
-// ======================================================
+
 
 // ======================================================
 // CANCELAR OPORTUNIDAD
@@ -214,10 +214,7 @@ exports.cancelarOportunidad = async (
 
       AND id_organizacion = $2
 
-      AND estado IN (
-        'BORRADOR',
-        'PUBLICADA'
-      )
+     AND estado = 'PUBLICADA'
 
       AND eliminado_en IS NULL
 
@@ -323,6 +320,27 @@ exports.buscarOportunidadesPorOrganizacion = async (
           AND i.estado = 'PENDIENTE'
       ) AS inscripciones_pendientes,
 
+      (
+  SELECT COUNT(*)::int
+  FROM inscripcion i
+  WHERE i.id_oportunidad = o.id_oportunidad
+    AND o.estado = 'FINALIZADA'
+    AND i.estado = 'COMPLETADA'
+    AND NOT EXISTS (
+      SELECT 1
+      FROM calificacion c
+      WHERE c.id_inscripcion = i.id_inscripcion
+        AND c.autor_rol = 'ORGANIZACION'
+    )
+) AS calificaciones_pendientes,
+ (
+    SELECT COUNT(*)::int
+    FROM inscripcion i
+    WHERE i.id_oportunidad = o.id_oportunidad
+      AND i.estado = 'ACEPTADA'
+      AND o.estado = 'FINALIZADA'
+) AS participaciones_pendientes,
+
       GREATEST(
         o.cupo_total - (
           SELECT COUNT(*)::int
@@ -354,24 +372,90 @@ exports.buscarOportunidadesPorOrganizacion = async (
 };
 
 
+// ======================================================
+// CERRAR OPORTUNIDAD
+// F3.C.17 - CIERRE MANUAL Y AUTOMÁTICO
+// ======================================================
+
 exports.cerrarOportunidad = async (
-  idOportunidad
+  idOportunidad,
+  idOrganizacion,
+  db = pool,
+  { automatico = false } = {}
 ) => {
 
-  const result = await pool.query(
+  const result = await db.query(
     `
     UPDATE oportunidad
+
     SET
       estado = 'CERRADA',
-      cerrado_en=now(),
-      actualizado_en = now()
+      cerrado_en = clock_timestamp(),
+      actualizado_en = clock_timestamp()
+
     WHERE id_oportunidad = $1
+
+      AND id_organizacion = $2
+
+      AND estado = 'PUBLICADA'
+
+      AND eliminado_en IS NULL
+
+      AND (
+        $3::boolean = FALSE
+        OR fecha_fin <= clock_timestamp()
+      )
+
     RETURNING *
     `,
-    [idOportunidad]
+    [
+      idOportunidad,
+      idOrganizacion,
+      automatico
+    ]
   );
 
-  return result.rows[0];
+  return result.rows[0] || null;
+
+};
+
+
+// ======================================================
+// BUSCAR OPORTUNIDADES PUBLICADAS VENCIDAS
+// F3.C.17
+// ======================================================
+
+exports.buscarPublicadasVencidas = async (
+  limite = 50
+) => {
+
+  const { rows } = await pool.query(
+    `
+    SELECT
+      id_oportunidad,
+      id_organizacion,
+      titulo,
+      fecha_fin
+
+    FROM oportunidad
+
+    WHERE estado = 'PUBLICADA'
+
+      AND eliminado_en IS NULL
+
+      AND fecha_fin <= clock_timestamp()
+
+    ORDER BY
+      fecha_fin ASC,
+      id_oportunidad ASC
+
+    LIMIT $1;
+    `,
+    [limite]
+  );
+
+  return rows;
+
 };
 
 
@@ -387,6 +471,8 @@ exports.finalizarOportunidad = async (
       finalizado_en=now(),
       actualizado_en = now()
     WHERE id_oportunidad = $1
+      AND estado = 'CERRADA'
+      AND eliminado_en IS NULL
     RETURNING *
     `,
     [idOportunidad]
@@ -470,23 +556,11 @@ exports.buscarOportunidadesPublicadas = async (
   // No debe estar eliminada.
   `o.eliminado_en IS NULL`,
 
-  // La inscripción debe continuar abierta.
-  `o.fecha_inicio > NOW()`,
+ // La oportunidad debe continuar vigente.
+// Se permiten inscripciones durante la actividad.
+`o.fecha_fin > NOW()`,
 
-  // La oportunidad no debe estar vencida.
-  `o.fecha_fin >= NOW()`,
 
-  // Debe tener cupos disponibles.
-  `o.cupo_total > (
-    SELECT COUNT(*)::int
-    FROM inscripcion i
-    WHERE i.id_oportunidad = o.id_oportunidad
-      AND i.estado IN (
-  'ACEPTADA',
-  'COMPLETADA',
-  'AUSENTE'
-)
-  )`
 
 ];
 
@@ -781,7 +855,7 @@ WHERE o.id_oportunidad = $1
 
   AND o.eliminado_en IS NULL
 
-  AND o.fecha_fin >= NOW()
+AND o.fecha_fin > NOW()
     `,
     [idOportunidad]
   );
@@ -879,7 +953,7 @@ AND (
 
     o.estado = 'PUBLICADA'
 
-    AND o.fecha_fin >= NOW()
+    AND o.fecha_fin > NOW()
 
     AND o.eliminado_en IS NULL
 

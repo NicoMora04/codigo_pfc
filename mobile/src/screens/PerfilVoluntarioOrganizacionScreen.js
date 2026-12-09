@@ -1,593 +1,118 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, ScrollView, StyleSheet, LayoutAnimation } from 'react-native';
+import { AppText, AppButton } from '../components/ui';
+import FormHeader from '../components/forms/FormHeader';
+import ProfileAvatar from '../components/profile/ProfileAvatar';
+import ProfileInfoRow from '../components/profile/ProfileInfoRow';
+import ContactActionButton from '../components/contact/ContactActionButton';
+import ReputationSummary, { normalizarResumenReputacion } from '../components/reputation/ReputationSummary';
+import ReputationSection from '../components/reputation/ReputationSection';
+import EmptyState from '../components/feedback/EmptyState';
+import SkeletonLoader from '../components/feedback/SkeletonLoader';
+import useReducedMotion from '../hooks/useReducedMotion';
+import { resolverFotoVoluntario } from '../utils/volunteerAvatarUtils';
+import { obtenerUrlCorreo, obtenerUrlTelefono } from '../utils/contacto';
+import { obtenerUrlWhatsApp, formatearCelularArgentina } from '../utils/telefono';
+import { colors, spacing, radius } from '../theme';
+import { prepararReputacionConsultada } from '../utils/reputacionConsultadaUtils';
 
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  ActivityIndicator,
-  StyleSheet
-} from 'react-native';
-
-
-// ======================================================
-// PERFIL DEL VOLUNTARIO - VISTA ORGANIZACIÓN
-// MEJORA 10 - ACTIVIDAD 3.2
-// ======================================================
-
-export default function PerfilVoluntarioOrganizacionScreen({
-  perfil,
-  loading,
-  onVolver
-}) {
-
-  // ======================================================
-  // 1. OBTENER NOMBRE COMPLETO
-  // ======================================================
-
-  const nombreCompleto = [
-    perfil?.nombre,
-    perfil?.apellido
-  ]
-    .filter(Boolean)
-    .join(' ') || 'Voluntario';
-
-
-  // ======================================================
-  // 2. OBTENER DATOS DE REPUTACIÓN
-  // ======================================================
-
-  const cantidadValoraciones =
-    Number(perfil?.cantidad || 0);
-
-  const tieneValoraciones =
-    cantidadValoraciones > 0 &&
-    perfil?.promedio != null;
-
-
-  const promedioMostrado =
-    tieneValoraciones
-
-      ? Number(perfil.promedio)
-          .toFixed(1)
-          .replace('.', ',')
-
-      : null;
-
+export default function PerfilVoluntarioOrganizacionScreen({ perfil, loading, onVolver }) {
+  const [expanded, setExpanded] = useState(false);
+  const reduceMotion = useReducedMotion();
+  useEffect(() => { setExpanded(false); }, [perfil?.id_voluntario, perfil?.id_inscripcion]);
+  const nombre = [perfil?.nombre, perfil?.apellido].filter(Boolean).join(' ').trim();
+  const foto = resolverFotoVoluntario(perfil?.foto_perfil_url);
+  const imageSource = useMemo(() => foto ? { uri: foto } : null, [foto]);
+  const { distribucion, valoraciones } = prepararReputacionConsultada(perfil);
+  const { cantidad, tieneValoraciones, sinValoraciones } = normalizarResumenReputacion(perfil);
+  const alternar = () => {
+    if (!reduceMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setExpanded(actual => !actual);
+  };
 
   return (
-
     <View style={styles.container}>
-
-      {/* ============================================ */}
-      {/* BOTÓN VOLVER */}
-      {/* ============================================ */}
-
-      <TouchableOpacity
-        style={styles.backButton}
-        onPress={onVolver}
-      >
-
-        <Text style={styles.backButtonText}>
-          ← Volver a inscripciones
-        </Text>
-
-      </TouchableOpacity>
-
-
-      {/* ============================================ */}
-      {/* ENCABEZADO */}
-      {/* ============================================ */}
-
-      <View style={styles.header}>
-
-        <Text style={styles.title}>
-          Perfil del voluntario
-        </Text>
-
-        <Text style={styles.subtitle}>
-          Información del voluntario inscripto
-          en tu actividad.
-        </Text>
-
-      </View>
-
-
-      {/* ============================================ */}
-      {/* CARGA */}
-      {/* ============================================ */}
-
-      {loading ? (
-
-        <ActivityIndicator
-          size="large"
-          color="#1F6F5C"
-          style={styles.loader}
-        />
-
-      ) : !perfil ? (
-
-        <View style={styles.emptyCard}>
-
-          <Text style={styles.emptyTitle}>
-            No se pudo cargar el perfil
-          </Text>
-
-          <Text style={styles.emptyDescription}>
-            Volvé a la gestión de inscripciones
-            e intentá nuevamente.
-          </Text>
-
-        </View>
-
+      <FormHeader title="Perfil del voluntario" variant="primary" compact onBack={onVolver} />
+      <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator>
+      {loading ? <SkeletonLoader variant="profile" loadingLabel="Cargando perfil..." /> : !perfil ? (
+        <EmptyState icon="person-outline" title="No se pudo cargar el perfil"
+          description="Volvé a la pantalla anterior e intentá nuevamente." actionLabel="Volver" onAction={onVolver} />
       ) : (
-
         <>
-
-          {/* ======================================== */}
-          {/* IDENTIDAD DEL VOLUNTARIO */}
-          {/* ======================================== */}
-
-          <View style={styles.identityCard}>
-
-            <View style={styles.iconCircle}>
-
-              <Text style={styles.icon}>
-                👤
-              </Text>
-
+          <View style={styles.identity}>
+            <ProfileAvatar name={nombre} imageSource={imageSource} size={88}
+              foregroundColor={colors.primaryDark} borderWidth={0} />
+            <View style={styles.identityText}>
+              <AppText variant="title" color={colors.primaryDark} accessibilityRole="header">{nombre || 'Voluntario'}</AppText>
+              <AppText variant="secondary" color={colors.textSecondary}>Voluntario</AppText>
             </View>
-
-
-            <Text style={styles.volunteerName}>
-              {nombreCompleto}
-            </Text>
-
-
-            <Text style={styles.volunteerRole}>
-              Voluntario
-            </Text>
-
           </View>
-
-
-          {/* ======================================== */}
-          {/* INFORMACIÓN PERSONAL */}
-          {/* ======================================== */}
-
-          <View style={styles.infoCard}>
-
-            <Text style={styles.sectionTitle}>
-              Información de contacto
-            </Text>
-
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Nombre completo
-              </Text>
-
-              <Text style={styles.infoValue}>
-                {nombreCompleto}
-              </Text>
-
-            </View>
-
-
-            <View style={styles.separator} />
-
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Correo electrónico
-              </Text>
-
-              <Text style={styles.infoValue}>
-                {perfil.email || 'No disponible'}
-              </Text>
-
-            </View>
-
-
-            <View style={styles.separator} />
-
-
-            <View style={styles.infoRow}>
-
-              <Text style={styles.infoLabel}>
-                Teléfono
-              </Text>
-
-              <Text style={styles.infoValue}>
-                {perfil.telefono || 'No disponible'}
-              </Text>
-
-            </View>
-
-          </View>
-
-
-          {/* ======================================== */}
-          {/* REPUTACIÓN DEL VOLUNTARIO */}
-          {/* ======================================== */}
-
-          <View style={styles.reputationCard}>
-
-            <Text style={styles.sectionTitle}>
-              Reputación del voluntario
-            </Text>
-
-
-            <Text style={styles.reputationIcon}>
-              ⭐
-            </Text>
-
-
-            {tieneValoraciones ? (
-
-              <>
-
-                <Text style={styles.averageText}>
-                  {promedioMostrado} / 5
-                </Text>
-
-
-                <Text style={styles.reputationCount}>
-
-                  {cantidadValoraciones === 1
-
-                    ? 'Basado en 1 valoración recibida'
-
-                    : `Basado en ${cantidadValoraciones} valoraciones recibidas`}
-
-                </Text>
-
-              </>
-
-            ) : (
-
-              <>
-
-                <Text style={styles.noRatingsText}>
-                  Sin valoraciones todavía
-                </Text>
-
-
-                <Text style={styles.reputationCount}>
-                  Este voluntario todavía no
-                  recibió calificaciones de
-                  organizaciones.
-                </Text>
-
-              </>
-
+          <View style={styles.section}>
+            {sinValoraciones ? (
+              <EmptyState compact icon="star-outline" title="Sin valoraciones todavía"
+                description="Este voluntario aún no recibió valoraciones de organizaciones." />
+            ) : <ReputationSummary resumen={perfil} title="Reputación del voluntario" style={styles.summary} />}
+            {tieneValoraciones && distribucion && (
+              <View style={styles.distribution}>
+                {[5, 4, 3, 2, 1].map(n => (
+                  <View key={n} style={styles.barRow} accessible accessibilityLabel={`${n} estrellas: ${distribucion[n]} valoraciones`}>
+                    <AppText variant="caption" style={styles.starLabel}>{n} ★</AppText>
+                    <View style={styles.track}><View style={[styles.fill, { width: `${100 * distribucion[n] / cantidad}%` }]} /></View>
+                    <AppText variant="caption" align="right" style={styles.count}>{distribucion[n]}</AppText>
+                  </View>
+                ))}
+              </View>
             )}
-
+            {tieneValoraciones && (
+              <>
+                <AppButton title={expanded ? 'Ver menos' : 'Ver más'} variant="ghost" fullWidth
+                  iconRight={expanded ? 'chevron-up-outline' : 'chevron-down-outline'}
+                  accessibilityState={{ expanded }} onPress={alternar} />
+                {expanded && (
+                  <ReputationSection
+                    resumen={perfil}
+                    valoraciones={valoraciones}
+                    showSummary={false}
+                    reviewsTitle="Valoraciones recibidas"
+                    initialVisibleReviews={3}
+                  />
+                )}
+              </>
+            )}
+            <AppText variant="caption" color={colors.textSecondary}>
+              Las valoraciones se presentan sin identificar a las organizaciones. La reputación es orientativa y no determina automáticamente la aceptación de una inscripción.
+            </AppText>
           </View>
-
-
-          {/* ======================================== */}
-          {/* ACLARACIÓN SOBRE REPUTACIÓN */}
-          {/* ======================================== */}
-
-          <View style={styles.noteCard}>
-
-            <Text style={styles.noteTitle}>
-              Información sobre la reputación
-            </Text>
-
-
-            <Text style={styles.noteText}>
-              La reputación refleja las
-              valoraciones recibidas por el
-              voluntario en actividades
-              completadas.
-
-              {'\n\n'}
-
-              Esta información es orientativa
-              y no determina automáticamente
-              la aceptación o el rechazo
-              de una inscripción.
-            </Text>
-
+          <View style={styles.section}>
+            <AppText variant="cardTitle" color={colors.primaryDark}>Información de contacto</AppText>
+            <ProfileInfoRow label="Correo electrónico" value={perfil.email} fallback="No disponible"
+              rightContent={<ContactActionButton type="gmail" url={obtenerUrlCorreo(perfil.email)} />} />
+            <ProfileInfoRow label="Teléfono" value={formatearCelularArgentina(perfil.telefono)} fallback="No disponible" divider={false}
+              rightContent={<View style={styles.actions}>
+                <ContactActionButton type="phone" url={obtenerUrlTelefono(perfil.telefono)} />
+                <ContactActionButton type="whatsapp" url={obtenerUrlWhatsApp(perfil.telefono)} />
+              </View>} />
           </View>
-
         </>
-
       )}
-
+      </ScrollView>
     </View>
-
   );
-
 }
 
-
-// ======================================================
-// ESTILOS
-// ======================================================
-
 const styles = StyleSheet.create({
-
-  container: {
-    width: '100%',
-    maxWidth: 500
-  },
-
-  backButton: {
-    alignSelf: 'flex-start',
-
-    backgroundColor: '#1F6F5C',
-
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-
-    borderRadius: 10,
-
-    marginBottom: 14
-  },
-
-  backButtonText: {
-    color: '#FFFFFF',
-
-    fontSize: 14,
-    fontWeight: '700'
-  },
-
-  header: {
-    backgroundColor: '#FFFFFF',
-
-    borderRadius: 16,
-
-    padding: 18,
-
-    marginBottom: 18,
-
-    borderWidth: 1,
-    borderColor: '#DDE5E2'
-  },
-
-  title: {
-    fontSize: 24,
-
-    fontWeight: 'bold',
-
-    color: '#164C40'
-  },
-
-  subtitle: {
-    fontSize: 14,
-
-    color: '#5F6B76',
-
-    marginTop: 5,
-
-    lineHeight: 20
-  },
-
-  loader: {
-    marginTop: 40
-  },
-
-  identityCard: {
-    backgroundColor: '#EAF5F2',
-
-    borderRadius: 18,
-
-    padding: 24,
-
-    alignItems: 'center',
-
-    borderWidth: 1,
-    borderColor: '#CFE4DE',
-
-    marginBottom: 18
-  },
-
-  iconCircle: {
-    width: 70,
-    height: 70,
-
-    borderRadius: 35,
-
-    backgroundColor: '#FFFFFF',
-
-    alignItems: 'center',
-    justifyContent: 'center'
-  },
-
-  icon: {
-    fontSize: 34
-  },
-
-  volunteerName: {
-    fontSize: 21,
-
-    fontWeight: '700',
-
-    color: '#164C40',
-
-    marginTop: 12,
-
-    textAlign: 'center'
-  },
-
-  volunteerRole: {
-    fontSize: 13,
-
-    color: '#5F6B76',
-
-    marginTop: 5
-  },
-
-  infoCard: {
-    backgroundColor: '#FFFFFF',
-
-    borderRadius: 16,
-
-    padding: 18,
-
-    borderWidth: 1,
-    borderColor: '#DDE5E2',
-
-    marginBottom: 18
-  },
-
-  sectionTitle: {
-    fontSize: 17,
-
-    fontWeight: '700',
-
-    color: '#164C40',
-
-    marginBottom: 14
-  },
-
-  infoRow: {
-    paddingVertical: 9
-  },
-
-  infoLabel: {
-    fontSize: 12,
-
-    color: '#5F6B76'
-  },
-
-  infoValue: {
-    fontSize: 14,
-
-    fontWeight: '600',
-
-    color: '#1F2937',
-
-    marginTop: 4
-  },
-
-  separator: {
-    height: 1,
-
-    backgroundColor: '#EEF1F0'
-  },
-
-  reputationCard: {
-    backgroundColor: '#FFFFFF',
-
-    borderRadius: 16,
-
-    padding: 22,
-
-    alignItems: 'center',
-
-    borderWidth: 1,
-    borderColor: '#DDE5E2',
-
-    marginBottom: 18
-  },
-
-  reputationIcon: {
-    fontSize: 42,
-
-    marginBottom: 12
-  },
-
-  averageText: {
-    fontSize: 28,
-
-    fontWeight: 'bold',
-
-    color: '#164C40',
-
-    marginBottom: 8
-  },
-
-  reputationCount: {
-    fontSize: 13,
-
-    color: '#5F6B76',
-
-    textAlign: 'center',
-
-    lineHeight: 20
-  },
-
-  noRatingsText: {
-    fontSize: 17,
-
-    fontWeight: '700',
-
-    color: '#164C40',
-
-    marginBottom: 10,
-
-    textAlign: 'center'
-  },
-
-  noteCard: {
-    backgroundColor: '#FFF8E7',
-
-    borderRadius: 14,
-
-    padding: 16,
-
-    borderWidth: 1,
-    borderColor: '#F3E4B4',
-
-    marginBottom: 20
-  },
-
-  noteTitle: {
-    fontSize: 14,
-
-    fontWeight: '700',
-
-    color: '#7A5A00'
-  },
-
-  noteText: {
-    fontSize: 12,
-
-    color: '#5F6B76',
-
-    lineHeight: 19,
-
-    marginTop: 7
-  },
-
-  emptyCard: {
-    backgroundColor: '#FFFFFF',
-
-    borderRadius: 16,
-
-    padding: 24,
-
-    alignItems: 'center',
-
-    borderWidth: 1,
-    borderColor: '#DDE5E2'
-  },
-
-  emptyTitle: {
-    fontSize: 16,
-
-    fontWeight: '700',
-
-    color: '#164C40',
-
-    textAlign: 'center'
-  },
-
-  emptyDescription: {
-    fontSize: 13,
-
-    color: '#5F6B76',
-
-    textAlign: 'center',
-
-    marginTop: 10,
-
-    lineHeight: 19
-  }
-
+  container: { flex: 1, width: '100%', backgroundColor: colors.white },
+  scroll: { flex: 1 },
+  content: { flexGrow: 1, width: '100%', maxWidth: 700, alignSelf: 'center', paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.lg, borderBottomWidth: 1, borderBottomColor: colors.divider },
+  identityText: { flex: 1, minWidth: 0, gap: spacing.xxs },
+  section: { paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.divider, gap: spacing.xs },
+  summary: { borderTopWidth: 0, borderBottomWidth: 0, paddingVertical: spacing.xs },
+  distribution: { gap: spacing.xs, marginVertical: spacing.xs },
+  barRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  starLabel: { width: 32, color: colors.primaryDark },
+  track: { flex: 1, height: 8, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.surfaceSecondary },
+  fill: { height: '100%', backgroundColor: colors.accent, borderRadius: radius.sm },
+  count: { minWidth: 30 },
+  actions: { flexDirection: 'row', gap: spacing.xs },
 });

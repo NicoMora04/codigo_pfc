@@ -38,6 +38,13 @@ exports.crearDonacion =
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 
+    // Un cuerpo ausente o de otro tipo no debe llegar a PostgreSQL.
+    if (!datos || typeof datos !== 'object' || Array.isArray(datos)) {
+      const error = new Error('Faltan datos obligatorios para registrar la donación');
+      error.status = 400;
+      throw error;
+    }
+
     const {
       id_organizacion,
       id_categoria_donacion,
@@ -80,9 +87,8 @@ exports.crearDonacion =
     // ==================================================
 
     if (
-      !uuidRegex.test(
-        id_organizacion
-      )
+      typeof id_organizacion !== 'string' ||
+      !uuidRegex.test(id_organizacion)
     ) {
 
       const error =
@@ -102,10 +108,8 @@ exports.crearDonacion =
     // ==================================================
 
     if (
-      id_ubicacion &&
-      !uuidRegex.test(
-        id_ubicacion
-      )
+      id_ubicacion != null && id_ubicacion !== '' &&
+      (typeof id_ubicacion !== 'string' || !uuidRegex.test(id_ubicacion))
     ) {
 
       const error =
@@ -125,10 +129,8 @@ exports.crearDonacion =
     // ==================================================
 
     if (
-      !idempotencyKey ||
-      !uuidRegex.test(
-        idempotencyKey
-      )
+      typeof idempotencyKey !== 'string' ||
+      !uuidRegex.test(idempotencyKey)
     ) {
 
       const error =
@@ -147,17 +149,19 @@ exports.crearDonacion =
     // CATEGORÍA
     // ==================================================
 
-    const categoria =
-      Number(
-        id_categoria_donacion
-      );
+    const categoria = (
+      typeof id_categoria_donacion === 'number' ||
+      typeof id_categoria_donacion === 'string'
+    ) ? Number(id_categoria_donacion) : NaN;
 
 
     if (
-      !Number.isInteger(
-        categoria
-      ) ||
-      categoria <= 0
+      (typeof id_categoria_donacion !== 'number' &&
+        (typeof id_categoria_donacion !== 'string' ||
+          !/^\d+$/.test(id_categoria_donacion.trim()))) ||
+      !Number.isInteger(categoria) ||
+      categoria <= 0 ||
+      categoria > 32767
     ) {
 
       const error =
@@ -176,149 +180,87 @@ exports.crearDonacion =
     // DESCRIPCIÓN
     // ==================================================
 
-    if (
-  descripcion == null ||
-  String(descripcion).trim().length === 0
-) {
+    if (typeof descripcion !== 'string' || !descripcion.trim()) {
+      const error = new Error('La descripción es obligatoria');
+      error.status = 400;
+      throw error;
+    }
 
-  const error =
-    new Error(
-      'La descripción es obligatoria'
-    );
+    const descripcionNormalizada = descripcion.trim();
 
-  error.status = 400;
-
-  throw error;
-
-}
-
-
-const descripcionNormalizada =
-  String(
-    descripcion
-  ).trim();
 
     // ==================================================
     // CANTIDAD
     // ==================================================
 
-    const cantidadNumerica =
-      Number(
-        cantidad
-      );
-
+    const cantidadNumerica = (
+      typeof cantidad === 'number' || typeof cantidad === 'string'
+    ) ? Number(cantidad) : NaN;
 
     if (
-      !Number.isFinite(
-        cantidadNumerica
-      ) ||
-      cantidadNumerica <= 0
+      (typeof cantidad !== 'number' && typeof cantidad !== 'string') ||
+      !Number.isFinite(cantidadNumerica) ||
+      cantidadNumerica <= 0 ||
+      !/^\d+(?:\.\d+)?$/.test(String(cantidad).trim())
     ) {
-
-      const error =
-        new Error(
-          'La cantidad debe ser un número mayor que cero'
-        );
-
+      const error = new Error('La cantidad debe ser un número mayor que cero');
       error.status = 400;
-
       throw error;
-
     }
 
-    if (
-        cantidadNumerica >
-          99999999.99
-      ) {
+    if (cantidadNumerica > 99999999.99) {
+      const error = new Error('La cantidad indicada supera el máximo permitido');
+      error.status = 400;
+      throw error;
+    }
 
-        const error =
-          new Error(
-            'La cantidad indicada supera el máximo permitido'
-          );
-
-        error.status =
-          400;
-
-        throw error;
-
-      }
+    // NUMERIC(10,2): evitar redondeos silenciosos y cantidades que se
+    // convierten en cero al persistirse. Los ceros finales son válidos.
+    if (!/^\d+(?:\.\d{1,2}0*)?$/.test(String(cantidad).trim())) {
+      const error = new Error('La cantidad admite hasta dos decimales');
+      error.status = 400;
+      throw error;
+    }
 
 
     // ==================================================
     // UNIDAD Y CONDICIÓN
     // ==================================================
 
-    const unidadNormalizada =
-      String(
-        unidad
-      ).trim();
+    const unidadNormalizada = typeof unidad === 'string'
+      ? unidad.trim()
+      : '';
 
-    const condicionNormalizada =
-      String(
-        condicion_bien
-      ).trim();
+    const condicionNormalizada = typeof condicion_bien === 'string'
+      ? condicion_bien.trim()
+      : '';
 
-
-    if (
-      unidadNormalizada.length === 0 ||
-      condicionNormalizada.length === 0
-    ) {
-
-      const error =
-        new Error(
-          'La unidad y la condición del bien son obligatorias'
-        );
-
-          error.status = 400;
-
-          throw error;
-
-        }
-
-
-        if (
-      unidadNormalizada.length > 40
-    ) {
-
-      const error =
-        new Error(
-          'La unidad no puede superar los 40 caracteres'
-        );
-
-      error.status =
-        400;
-
+    if (!unidadNormalizada || !condicionNormalizada) {
+      const error = new Error('La unidad y la condición del bien son obligatorias');
+      error.status = 400;
       throw error;
-
     }
 
-
-    if (
-      condicionNormalizada.length > 60
-    ) {
-
-      const error =
-        new Error(
-          'La condición del bien no puede superar los 60 caracteres'
-        );
-
-      error.status =
-        400;
-
+    if (unidadNormalizada.length > 40) {
+      const error = new Error('La unidad no puede superar los 40 caracteres');
+      error.status = 400;
       throw error;
-
     }
 
+    if (condicionNormalizada.length > 60) {
+      const error = new Error('La condición del bien no puede superar los 60 caracteres');
+      error.status = 400;
+      throw error;
+    }
 
 
     // ==================================================
 // DISPONIBILIDAD
 // ==================================================
 
-      const fechaTexto =
-        String(
-          disponible_desde
-        ).trim();
+      const fechaTexto = typeof disponible_desde === 'string'
+        ? disponible_desde.trim()
+        : '';
 
 
       const coincidenciaFecha =
@@ -562,7 +504,6 @@ exports.listarDonacionesPropias =
       'PENDIENTE',
       'ACEPTADA',
       'RECHAZADA',
-      'COORDINADA',
       'RECIBIDA'
     ];
 
@@ -736,7 +677,6 @@ exports.listarDonacionesRecibidas =
       'PENDIENTE',
       'ACEPTADA',
       'RECHAZADA',
-      'COORDINADA',
       'RECIBIDA'
     ];
 
@@ -884,73 +824,19 @@ exports.obtenerDetalleDonacionRecibida =
 // ACEPTAR DONACIÓN
 // ======================================================
 
-exports.aceptarDonacion =
-  async (
-    idDonacion,
-    idUsuarioOrganizacion
-  ) => {
-
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-
-    if (
-      !idDonacion ||
-      !uuidRegex.test(
-        idDonacion
-      )
-    ) {
-
-      const error =
-        new Error(
-          'El identificador de la donación no es válido'
-        );
-
-      error.status = 400;
-
-      throw error;
-
-    }
-
-
-    if (
-      !idUsuarioOrganizacion ||
-      !uuidRegex.test(
-        idUsuarioOrganizacion
-      )
-    ) {
-
-      const error =
-        new Error(
-          'No se pudo identificar a la organización'
-        );
-
-      error.status = 400;
-
-      throw error;
-
-    }
-
-
-    return await donacionRepository
-      .cambiarEstadoDonacionOrganizacion({
-
-        idDonacion,
-
-        idUsuarioOrganizacion,
-
-        estadoActualEsperado:
-          'PENDIENTE',
-
-        nuevoEstado:
-          'ACEPTADA',
-
-        observacion:
-          'Donación aceptada por la organización'
-
-      });
-
-  };
+exports.aceptarDonacion = async (
+  idDonacion,
+  idUsuarioOrganizacion,
+  detalleCoordinacion,
+  telefonoContacto
+) => guardarCoordinacionDonacion(
+  idDonacion,
+  idUsuarioOrganizacion,
+  detalleCoordinacion,
+  telefonoContacto,
+  'PENDIENTE',
+  'Donación aceptada y coordinada por la organización'
+);
 
 
 // ======================================================
@@ -1006,19 +892,15 @@ exports.rechazarDonacion =
     }
 
 
-    let observacionNormalizada =
-      'Donación rechazada por la organización';
+    // El rechazo debe comunicar al donante un motivo concreto.
+    const observacionNormalizada = typeof observacion === 'string'
+      ? observacion.trim()
+      : '';
 
-
-    if (
-      observacion != null &&
-      String(observacion).trim()
-    ) {
-
-      observacionNormalizada =
-        String(observacion)
-          .trim();
-
+    if (!observacionNormalizada || observacionNormalizada.length > 500) {
+      const error = new Error('Ingresá un motivo de rechazo de hasta 500 caracteres');
+      error.status = 400;
+      throw error;
     }
 
 
@@ -1046,183 +928,77 @@ exports.rechazarDonacion =
 // COORDINAR DONACIÓN
 // ======================================================
 
-exports.coordinarDonacion =
-  async (
+async function guardarCoordinacionDonacion(
+  idDonacion,
+  idUsuarioOrganizacion,
+  detalleCoordinacion,
+  telefonoContacto,
+  estadoActualEsperado,
+  observacion
+) {
+  const uuidRegex =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  const rechazar = (mensaje) => {
+    const error = new Error(mensaje);
+    error.status = 400;
+    throw error;
+  };
+
+  if (!idDonacion || !uuidRegex.test(idDonacion)) {
+    rechazar('El identificador de la donación no es válido');
+  }
+
+  if (!idUsuarioOrganizacion || !uuidRegex.test(idUsuarioOrganizacion)) {
+    rechazar('No se pudo identificar a la organización');
+  }
+
+  if (typeof detalleCoordinacion !== 'string' || !detalleCoordinacion.trim()) {
+    rechazar('El detalle de coordinación es obligatorio');
+  }
+
+  const detalleNormalizado = detalleCoordinacion.trim();
+
+  if (detalleNormalizado.length > 500) {
+    rechazar('El detalle de coordinación no puede superar los 500 caracteres');
+  }
+
+  if (telefonoContacto == null ||
+      (typeof telefonoContacto === 'string' && !telefonoContacto.trim())) {
+    rechazar('El celular de contacto es obligatorio');
+  }
+
+  const telefonoNormalizado = normalizarTelefonoInternacional(telefonoContacto);
+
+  if (!telefonoNormalizado || !esCelularArgentino(telefonoNormalizado)) {
+    rechazar('Ingresá un celular argentino válido en formato internacional (+54 9 seguido de 10 dígitos)');
+  }
+
+  return donacionRepository.cambiarEstadoDonacionOrganizacion({
     idDonacion,
     idUsuarioOrganizacion,
-    detalleCoordinacion,
-    telefonoContacto
-  ) => {
-
-    const uuidRegex =
-      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-
-    // ==================================================
-    // VALIDAR DONACIÓN
-    // ==================================================
-
-    if (
-      !idDonacion ||
-      !uuidRegex.test(
-        idDonacion
-      )
-    ) {
-
-      const error =
-        new Error(
-          'El identificador de la donación no es válido'
-        );
-
-      error.status = 400;
-
-      throw error;
-
-    }
-
-
-    // ==================================================
-    // VALIDAR ORGANIZACIÓN
-    // ==================================================
-
-    if (
-      !idUsuarioOrganizacion ||
-      !uuidRegex.test(
-        idUsuarioOrganizacion
-      )
-    ) {
-
-      const error =
-        new Error(
-          'No se pudo identificar a la organización'
-        );
-
-      error.status = 400;
-
-      throw error;
-
-    }
-
-
-    // ==================================================
-    // DETALLE DE COORDINACIÓN
-    // ==================================================
-
-    if (
-      detalleCoordinacion == null ||
-      !String(
-        detalleCoordinacion
-      ).trim()
-    ) {
-
-      const error =
-        new Error(
-          'El detalle de coordinación es obligatorio'
-        );
-
-      error.status = 400;
-
-      throw error;
-
-    }
-
-
-    const detalleNormalizado =
-      String(
-        detalleCoordinacion
-      ).trim();
-
-
-    if (
-      detalleNormalizado.length >
-        500
-    ) {
-
-      const error =
-        new Error(
-          'El detalle de coordinación no puede superar los 500 caracteres'
-        );
-
-      error.status = 400;
-
-      throw error;
-
-    }
-
-
-    // ==================================================
-// CELULAR DE CONTACTO
-// MEJORAS UI/UX - ACTIVIDAD 5.4
-// ==================================================
-
-if (
-  telefonoContacto == null ||
-  (
-    typeof telefonoContacto === 'string' &&
-    !telefonoContacto.trim()
-  )
-) {
-
-  const error = new Error(
-    'El celular de contacto es obligatorio'
-  );
-
-  error.status = 400;
-
-  throw error;
-
+    estadoActualEsperado,
+    nuevoEstado: 'ACEPTADA',
+    observacion,
+    detalleCoordinacion: detalleNormalizado,
+    telefonoContacto: telefonoNormalizado,
+  });
 }
 
-
-const telefonoNormalizado =
-  normalizarTelefonoInternacional(
-    telefonoContacto
-  );
-
-
-if (
-  !telefonoNormalizado ||
-  !esCelularArgentino(telefonoNormalizado)
-) {
-
-  const error = new Error(
-    'Ingresá un celular argentino válido en formato internacional (+54 9 seguido de 10 dígitos)'
-  );
-
-  error.status = 400;
-
-  throw error;
-
-}
-    // ==================================================
-    // CAMBIO TRANSACCIONAL
-    // ==================================================
-
-    return await donacionRepository
-      .cambiarEstadoDonacionOrganizacion({
-
-        idDonacion,
-
-        idUsuarioOrganizacion,
-
-        estadoActualEsperado:
-          'ACEPTADA',
-
-        nuevoEstado:
-          'COORDINADA',
-
-        observacion:
-          'Entrega coordinada con el donante',
-
-        detalleCoordinacion:
-          detalleNormalizado,
-
-        telefonoContacto:
-          telefonoNormalizado
-
-      });
-
-  };
+// Editar la coordinación conserva el estado ACEPTADA.
+exports.coordinarDonacion = async (
+  idDonacion,
+  idUsuarioOrganizacion,
+  detalleCoordinacion,
+  telefonoContacto
+) => guardarCoordinacionDonacion(
+  idDonacion,
+  idUsuarioOrganizacion,
+  detalleCoordinacion,
+  telefonoContacto,
+  'ACEPTADA',
+  'Datos de coordinación actualizados por la organización'
+);
 
 // ======================================================
 // MARCAR DONACIÓN COMO RECIBIDA
@@ -1284,7 +1060,7 @@ exports.marcarDonacionRecibida =
         idUsuarioOrganizacion,
 
         estadoActualEsperado:
-          'COORDINADA',
+          'ACEPTADA',
 
         nuevoEstado:
           'RECIBIDA',
@@ -1295,3 +1071,41 @@ exports.marcarDonacionRecibida =
       });
 
   };
+
+// ======================================================
+// PERFIL DEL DONANTE DE UNA DONACIÓN RECIBIDA
+// ======================================================
+
+exports.obtenerPerfilDonante = async (
+  idDonacion,
+  idUsuarioOrganizacion
+) => {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  if (
+    !uuid.test(idDonacion || '') ||
+    !uuid.test(idUsuarioOrganizacion || '')
+  ) {
+    const error = new Error('Identificador no válido');
+    error.status = 400;
+    error.codigo = 'IDENTIFICADOR_DONACION_INVALIDO';
+    throw error;
+  }
+
+  // El repositorio verifica la propiedad en la misma consulta SQL.
+  // No se consulta el perfil por un identificador de voluntario libre.
+  const perfil = await donacionRepository.obtenerPerfilDonante(
+    idDonacion,
+    idUsuarioOrganizacion
+  );
+
+  if (!perfil) {
+    // Una donación ajena y una inexistente reciben la misma respuesta.
+    const error = new Error('Donación no encontrada');
+    error.status = 404;
+    error.codigo = 'DONANTE_NO_ENCONTRADO';
+    throw error;
+  }
+
+  return perfil;
+};

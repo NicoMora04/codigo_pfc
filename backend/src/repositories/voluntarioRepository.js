@@ -145,30 +145,93 @@ const obtenerTiposExistentes = async (
 // ACTIVIDAD 3.5.1
 // ======================================================
 
+// ======================================================
+// ACTUALIZAR DATOS PERSONALES DEL VOLUNTARIO
+// F3.C - EDICIÓN DEL PERFIL
+// ======================================================
+
 const actualizarDatosPersonales = async (
   idUsuario,
-  { telefono }
+  datos
 ) => {
 
+  const camposPermitidos = [
+    'nombre',
+    'apellido',
+    'telefono'
+  ];
+
+  const camposActualizar = [];
+
+  const valores = [];
+
+
+  // ====================================================
+  // CONSTRUIR ACTUALIZACIÓN PARCIAL
+  // ====================================================
+
+  for (const campo of camposPermitidos) {
+
+    if (
+      Object.prototype.hasOwnProperty.call(
+        datos,
+        campo
+      )
+    ) {
+
+      valores.push(datos[campo]);
+
+      camposActualizar.push(
+        `${campo} = $${valores.length}`
+      );
+
+    }
+
+  }
+
+  if (camposActualizar.length === 0) {
+
+    const error = new Error(
+      'No se proporcionaron campos para actualizar'
+    );
+
+    error.status = 400;
+
+    throw error;
+
+  }
+
+  camposActualizar.push(
+    'actualizado_en = NOW()'
+  );
+
+  valores.push(idUsuario);
+
+
+  // ====================================================
+  // ACTUALIZAR PERFIL
+  // ====================================================
+
   const resultado = await pool.query(
+
     `
     UPDATE perfil_voluntario
 
     SET
-      telefono = $1
+      ${camposActualizar.join(', ')}
 
-    WHERE id_usuario = $2
+    WHERE id_usuario = $${valores.length}
 
     RETURNING
-      id_usuario,
-      nombre,
-      apellido,
-      telefono
+  id_usuario,
+  nombre,
+  apellido,
+  telefono,
+  foto_perfil_url
     `,
-    [
-      telefono,
-      idUsuario
-    ]
+
+    valores
+
   );
 
   return resultado.rows[0] || null;

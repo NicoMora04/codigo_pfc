@@ -268,13 +268,15 @@ export const obtenerDetalleDonacionRecibida =
 export const aceptarDonacionRecibida =
   async (
     token,
-    idDonacion
+    idDonacion,
+    detalleCoordinacion,
+    telefonoContacto
   ) => {
 
     const response =
       await axios.patch(
         `${BASE_URL}/donaciones/recibidas/${idDonacion}/aceptar`,
-        {},
+        { detalle_coordinacion: detalleCoordinacion, telefono_contacto: telefonoContacto },
         authHeaders(token)
       );
 
@@ -362,3 +364,12 @@ export const marcarDonacionComoRecibida =
     return response.data;
 
   };
+
+// Consulta autorizada del perfil desde una donación recibida.
+export async function obtenerPerfilDonante(token, idDonacion) {
+  const response = await axios.get(
+    `${BASE_URL}/donaciones/recibidas/${idDonacion}/donante`,
+    authHeaders(token)
+  );
+  return response.data;
+}

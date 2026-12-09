@@ -5351,3 +5351,30 @@ img:nth-child(n + 3) {
     width: 100%;
   }
 }
+
+/* Disponibilidad de oportunidades en ambas plantillas públicas. */
+.public-opportunity-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+}
+
+.public-opportunity-badge {
+  display: inline-block;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.public-opportunity-badge--active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.public-opportunity-badge--full {
+  background: #f3f4f6;
+  color: #374151;
+}

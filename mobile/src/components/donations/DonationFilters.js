@@ -7,7 +7,6 @@ import React, {
 
 import {
   View,
-  ScrollView,
   StyleSheet,
 } from 'react-native';
 
@@ -31,7 +30,7 @@ import {
   DONATION_STATES,
   obtenerEstadoDonacion,
 } from '../../utils/donationUtils';
-import { SwipeExcludedScrollView } from '../navigation/SwipeGestureExclusion';
+import HorizontalEdgeScroll from '../ui/HorizontalEdgeScroll';
 
 
 
@@ -224,11 +223,9 @@ export default function DonationFilters({
 
       {/* FILTROS HORIZONTALES */}
 
-      <SwipeExcludedScrollView
+      <HorizontalEdgeScroll
 
         ref={scrollRef}
-
-        horizontal
 
         nestedScrollEnabled
 
@@ -397,7 +394,7 @@ export default function DonationFilters({
 
         })}
 
-      </SwipeExcludedScrollView>
+      </HorizontalEdgeScroll>
 
 
       {/* INDICACIÓN DE DESPLAZAMIENTO */}

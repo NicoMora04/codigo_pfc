@@ -671,9 +671,7 @@ const esOportunidadNotificable = async (
 
         AND o.eliminado_en IS NULL
 
-        AND o.fecha_inicio > NOW()
-
-        AND o.fecha_fin >= NOW()
+        AND o.fecha_fin > NOW()
 
         AND (
 

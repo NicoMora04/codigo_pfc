@@ -1,14 +1,16 @@
 import React, { useMemo, useState, useEffect } from 'react';
-import { View, Image, StyleSheet, ActivityIndicator, LayoutAnimation, useWindowDimensions } from 'react-native';
+import { View, StyleSheet, ActivityIndicator, LayoutAnimation, useWindowDimensions } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { AppText, AppIcon, AppButton } from '../components/ui';
 import AnimatedPressable from '../components/motion/AnimatedPressable';
 import { SwipeExcludedScrollView } from '../components/navigation/SwipeGestureExclusion';
+import HorizontalEdgeScroll from '../components/ui/HorizontalEdgeScroll';
 import MapaLeaflet from '../components/MapaLeaflet';
 import useReducedMotion from '../hooks/useReducedMotion';
 import { colors, spacing, radius } from '../theme';
-import { BACKEND_URL } from '../config/api';
-import { ORGANIZATION_STATES, summarizeOrganization, resolveInstitutionalPhoto, planningCardData } from '../utils/organizationHomeUtils';
+import { ORGANIZATION_STATES, summarizeOrganization, planningCardData } from '../utils/organizationHomeUtils';
+import MapLegend from '../components/map/MapLegend';
+import { agruparPorCoordenadas, esUbicacionAproximada, obtenerOportunidadesGeolocalizadas } from '../components/map/mapLocationUtils';
 
 const filters = [{ value: 'TODAS', label: 'Todas' }, ...ORGANIZATION_STATES];
 const circumference = 2 * Math.PI * 49;
@@ -88,33 +90,24 @@ function TaskCarousel({ tasks }) {
   </View>;
 }
 
-// Keep the fallback visible until the institutional image actually loads.
-function InstitutionalAvatar({ photoUrl }) {
-  const [loaded, setLoaded] = useState(false);
-  const [failed, setFailed] = useState(false);
-  return (
-    <View style={styles.avatar}>
-      {!loaded || failed ? <AppIcon name="business-outline" size={30} color={colors.primary} /> : null}
-      {photoUrl && !failed ? (
-        <Image source={{ uri: photoUrl }} resizeMode="cover"
-          style={[styles.avatarImage, { opacity: loaded ? 1 : 0 }]}
-          onLoad={() => setLoaded(true)}
-          onError={() => { setFailed(true); setLoaded(false); }} />
-      ) : null}
-    </View>
-  );
-}
-
-export default function InicioOrganizacionScreen({ oportunidades = [], loading, oportunidadesConfirmadas, errorOportunidades, resumen, onMisOportunidades, onNuevaOportunidad, onMiOrganizacion, onNotificaciones, onDonacionesPendientes, onReintentar }) {
-  const [filter, setFilter] = useState('TODAS');
-  const [mapOpen, setMapOpen] = useState(false);
-  const mapMemory = React.useRef({});
+export default function InicioOrganizacionScreen({ oportunidades = [], loading, oportunidadesConfirmadas, errorOportunidades, resumen, onMisOportunidades, onNuevaOportunidad, onMiOrganizacion, onNotificaciones, onDonacionesPendientes, onReintentar, onGestionarOportunidad, contextoMapaRef }) {
+  const contextoLocal = React.useRef({ filter: 'TODAS', mapOpen: false, vistas: {} });
+  const contextoMapa = contextoMapaRef || contextoLocal;
+  const [filter, setFilter] = useState(contextoMapa.current.filter);
+  const [mapOpen, setMapOpen] = useState(contextoMapa.current.mapOpen);
+  const mapMemory = contextoMapa.current.vistas;
+  const seleccionarFiltro = valor => {
+    contextoMapa.current.filter = valor;
+    setFilter(valor);
+  };
   const reducedMotion = useReducedMotion();
   const org = resumen?.organizacion;
-  const photoUrl = resolveInstitutionalPhoto(org?.foto_perfil_url, BACKEND_URL);
   const verified = org?.estado_verificacion === 'VERIFICADA';
   const summary = useMemo(() => summarizeOrganization(oportunidades), [oportunidades, resumen]);
   const mapData = useMemo(() => filter === 'TODAS' ? oportunidades : oportunidades.filter(o => o.estado === filter), [filter, oportunidades]);
+  const mapaValidas = useMemo(() => obtenerOportunidadesGeolocalizadas(mapData), [mapData]);
+  const gruposMapa = useMemo(() => agruparPorCoordenadas(mapaValidas), [mapaValidas]);
+  const individualesMapa = gruposMapa.filter(g => g.length === 1).map(g => g[0]);
   const available = oportunidadesConfirmadas && !errorOportunidades;
   const pending = org?.estado_verificacion === 'PENDIENTE';
   const tasks = [];
@@ -125,13 +118,13 @@ export default function InicioOrganizacionScreen({ oportunidades = [], loading, 
     if (planning) tasks.push({ id:'upcoming', kicker:'PLANIFICACIÓN', value:planning.date, title:planning.title, description:planning.location, icon:'calendar-outline', color:colors.info, background:colors.infoSoft, action:'Consultar próxima oportunidad', planning, onPress:() => onMisOportunidades('PUBLICADA', planning.title) });
   }
   if (available && summary.pending === 0 && resumen?.donaciones === 0) tasks.unshift({ id:'clear', kicker:'SOLICITUDES Y DONACIONES', value:'Al día', title:'Sin solicitudes ni donaciones pendientes', description:'Podés seguir planificando tus actividades.', icon:'checkmark-circle-outline', color:colors.primaryDark, background:colors.primarySoft });
-  const toggleMap = () => { if (!reducedMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); setMapOpen(v => !v); };
+  const toggleMap = () => { if (!reducedMotion) LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut); const siguiente = !contextoMapa.current.mapOpen; contextoMapa.current.mapOpen = siguiente; setMapOpen(siguiente); };
   return <View style={styles.container}>
     <AnimatedPressable style={styles.row} onPress={onMiOrganizacion} accessibilityRole="button" accessibilityLabel="Mi organización">
       <View style={styles.flex}><AppText variant="screenTitle" color={colors.primaryDark} accessibilityRole="header">{org?.razon_social ? `¡Hola, ${org.razon_social}!` : '¡Hola!'}</AppText>
         {org && <View style={styles.status}><AppIcon name={verified?'checkmark-circle-outline':pending?'time-outline':'information-circle-outline'} size={17} color={verified?colors.primary:colors.warning}/><AppText variant="caption" color={verified?colors.primary:colors.warning} style={styles.flex}>{verified?'Organización verificada':pending?'Pendiente de verificación':`Verificación: ${org.estado_verificacion}`}</AppText></View>}
       </View>
-      <InstitutionalAvatar key={`${org?.id_organizacion ?? "unknown"}:${photoUrl ?? "none"}`} photoUrl={photoUrl} />
+      <View style={styles.avatar}><AppIcon name="business-outline" size={30} color={colors.primary} /></View>
     </AnimatedPressable>
     {!org ? <View style={styles.section}>{resumen?.estado === 'error' ? <><AppText>No pudimos consultar tu organización.</AppText><AppButton title="Reintentar" onPress={onReintentar}/></> : <><ActivityIndicator color={colors.primary}/><Caption>Cargando información institucional…</Caption></>}</View> : !verified ? <>
       <AppText variant="subtitle">Tu camino empieza acá</AppText>
@@ -145,15 +138,102 @@ export default function InicioOrganizacionScreen({ oportunidades = [], loading, 
       <TaskCarousel tasks={tasks}/>
       {resumen.errorDonaciones && <View style={styles.row}><View style={styles.flex}><Caption>No se pudieron consultar las donaciones pendientes.</Caption></View><AppButton title="Reintentar" variant="ghost" size="small" onPress={onReintentar}/></View>}
       {available && <><Line/><Summary summary={summary} onSelect={onMisOportunidades}/><Line/><View style={styles.mapCard}>
-        <AnimatedPressable style={styles.mapHeader} onPress={toggleMap} accessibilityRole="button" accessibilityState={{expanded:mapOpen}}>
-          <View style={styles.mapPreview}><Svg width="100%" height="100%" viewBox="0 0 80 66"><Circle cx="61" cy="12" r="28" fill={colors.primarySoft}/><Circle cx="9" cy="58" r="25" fill={colors.infoSoft}/></Svg><View style={styles.mapPreviewIcon}><AppIcon name="map-outline" size={30} color={colors.primary}/></View></View>
-          <View style={styles.flex}><AppText variant="cardTitle" color={colors.primaryDark}>Mapa de oportunidades</AppText><Caption>{summary.total} oportunidades · {mapOpen?'Contraer mapa':'Explorar mapa'}</Caption></View><AppIcon name={mapOpen?'chevron-up':'chevron-down'} color={colors.primary}/>
-        </AnimatedPressable>
+        <AnimatedPressable
+  style={styles.mapHeader}
+  onPress={toggleMap}
+  accessibilityRole="button"
+  accessibilityState={{ expanded: mapOpen }}
+  accessibilityLabel={
+    mapOpen
+      ? 'Contraer mapa de oportunidades'
+      : 'Expandir mapa de oportunidades'
+  }
+>
+
+  <View style={styles.flex}>
+
+    <AppText
+      variant="sectionTitle"
+      color={colors.textStrong}
+    >
+      Mapa de oportunidades
+    </AppText>
+
+    <AppText
+      variant="secondary"
+      color={colors.textSecondary}
+      style={{ marginTop: 4 }}
+    >
+      Consultá la ubicación de tus oportunidades.
+    </AppText>
+
+  </View>
+
+  <AppIcon
+    name={mapOpen ? 'chevron-up' : 'chevron-down'}
+    size={22}
+    color={colors.primary}
+  />
+
+</AnimatedPressable>
         {mapOpen && <View style={styles.mapBody}>
-          <View style={styles.row}><View style={styles.flex}><AppText variant="bodyMedium" color={colors.primaryDark}>Filtrar por estado</AppText></View><AppIcon name="options-outline" size={20} color={colors.primary}/></View>
-          <SwipeExcludedScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{filters.map(f => { const count=f.value==='TODAS'?summary.total:summary.metrics.find(m=>m.value===f.value)?.count ?? 0; return <AnimatedPressable key={f.value} onPress={() => setFilter(f.value)} accessibilityRole="button" accessibilityState={{selected:filter===f.value}} accessibilityLabel={`${f.label}: ${count}`} style={[styles.chip,filter===f.value&&styles.chipActive]}><AppText variant="caption" color={filter===f.value?colors.white:colors.textSecondary}>{f.label} · {count}</AppText></AnimatedPressable>; })}</SwipeExcludedScrollView>
+         
+          <HorizontalEdgeScroll inset={spacing.lg} showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>{filters.map(f => { const count=f.value==='TODAS'?summary.total:summary.metrics.find(m=>m.value===f.value)?.count ?? 0; return <AnimatedPressable key={f.value} onPress={() => seleccionarFiltro(f.value)} accessibilityRole="button" accessibilityState={{selected:filter===f.value}} accessibilityLabel={`${f.label}: ${count}`} style={[styles.chip,filter===f.value&&styles.chipActive]}><AppText variant="caption" color={filter===f.value?colors.white:colors.textSecondary}>{f.label} · {count}</AppText></AnimatedPressable>; })}</HorizontalEdgeScroll>
           <Caption>Deslizá para ver más estados.</Caption>
-          {mapData.length ? <><View style={styles.mapFrame}><MapaLeaflet key={`mapa-organizacion-${filter}`} oportunidades={mapData} mostrarBotonDetalle={false} height={330} borderRadius={12} memoriaVistaMapa={mapMemory.current[filter] || (mapMemory.current[filter]={current:null})}/></View><View style={styles.status}><View style={[styles.dot,{backgroundColor:colors.mapOpportunity}]}/><Caption>Oportunidad</Caption>{mapData.some(o=>Number(o.radio_km)>0)&&<><View style={[styles.dot,{backgroundColor:colors.mapApproximate}]}/><Caption>Zona aproximada</Caption></>}</View></> : <View style={styles.mapEmpty}><AppIcon name="map-outline" color={colors.primary} size={30}/><AppText variant="bodyMedium" color={colors.primaryDark}>No hay oportunidades</AppText><Caption>No existen oportunidades para este filtro.</Caption></View>}
+          {mapaValidas.length ? (
+  <>
+    <View style={styles.row}>
+      <AppIcon name="location-outline" size={18} color={colors.primary}/>
+      <AppText variant="bodyMedium" color={colors.primaryDark} style={styles.flex}>
+        {mapaValidas.length === 1 ? '1 oportunidad en el mapa' : `${mapaValidas.length} oportunidades en el mapa`}
+      </AppText>
+    </View>
+    <View style={styles.mapFrame}>
+      <MapaLeaflet
+        key={`mapa-organizacion-${filter}`}
+        oportunidades={mapaValidas}
+        mostrarBotonDetalle={typeof onGestionarOportunidad === 'function'}
+        rolPopup="ORGANIZACION"
+        onVerDetalle={onGestionarOportunidad}
+        height={360}
+        borderRadius={12}
+        memoriaVistaMapa={
+          mapMemory[filter] ||
+          (mapMemory[filter] = { current: null })
+        }
+      />
+    </View>
+
+    <MapLegend
+      oportunidades={individualesMapa}
+      variante="preview"
+      hayIndividuales={individualesMapa.length > 0}
+      hayAgrupaciones={gruposMapa.some(g => g.length > 1)}
+      hayZonasAproximadas={mapaValidas.some(esUbicacionAproximada)}
+      tieneUbicacionUsuario={false}
+    />
+    {mapData.length > mapaValidas.length && <Caption>Algunas oportunidades no tienen coordenadas disponibles.</Caption>}
+  </>
+) : (
+  <View style={styles.mapEmpty}>
+    <AppIcon
+      name="map-outline"
+      color={colors.primary}
+      size={30}
+    />
+
+    <AppText
+      variant="bodyMedium"
+      color={colors.primaryDark}
+    >
+      No hay oportunidades
+    </AppText>
+
+    <Caption>
+      {mapData.length ? 'No hay coordenadas disponibles para este filtro.' : 'No existen oportunidades para este filtro.'}
+    </Caption>
+  </View>
+)}
         </View>}
       </View>
       </>}
@@ -162,5 +242,27 @@ export default function InicioOrganizacionScreen({ oportunidades = [], loading, 
 }
 
 const styles = StyleSheet.create({
-  container:{width:'100%',maxWidth:600,alignSelf:'center',gap:spacing.md},section:{gap:spacing.sm},row:{flexDirection:'row',alignItems:'center',gap:spacing.sm},stack:{flexDirection:'column',alignItems:'stretch'},flex:{flex:1,minWidth:0},status:{flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap'},avatar:{width:54,height:54,borderRadius:27,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden'},avatarImage:{...StyleSheet.absoluteFillObject,width:'100%',height:'100%'},line:{height:StyleSheet.hairlineWidth,backgroundColor:colors.border},task:{padding:spacing.md,borderRadius:radius.xl,gap:spacing.sm},taskIcon:{width:56,height:56,borderRadius:28,alignItems:'center',justifyContent:'center'},carouselTask:{gap:8,padding:spacing.md,overflow:'hidden',minHeight:168},taskArtwork:{position:'absolute',right:0,top:0,bottom:0,width:'48%'},taskKicker:{borderRadius:radius.full,paddingHorizontal:10,paddingVertical:4,flexShrink:1},taskArrow:{transform:[{rotate:'45deg'}]},planningDetails:{gap:4},pager:{flexDirection:'row',justifyContent:'center'},pageTarget:{minWidth:40,minHeight:32,alignItems:'center',justifyContent:'center'},pageDot:{width:7,height:7,borderRadius:4,backgroundColor:colors.border},pageActive:{width:20,backgroundColor:colors.primary},chart:{width:126,height:126,alignSelf:'center'},chartCenter:{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center'},legend:{gap:5},legendRow:{flexDirection:'row',alignItems:'center',gap:5,minHeight:40,paddingHorizontal:7,paddingVertical:5,borderWidth:1,borderColor:colors.border,borderRadius:radius.md,backgroundColor:colors.surfaceSecondary},dot:{width:8,height:8,borderRadius:4},progress:{height:5,backgroundColor:colors.primarySoft,borderRadius:3,overflow:'hidden',marginVertical:4},progressFill:{height:5,backgroundColor:colors.primary},smallIcon:{width:44,height:44,borderRadius:radius.md,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center'},mapCard:{borderWidth:1,borderColor:colors.border,borderRadius:radius.xl,overflow:'hidden'},mapHeader:{flexDirection:'row',alignItems:'center',gap:spacing.sm,padding:spacing.sm},mapPreview:{width:64,height:60,borderRadius:radius.md,overflow:'hidden',backgroundColor:colors.surfaceSecondary},mapPreviewIcon:{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center'},mapBody:{padding:spacing.sm,gap:spacing.sm,borderTopWidth:StyleSheet.hairlineWidth,borderColor:colors.border},mapFrame:{borderWidth:1,borderColor:colors.border,borderRadius:12,overflow:'hidden'},mapEmpty:{alignItems:'center',gap:8,padding:spacing.lg,backgroundColor:colors.surfaceSecondary,borderRadius:radius.md},filters:{gap:8,paddingVertical:4},chip:{paddingHorizontal:12,minHeight:40,justifyContent:'center',borderRadius:radius.full,borderWidth:1,borderColor:colors.border},chipActive:{backgroundColor:colors.primary,borderColor:colors.primary},
+  container:{width:'100%',maxWidth:600,alignSelf:'center',gap:spacing.md},section:{gap:spacing.sm},row:{flexDirection:'row',alignItems:'center',gap:spacing.sm},stack:{flexDirection:'column',alignItems:'stretch'},flex:{flex:1,minWidth:0},status:{flexDirection:'row',alignItems:'center',gap:6,flexWrap:'wrap'},avatar:{width:54,height:54,borderRadius:27,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center',overflow:'hidden'},line:{height:StyleSheet.hairlineWidth,backgroundColor:colors.border},task:{padding:spacing.md,borderRadius:radius.xl,gap:spacing.sm},taskIcon:{width:56,height:56,borderRadius:28,alignItems:'center',justifyContent:'center'},carouselTask:{gap:8,padding:spacing.md,overflow:'hidden',minHeight:168},taskArtwork:{position:'absolute',right:0,top:0,bottom:0,width:'48%'},taskKicker:{borderRadius:radius.full,paddingHorizontal:10,paddingVertical:4,flexShrink:1},taskArrow:{transform:[{rotate:'45deg'}]},planningDetails:{gap:4},pager:{flexDirection:'row',justifyContent:'center'},pageTarget:{minWidth:40,minHeight:32,alignItems:'center',justifyContent:'center'},pageDot:{width:7,height:7,borderRadius:4,backgroundColor:colors.border},pageActive:{width:20,backgroundColor:colors.primary},chart:{width:126,height:126,alignSelf:'center'},chartCenter:{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center'},legend:{gap:5},legendRow:{flexDirection:'row',alignItems:'center',gap:5,minHeight:40,paddingHorizontal:7,paddingVertical:5,borderWidth:1,borderColor:colors.border,borderRadius:radius.md,backgroundColor:colors.surfaceSecondary},dot:{width:8,height:8,borderRadius:4},progress:{height:5,backgroundColor:colors.primarySoft,borderRadius:3,overflow:'hidden',marginVertical:4},progressFill:{height:5,backgroundColor:colors.primary},smallIcon:{width:44,height:44,borderRadius:radius.md,backgroundColor:colors.primarySoft,alignItems:'center',justifyContent:'center'},mapCard: {
+  width: '100%',
+  gap: spacing.sm,
+},
+
+mapHeader: {
+  flexDirection: 'row',
+  alignItems: 'center',
+  gap: spacing.sm,
+  paddingVertical: spacing.xs,
+},
+
+mapBody: {
+  width: '100%',
+  gap: spacing.sm,
+},
+
+mapFrame: {
+  borderRadius: 12,
+  overflow: 'hidden',
+},
+mapPreview:{width:64,height:60,borderRadius:radius.md,overflow:'hidden',backgroundColor:colors.surfaceSecondary},mapPreviewIcon:{...StyleSheet.absoluteFillObject,alignItems:'center',justifyContent:'center'},
+mapEmpty:{alignItems:'center',gap:8,padding:spacing.lg,backgroundColor:colors.surfaceSecondary,borderRadius:radius.md},filters:{gap:8,paddingVertical:4},chip:{paddingHorizontal:12,minHeight:40,justifyContent:'center',borderRadius:radius.full,borderWidth:1,borderColor:colors.border},chipActive:{backgroundColor:colors.primary,borderColor:colors.primary},
 });

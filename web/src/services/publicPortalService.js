@@ -6,8 +6,8 @@ import {
 
 } from './apiClient.js'
 
-async function obtenerJson(path) {
-  const response = await apiFetch(path)
+async function obtenerJson(path, options) {
+  const response = await apiFetch(path, options)
 
     let data
 
@@ -18,9 +18,11 @@ async function obtenerJson(path) {
     }
 
   if (!response.ok) {
-    throw new Error(
+    const error = new Error(
       data.error || 'No se pudo completar la solicitud'
     )
+    error.status = response.status
+    throw error
   }
 
   return data
@@ -67,12 +69,14 @@ async function listarOrganizaciones(filtros = {}) {
 }
 
 async function obtenerPerfilOrganizacion(
-  slug
+  slug,
+  { signal } = {}
 ) {
   const data = await obtenerJson(
     `/public/organizaciones/${encodeURIComponent(
       slug
-    )}`
+    )}`,
+    { signal, cache: 'no-store' }
   )
 
   return data.perfil

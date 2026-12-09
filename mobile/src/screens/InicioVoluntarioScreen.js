@@ -6,7 +6,9 @@ import {
   View,
   StyleSheet,
 } from 'react-native';
-
+import {
+  filtrarOportunidadesPublicadasVigentes,
+} from '../utils/opportunityAvailability';
 import AnimatedEntrance
   from '../components/motion/AnimatedEntrance';
 
@@ -50,6 +52,8 @@ import {
   dimensions,
 } from '../theme';
 
+import useOpportunityClock
+  from '../hooks/useOpportunityClock';
 
 // ======================================================
 // INICIO DEL VOLUNTARIO
@@ -82,10 +86,12 @@ export default function InicioVoluntarioScreen({
   onBuscar,
 
   onVerDetalle,
+  memoriaVistaMapa = null,
 
   cantidadNoLeidas = 0,
 
   onNotificaciones,
+  onPerfil,
   errorOportunidades = null,
 
 onReintentarOportunidades,
@@ -122,24 +128,21 @@ obteniendoUbicacionRecomendaciones = false,
   // PREPARAR OPORTUNIDADES
   // ====================================================
 
-  const oportunidadesDisponibles =
+const relojOportunidades = useOpportunityClock();
 
-    Array.isArray(oportunidades)
+const ahora = new Date(relojOportunidades);
 
-      ? oportunidades
+const oportunidadesDisponibles =
+  filtrarOportunidadesPublicadasVigentes(
+    oportunidades,
+    ahora
+  );
 
-      : [];
-
-
-  const recomendacionesValidas =
-
-    Array.isArray(recomendaciones)
-
-      ? recomendaciones
-
-      : [];
-
-
+const recomendacionesValidas =
+  filtrarOportunidadesPublicadasVigentes(
+    recomendaciones,
+    ahora
+  );
 
 
 
@@ -158,6 +161,7 @@ obteniendoUbicacionRecomendaciones = false,
 <VolunteerHomeHeader
 
   nombre={voluntario?.nombre}
+  onPerfil={onPerfil}
 
   mostrarBarra={false}
 
@@ -289,6 +293,8 @@ obteniendoUbicacionRecomendaciones = false,
     oportunidades={oportunidadesDisponibles}
 
     variante="preview"
+
+    memoriaVistaMapa={memoriaVistaMapa}
 
     onVerDetalle={onVerDetalle}
 

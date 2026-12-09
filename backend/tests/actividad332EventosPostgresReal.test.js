@@ -189,10 +189,10 @@ const crearInscripcion = async (
 
 
 // ======================================================
-// CREAR DONACIÓN ACEPTADA
+// CREAR DONACIÓN PENDIENTE
 // ======================================================
 
-const crearDonacionAceptada = async () => {
+const crearDonacionPendiente = async () => {
 
   const resultado = await pool.query(
     `
@@ -217,7 +217,7 @@ const crearDonacionAceptada = async () => {
       'paquetes',
       'Nuevo',
       '2099-01-01',
-      'ACEPTADA',
+      'PENDIENTE',
       $4
     )
     RETURNING id_donacion
@@ -927,6 +927,17 @@ describe(
           voluntarios[1]
         ].sort());
 
+        const estados = await pool.query(
+          `SELECT id_voluntario, estado, respondida_en
+           FROM inscripcion WHERE id_oportunidad = $1`, [op]
+        );
+        const porVoluntario = new Map(estados.rows.map(i => [i.id_voluntario, i]));
+        expect(porVoluntario.get(voluntarios[0]).estado).toBe('RECHAZADA');
+        expect(porVoluntario.get(voluntarios[0]).respondida_en).not.toBeNull();
+        expect(porVoluntario.get(voluntarios[1]).estado).toBe('ACEPTADA');
+        expect(porVoluntario.get(voluntarios[2]).estado).toBe('RECHAZADA');
+        expect(porVoluntario.get(voluntarios[3]).estado).toBe('CANCELADA');
+
         // No generar duplicados.
 
         expect(
@@ -990,6 +1001,11 @@ describe(
         expect(resultado.rows[0].estado)
           .toBe('PUBLICADA');
 
+        const inscripciones = await pool.query(
+          'SELECT estado FROM inscripcion WHERE id_oportunidad = $1', [op]
+        );
+        expect(inscripciones.rows).toEqual([{ estado: 'PENDIENTE' }]);
+
         const avisos =
           await leerNotificaciones(
             'id_oportunidad',
@@ -1008,14 +1024,14 @@ describe(
     // ==================================================
 
     test(
-      'coordinar donación notifica al voluntario y registra historial',
+      'aceptar y coordinar donación notifica al voluntario y registra historial',
       async () => {
 
         const id =
-          await crearDonacionAceptada();
+          await crearDonacionPendiente();
 
         const resultado =
-          await donacionService.coordinarDonacion(
+          await donacionService.aceptarDonacion(
             id,
             idUsuarioOrganizacion,
             'Entrega acordada para el jueves',
@@ -1023,7 +1039,7 @@ describe(
           );
 
         expect(resultado.estado)
-          .toBe('COORDINADA');
+          .toBe('ACEPTADA');
           // Verificar la persistencia del celular normalizado.
 
 const contactoGuardado = await pool.query(
@@ -1056,7 +1072,7 @@ expect(
           SELECT estado
           FROM historial_estado_donacion
           WHERE id_donacion = $1
-            AND estado = 'COORDINADA'
+            AND estado = 'ACEPTADA'
           `,
           [id]
         );
@@ -1076,6 +1092,128 @@ expect(
 
 
     // ==================================================
+    // F3.D - NUEVOS EVENTOS DEL CICLO DE DONACIONES
+    // ==================================================
+
+    test('notifica cada modificación efectiva, evita reintentos y confirma recepción', async () => {
+      const id = await crearDonacionPendiente();
+      const telefono = '+5493425551234';
+
+      await donacionService.aceptarDonacion(
+        id, idUsuarioOrganizacion, 'Entrega inicial', telefono
+      );
+      await donacionService.coordinarDonacion(
+        id, idUsuarioOrganizacion, 'Entrega actualizada', telefono
+      );
+      await donacionService.coordinarDonacion(
+        id, idUsuarioOrganizacion, 'Entrega actualizada', telefono
+      );
+      await donacionService.coordinarDonacion(
+        id, idUsuarioOrganizacion, 'Entrega final', telefono
+      );
+
+      const cambios = await leerNotificaciones(
+        'id_donacion', id, 'DONACION_COORDINACION_ACTUALIZADA'
+      );
+      expect(cambios).toHaveLength(2);
+      expect(cambios.every(aviso => aviso.id_usuario === voluntarios[0])).toBe(true);
+
+      const historial = await pool.query(
+        "SELECT estado FROM historial_estado_donacion WHERE id_donacion = $1 AND estado = 'ACEPTADA'",
+        [id]
+      );
+      expect(historial.rows).toHaveLength(3);
+
+      await donacionService.marcarDonacionRecibida(id, idUsuarioOrganizacion);
+      await expect(donacionService.marcarDonacionRecibida(id, idUsuarioOrganizacion))
+        .rejects.toMatchObject({ status: 409 });
+
+      const recibidas = await leerNotificaciones('id_donacion', id, 'DONACION_RECIBIDA');
+      expect(recibidas).toHaveLength(1);
+      expect(recibidas[0].id_usuario).toBe(voluntarios[0]);
+    });
+
+    test('rechazo válido notifica una sola vez y rechazo inválido no notifica', async () => {
+      const id = await crearDonacionPendiente();
+
+      await expect(donacionService.rechazarDonacion(id, idUsuarioOrganizacion, ''))
+        .rejects.toMatchObject({ status: 400 });
+      expect(await leerNotificaciones('id_donacion', id, 'DONACION_RECHAZADA'))
+        .toHaveLength(0);
+
+      await donacionService.rechazarDonacion(id, idUsuarioOrganizacion, 'Sin capacidad de almacenamiento');
+      await expect(donacionService.rechazarDonacion(id, idUsuarioOrganizacion, 'Otro motivo'))
+        .rejects.toMatchObject({ status: 409 });
+
+      const avisos = await leerNotificaciones('id_donacion', id, 'DONACION_RECHAZADA');
+      expect(avisos).toHaveLength(1);
+      expect(avisos[0].id_usuario).toBe(voluntarios[0]);
+    });
+
+    // Operaciones concurrentes: una única transición puede ganar.
+    test('F3.D: aceptar y rechazar en paralelo no produce estados incompatibles', async () => {
+      const id = await crearDonacionPendiente();
+
+      const resultados = await Promise.allSettled([
+        donacionService.aceptarDonacion(
+          id, idUsuarioOrganizacion, 'Entrega acordada', '+5493425551234'
+        ),
+        donacionService.rechazarDonacion(
+          id, idUsuarioOrganizacion, 'Sin capacidad'
+        ),
+      ]);
+
+      const exitos = resultados.filter(resultado => resultado.status === 'fulfilled');
+      const errores = resultados.filter(resultado => resultado.status === 'rejected');
+      expect(exitos).toHaveLength(1);
+      expect(errores).toHaveLength(1);
+      expect(errores[0].reason).toMatchObject({ status: 409 });
+
+      const { rows } = await pool.query(
+        'SELECT estado FROM donacion WHERE id_donacion = $1', [id]
+      );
+      expect(rows[0].estado).toBe(exitos[0].value.estado);
+
+      const avisos = await pool.query(
+        `SELECT tipo FROM notificacion WHERE id_donacion = $1
+         AND tipo IN ('DONACION_COORDINADA', 'DONACION_RECHAZADA')`, [id]
+      );
+      expect(avisos.rows).toHaveLength(1);
+      expect(avisos.rows[0].tipo).toBe(
+        rows[0].estado === 'ACEPTADA' ? 'DONACION_COORDINADA' : 'DONACION_RECHAZADA'
+      );
+    });
+
+    test('F3.D: dos recepciones simultáneas generan una única confirmación', async () => {
+      const id = await crearDonacionPendiente();
+      await donacionService.aceptarDonacion(
+        id, idUsuarioOrganizacion, 'Entrega acordada', '+5493425551234'
+      );
+
+      const resultados = await Promise.allSettled([
+        donacionService.marcarDonacionRecibida(id, idUsuarioOrganizacion),
+        donacionService.marcarDonacionRecibida(id, idUsuarioOrganizacion),
+      ]);
+      expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+      const fallos = resultados.filter(r => r.status === 'rejected');
+      expect(fallos).toHaveLength(1);
+      expect(fallos[0].reason).toMatchObject({ status: 409 });
+
+      await expect(donacionService.coordinarDonacion(
+        id, idUsuarioOrganizacion, 'No debe modificarse', '+5493425551234'
+      )).rejects.toMatchObject({ status: 409 });
+
+      const avisos = await leerNotificaciones('id_donacion', id, 'DONACION_RECIBIDA');
+      expect(avisos).toHaveLength(1);
+      const historial = await pool.query(
+        `SELECT estado FROM historial_estado_donacion
+         WHERE id_donacion = $1 AND estado = 'RECIBIDA'`, [id]
+      );
+      expect(historial.rows).toHaveLength(1);
+    });
+
+
+    // ==================================================
     // CP-09 - ROLLBACK DE DONACIÓN
     // ==================================================
 
@@ -1084,7 +1222,7 @@ expect(
       async () => {
 
         const id =
-          await crearDonacionAceptada();
+          await crearDonacionPendiente();
 
         const spy = jest.spyOn(
           push,
@@ -1096,7 +1234,7 @@ expect(
         try {
 
           await expect(
-            donacionService.coordinarDonacion(
+            donacionService.aceptarDonacion(
               id,
               idUsuarioOrganizacion,
               'Entrega acordada para el jueves',
@@ -1124,7 +1262,9 @@ expect(
   [id]
 );
 
-      expect(
+      expect(resultado.rows[0].estado).toBe('PENDIENTE');
+
+expect(
   resultado.rows[0].detalle_coordinacion
 ).toBeNull();
 
@@ -1137,7 +1277,7 @@ expect(
           SELECT estado
           FROM historial_estado_donacion
           WHERE id_donacion = $1
-            AND estado = 'COORDINADA'
+            AND estado = 'ACEPTADA'
           `,
           [id]
         );
@@ -1209,3 +1349,55 @@ expect(
 
   }
 );
+// F3.C.17 - regresión de reglas de negocio sobre PostgreSQL real.
+describe('F3.C.17 - invariantes y concurrencia', () => {
+  test('no permite ocultar una inscripción aceptada sin resultado de asistencia', async () => {
+    const op = await crearOportunidad('FINALIZADA');
+    const ins = await crearInscripcion(op, voluntarios[0], 'ACEPTADA');
+    await expect(inscripcionService.ocultarInscripcionVoluntario(ins, voluntarios[0]))
+      .rejects.toMatchObject({ status: 409 });
+    const repo = require('../src/repositories/inscripcionRepository');
+    expect(await repo.ocultarParaVoluntario(ins)).toBeNull();
+  });
+
+  test('solo una finalización concurrente puede prosperar', async () => {
+    const op = await crearOportunidad('CERRADA');
+    const resultados = await Promise.allSettled([
+      oportunidadService.finalizarOportunidad(op, idOrganizacion),
+      oportunidadService.finalizarOportunidad(op, idOrganizacion)
+    ]);
+    expect(resultados.filter(r => r.status === 'fulfilled')).toHaveLength(1);
+    expect(resultados.find(r => r.status === 'rejected').reason.status).toBe(409);
+  });
+
+  test.each(['cerrarOportunidad', 'cancelarOportunidad'])('aceptación concurrente con %s no deja pendientes', async accion => {
+    const op = await crearOportunidad();
+    const ins = await crearInscripcion(op, voluntarios[0], 'PENDIENTE');
+    const resultados = await Promise.allSettled([
+      inscripcionService.aceptarInscripcion(ins, idOrganizacion),
+      oportunidadService[accion](op, idOrganizacion)
+    ]);
+    expect(resultados[1].status).toBe('fulfilled');
+    const { rows } = await pool.query('SELECT estado FROM inscripcion WHERE id_inscripcion = $1', [ins]);
+    expect(rows[0].estado).toBe(resultados[0].status === 'fulfilled' ? 'ACEPTADA' : 'RECHAZADA');
+  });
+
+  test('no permite reinscripción tras retirar una solicitud', async () => {
+    const op = await crearOportunidad();
+    const ins = await crearInscripcion(op, voluntarios[0], 'PENDIENTE');
+    await inscripcionService.cancelarInscripcionVoluntario(ins, voluntarios[0]);
+    await expect(inscripcionService.inscribirse(op, voluntarios[0])).rejects.toMatchObject({ status: 409 });
+  });
+
+  test('asistencia y calificación no se habilitan antes de finalizar y completar', async () => {
+    const op = await crearOportunidad('CERRADA');
+    const ins = await crearInscripcion(op, voluntarios[0], 'ACEPTADA');
+    const calificaciones = require('../src/services/calificacionService');
+    await expect(inscripcionService.marcarResultadoParticipacion(ins, idOrganizacion, 'COMPLETADA')).rejects.toMatchObject({ status: 409 });
+    await expect(calificaciones.calificarVoluntario(ins, idOrganizacion, 5, '')).rejects.toMatchObject({ status: 409 });
+    await expect(calificaciones.calificarOrganizacion(ins, voluntarios[0], 5, '')).rejects.toMatchObject({ status: 409 });
+    await oportunidadService.finalizarOportunidad(op, idOrganizacion);
+    const resultado = await inscripcionService.marcarResultadoParticipacion(ins, idOrganizacion, 'COMPLETADA');
+    expect(resultado.estado).toBe('COMPLETADA');
+  });
+});

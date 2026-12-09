@@ -18,6 +18,8 @@ import {
   escaparHTML,
 } from './mapPopupUtils';
 
+import { obtenerPresentacionPopup } from './mapOpportunityPresentation';
+
 
 
 // ======================================================
@@ -26,7 +28,8 @@ import {
 
 function crearBotonDetalle(
   oportunidad,
-  mostrarBotonDetalle
+  mostrarBotonDetalle,
+  rol
 ) {
 
   const id = oportunidad?.id_oportunidad;
@@ -51,7 +54,7 @@ function crearBotonDetalle(
 
     >
 
-      <span>Ver oportunidad</span>
+      <span>${rol === 'ORGANIZACION' ? 'Gestionar' : 'Ver oportunidad'}</span>
 
       ${getMapIcon('arrow-forward-outline', {
         color: colors.white,
@@ -103,6 +106,8 @@ export function crearPopupOportunidad(
   {
     mostrarBotonDetalle = true,
     compact = false,
+    rol = 'VOLUNTARIO',
+    ahora = new Date(),
   } = {}
 
 ) {
@@ -119,6 +124,16 @@ export function crearPopupOportunidad(
   const organizacion =
     oportunidad?.organizacion ||
     'Organización no especificada';
+
+  const presentacion = obtenerPresentacionPopup(oportunidad, rol, ahora);
+  const crearBadge = badge => badge ? `
+    <span class="map-popup-badge" style="color:${colors[badge.variant]};background:${colors[`${badge.variant}Soft`]}">
+      <span class="map-popup-status-dot"></span>${escaparHTML(badge.label)}
+    </span>` : '';
+  const crearFila = (icon, valor) => valor ? `
+    <div class="map-popup-row">${getMapIcon(icon, { color: colors.primary, size: 15 })}
+      <span>${escaparHTML(valor)}</span>
+    </div>` : '';
 
 
   return `
@@ -155,21 +170,29 @@ export function crearPopupOportunidad(
       </h3>
 
 
-      <div class="map-popup-organization">
+      ${rol !== 'ORGANIZACION' ? `<div class="map-popup-organization">
+        ${getMapIcon('business-outline', { color: colors.textSecondary, size: 15 })}
 
         <span>
           ${escaparHTML(organizacion)}
         </span>
 
-      </div>
+      </div>` : ''}
 
+      ${mostrarBotonDetalle ? `
+        <div class="map-popup-status">${crearBadge(presentacion.estado)}${crearBadge(presentacion.inscripcion)}</div>
+        ${presentacion.fechaTexto || presentacion.cuposTexto ? `<div class="map-popup-metadata">
+          ${crearFila('calendar-outline', presentacion.fechaTexto)}
+          ${crearFila('people-outline', presentacion.cuposTexto)}
+        </div>` : ''}` : ''}
 
       ${crearInformacionUbicacion(oportunidad)}
 
 
       ${crearBotonDetalle(
         oportunidad,
-        mostrarBotonDetalle
+        mostrarBotonDetalle,
+        rol
       )}
 
     </article>
@@ -189,6 +212,8 @@ export function crearPopupAgrupado(
 
   {
     mostrarBotonDetalle = true,
+    rol = 'VOLUNTARIO',
+    ahora = new Date(),
   } = {}
 
 ) {
@@ -207,6 +232,8 @@ export function crearPopupAgrupado(
         {
           mostrarBotonDetalle,
           compact: true,
+          rol,
+          ahora,
         }
 
       )

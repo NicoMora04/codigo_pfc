@@ -248,9 +248,8 @@ const ESTADISTICAS_GLOBALES = {
     porEstado: {
 
       PENDIENTE: 22,
-      ACEPTADA: 3,
+      ACEPTADA: 8,
       RECHAZADA: 5,
-      COORDINADA: 5,
       RECIBIDA: 4,
 
     },
@@ -339,9 +338,8 @@ const ESTADISTICAS_ORGANIZACION = {
     porEstado: {
 
       PENDIENTE: 1,
-      ACEPTADA: 1,
+      ACEPTADA: 2,
       RECHAZADA: 0,
-      COORDINADA: 1,
       RECIBIDA: 2,
 
     },

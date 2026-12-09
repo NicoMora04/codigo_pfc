@@ -12,7 +12,9 @@ import {
   AppText,
 
 } from '../ui';
-
+import {
+  esOportunidadPublicadaVigente,
+} from '../../utils/opportunityAvailability';
 import {
 
   obtenerMensajeParticipacion,
@@ -31,7 +33,8 @@ import {
   spacing,
   dimensions,
 } from '../../theme';
-
+import useOpportunityClock
+  from '../../hooks/useOpportunityClock';
 
 // ======================================================
 // BARRA PERMANENTE DE INSCRIPCIÓN
@@ -53,6 +56,7 @@ export default function OpportunityEnrollmentBar({
   onMisInscripciones,
 
   style,
+  oportunidad,
 
 }) {
 
@@ -97,7 +101,27 @@ const poseeInscripcion =
   const sinCupos =
     disponibles === 0;
 
+const ahora = useOpportunityClock();
 
+const inscripcionesAbiertas =
+  esOportunidadPublicadaVigente(
+
+    oportunidad,
+
+    new Date(ahora)
+
+  );
+
+const tituloAccion =
+  !inscripcionesAbiertas
+
+    ? 'Inscripciones cerradas'
+
+    : sinCupos
+
+      ? 'Cupo completo'
+
+      : 'Inscribirme';
   // ====================================================
   // INSCRIPCIÓN EXISTENTE
   // ====================================================
@@ -137,7 +161,11 @@ if (tieneEstadoVisual) {
 
         >
 
-          {obtenerMensajeParticipacion(
+          {estadoNormalizado === 'ACEPTADA' && oportunidad?.estado === 'FINALIZADA'
+            ? 'Asistencia pendiente de confirmación.'
+            : estadoNormalizado === 'ACEPTADA' && oportunidad?.estado === 'CANCELADA'
+              ? 'Cancelada por la organización.'
+              : obtenerMensajeParticipacion(
 
             estadoNormalizado,
 
@@ -205,59 +233,69 @@ if (tieneEstadoVisual) {
 
         <AppButton
 
-          title={
+  title={tituloAccion}
 
-            sinCupos
+  loadingTitle="Enviando solicitud..."
 
-              ? 'Sin cupos disponibles'
+  iconLeft={
 
-              : 'Inscribirme'
+    !inscripcionesAbiertas
 
-          }
+      ? 'lock-closed-outline'
 
-          loadingTitle="Enviando solicitud..."
+      : sinCupos
 
-          iconLeft={
+        ? 'people-outline'
 
-            sinCupos
+        : 'heart-outline'
 
-              ? 'people-outline'
+  }
 
-              : 'heart-outline'
+  size="large"
 
-          }
+  fullWidth
 
-          size="large"
+  loading={loading}
 
-          fullWidth
+  disabled={
 
-          loading={loading}
+    !inscripcionesAbiertas ||
 
-          disabled={
+    sinCupos ||
 
-          sinCupos ||
+    bloqueada ||
 
-          bloqueada ||
+    loading ||
 
-          loading ||
+    typeof onInscribirse !== 'function'
 
-          typeof onInscribirse !== 'function'
+  }
 
-        }
+  onPress={() => {
 
-          onPress={onInscribirse}
+    if (
 
-          accessibilityLabel={
+      !sinCupos &&
 
-            sinCupos
+      !bloqueada &&
 
-              ? 'Sin cupos disponibles'
+      !loading &&
 
-              : 'Inscribirme en esta oportunidad'
+      esOportunidadPublicadaVigente(
+        oportunidad
+      )
 
-          }
+    ) {
 
-        />
+      onInscribirse?.();
+
+    }
+
+  }}
+
+  accessibilityLabel={tituloAccion}
+
+/>
 
       </View>
 

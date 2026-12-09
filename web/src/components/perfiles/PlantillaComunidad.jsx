@@ -1,3 +1,4 @@
+import OportunidadPublicaBadges from './OportunidadPublicaBadges.jsx'
 import {
   BACKEND_URL,
 } from '../../config/env.js'
@@ -22,6 +23,7 @@ function obtenerUrlImagen(url) {
 function PlantillaComunidad({
   perfil,
   oportunidades = [],
+  ahora = Date.now(),
 }) {
 
   const imagenLogo =
@@ -494,6 +496,8 @@ function PlantillaComunidad({
                       oportunidad.titulo
                     }
                   </h3>
+
+                  <OportunidadPublicaBadges oportunidad={oportunidad} ahora={ahora} />
 
 
                   {oportunidad.descripcion && (

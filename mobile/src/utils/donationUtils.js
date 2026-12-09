@@ -7,32 +7,9 @@ import { colors } from '../theme';
 // ESTADOS DE DONACIONES
 // ======================================================
 
-export const DONATION_STATES = [
-  {
-    value: null,
-    label: 'Todas',
-  },
-  {
-    value: 'PENDIENTE',
-    label: 'Pendientes',
-  },
-  {
-    value: 'ACEPTADA',
-    label: 'Aceptadas',
-  },
-  {
-    value: 'COORDINADA',
-    label: 'Coordinadas',
-  },
-  {
-    value: 'RECIBIDA',
-    label: 'Recibidas',
-  },
-  {
-    value: 'RECHAZADA',
-    label: 'Rechazadas',
-  },
-];
+export { DONATION_STATES } from './donationLifecycle';
+
+import { normalizarEstadoDonacion } from './donationLifecycle';
 
 
 // ======================================================
@@ -51,18 +28,10 @@ const STATUS_CONFIG = {
 
   ACEPTADA: {
     label: 'Aceptada',
-    detail: 'Pendiente de coordinación',
+    detail: 'Donación aceptada',
     icon: 'checkmark-circle-outline',
     color: colors.success,
     background: colors.successSoft,
-  },
-
-  COORDINADA: {
-    label: 'Coordinada',
-    detail: 'Entrega coordinada',
-    icon: 'calendar-outline',
-    color: colors.info,
-    background: colors.infoSoft,
   },
 
   RECIBIDA: {
@@ -86,7 +55,7 @@ const STATUS_CONFIG = {
 
 export function obtenerEstadoDonacion(estado) {
 
-  return STATUS_CONFIG[estado] || {
+  return STATUS_CONFIG[normalizarEstadoDonacion(estado)] || {
 
     label: estado || 'Sin estado',
 

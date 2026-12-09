@@ -143,6 +143,13 @@ router.get(
 // ======================================================
 
 router.get(
+  '/recibidas/:id/donante',
+  verificarToken,
+  verificarRol('ORGANIZACION'),
+  donacionController.obtenerPerfilDonante
+);
+
+router.get(
   '/recibidas/:id',
   verificarToken,
   verificarRol(

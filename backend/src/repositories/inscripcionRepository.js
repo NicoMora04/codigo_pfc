@@ -42,8 +42,9 @@ const crear = async (
 
     const disponibilidad = await client.query(
       `
-      SELECT
-        o.id_oportunidad
+     SELECT
+  o.id_oportunidad,
+  o.cupo_total
 
       FROM oportunidad o
 
@@ -63,9 +64,7 @@ const crear = async (
 
         AND o.eliminado_en IS NULL
 
-        AND o.fecha_inicio > NOW()
-
-        AND o.fecha_fin >= NOW()
+       AND o.fecha_fin > clock_timestamp()
 
       FOR UPDATE OF o, org, usr_org
       `,
@@ -85,26 +84,90 @@ const crear = async (
 
     }
 
+    // ==================================================
+// REVALIDAR DISPONIBILIDAD DE CUPOS
+// F3.C.17
+// ==================================================
+
+const resultadoCupos = await client.query(
+  `
+  SELECT COUNT(*)::int AS cantidad
+
+  FROM inscripcion
+
+  WHERE id_oportunidad = $1
+
+    AND estado IN (
+      'ACEPTADA',
+      'COMPLETADA',
+      'AUSENTE'
+    );
+  `,
+  [idOportunidad]
+);
+
+const cuposOcupados =
+  resultadoCupos.rows[0].cantidad;
+
+const cupoTotal =
+  disponibilidad.rows[0].cupo_total;
+
+if (cuposOcupados >= cupoTotal) {
+
+  const error = new Error(
+    'La oportunidad no tiene cupos disponibles'
+  );
+
+  error.status = 409;
+
+  throw error;
+
+}
+
 
     // ==================================================
     // CREAR INSCRIPCIÓN
     // ==================================================
+const { rows } = await client.query(
+  `
+  INSERT INTO inscripcion (
+    id_oportunidad,
+    id_voluntario
+  )
 
-    const { rows } = await client.query(
-      `
-      INSERT INTO inscripcion (
-        id_oportunidad,
-        id_voluntario
-      )
-      VALUES ($1, $2)
-      RETURNING *;
-      `,
-      [
-        idOportunidad,
-        idVoluntario,
-      ]
-    );
+  SELECT
+    o.id_oportunidad,
+    $2
 
+  FROM oportunidad o
+
+  WHERE o.id_oportunidad = $1
+
+    AND o.estado = 'PUBLICADA'
+
+    AND o.eliminado_en IS NULL
+
+    AND o.fecha_fin > clock_timestamp()
+
+  RETURNING *;
+  `,
+  [
+    idOportunidad,
+    idVoluntario,
+  ]
+);
+
+if (rows.length === 0) {
+
+  const error = new Error(
+    'La oportunidad ya no admite nuevas inscripciones'
+  );
+
+  error.status = 409;
+
+  throw error;
+
+}
 
     await client.query('COMMIT');
 
@@ -144,6 +207,9 @@ const listarPorVoluntario = async (idVoluntario) => {
       o.fecha_inicio,
       o.fecha_fin,
       o.estado AS oportunidad_estado,
+      ta.nombre AS tipo_actividad,
+      u.localidad,
+      u.provincia,
 
       org.razon_social AS organizacion_nombre,
 
@@ -161,6 +227,12 @@ const listarPorVoluntario = async (idVoluntario) => {
 
     INNER JOIN organizacion org
       ON org.id_organizacion = o.id_organizacion
+
+    LEFT JOIN tipo_actividad ta
+      ON ta.id_tipo_actividad = o.id_tipo_actividad
+
+    LEFT JOIN ubicacion u
+      ON u.id_ubicacion = o.id_ubicacion
 
     WHERE i.id_voluntario = $1
       AND i.ocultada_en IS NULL
@@ -195,8 +267,9 @@ const listarPorOportunidad = async (
       i.respondida_en,
       i.actualizada_en,
       pv.nombre AS voluntario_nombre,
-      pv.apellido AS voluntario_apellido,
-      EXISTS (
+pv.apellido AS voluntario_apellido,
+pv.foto_perfil_url AS voluntario_foto_perfil_url,
+EXISTS (
         SELECT 1
         FROM calificacion c
         WHERE c.id_inscripcion = i.id_inscripcion
@@ -242,7 +315,9 @@ const buscarPorId = async (
       o.id_organizacion,
       o.cupo_total,
       o.estado AS oportunidad_estado,
-      o.fecha_inicio
+o.fecha_inicio,
+o.fecha_fin,
+o.eliminado_en
     FROM inscripcion i
     INNER JOIN oportunidad o
       ON o.id_oportunidad = i.id_oportunidad
@@ -287,7 +362,7 @@ const aceptarConControlCupo = async (
           o.cupo_total,
           o.estado AS oportunidad_estado,
           o.eliminado_en,
-          (o.fecha_inicio > NOW()) AS antes_del_inicio
+          (o.fecha_fin > clock_timestamp()) AS antes_del_fin
         FROM inscripcion i
         INNER JOIN oportunidad o
           ON o.id_oportunidad = i.id_oportunidad
@@ -323,7 +398,7 @@ const aceptarConControlCupo = async (
 if (
   inscripcion.oportunidad_estado !== 'PUBLICADA' ||
   inscripcion.eliminado_en !== null ||
-  !inscripcion.antes_del_inicio
+  !inscripcion.antes_del_fin
 ) {
 
   const error = new Error(
@@ -384,35 +459,50 @@ const cuposOcupados =
 
 
     // 4. Aceptar inscripción
-    const resultadoActualizacion =
-      await client.query(
-        `
-        UPDATE inscripcion
-        SET
-          estado = 'ACEPTADA',
-          respondida_en = NOW(),
-          actualizada_en = NOW()
-        WHERE id_inscripcion = $1
-          AND estado = 'PENDIENTE'
-        RETURNING *;
-        `,
-        [idInscripcion]
-      );
+
+const resultadoActualizacion =
+  await client.query(
+    `
+    UPDATE inscripcion i
+
+    SET
+      estado = 'ACEPTADA',
+      respondida_en = clock_timestamp(),
+      actualizada_en = clock_timestamp()
+
+    FROM oportunidad o
+
+    WHERE i.id_inscripcion = $1
+
+      AND i.estado = 'PENDIENTE'
+
+      AND o.id_oportunidad = i.id_oportunidad
+
+      AND o.estado = 'PUBLICADA'
+
+      AND o.eliminado_en IS NULL
+
+      AND o.fecha_fin > clock_timestamp()
+
+    RETURNING i.*;
+    `,
+    [idInscripcion]
+  );
 
 
-    if (
-      resultadoActualizacion.rows.length === 0
-    ) {
+if (
+  resultadoActualizacion.rows.length === 0
+) {
 
-      const error =
-        new Error(
-          'La inscripción ya no se encuentra pendiente'
-        );
+  const error =
+    new Error(
+      'La inscripción ya no puede aceptarse'
+    );
 
-      error.status = 409;
+  error.status = 409;
 
-      throw error;
-    }
+  throw error;
+}
 
     // ======================================================
     // 5. GENERAR NOTIFICACIÓN POR INSCRIPCIÓN ACEPTADA
@@ -468,35 +558,139 @@ const cuposOcupados =
 
 };
 
+// ======================================================
+// RECHAZAR SOLICITUDES PENDIENTES POR CIERRE
+// F3.C.17
+// ======================================================
 
+const rechazarPendientesPorCierre = async (
+  idOportunidad,
+  db
+) => {
+
+  const { rows } = await db.query(
+    `
+    UPDATE inscripcion
+
+    SET
+      estado = 'RECHAZADA',
+      respondida_en = clock_timestamp(),
+      actualizada_en = clock_timestamp()
+
+    WHERE id_oportunidad = $1
+
+      AND estado = 'PENDIENTE'
+
+    RETURNING *
+    `,
+    [idOportunidad]
+  );
+
+  return rows;
+
+};
 // ======================================================
 // RECHAZAR INSCRIPCIÓN
+// ======================================================
+// ======================================================
+// RECHAZAR INSCRIPCIÓN
+// F3.C.17
 // ======================================================
 
 const rechazar = async (
   idInscripcion
 ) => {
 
-  const query = `
-    UPDATE inscripcion
-    SET
-      estado = 'RECHAZADA',
-      respondida_en = NOW(),
-      actualizada_en = NOW()
-    WHERE id_inscripcion = $1
-      AND estado = 'PENDIENTE'
-    RETURNING *;
-  `;
+  const client = await pool.connect();
 
-  const { rows } =
-    await pool.query(
-      query,
+  try {
+
+    await client.query('BEGIN');
+
+    // ==================================================
+    // BLOQUEAR OPORTUNIDAD
+    // ==================================================
+
+    const resultadoOportunidad =
+      await client.query(
+        `
+        SELECT
+          o.id_oportunidad
+
+        FROM oportunidad o
+
+        INNER JOIN inscripcion i
+
+          ON i.id_oportunidad = o.id_oportunidad
+
+        WHERE i.id_inscripcion = $1
+
+        FOR UPDATE OF o;
+        `,
+        [idInscripcion]
+      );
+
+    if (resultadoOportunidad.rows.length === 0) {
+
+      await client.query('ROLLBACK');
+
+      return null;
+
+    }
+
+    // ==================================================
+    // RECHAZAR SOLICITUD PENDIENTE
+    // ==================================================
+
+    const { rows } = await client.query(
+      `
+      UPDATE inscripcion i
+
+      SET
+        estado = 'RECHAZADA',
+        respondida_en = clock_timestamp(),
+        actualizada_en = clock_timestamp()
+
+      FROM oportunidad o
+
+      WHERE i.id_inscripcion = $1
+
+        AND i.estado = 'PENDIENTE'
+
+        AND o.id_oportunidad = i.id_oportunidad
+
+        AND o.estado = 'PUBLICADA'
+
+        AND o.eliminado_en IS NULL
+
+        AND o.fecha_fin > clock_timestamp()
+
+      RETURNING i.*;
+      `,
       [idInscripcion]
     );
 
-  return rows[0] || null;
-};
+    await client.query('COMMIT');
 
+    return rows[0] || null;
+
+  }
+
+  catch (error) {
+
+    await client.query('ROLLBACK');
+
+    throw error;
+
+  }
+
+  finally {
+
+    client.release();
+
+  }
+
+};
 // ======================================================
 // CONTAR INSCRIPCIONES ACEPTADAS DE UNA OPORTUNIDAD
 // ======================================================
@@ -549,21 +743,65 @@ const cancelarPorVoluntario = async (
     // ==================================================
     // 2. OBTENER Y BLOQUEAR INSCRIPCIÓN
     // ==================================================
+// ==================================================
+// BLOQUEAR PRIMERO LA OPORTUNIDAD
+// ==================================================
 
-    const resultadoAnterior =
-      await client.query(
-        `
-        SELECT estado
-        FROM inscripcion
-        WHERE id_inscripcion = $1
-          AND id_voluntario = $2
-        FOR UPDATE;
-        `,
-        [
-          idInscripcion,
-          idVoluntario
-        ]
-      );
+const resultadoOportunidad =
+  await client.query(
+    `
+    SELECT
+      o.id_oportunidad
+
+    FROM oportunidad o
+
+    INNER JOIN inscripcion i
+      ON i.id_oportunidad = o.id_oportunidad
+
+    WHERE i.id_inscripcion = $1
+
+      AND i.id_voluntario = $2
+
+    FOR UPDATE OF o;
+    `,
+    [
+      idInscripcion,
+      idVoluntario
+    ]
+  );
+
+if (resultadoOportunidad.rows.length === 0) {
+
+  await client.query('ROLLBACK');
+
+  return null;
+
+}
+
+// ==================================================
+// RECUPERAR Y BLOQUEAR LA INSCRIPCIÓN
+// ==================================================
+
+const resultadoAnterior =
+  await client.query(
+    `
+    SELECT
+      estado,
+      id_oportunidad
+
+    FROM inscripcion
+
+    WHERE id_inscripcion = $1
+
+      AND id_voluntario = $2
+
+    FOR UPDATE;
+    `,
+    [
+      idInscripcion,
+      idVoluntario
+    ]
+  );
 
 
     if (
@@ -608,30 +846,57 @@ const cancelarPorVoluntario = async (
     // ==================================================
 
     const resultadoCancelacion =
-      await client.query(
-        `
-        UPDATE inscripcion
+  await client.query(
+    `
+    UPDATE inscripcion i
 
-        SET
-          estado = 'CANCELADA',
-          actualizada_en = NOW()
+    SET
+      estado = 'CANCELADA',
+      actualizada_en = clock_timestamp()
 
-        WHERE id_inscripcion = $1
+    FROM oportunidad o
 
-          AND id_voluntario = $2
+    WHERE i.id_inscripcion = $1
 
-          AND estado IN (
+      AND i.id_voluntario = $2
+
+      AND o.id_oportunidad = i.id_oportunidad
+
+      AND o.eliminado_en IS NULL
+
+      AND o.fecha_fin > clock_timestamp()
+
+      AND (
+
+        (
+          o.estado = 'PUBLICADA'
+
+          AND i.estado IN (
             'PENDIENTE',
             'ACEPTADA'
           )
+        )
 
-        RETURNING *;
-        `,
-        [
-          idInscripcion,
-          idVoluntario
-        ]
-      );
+        OR
+
+        (
+          o.estado = 'CERRADA'
+
+          AND i.estado = 'ACEPTADA'
+
+          AND o.fecha_inicio >=
+            clock_timestamp() + INTERVAL '24 hours'
+        )
+
+      )
+
+    RETURNING i.*;
+    `,
+    [
+      idInscripcion,
+      idVoluntario
+    ]
+  );
 
 
     if (
@@ -781,22 +1046,7 @@ const ocultarParaVoluntario = async (
 
           WHERE o.id_oportunidad = i.id_oportunidad
 
-            AND (
-
-              o.estado = 'CANCELADA'
-
-              OR (
-
-                o.estado = 'FINALIZADA'
-
-                AND i.estado IN (
-                  'PENDIENTE',
-                  'ACEPTADA'
-                )
-
-              )
-
-            )
+            AND o.estado = 'CANCELADA'
 
         )
 
@@ -836,33 +1086,32 @@ const obtenerPerfilVoluntarioPorInscripcion = async (
       i.estado AS estado_inscripcion,
 
       -- VOLUNTARIO
-      pv.id_usuario AS id_voluntario,
-      pv.nombre,
-      pv.apellido,
-      pv.telefono,
+pv.id_usuario AS id_voluntario,
+pv.nombre,
+pv.apellido,
+pv.telefono,
+pv.foto_perfil_url,
 
       -- CUENTA
       u.email,
 
       -- REPUTACIÓN
       reputacion.promedio,
-      reputacion.cantidad
+      reputacion.cantidad,
+      reputacion.distribucion,
+      reputacion.calificaciones
 
     FROM inscripcion i
 
-    -- Oportunidad asociada a la inscripción
     INNER JOIN oportunidad o
       ON o.id_oportunidad = i.id_oportunidad
 
-    -- Perfil del voluntario
     INNER JOIN perfil_voluntario pv
       ON pv.id_usuario = i.id_voluntario
 
-    -- Datos de la cuenta
     INNER JOIN usuario u
       ON u.id_usuario = i.id_voluntario
 
-    -- Calificaciones históricas recibidas
     LEFT JOIN LATERAL (
 
       SELECT
@@ -873,7 +1122,55 @@ const obtenerPerfilVoluntarioPorInscripcion = async (
         ) AS promedio,
 
         COUNT(c.id_calificacion)::integer
-          AS cantidad
+          AS cantidad,
+
+        jsonb_build_object(
+
+          '5', COUNT(*) FILTER (
+            WHERE c.puntuacion = 5
+          ),
+
+          '4', COUNT(*) FILTER (
+            WHERE c.puntuacion = 4
+          ),
+
+          '3', COUNT(*) FILTER (
+            WHERE c.puntuacion = 3
+          ),
+
+          '2', COUNT(*) FILTER (
+            WHERE c.puntuacion = 2
+          ),
+
+          '1', COUNT(*) FILTER (
+            WHERE c.puntuacion = 1
+          )
+
+        ) AS distribucion,
+
+        COALESCE(
+
+          jsonb_agg(
+
+            jsonb_build_object(
+
+              'puntuacion',
+              c.puntuacion,
+
+              'comentario',
+              c.comentario
+
+            )
+
+            ORDER BY
+              c.creada_en DESC,
+              c.id_calificacion DESC
+
+          ),
+
+          '[]'::jsonb
+
+        ) AS calificaciones
 
       FROM inscripcion historial
 
@@ -920,6 +1217,7 @@ module.exports = {
   ocultarParaVoluntario,
   cancelarPorVoluntario,
   marcarResultadoParticipacion,
-  obtenerPerfilVoluntarioPorInscripcion
+  obtenerPerfilVoluntarioPorInscripcion,
+  rechazarPendientesPorCierre,
 };
 

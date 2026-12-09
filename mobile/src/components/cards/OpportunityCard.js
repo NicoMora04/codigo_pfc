@@ -5,6 +5,13 @@ import {
   StyleSheet,
 } from 'react-native';
 
+import { obtenerPresentacionPopup }
+  from '../map/mapOpportunityPresentation';
+
+import {
+  esOportunidadPublicadaVigente,
+} from '../../utils/opportunityAvailability';
+
 import {
   AppText,
   AppIcon,
@@ -18,9 +25,6 @@ import {
 import {
   obtenerEstadoVisualInscripcion,
 } from '../../utils/enrollmentUtils';
-import {
-  getUrgencyVisual,
-} from '../../theme/urgencyVisuals';
 
 import AnimatedPressable
   from '../motion/AnimatedPressable';
@@ -84,9 +88,8 @@ export default function OpportunityCard({
   const visual =
     getCategoryVisual(categoria);
 
-const urgencia = getUrgencyVisual(
-  oportunidad.urgencia
-);
+  const { estado: estadoOperativo } =
+    obtenerPresentacionPopup(oportunidad);
 
  const fecha =
   formatearFechaCorta(
@@ -122,6 +125,11 @@ const tieneCuposInformados =
 
 const sinCupos =
   cupos === 0;
+
+  const inscripcionesAbiertas =
+  esOportunidadPublicadaVigente(
+    oportunidad
+  );
   // ======================================================
 // ESTADO VISUAL EFECTIVO DE PARTICIPACIÓN
 // MEJORAS UI/UX - ACTIVIDAD 1.13
@@ -286,26 +294,15 @@ const distanciaFormateada = tieneDistancia
 
         <View style={styles.body}>
 
-          <View style={styles.urgencyContainer}>
-
-            {urgencia && (
-
+          <View style={styles.statusContainer}>
+            {estadoOperativo && (
               <AppBadge
-
-                label={urgencia.label}
-
-                variant={urgencia.variant}
-
-                style={styles.urgencyBadge}
-
-                textStyle={
-                  styles.urgencyText
-                }
-
+                label={estadoOperativo.label}
+                variant={estadoOperativo.variant}
+                style={styles.statusBadge}
+                textStyle={styles.statusText}
               />
-
             )}
-
           </View>
 
           <AppText
@@ -551,7 +548,7 @@ const distanciaFormateada = tieneDistancia
 
   />
 
-) : sinCupos ? (
+) : !inscripcionesAbiertas || sinCupos ? (
 
       <View style={styles.noCapacity}>
 
@@ -577,7 +574,11 @@ const distanciaFormateada = tieneDistancia
 
         >
 
-          Sin cupos
+          {
+  !inscripcionesAbiertas
+    ? 'Inscripciones cerradas'
+    : 'Cupo completo'
+}
 
         </AppText>
 
@@ -599,23 +600,37 @@ const distanciaFormateada = tieneDistancia
 
   disabled={
 
-    loadingInscripcion ||
+  loadingInscripcion ||
 
-    typeof onInscribirse !== 'function'
+  !inscripcionesAbiertas ||
+
+  sinCupos ||
+
+  typeof onInscribirse !== 'function'
+
+}
+
+onPress={() => {
+
+  if (
+
+    !loadingInscripcion &&
+
+    !sinCupos &&
+
+    esOportunidadPublicadaVigente(
+      oportunidad
+    )
+
+  ) {
+
+    onInscribirse?.(
+      oportunidad.id_oportunidad
+    );
 
   }
 
-  onPress={() => {
-
-    if (!loadingInscripcion) {
-
-      onInscribirse?.(
-        oportunidad.id_oportunidad
-      );
-
-    }
-
-  }}
+}}
 
   accessibilityLabel="Inscribirme en esta oportunidad"
 
@@ -773,21 +788,27 @@ const styles = StyleSheet.create({
   paddingBottom: spacing.xxs,
   },
 
-  urgencyContainer: {
+ statusContainer: {
 
-    minHeight: 24,
+  minHeight: 24,
 
-    justifyContent: 'center',
+  flexDirection: 'row',
 
-  },
+  flexWrap: 'wrap',
 
-  urgencyBadge: {
+  alignItems: 'center',
+
+  gap: 4,
+
+},
+
+  statusBadge: {
 
     paddingHorizontal: 7,
 
   },
 
-  urgencyText: {
+  statusText: {
 
     fontSize: 10,
 

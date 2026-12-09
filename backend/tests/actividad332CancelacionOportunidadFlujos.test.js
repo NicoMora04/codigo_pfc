@@ -48,7 +48,8 @@ const ID_NOT_2 =
 function clienteSimulado({
   estado = 'PUBLICADA',
   existe = true,
-  actualiza = true
+  actualiza = true,
+  fallaRechazo = false
 } = {}) {
 
   const oportunidad = {
@@ -90,7 +91,9 @@ function clienteSimulado({
         expect(s).toContain(
           'eliminado_en IS NULL'
         );
-
+        expect(s).toContain(
+  "estado = 'PUBLICADA'"
+);
         return {
           rows: actualiza
             ? [{
@@ -99,6 +102,14 @@ function clienteSimulado({
               }]
             : []
         };
+      }
+
+      if (s.startsWith('UPDATE inscripcion')) {
+        expect(params).toEqual([ID_OP]);
+        expect(s).toContain("estado = 'RECHAZADA'");
+        expect(s).toContain("AND estado = 'PENDIENTE'");
+        if (fallaRechazo) throw new Error('Falla rechazo');
+        return { rows: [{ estado: 'RECHAZADA' }] };
       }
 
       throw new Error(
@@ -196,6 +207,18 @@ describe(
           client
         );
 
+        const rechazo = client.query.mock.calls.findIndex(
+          ([sql]) => sql.trim().startsWith('UPDATE inscripcion')
+        );
+        expect(rechazo).toBeGreaterThan(-1);
+        const ordenRechazo = client.query.mock.invocationCallOrder[rechazo];
+        expect(ordenRechazo).toBeGreaterThan(
+          notificaciones.crearPorOportunidadCancelada.mock.invocationCallOrder[0]
+        );
+        expect(ordenRechazo).toBeLessThan(
+          push.crearPendientesPorNotificacion.mock.invocationCallOrder[0]
+        );
+
         expect(huboSQL(client, 'BEGIN'))
           .toBe(true);
 
@@ -244,25 +267,39 @@ describe(
       }
     );
 
+test(
+  'rechaza cancelar una oportunidad en borrador',
+  async () => {
 
-    test(
-      'admite cancelar una oportunidad en borrador',
-      async () => {
+    const client = clienteSimulado({
+      estado: 'BORRADOR'
+    });
 
-        const client = clienteSimulado({
-          estado: 'BORRADOR'
-        });
+    await expect(
+      oportunidades.cancelarOportunidad(
+        ID_OP,
+        ID_ORG
+      )
+    ).rejects.toMatchObject({
+      status: 409
+    });
 
-        await oportunidades.cancelarOportunidad(
-          ID_OP,
-          ID_ORG
-        );
+    expect(pool.connect)
+      .not.toHaveBeenCalled();
 
-        expect(huboSQL(client, 'COMMIT'))
-          .toBe(true);
+    expect(client.query)
+      .not.toHaveBeenCalled();
 
-      }
-    );
+    expect(
+      notificaciones.crearPorOportunidadCancelada
+    ).not.toHaveBeenCalled();
+
+    expect(
+      push.crearPendientesPorNotificacion
+    ).not.toHaveBeenCalled();
+
+  }
+);
 
 
     test(
@@ -329,6 +366,16 @@ describe(
       }
     );
 
+
+    test('revierte la cancelación si falla el rechazo de pendientes', async () => {
+      const client = clienteSimulado({ fallaRechazo: true });
+      await expect(oportunidades.cancelarOportunidad(ID_OP, ID_ORG))
+        .rejects.toThrow('Falla rechazo');
+      expect(huboSQL(client, 'ROLLBACK')).toBe(true);
+      expect(huboSQL(client, 'COMMIT')).toBe(false);
+      expect(push.crearPendientesPorNotificacion).not.toHaveBeenCalled();
+      expect(client.release).toHaveBeenCalledTimes(1);
+    });
 
     test(
       'revierte la cancelación si falla el encolado push',

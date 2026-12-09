@@ -18,128 +18,15 @@ import {
   formatearFechaDonacion,
 } from '../../utils/donationUtils';
 
+import {
+  construirEtapasDonacion,
+} from '../../utils/donationLifecycle';
+
 
 // ======================================================
 // SEGUIMIENTO DEL PROGRESO DE UNA DONACIÓN
 // COMPONENTE COMPARTIDO ENTRE ROLES
 // ======================================================
-
-const STANDARD_STEPS = [
-
-  {
-    id: 'REGISTRADA',
-    title: 'Donación registrada',
-    description: 'El aporte fue registrado.',
-    icon: 'checkmark-outline',
-  },
-
-  {
-    id: 'ACEPTADA',
-    title: 'Donación aceptada',
-    description: 'La organización acepta el aporte.',
-    icon: 'checkmark-outline',
-  },
-
-  {
-    id: 'COORDINADA',
-    title: 'Entrega coordinada',
-    description: 'Se acuerdan los detalles de entrega.',
-    icon: 'calendar-outline',
-  },
-
-  {
-    id: 'RECIBIDA',
-    title: 'Donación recibida',
-    description: 'La organización confirma la recepción.',
-    icon: 'checkmark-done-outline',
-  },
-
-];
-
-
-const STATUS_INDEX = {
-
-  PENDIENTE: 0,
-
-  ACEPTADA: 1,
-
-  COORDINADA: 2,
-
-  RECIBIDA: 3,
-
-};
-
-
-// ======================================================
-// CONSTRUIR REPRESENTACIÓN DEL PROGRESO
-// ======================================================
-
-function construirEtapas(estado) {
-
-  if (estado === 'RECHAZADA') {
-
-    return [
-
-      {
-
-        ...STANDARD_STEPS[0],
-
-        visualState: 'completed',
-
-      },
-
-      {
-
-        id: 'RECHAZADA',
-
-        title: 'Donación rechazada',
-
-        description:
-          'La organización no pudo aceptar el aporte.',
-
-        icon: 'close-outline',
-
-        visualState: 'rejected',
-
-      },
-
-    ];
-
-  }
-
-
-  const indiceActual =
-    STATUS_INDEX[estado];
-
-
-  return STANDARD_STEPS.map(
-
-    (etapa, index) => ({
-
-      ...etapa,
-
-      visualState:
-
-        indiceActual === undefined
-
-          ? 'pending'
-
-          : index < indiceActual
-
-            ? 'completed'
-
-            : index === indiceActual
-
-              ? 'current'
-
-              : 'pending',
-
-    })
-
-  );
-
-}
-
 
 // ======================================================
 // COMPONENTE PRINCIPAL
@@ -158,7 +45,7 @@ export default function DonationTimeline({
 }) {
 
   const etapas =
-    construirEtapas(estado);
+    construirEtapasDonacion(estado);
 
 
   return (

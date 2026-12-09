@@ -1,14 +1,24 @@
+import * as ImagePicker from 'expo-image-picker';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import BottomSheet from '../components/overlays/BottomSheet';
+import useTabActive from '../components/navigation/TabActivityContext';
+import { prepararFotoVoluntario } from '../utils/volunteerPhotoSelection';
 import React, {
   useEffect,
   useState,
   useRef,
+  useMemo as ReactUseMemo,
 } from 'react';
-
 import {
   View,
   StyleSheet,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
+
+import {
+  resolverFotoVoluntario,
+} from '../utils/volunteerAvatarUtils';
 
 import AppText
   from '../components/ui/AppText';
@@ -31,8 +41,6 @@ import ProfileInfoRow
 import ProfileActionRow
   from '../components/profile/ProfileActionRow';
 
-import EditPersonalDataSheet
-  from '../components/profile/EditPersonalDataSheet';
 
 import AnimatedPressable
   from '../components/motion/AnimatedPressable';
@@ -120,6 +128,8 @@ onReintentarIntereses,
 
 onGuardarIntereses,
   onGuardarDatosPersonales,
+  onGuardarFoto,
+  onEliminarFoto,
 
   guardandoDatosPersonales = false,
   onSwipeBlockedChange,
@@ -164,11 +174,68 @@ const formulario = usePersonalDataForm({
 
 });
 
+const [editandoNombre, setEditandoNombre] = useState(false);
+const [menuFoto, setMenuFoto] = useState(false);
+const [confirmarEliminarFoto, setConfirmarEliminarFoto] = useState(false);
+const [procesandoFoto, setProcesandoFoto] = useState(false);
+const [errorFoto, setErrorFoto] = useState(null);
+const fotoEnCurso = useRef(false);
+const eliminarAlCerrarMenu = useRef(false);
+const contextoFoto = useRef(0);
+const activo = useTabActive();
+useEffect(() => {
+  if (!activo) { eliminarAlCerrarMenu.current = false; ++contextoFoto.current; setMenuFoto(false); setConfirmarEliminarFoto(false); setEditandoNombre(false); }
+  return () => { ++contextoFoto.current; };
+}, [activo, voluntario?.id_usuario]);
+const formularioNombre = usePersonalDataForm({
+  onGuardar: onGuardarDatosPersonales, guardando: guardandoDatosPersonales, nameOnly: true,
+});
+const ocupadoPerfil = guardandoDatosPersonales || formulario.estaGuardando || formularioNombre.estaGuardando || procesandoFoto;
+const seleccionarFoto = async () => {
+  if (fotoEnCurso.current || ocupadoPerfil) return;
+  fotoEnCurso.current = true;
+  setProcesandoFoto(true);
+  setErrorFoto(null);
+  const contexto = contextoFoto.current;
+  try {
+    const permiso = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (contexto !== contextoFoto.current) return;
+    if (!permiso.granted) throw new Error('Habilitá el acceso a las fotos en los permisos de la aplicación.');
+    const resultado = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, allowsMultipleSelection: false, quality: 1 });
+    if (contexto !== contextoFoto.current || resultado.canceled) return;
+    const imagen = prepararFotoVoluntario(resultado.assets?.[0]);
+    const ok = await onGuardarFoto?.(imagen);
+    if (contexto === contextoFoto.current && ok) setMenuFoto(false);
+  } catch (error) {
+    if (contexto === contextoFoto.current) setErrorFoto(error.message || 'No se pudo seleccionar la imagen.');
+  } finally { fotoEnCurso.current = false; setProcesandoFoto(false); }
+};
+const eliminarFoto = async () => {
+  if (fotoEnCurso.current || ocupadoPerfil) return;
+  fotoEnCurso.current = true;
+  setProcesandoFoto(true);
+  const contexto = contextoFoto.current;
+  try {
+    const ok = await onEliminarFoto?.();
+    if (contexto === contextoFoto.current && ok) setConfirmarEliminarFoto(false);
+  } finally { fotoEnCurso.current = false; setProcesandoFoto(false); }
+};
+
+const cancelarEdicionNombre = () => {
+  if (formularioNombre.estaGuardando) return;
+  formularioNombre.restablecer();
+  setEditandoNombre(false);
+};
+const guardarNombre = async () => {
+  if (await formularioNombre.guardar()) setEditandoNombre(false);
+};
+
 const iniciarEdicionTelefono = () => {
 
   if (
     !voluntario ||
-    formulario.estaGuardando
+    editandoNombre ||
+    ocupadoPerfil
   ) {
 
     return;
@@ -459,12 +526,24 @@ const alternarSeccionReputacion = () => {
 
   ].filter(Boolean).join(' ');
 
+const fotoPerfilUrl = resolverFotoVoluntario(
+  voluntario?.foto_perfil_url
+);
 
+const fotoPerfilSource = ReactUseMemo(
+  () => fotoPerfilUrl
+    ? { uri: fotoPerfilUrl }
+    : null,
+  [fotoPerfilUrl]
+);
   // ====================================================
   // ENCABEZADO
   // ====================================================
-const renderHeader = () => (
-
+const renderHeader = (integrated = false) => (
+  <>
+    {Platform.OS === 'android' && (
+      <SafeAreaView edges={['top']} pointerEvents="none" style={{ backgroundColor: integrated ? 'transparent' : colors.primaryDark }} />
+    )}
   <ScreenHeader
 
     title="Mi perfil"
@@ -475,24 +554,25 @@ const renderHeader = () => (
 
     variant="green"
 
-    gradientColors={gradients.profileHeader}
+    gradientColors={integrated ? null : gradients.profileHeader}
 
     layout="expanded"
 
     showDivider={false}
 
-    style={{
-      minHeight: 112,
-      paddingTop: spacing.md,
-      paddingBottom: spacing.sm,
-    }}
-
+  style={{
+  ...(integrated ? { backgroundColor: 'transparent' } : {}),
+  minHeight: integrated ? 116 : 150,
+  paddingHorizontal: 20,
+  paddingTop: spacing.lg,
+  paddingBottom: integrated ? spacing.xs : spacing.md,
+}}
   />
-
+  </>
 );
 
 // MOD-71: evitar descartar cambios al cambiar de pestaña por gesto.
-const bloquearSwipePerfil = editandoTelefono || interesesVisibles ||
+const bloquearSwipePerfil = editandoNombre || menuFoto || confirmarEliminarFoto || procesandoFoto || editandoTelefono || interesesVisibles ||
   (interesesCargados && hayCambiosIntereses) || guardandoDatosPersonales || formulario.estaGuardando || procesandoIntereses;
 React.useLayoutEffect(() => {
   onSwipeBlockedChange?.(bloquearSwipePerfil);
@@ -586,34 +666,52 @@ if (!voluntario) {
 
   <View style={styles.container}>
 
-  <ScreenTransition
+    <ProfileIdentity
+      name={nombreCompleto || 'Voluntario'}
+      badgeLabel="Voluntario"
+      badgeIcon="person-outline"
+      variant="green"
+      avatarSize={112}
+      imageSource={fotoPerfilSource}
+      coverHeader={renderHeader(true)}
+      coverSpacing={36}
+      nameEditor={editandoNombre ? (
+        <ScreenTransition transitionKey="editar-nombre" direction="up" duration={180} offset={4}>
+          <View style={styles.phoneEditContainer}>
+            <FormInput label="Nombre" required maxLength={100} autoCapitalize="words"
+              value={formularioNombre.datos.nombre} error={formularioNombre.errores.nombre}
+              disabled={formularioNombre.estaGuardando} onChangeText={v => formularioNombre.actualizarCampo('nombre', v)} />
+            <FormInput label="Apellido" required maxLength={100} autoCapitalize="words"
+              value={formularioNombre.datos.apellido} error={formularioNombre.errores.apellido}
+              disabled={formularioNombre.estaGuardando} onChangeText={v => formularioNombre.actualizarCampo('apellido', v)} />
+            {!!formularioNombre.errorGeneral && <AppText variant="caption" color={colors.error} accessibilityLiveRegion="polite">{formularioNombre.errorGeneral}</AppText>}
+            <View style={styles.phoneEditActions}>
+              <AnimatedPressable onPress={cancelarEdicionNombre} disabled={formularioNombre.estaGuardando}
+                accessibilityRole="button" accessibilityLabel="Cancelar edición del nombre y apellido"
+                style={[styles.phoneActionButton, styles.phoneCancelButton]}>
+                <AppIcon name="close-outline" size={23} color={colors.textSecondary} />
+              </AnimatedPressable>
+              <AnimatedPressable onPress={guardarNombre}
+                disabled={formularioNombre.estaGuardando || !formularioNombre.hayCambios}
+                accessibilityRole="button" accessibilityLabel="Guardar nombre y apellido"
+                accessibilityState={{ disabled: formularioNombre.estaGuardando || !formularioNombre.hayCambios, busy: formularioNombre.estaGuardando }}
+                style={[styles.phoneActionButton, styles.phoneSaveButton, (!formularioNombre.hayCambios || formularioNombre.estaGuardando) && styles.phoneActionDisabled]}>
+                {formularioNombre.estaGuardando ? <ActivityIndicator size="small" color={colors.white} /> : <AppIcon name="checkmark-outline" size={23} color={colors.white} />}
+              </AnimatedPressable>
+            </View>
+          </View>
+        </ScreenTransition>
+      ) : null}
+      nameAction={<AnimatedPressable style={styles.editPhoneButton} disabled={ocupadoPerfil || editandoTelefono} accessibilityRole="button" accessibilityLabel="Editar nombre y apellido" onPress={() => { formularioNombre.iniciar(voluntario); setEditandoNombre(true); }}><AppIcon name="create-outline" size={20} color={colors.primary} /></AnimatedPressable>}
+      avatarAction={<AnimatedPressable style={styles.cameraButton} disabled={ocupadoPerfil || editandoTelefono || editandoNombre} accessibilityRole="button" accessibilityLabel="Editar foto de perfil" onPress={() => { setErrorFoto(null); setMenuFoto(true); }}><AppIcon name="camera" size={20} color={colors.white} /></AnimatedPressable>}
+    />
 
-    transitionKey="perfil-contenido"
-
-    direction="up"
-
-    duration={260}
-
-    offset={8}
-
-  >
-
-    {renderHeader()}
-
-    {/* IDENTIDAD */}
-
-   <ProfileIdentity
-
-  name={nombreCompleto || 'Voluntario'}
-
-  badgeLabel="Voluntario"
-
-  badgeIcon="person-outline"
-
-  variant="green"
-
-/>
-
+    <ScreenTransition
+      transitionKey="perfil-contenido"
+      direction="up"
+      duration={260}
+      offset={8}
+    >
 
       {/* INFORMACIÓN PERSONAL */}
 
@@ -862,6 +960,7 @@ value={
       <AnimatedPressable
 
         onPress={iniciarEdicionTelefono}
+        disabled={editandoNombre || ocupadoPerfil}
 
         accessibilityRole="button"
 
@@ -1275,6 +1374,15 @@ value={
 
       </View>
       </ScreenTransition>
+      <BottomSheet visible={menuFoto} title="Foto de perfil" closeDisabled={ocupadoPerfil} dismissOnBackdrop={!ocupadoPerfil} onClose={() => setMenuFoto(false)} onClosed={() => { if (eliminarAlCerrarMenu.current) { eliminarAlCerrarMenu.current = false; if (activo) setConfirmarEliminarFoto(true); } }}>
+        <ProfileActionRow icon="image-outline" title={fotoPerfilUrl ? 'Cambiar foto' : 'Seleccionar foto de la galería'} disabled={ocupadoPerfil} showChevron={false} onPress={seleccionarFoto} />
+        {!!fotoPerfilUrl && <ProfileActionRow icon="trash-outline" title="Eliminar foto" destructive disabled={ocupadoPerfil} showChevron={false} onPress={() => { eliminarAlCerrarMenu.current = true; setMenuFoto(false); }} />}
+        <ProfileActionRow icon="close-outline" title="Cancelar" disabled={ocupadoPerfil} showChevron={false} divider={false} onPress={() => setMenuFoto(false)} />
+        {procesandoFoto && <ActivityIndicator color={colors.primary} />}
+        {!!errorFoto && <AppText color={colors.error}>{errorFoto}</AppText>}
+      </BottomSheet>
+      <ConfirmModal visible={confirmarEliminarFoto} title="Eliminar foto de perfil" message="Volverás a mostrar tus iniciales. ¿Deseás eliminar la fotografía?" confirmText="Eliminar" cancelText="Cancelar" destructive loading={ocupadoPerfil} onConfirm={eliminarFoto} onCancel={() => setConfirmarEliminarFoto(false)} />
+
       
      
     </View>
@@ -1421,6 +1529,7 @@ reputationContainer: {
   paddingVertical: spacing.md,
 
 },
+cameraButton: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.white, alignItems: 'center', justifyContent: 'center' },
 editPhoneButton: {
 
   width: 44,

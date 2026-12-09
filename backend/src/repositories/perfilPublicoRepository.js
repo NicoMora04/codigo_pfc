@@ -372,18 +372,9 @@ WHERE op.id_organizacion = $1
   -- Oportunidad publicada y no eliminada
   AND op.estado = 'PUBLICADA'
   AND op.eliminado_en IS NULL
-
-  -- La inscripción debe continuar abierta
-  AND op.fecha_inicio > NOW()
-  AND op.fecha_fin >= NOW()
-
-  -- Deben existir cupos disponibles
-  AND op.cupo_total > (
-    SELECT COUNT(*)::int
-    FROM inscripcion i
-    WHERE i.id_oportunidad = op.id_oportunidad
-      AND i.estado = 'ACEPTADA'
-  )
+-- La oportunidad debe continuar vigente.
+-- Puede encontrarse en curso o tener el cupo completo.
+AND op.fecha_fin > NOW()
 
 ORDER BY op.fecha_inicio ASC
     `,
@@ -849,6 +840,16 @@ exports.obtenerPerfilPublicoPorSlug = async (
         op.descripcion,
         op.requisitos,
         op.cupo_total,
+        GREATEST(
+          op.cupo_total - (
+            SELECT COUNT(*)::int
+            FROM inscripcion i
+            WHERE i.id_oportunidad = op.id_oportunidad
+              AND i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
+          ),
+          0
+        ) AS cupos_disponibles,
+        op.estado,
         op.fecha_inicio,
         op.fecha_fin,
         op.urgencia,
@@ -857,10 +858,11 @@ exports.obtenerPerfilPublicoPorSlug = async (
       FROM oportunidad op
 
       WHERE op.id_organizacion = $1
-        AND op.estado = 'PUBLICADA'
-        AND op.eliminado_en IS NULL
+  AND op.estado = 'PUBLICADA'
+  AND op.eliminado_en IS NULL
+  AND op.fecha_fin > NOW()
 
-      ORDER BY op.fecha_inicio ASC
+ORDER BY op.fecha_inicio ASC
       `,
       [perfil.id_organizacion]
     )

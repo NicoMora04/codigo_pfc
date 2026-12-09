@@ -1,13 +1,8 @@
-import React, {
-  useState,
-  useEffect,
-} from 'react';
+import React from 'react';
 
 import {
   View,
   StyleSheet,
-  LayoutAnimation,
-  useWindowDimensions,
 } from 'react-native';
 
 import {
@@ -15,11 +10,8 @@ import {
   AppIcon,
 } from '../ui';
 
-import AnimatedPressable
-  from '../motion/AnimatedPressable';
-
-import useReducedMotion
-  from '../../hooks/useReducedMotion';
+import ExpandableText
+  from '../ui/ExpandableText';
 
 import {
   colors,
@@ -29,17 +21,7 @@ import {
 
 
 // ======================================================
-// CONFIGURACIÓN
-// ======================================================
-
-const LINEAS_VISIBLES = 5;
-
-
-
-
-// ======================================================
-// COMPONENTE PRINCIPAL
-// MEJORAS UI/UX - ACTIVIDAD 2.2
+// INFORMACIÓN INSTITUCIONAL
 // ======================================================
 
 export default function OrganizationInformation({
@@ -50,14 +32,6 @@ export default function OrganizationInformation({
 
 }) {
 
-  const reduceMotion = useReducedMotion();
-
-  const {
-    width,
-    fontScale,
-  } = useWindowDimensions();
-
-
   const texto =
 
     typeof descripcion === 'string'
@@ -67,82 +41,11 @@ export default function OrganizationInformation({
       : '';
 
 
-  const [expandido, setExpandido] =
-    useState(false);
-
-  const [requiereExpansion, setRequiereExpansion] =
-    useState(false);
-
-
-  // ====================================================
-  // RESTABLECER ESTADO
-  // ====================================================
-
-  useEffect(() => {
-
-    setExpandido(false);
-
-    setRequiereExpansion(false);
-
-  }, [
-    texto,
-    width,
-    fontScale,
-  ]);
-
-
-  // ====================================================
-  // MEDIR CANTIDAD REAL DE LÍNEAS
-  // ====================================================
-
-  const medirDescripcion = event => {
-
-    const cantidadLineas =
-      event.nativeEvent.lines.length;
-
-    setRequiereExpansion(
-
-      cantidadLineas > LINEAS_VISIBLES
-
-    );
-
-  };
-
-
-  // ====================================================
-  // EXPANDIR O CONTRAER
-  // ====================================================
-
-  const alternarExpansion = () => {
-
-    if (!reduceMotion) {
-
-      LayoutAnimation.configureNext({
-
-        duration: 250,
-
-        update: {
-
-          type: LayoutAnimation.Types.easeInEaseOut,
-
-        },
-
-      });
-
-    }
-
-    setExpandido(actual => !actual);
-
-  };
-
-
   return (
 
     <View style={[styles.container, style]}>
 
-      {/* ===============================================
-          ENCABEZADO
-      =============================================== */}
+      {/* ENCABEZADO */}
 
       <View style={styles.header}>
 
@@ -160,7 +63,6 @@ export default function OrganizationInformation({
 
         </View>
 
-
         <View style={styles.headerText}>
 
           <AppText
@@ -176,7 +78,6 @@ export default function OrganizationInformation({
             Sobre la organización
 
           </AppText>
-
 
           <AppText
 
@@ -195,152 +96,23 @@ export default function OrganizationInformation({
       </View>
 
 
-      {/* ===============================================
-          DESCRIPCIÓN INSTITUCIONAL
-      =============================================== */}
+      {/* DESCRIPCIÓN INSTITUCIONAL */}
 
       {texto ? (
 
-        <View style={styles.descriptionContainer}>
+        <ExpandableText
 
-          {/* MEDICIÓN INVISIBLE DEL TEXTO COMPLETO */}
+          text={texto}
 
-          <View
+          maxLines={4}
 
-            pointerEvents="none"
+          textStyle={styles.description}
 
-            accessible={false}
+          accessibilityName="Descripción institucional"
 
-            importantForAccessibility="no-hide-descendants"
-
-            style={styles.measurement}
-
-          >
-
-            <AppText
-
-              variant="body"
-
-              style={styles.description}
-
-              onTextLayout={medirDescripcion}
-
-            >
-
-              {texto}
-
-            </AppText>
-
-          </View>
-
-
-          {/* DESCRIPCIÓN VISIBLE */}
-
-          <AppText
-
-            variant="body"
-
-            color={colors.text}
-
-            style={styles.description}
-
-            numberOfLines={
-
-              expandido
-
-                ? undefined
-
-                : LINEAS_VISIBLES
-
-            }
-
-            ellipsizeMode="tail"
-
-            selectable={expandido || !requiereExpansion}
-
-          >
-
-            {texto}
-
-          </AppText>
-
-
-          {/* CONTROL DE EXPANSIÓN */}
-
-          {requiereExpansion && (
-
-            <AnimatedPressable
-
-              onPress={alternarExpansion}
-
-              accessibilityRole="button"
-
-              accessibilityState={{
-
-                expanded: expandido,
-
-              }}
-
-              accessibilityLabel={
-
-                expandido
-
-                  ? 'Ver menos descripción'
-
-                  : 'Ver descripción completa'
-
-              }
-
-              style={styles.expandButton}
-
-            >
-
-              <AppText
-
-                variant="buttonSmall"
-
-                color={colors.primary}
-
-              >
-
-                {expandido
-
-                  ? 'Ver menos'
-
-                  : 'Ver más'}
-
-              </AppText>
-
-
-              <AppIcon
-
-                name={
-
-                  expandido
-
-                    ? 'chevron-up-outline'
-
-                    : 'chevron-down-outline'
-
-                }
-
-                size={18}
-
-                color={colors.primary}
-
-              />
-
-            </AnimatedPressable>
-
-          )}
-
-        </View>
+        />
 
       ) : (
-
-        /* =============================================
-            ESTADO SIN DESCRIPCIÓN
-        ============================================= */
 
         <View style={styles.emptyContainer}>
 
@@ -353,7 +125,6 @@ export default function OrganizationInformation({
             color={colors.textSecondary}
 
           />
-
 
           <AppText
 
@@ -439,68 +210,11 @@ const styles = StyleSheet.create({
 
   },
 
-
-  // ====================================================
-  // DESCRIPCIÓN
-  // ====================================================
-
-  descriptionContainer: {
-
-    width: '100%',
-
-    position: 'relative',
-
-  },
-
   description: {
 
     lineHeight: 25,
 
   },
-
-  measurement: {
-
-    position: 'absolute',
-
-    top: 0,
-
-    left: 0,
-
-    right: 0,
-
-    opacity: 0,
-
-  },
-
-
-  // ====================================================
-  // CONTROL DE EXPANSIÓN
-  // ====================================================
-
-  expandButton: {
-
-    alignSelf: 'center',
-
-    flexDirection: 'row',
-
-    alignItems: 'center',
-
-    justifyContent: 'center',
-
-    minHeight: 48,
-
-    paddingHorizontal: spacing.lg,
-
-    gap: spacing.xs,
-
-    marginTop: spacing.xs,
-
-  },
-
-
-  // ====================================================
-  // ESTADO SIN DESCRIPCIÓN
-  // ====================================================
 
   emptyContainer: {
 

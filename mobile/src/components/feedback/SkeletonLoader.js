@@ -506,123 +506,27 @@ function EnrollmentSummarySkeleton() {
 // ======================================================
 
 function EnrollmentCardSkeleton() {
-
   return (
-
     <View style={styles.enrollmentCard}>
-
-      {/* ESTADO DE LA INSCRIPCIÓN */}
-
-      <SkeletonBlock
-
-        height={34}
-
-        borderRadius={radius.full}
-
-      />
-
-
-      {/* INFORMACIÓN PRINCIPAL */}
-
+      <SkeletonBlock height={104} borderRadius={radius.lg - 1} />
       <View style={styles.enrollmentCardBody}>
-
-        {/* TÍTULO */}
-
+        <SkeletonBlock width="70%" height={34} borderRadius={radius.sm} />
         <View style={styles.enrollmentTitle}>
-
-          <SkeletonBlock
-
-            width="95%"
-
-            height={18}
-
-          />
-
-          <SkeletonBlock
-
-            width="75%"
-
-            height={18}
-
-          />
-
+          <SkeletonBlock width="95%" height={18} />
+          <SkeletonBlock width="75%" height={18} />
         </View>
-
-
-        {/* ORGANIZACIÓN */}
-
-        <View style={styles.enrollmentMetadataRow}>
-
-          <SkeletonBlock
-
-            width={16}
-
-            height={16}
-
-          />
-
-          <SkeletonBlock
-
-            width="72%"
-
-            height={14}
-
-          />
-
+        {[72, 60, 55].map(width => (
+          <View key={width} style={styles.enrollmentMetadataRow}>
+            <SkeletonBlock width={16} height={16} />
+            <SkeletonBlock width={`${width}%`} height={14} />
+          </View>
+        ))}
+        <View style={styles.enrollmentCardActions}>
+          <SkeletonBlock width="85%" height={44} borderRadius={radius.button} />
         </View>
-
-
-        {/* FECHA */}
-
-        <View style={styles.enrollmentMetadataRow}>
-
-          <SkeletonBlock
-
-            width={16}
-
-            height={16}
-
-          />
-
-          <SkeletonBlock
-
-            width="60%"
-
-            height={14}
-
-          />
-
-        </View>
-
       </View>
-
-
-      {/* ACCIONES */}
-
-      <View style={styles.enrollmentCardActions}>
-
-        <SkeletonBlock
-
-          height={48}
-
-          borderRadius={radius.button}
-
-        />
-
-        <SkeletonBlock
-
-          height={48}
-
-          borderRadius={radius.button}
-
-        />
-
-      </View>
-
     </View>
-
   );
-
 }
 
 // ======================================================
@@ -2694,15 +2598,14 @@ enrollmentCard: {
 
   borderRadius: radius.lg,
 
-  padding: spacing.sm,
-
-  gap: spacing.sm,
+  overflow: 'hidden',
 
 },
 
 enrollmentCardBody: {
 
   flex: 1,
+  padding: spacing.sm,
 
   gap: spacing.sm,
 

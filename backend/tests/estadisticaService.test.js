@@ -109,9 +109,8 @@ beforeEach(() => {
   repository.obtenerDonacionesGlobalesPorEstado.mockResolvedValue([
 
     { estado: 'PENDIENTE', cantidad: 22 },
-    { estado: 'ACEPTADA', cantidad: 3 },
+    { estado: 'ACEPTADA', cantidad: 8 },
     { estado: 'RECHAZADA', cantidad: 5 },
-    { estado: 'COORDINADA', cantidad: 5 },
     { estado: 'RECIBIDA', cantidad: 4 },
 
   ]);

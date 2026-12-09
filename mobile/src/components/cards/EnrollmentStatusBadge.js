@@ -65,18 +65,12 @@ const estadosInscripcion = {
     backgroundColor: colors.errorSoft,
   },
 
-  ACTIVIDAD_CANCELADA: {
-
+ACTIVIDAD_CANCELADA: {
   label: 'Actividad cancelada',
-
   icon: 'alert-circle-outline',
-
   color: colors.error,
-
   backgroundColor: colors.errorSoft,
-
 },
-
 ACTIVIDAD_FINALIZADA: {
 
   label: 'Actividad finalizada',
@@ -103,7 +97,7 @@ const etiquetasCompactas = Object.freeze({
 
   RECHAZADA: 'Rechazada',
 
-  CANCELADA: 'Cancelada',
+  CANCELADA: 'Inscripción Cancelada',
 
   COMPLETADA: 'Completada',
 

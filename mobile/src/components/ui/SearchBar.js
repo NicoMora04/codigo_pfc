@@ -59,9 +59,11 @@ export default function SearchBar({
 
   autoFocus = false,
 
-  style,
+compact = false,
 
-  inputStyle,
+style,
+
+inputStyle,
 
 }) {
 
@@ -87,13 +89,15 @@ export default function SearchBar({
 
   };
 
-  const commonStyle = [
+const commonStyle = [
 
-    styles.searchContainer,
+  styles.searchContainer,
 
-    focused && styles.focused,
+  compact && styles.searchContainerCompact,
 
-  ];
+  focused && styles.focused,
+
+];
 
   return (
 
@@ -105,9 +109,9 @@ export default function SearchBar({
 
           <AppIcon
 
-            name="search-outline"
+           name="search-outline"
 
-            size={23}
+size={compact ? 20 : 23}
 
             color={
               focused
@@ -145,7 +149,11 @@ export default function SearchBar({
 
             autoCorrect={false}
 
-            style={[styles.input, inputStyle]}
+           style={[
+  styles.input,
+  compact && styles.inputCompact,
+  inputStyle,
+]}
 
           />
 
@@ -159,15 +167,18 @@ export default function SearchBar({
 
               accessibilityLabel="Limpiar búsqueda"
 
-              style={styles.clearButton}
+              style={[
+  styles.clearButton,
+  compact && styles.clearButtonCompact,
+]}
 
             >
 
               <AppIcon
 
-                name="close-circle"
+               name="close-circle"
 
-                size={21}
+size={compact ? 18 : 21}
 
                 color={colors.textSecondary}
 
@@ -201,8 +212,7 @@ export default function SearchBar({
 
             name="search-outline"
 
-            size={23}
-
+size={compact ? 20 : 23}
             color={colors.primary}
 
           />
@@ -407,5 +417,25 @@ const styles = StyleSheet.create({
     backgroundColor: colors.accent,
 
   },
+  searchContainerCompact: {
+  minHeight: 48,
+  paddingHorizontal: 12,
+  paddingVertical: 0,
+  gap: 8,
+  borderRadius: 12,
+},
+
+inputCompact: {
+  fontSize: 14,
+  lineHeight: 20,
+  minHeight: 44,
+  paddingVertical: 0,
+},
+
+clearButtonCompact: {
+  minWidth: 44,
+  minHeight: 44,
+  marginRight: -6,
+},
 
 });

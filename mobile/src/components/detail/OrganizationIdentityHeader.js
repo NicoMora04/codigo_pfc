@@ -482,7 +482,7 @@ const esVarianteAdmin =
 
           uri={logoUrl}
 
-          resizeMode="contain"
+          resizeMode="cover"
 
           style={styles.logoImage}
 

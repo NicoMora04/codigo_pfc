@@ -31,10 +31,6 @@ const estados = [
     texto: 'Rechazadas',
   },
   {
-    valor: 'COORDINADA',
-    texto: 'Coordinadas',
-  },
-  {
     valor: 'RECIBIDA',
     texto: 'Recibidas',
   },

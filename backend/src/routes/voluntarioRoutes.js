@@ -19,8 +19,64 @@ const verificarRol =
     '../middleware/roleMiddleware'
   );
 
+  const voluntarioFotoController =
+  require('../controllers/voluntarioFotoController');
 
-// ======================================================
+const uploadPerfilImagen =
+  require('../middleware/perfilImagenMiddleware');
+
+
+const procesarFotoVoluntario = (
+  req,
+  res,
+  next
+) => {
+
+  uploadPerfilImagen.single('imagen')(
+
+    req,
+
+    res,
+
+    error => {
+
+      if (!error) {
+
+        return next();
+
+      }
+
+      if (error.code === 'LIMIT_FILE_SIZE') {
+
+        return res.status(400).json({
+
+          error:
+            'La imagen no puede superar los 5 MB'
+
+        });
+
+      }
+
+      return res.status(
+        error.status === 400 ? 400 : 500
+      ).json({
+
+        error:
+
+          error.status === 400
+
+            ? error.message
+
+            : 'No se pudo procesar la imagen'
+
+      });
+
+    }
+
+  );
+
+};
+  // ======================================================
 // INTERESES DEL VOLUNTARIO
 // ======================================================
 
@@ -51,6 +107,38 @@ router.put(
   verificarToken,
   verificarRol('VOLUNTARIO'),
   voluntarioController.actualizarDatosPersonales
+);
+
+// ======================================================
+// FOTO DE PERFIL DEL VOLUNTARIO
+// F3.C.9
+// ======================================================
+
+router.post(
+
+  '/perfil/foto',
+
+  verificarToken,
+
+  verificarRol('VOLUNTARIO'),
+
+  procesarFotoVoluntario,
+
+  voluntarioFotoController.guardarFoto
+
+);
+
+
+router.delete(
+
+  '/perfil/foto',
+
+  verificarToken,
+
+  verificarRol('VOLUNTARIO'),
+
+  voluntarioFotoController.eliminarFoto
+
 );
 
 // ======================================================

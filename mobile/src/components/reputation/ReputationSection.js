@@ -566,7 +566,7 @@ const styles = StyleSheet.create({
 
   reviewsList: {
 
-    gap: spacing.sm,
+    gap: 0,
 
   },
   expandButton: {

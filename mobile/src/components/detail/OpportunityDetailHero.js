@@ -2,6 +2,7 @@ import React from 'react';
 
 import {
   View,
+  Pressable,
   StyleSheet,
 } from 'react-native';
 
@@ -10,7 +11,10 @@ import {
   AppIcon,
   AppBadge,
 } from '../ui';
-
+import useOpportunityClock from '../../hooks/useOpportunityClock';
+import { esOportunidadPublicadaVigente } from '../../utils/opportunityAvailability';
+import OpportunityTemporalBadge
+  from '../cards/OpportunityTemporalBadge';
 import {
   colors,
   spacing,
@@ -32,8 +36,12 @@ export default function OpportunityDetailHero({
   oportunidad,
 
   style,
+  mostrarEstado = false,
+  onVerOrganizacion,
 
 }) {
+
+  const ahora = useOpportunityClock(mostrarEstado);
 
   if (!oportunidad) {
 
@@ -81,9 +89,25 @@ export default function OpportunityDetailHero({
       : '';
 
 
+  const puedeVerOrganizacion =
+    typeof onVerOrganizacion === 'function' &&
+    !!oportunidad.id_organizacion &&
+    oportunidad.organizacion_disponible !== false;
+
+  const OrganizationRow = puedeVerOrganizacion ? Pressable : View;
+
   // ====================================================
   // RENDER
   // ====================================================
+
+  const estadoVisual = {
+    PUBLICADA: esOportunidadPublicadaVigente(oportunidad, new Date(ahora))
+      ? { label: 'Inscripciones abiertas', variant: 'success', icon: 'checkmark-circle-outline' }
+      : { label: 'Inscripciones cerradas', variant: 'warning', icon: 'lock-closed-outline' },
+    CERRADA: { label: 'Inscripciones cerradas', variant: 'warning', icon: 'lock-closed-outline' },
+    FINALIZADA: { label: 'Actividad finalizada', variant: 'neutral', icon: 'calendar-outline' },
+    CANCELADA: { label: 'Actividad cancelada', variant: 'error', icon: 'ban-outline' },
+  }[oportunidad.estado];
 
   return (
 
@@ -196,7 +220,22 @@ export default function OpportunityDetailHero({
           />
 
         )}
+      <OpportunityTemporalBadge
 
+  oportunidad={oportunidad}
+
+  style={styles.urgencyBadge}
+
+/>
+
+        {mostrarEstado && estadoVisual && (
+          <AppBadge
+            label={estadoVisual.label}
+            variant={estadoVisual.variant}
+            icon={estadoVisual.icon}
+            style={styles.urgencyBadge}
+          />
+        )}
 
         {/* TÍTULO */}
 
@@ -219,7 +258,14 @@ export default function OpportunityDetailHero({
 
         {/* ORGANIZACIÓN RESPONSABLE */}
 
-        <View style={styles.organizationRow}>
+        <OrganizationRow
+          style={styles.organizationRow}
+          {...(puedeVerOrganizacion ? {
+            onPress: onVerOrganizacion,
+            accessibilityRole: 'button',
+            accessibilityLabel: `Ver perfil de ${organizacion || 'la organización'}`,
+          } : {})}
+        >
 
           <View style={styles.organizationIcon}>
 
@@ -274,7 +320,15 @@ export default function OpportunityDetailHero({
 
           </View>
 
-        </View>
+          {puedeVerOrganizacion && (
+            <AppIcon
+              name="chevron-forward-outline"
+              size={20}
+              color={colors.primary}
+            />
+          )}
+
+        </OrganizationRow>
 
       </View>
 

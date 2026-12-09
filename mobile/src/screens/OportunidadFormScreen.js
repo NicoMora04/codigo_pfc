@@ -1,1287 +1,3227 @@
 import React from 'react';
-import DateTimePicker from '@react-native-community/datetimepicker'
-import {
 
-    obtenerReferenciaSesionActual as obtenerToken
-
-} from '../services/sessionManager';
 import {
   View,
-  Text,
-  TouchableOpacity,
+  ScrollView,
   StyleSheet,
-  TextInput,
-  ScrollView
+  KeyboardAvoidingView,
+  Platform,
+  ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 
+import DateTimePicker from '@react-native-community/datetimepicker';
+
+import {
+  AppButton,
+  AppCard,
+  AppIcon,
+  AppText,
+  CategoryChip,
+} from '../components/ui';
+
+import FormHeader from '../components/forms/FormHeader';
+import FormStepIndicator from '../components/forms/FormStepIndicator';
+import FormFooter from '../components/forms/FormFooter';
+import FormInput from '../components/forms/FormInput';
+import FormSection from '../components/forms/FormSection';
+import FormReviewRow from '../components/forms/FormReviewRow';
+
+import CarouselHint from '../components/ui/CarouselHint';
+import AnimatedPressable from '../components/motion/AnimatedPressable';
+import ScreenTransition from '../components/motion/ScreenTransition';
+
+import HorizontalEdgeScroll from '../components/ui/HorizontalEdgeScroll';
+import { horizontalRevealOffset } from '../utils/horizontalEdgeScrollUtils';
+
 import ConfirmModal from '../components/ConfirmModal';
+import MapaLeaflet from '../components/MapaLeaflet';
+
+import {
+  tieneCoordenadasValidas,
+} from '../components/map/mapLocationUtils';
+
+import useReducedMotion from '../hooks/useReducedMotion';
+
+import {
+  colors,
+  getCategoryVisual,
+} from '../theme';
+
+import {
+  obtenerReferenciaSesionActual as obtenerToken,
+  esReferenciaSesionActual,
+} from '../services/sessionManager';
 
 import {
   buscarUbicacionesPorTexto,
   registrarUbicacion,
-  
 } from '../services/ubicacionService';
 
 import {
   crearOportunidad,
   publicarOportunidad as publicarOportunidadService,
-  actualizarOportunidad
+  actualizarOportunidad,
 } from '../services/oportunidadService';
 
-export default function OportunidadFormScreen({tiposActividad,
-  onVolver,onGuardado,showAlert,oportunidadEditando,loading
-}) {
-    const [titulo, setTitulo] = React.useState('');
-    const [descripcion, setDescripcion] = React.useState('');
-    const [requisitos, setRequisitos] = React.useState('');
-    const [cupo, setCupo] = React.useState('');
-    const [idTipoActividad,setIdTipoActividad] = React.useState(null);
-    const [urgencia, setUrgencia] = React.useState('');
-    const [fechaInicio, setFechaInicio] = React.useState(null);
-    const [fechaFin, setFechaFin] = React.useState(null);
-    const [mostrarFechaInicio, setMostrarFechaInicio] =React.useState(false);
-    const [mostrarHoraInicio, setMostrarHoraInicio] =React.useState(false);
-    const [mostrarFechaFin, setMostrarFechaFin] =React.useState(false);
-    const [mostrarHoraFin, setMostrarHoraFin] =React.useState(false);
-    const [tipoUbicacion, setTipoUbicacion] = React.useState('');
-    const [radioKm, setRadioKm] = React.useState('');
-    const [busquedaUbicacion, setBusquedaUbicacion] =React.useState('');const [resultadosUbicacion, setResultadosUbicacion] = React.useState([]);
-    const [ubicacionSeleccionada, setUbicacionSeleccionada] = React.useState(null);
-    const [buscandoUbicacion, setBuscandoUbicacion] = React.useState(false);
-    const [confirmacionPublicar, setConfirmacionPublicar] = React.useState(false);
-    const buscarUbicacion = async (texto) => {
-    const busqueda = texto.trim();
+import {
+  esErrorSesionGestionado,
+} from '../utils/sessionErrors';
+
+import {
+  initialOpportunityForm,
+  validateOpportunityStep,
+  validateOpportunityForm,
+  opportunityPayload,
+} from '../utils/organizationOpportunityUtils';
+
+
+// ======================================================
+// CONSTANTES
+// ======================================================
+
+const STEPS = [
+  'Información',
+  'Participación',
+  'Fecha y lugar',
+  'Revisión',
+];
+
+const SECTION_TITLES = [
+  'Información general',
+  'Participación',
+  'Fecha y ubicación',
+];
+
+const URGENCIES = [
+  {
+    value: 'BAJA',
+    label: 'Baja',
+    color: '#64748B',
+    background: '#F1F5F9',
+  },
+  {
+    value: 'MEDIA',
+    label: 'Media',
+    color: colors.warning,
+    background: colors.warningSoft,
+  },
+  {
+    value: 'ALTA',
+    label: 'Alta',
+    color: colors.error,
+    background: colors.errorSoft,
+  },
+];
+
+const LOCATION_TYPES = [
+  {
+    value: 'EXACTA',
+    label: 'Ubicación exacta',
+  },
+  {
+    value: 'RADIO',
+    label: 'Por radio',
+  },
+];
+
+const EMPTY = [];
+
+
+// ======================================================
+// FORMATO COMPACTO DE FECHAS
+// ======================================================
+
+function formatDate(value) {
+
+  if (!value) {
+    return 'Sin fecha';
+  }
+
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) {
+    return 'Sin fecha';
+  }
+
+  const day = date.toLocaleDateString('es-AR', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+  const time = date.toLocaleTimeString('es-AR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  return `${day} · ${time} h`;
 
-    if (busqueda.length < 3) {
-        setResultadosUbicacion([]);
-        return;
-    }
-
-    try {
-        setBuscandoUbicacion(true);
-
-        const token = await obtenerToken();
-        const data = await buscarUbicacionesPorTexto(token,busqueda);
-
-        setResultadosUbicacion(data.resultados);
-    } catch (error) {
-        console.log(
-        'Error buscando ubicación:',
-        error.response?.data || error.message
-        );
-
-        setResultadosUbicacion([]);
-    } finally {
-        setBuscandoUbicacion(false);
-    }
-    };
-
-    const obtenerIdUbicacion = async () => {
-
-    if (!ubicacionSeleccionada) {
-        return null;
-    }
-
-    try {
-        const token = await obtenerToken();
-
-        const data = await registrarUbicacion(
-            token,
-            {
-                latitud: ubicacionSeleccionada.latitud,
-                longitud: ubicacionSeleccionada.longitud,
-                localidad: ubicacionSeleccionada.localidad,
-                provincia: ubicacionSeleccionada.provincia,
-                esAproximada: false,
-                direccion: ubicacionSeleccionada.nombre,
-            }
-            );
-            return data.ubicacion.id_ubicacion;
-
-    } catch (error) {
-
-        console.log(
-        'Error registrando ubicación:',
-        error.response?.data || error.message
-        );
-
-        throw error;
-    }
-    };
-
-    const validarFormulario = (paraPublicar = false) => {
-
-    if (!titulo.trim()) {
-        showAlert(
-        'error',
-        'Campo incompleto',
-        'Ingresá un título para la oportunidad.'
-        );
-        return false;
-    }
-
-    if (titulo.trim().length > 150) {
-    showAlert(
-        'error',
-        'Campo inválido',
-        'El título no puede superar los 150 caracteres.'
-    );
-    return false;
-    }
-
-    if (!descripcion.trim()) {
-        showAlert(
-        'error',
-        'Campo incompleto',
-        'Ingresá una descripción.'
-        );
-        return false;
-    }
-
-    if (!idTipoActividad) {
-        showAlert(
-        'error',
-        'Campo incompleto',
-        'Seleccioná un tipo de actividad.'
-        );
-        return false;
-    }
-
-    const cupoNumerico = Number(cupo);
-
-    if ( !cupo || !Number.isInteger(cupoNumerico) || cupoNumerico <= 0 ) {
-    showAlert(
-        'error',
-        'Campo inválido',
-        'Ingresá un cupo entero mayor a 0.'
-    );
-    return false;
-    }
-
-    if (!fechaInicio) {
-        showAlert(
-        'error',
-        'Campo incompleto',
-        'Seleccioná la fecha de inicio.'
-        );
-        return false;
-    }
-
-    if (!fechaFin) {
-        showAlert(
-        'error',
-        'Campo incompleto',
-        'Seleccioná la fecha de fin.'
-        );
-        return false;
-    }
-
-    if (fechaFin <= fechaInicio) {
-        showAlert(
-        'error',
-        'Fechas inválidas',
-        'La fecha de fin debe ser posterior a la fecha de inicio.'
-        );
-        return false;
-    }
-
-    if (!urgencia) {
-        showAlert(
-        'error',
-        'Campo incompleto',
-        'Seleccioná el nivel de urgencia.'
-        );
-        return false;
-    }
-
-    if (paraPublicar) {
-
-        if (!tipoUbicacion) {
-        showAlert(
-            'error',
-            'Campo incompleto',
-            'Seleccioná el tipo de ubicación.'
-        );
-        return false;
-        }
-
-        if (!ubicacionSeleccionada) {
-        showAlert(
-            'error',
-            'Campo incompleto',
-            'Seleccioná una ubicación.'
-        );
-        return false;
-        }
-    }
-
-    const radioNumerico = Number(radioKm);
-
-        if ( tipoUbicacion === 'RADIO' && (
-            !radioKm ||
-            !Number.isFinite(radioNumerico) ||
-            radioNumerico <= 0 ||
-            radioNumerico > 999.99
-        )
-        ) {
-        showAlert(
-            'error',
-            'Campo inválido',
-            'Ingresá un radio mayor a 0 y menor o igual a 999,99 km.'
-        );
-        return false;
-        }
-    
-
-    return true;
-    };
-    const guardarBorrador = async () => {
-        if (!validarFormulario(false)) {
-            return;
-        }
-
-    try {
-        const token = await obtenerToken();
-
-        const idUbicacion =
-        await obtenerIdUbicacion();
-
-        await crearOportunidad(
-        token,
-        {
-            idTipoActividad: idTipoActividad,
-            idUbicacion: idUbicacion,
-            titulo: titulo,
-            descripcion: descripcion,
-            requisitos: requisitos || null,
-            cupoTotal: Number(cupo),
-            fechaInicio: fechaInicio
-            ? fechaInicio.toISOString()
-            : null,
-            fechaFin: fechaFin
-            ? fechaFin.toISOString()
-            : null,
-            urgencia: urgencia,
-            tipoUbicacion: tipoUbicacion || null,
-            radioKm:
-            tipoUbicacion === 'RADIO'
-                ? Number(radioKm)
-                : null,
-        }
-        );
-
-        showAlert(
-        'success',
-        'Borrador guardado',
-        'La oportunidad se guardó correctamente como borrador.'
-        );
-
-    await onGuardado();
-
-    } catch (error) {
-
-        console.log(
-            'Error guardando borrador:',
-            error.response?.data || error.message
-        );
-
-        showAlert(
-            'error',
-            'Error',
-            error.response?.data?.error ||
-            'No se pudo guardar el borrador.'
-        );
-    }
-    };
-
-    const publicarOportunidad = async () => {
-        if (!validarFormulario(true)) {
-        return;
-        }
-
-    try {
-        const token = await obtenerToken();
-
-        // 1. Registrar o reutilizar la ubicación
-        const idUbicacion =
-        await obtenerIdUbicacion();
-
-        // 2. Crear la oportunidad como BORRADOR
-       const dataCreacion = await crearOportunidad(
-            token,
-            {
-                idTipoActividad: idTipoActividad,
-                idUbicacion: idUbicacion,
-                titulo: titulo,
-                descripcion: descripcion,
-                requisitos: requisitos || null,
-                cupoTotal: Number(cupo),
-                fechaInicio: fechaInicio
-                ? fechaInicio.toISOString()
-                : null,
-                fechaFin: fechaFin
-                ? fechaFin.toISOString()
-                : null,
-                urgencia: urgencia,
-                tipoUbicacion: tipoUbicacion || null,
-                radioKm:
-                tipoUbicacion === 'RADIO'
-                    ? Number(radioKm)
-                    : null,
-            }
-            );
-
-            const idOportunidad =
-            dataCreacion.oportunidad.id_oportunidad;
-
-        // 3. Cambiar oficialmente BORRADOR → PUBLICADA
-        await publicarOportunidadService(token,idOportunidad);
-
-        showAlert(
-        'success',
-        'Oportunidad publicada',
-        'La oportunidad se publicó correctamente.'
-        );
-
-        await onGuardado();
-
-    } catch (error) {
-
-        console.log(
-        'Error publicando oportunidad:',
-        error.response?.data || error.message
-        );
-
-        showAlert(
-        'error',
-        'Error',
-        error.response?.data?.error ||
-            'No se pudo publicar la oportunidad.'
-        );
-    }
-    };
-
-    const guardarCambios = async () => {
-
-        if (!validarFormulario(false)) {
-            return;
-        }
-
-        try {
-            const token = await obtenerToken();
-
-            const idUbicacion =
-            await obtenerIdUbicacion();
-
-            await actualizarOportunidad(
-                token,
-                oportunidadEditando.id_oportunidad,
-                {
-                    idTipoActividad,
-                    idUbicacion,
-                    titulo,
-                    descripcion,
-                    requisitos: requisitos || null,
-                    cupoTotal: Number(cupo),
-
-                    fechaInicio: fechaInicio
-                    ? fechaInicio.toISOString()
-                    : null,
-
-                    fechaFin: fechaFin
-                    ? fechaFin.toISOString()
-                    : null,
-
-                    urgencia,
-
-                    tipoUbicacion:
-                    tipoUbicacion || null,
-
-                    radioKm:
-                    tipoUbicacion === 'RADIO'
-                        ? Number(radioKm)
-                        : null,
-                }
-                );
-
-            showAlert(
-            'success',
-            'Cambios guardados',
-            'La oportunidad se modificó correctamente.'
-            );
-
-            await onGuardado();
-
-        } catch (error) {
-
-            console.log(
-            'Error modificando oportunidad:',
-            error.response?.data || error.message
-            );
-
-            showAlert(
-            'error',
-            'Error',
-            error.response?.data?.error ||
-                'No se pudo modificar la oportunidad.'
-            );
-        }
-        };
-
-    React.useEffect(() => {
-
-        if (busquedaUbicacion.trim().length < 3) {
-            setResultadosUbicacion([]);
-            return;
-        }
-
-        if (ubicacionSeleccionada) {
-            return;
-        }
-
-        const temporizador = setTimeout(() => {
-            buscarUbicacion(busquedaUbicacion);
-        }, 600);
-
-        return () => {
-            clearTimeout(temporizador);
-        };
-
-        }, [busquedaUbicacion, ubicacionSeleccionada]);
-
-    React.useEffect(() => {
-
-        if (!oportunidadEditando) {
-            return;
-        }
-
-        setTitulo(
-            oportunidadEditando.titulo || ''
-        );
-
-        setDescripcion(
-            oportunidadEditando.descripcion || ''
-        );
-
-        setRequisitos(
-            oportunidadEditando.requisitos || ''
-        );
-
-        setCupo(
-            oportunidadEditando.cupo_total
-            ? String(oportunidadEditando.cupo_total)
-            : ''
-        );
-
-        setIdTipoActividad(
-            oportunidadEditando.id_tipo_actividad
-        );
-
-        setUrgencia(
-            oportunidadEditando.urgencia || ''
-        );
-
-        setFechaInicio(
-            oportunidadEditando.fecha_inicio
-            ? new Date(oportunidadEditando.fecha_inicio)
-            : null
-        );
-
-        setFechaFin(
-            oportunidadEditando.fecha_fin
-            ? new Date(oportunidadEditando.fecha_fin)
-            : null
-        );
-
-        setTipoUbicacion(
-            oportunidadEditando.tipo_ubicacion || ''
-        );
-
-        setRadioKm(
-            oportunidadEditando.radio_km
-            ? String(oportunidadEditando.radio_km)
-            : ''
-        );
-
-        if (oportunidadEditando.id_ubicacion) {
-            const ubicacion = {
-                idUbicacion: oportunidadEditando.id_ubicacion,
-
-                nombre:
-                oportunidadEditando.direccion ||
-                oportunidadEditando.localidad ||
-                'Ubicación seleccionada',
-
-                detalle: [
-                oportunidadEditando.localidad,
-                oportunidadEditando.provincia
-                ]
-                .filter(Boolean)
-                .join(', '),
-
-                latitud:
-                Number(oportunidadEditando.latitud),
-
-                longitud:
-                Number(oportunidadEditando.longitud),
-
-                localidad:
-                oportunidadEditando.localidad,
-
-                provincia:
-                oportunidadEditando.provincia,
-
-                esAproximada:
-                oportunidadEditando.es_aproximada
-            };
-
-            setUbicacionSeleccionada(ubicacion);
-
-            setBusquedaUbicacion(
-                oportunidadEditando.direccion||
-                [
-                oportunidadEditando.localidad,
-                oportunidadEditando.provincia
-                ]
-                .filter(Boolean)
-                .join(', ')
-            );
-            }
-
-    }, [oportunidadEditando]);
- 
-  return (
-
-    <ScrollView style={styles.screen} contentContainerStyle={styles.scrollContent}>
-    <View style={styles.formContainer}>   
-
-        <TouchableOpacity
-            style={styles.backButton}
-            onPress={onVolver}
-        >
-            <Text style={styles.backButtonText}>
-            ← Volver
-            </Text>
-        </TouchableOpacity>
-
-        <View style={styles.titleContainer}>
-        <Text style={styles.title}>
-        {oportunidadEditando
-            ? 'Editar oportunidad'
-            : 'Nueva Oportunidad'}
-        </Text>
-
-
-        <Text style={styles.subtitle}>
-        {oportunidadEditando
-            ? 'Modificá los datos del borrador'
-            : 'Completá los datos de la actividad'}
-        </Text>
-    </View>
-
-        <Text style={styles.label}>
-        Título *
-        </Text>
-        
-
-        <TextInput
-        style={styles.input}
-        placeholder="Ej. Colecta de alimentos"
-        placeholderTextColor="#6B7280"
-        value={titulo}
-        onChangeText={setTitulo}
-        />
-
-        <Text style={styles.label}>
-        Descripción *
-        </Text>
-
-        <TextInput
-        style={[styles.input, styles.textArea]}
-        placeholder="Describí la actividad"
-        placeholderTextColor="#6B7280"
-        value={descripcion}
-        onChangeText={setDescripcion}
-        multiline
-        />
-
-
-        <Text style={styles.label}>
-        Tipo de actividad *
-        </Text>
-
-        <View style={styles.typeContainer}>
-        {tiposActividad.map((tipo) => (
-            <TouchableOpacity
-            key={tipo.id_tipo_actividad}
-            style={[
-                styles.typeButton,
-                idTipoActividad ===
-                tipo.id_tipo_actividad &&
-                styles.typeButtonActive
-            ]}
-            onPress={() =>
-                setIdTipoActividad(
-                tipo.id_tipo_actividad
-                )
-            }
-            >
-            <Text
-                style={[
-                styles.typeButtonText,
-                idTipoActividad ===
-                    tipo.id_tipo_actividad &&
-                    styles.typeButtonTextActive
-                ]}
-            >
-                {tipo.nombre}
-            </Text>
-            </TouchableOpacity>
-        ))}
-        </View>
-
-        <Text style={styles.label}>
-        Urgencia *
-        </Text>
-
-        <View style={styles.urgencyContainer}>
-        {['BAJA', 'MEDIA', 'ALTA'].map((nivel) => (
-            <TouchableOpacity
-            key={nivel}
-            style={[
-                styles.urgencyButton,
-                urgencia === nivel &&
-                styles.urgencyButtonActive
-            ]}
-            onPress={() => setUrgencia(nivel)}
-            >
-            <Text
-                style={[
-                styles.urgencyText,
-                urgencia === nivel &&
-                    styles.urgencyTextActive
-                ]}
-            >
-                {nivel.charAt(0) +
-                nivel.slice(1).toLowerCase()}
-            </Text>
-            </TouchableOpacity>
-        ))}
-        </View>
-
-       
-        <Text style={styles.label}>
-        Requisitos
-        </Text>
-
-        <TextInput
-        style={[styles.input, styles.textArea]}
-        placeholder="Ej. Ser mayor de 18 años"
-        placeholderTextColor="#6B7280"
-        value={requisitos}
-        onChangeText={setRequisitos}
-        multiline
-        />
-
-        <Text style={styles.label}>
-        Cupo *
-        </Text>
-
-        <TextInput
-        style={styles.input}
-        placeholder="Ej. 20"
-        placeholderTextColor="#6B7280"
-        value={cupo}
-        onChangeText={setCupo}
-        keyboardType="numeric"
-        />
-
-    <Text style={styles.label}>
-    Fecha de inicio *
-    </Text>
-
-    <TouchableOpacity
-    style={styles.input}
-    onPress={() => setMostrarFechaInicio(true)}
-    >
-    <Text
-        style={{
-        color: fechaInicio ? '#1F2937' : '#777777'
-        }}
-    >
-        {fechaInicio
-        ? fechaInicio.toLocaleString('es-AR')
-        : 'Seleccionar fecha y hora'}
-    </Text>
-    </TouchableOpacity>
-
-    {mostrarFechaInicio && (
-    <DateTimePicker
-        value={fechaInicio || new Date()}
-        mode="date"
-        onChange={(event, dateSeleccionada) => {
-        setMostrarFechaInicio(false);
-
-        if (
-            event.type === 'dismissed' ||
-            !dateSeleccionada
-        ) {
-            return;
-        }
-
-        setFechaInicio(dateSeleccionada);
-        setMostrarHoraInicio(true);
-        }}
-    />
-    )}
-
-    {mostrarHoraInicio && (
-    <DateTimePicker
-        value={fechaInicio || new Date()}
-        mode="time"
-        is24Hour={true}
-        onChange={(event, horaSeleccionada) => {
-        setMostrarHoraInicio(false);
-
-        if (
-            event.type === 'dismissed' ||
-            !horaSeleccionada
-        ) {
-            return;
-        }
-
-        setFechaInicio((fechaActual) => {
-            const nuevaFecha =
-            new Date(fechaActual || new Date());
-
-            nuevaFecha.setHours(
-            horaSeleccionada.getHours()
-            );
-
-            nuevaFecha.setMinutes(
-            horaSeleccionada.getMinutes()
-            );
-
-            nuevaFecha.setSeconds(0);
-            nuevaFecha.setMilliseconds(0);
-
-            return nuevaFecha;
-        });
-        }}
-        />
-    )}
-
-    <Text style={styles.label}>
-    Fecha de fin *
-    </Text>
-
-    <TouchableOpacity
-    style={styles.input}
-    onPress={() => setMostrarFechaFin(true)}
-    >
-    <Text
-        style={{
-        color: fechaFin ? '#1F2937' : '#777777',
-        }}
-    >
-        {fechaFin
-        ? fechaFin.toLocaleString('es-AR')
-        : 'Seleccionar fecha y hora'}
-    </Text>
-    </TouchableOpacity>
-
-    {mostrarFechaFin && (
-    <DateTimePicker
-        value={fechaFin || new Date()}
-        mode="date"
-        onChange={(event, dateSeleccionada) => {
-        setMostrarFechaFin(false);
-
-        if (
-            event.type === 'dismissed' ||
-            !dateSeleccionada
-        ) {
-            return;
-        }
-
-        setFechaFin(dateSeleccionada);
-        setMostrarHoraFin(true);
-        }}
-    />
-    )}
-
-    {mostrarHoraFin && (
-    <DateTimePicker
-        value={fechaFin || new Date()}
-        mode="time"
-        is24Hour={true}
-        onChange={(event, horaSeleccionada) => {
-        setMostrarHoraFin(false);
-
-        if (
-            event.type === 'dismissed' ||
-            !horaSeleccionada
-        ) {
-            return;
-        }
-
-        setFechaFin((fechaActual) => {
-            const nuevaFecha =
-            new Date(fechaActual || new Date());
-
-            nuevaFecha.setHours(
-            horaSeleccionada.getHours()
-            );
-
-            nuevaFecha.setMinutes(
-            horaSeleccionada.getMinutes()
-            );
-
-            nuevaFecha.setSeconds(0);
-            nuevaFecha.setMilliseconds(0);
-
-            return nuevaFecha;
-        });
-        }}
-    />
-    )}
-
-    <Text style={styles.label}>
-    Tipo de ubicación *
-    </Text>
-
-    <View style={styles.locationTypeContainer}>
-    {[
-        ['EXACTA', 'Ubicación exacta'],
-        ['RADIO', 'Por radio'],
-    ].map(([valor, etiqueta]) => (
-        <TouchableOpacity
-        key={valor}
-        style={[
-            styles.locationTypeButton,
-            tipoUbicacion === valor &&
-            styles.locationTypeButtonActive
-        ]}
-        onPress={() => {
-            setTipoUbicacion(valor);
-
-            if (valor === 'EXACTA') {
-            setRadioKm('');
-            }
-        }}
-        >
-        <Text
-            style={[
-            styles.locationTypeText,
-            tipoUbicacion === valor &&
-                styles.locationTypeTextActive
-            ]}
-        >
-            {etiqueta}
-        </Text>
-        </TouchableOpacity>
-    ))}
-    </View>
-
-    {tipoUbicacion === 'RADIO' && (
-    <>
-        <Text style={styles.label}>
-        Radio de cobertura (km) *
-        </Text>
-
-        <TextInput
-        style={styles.input}
-        placeholder="Ej. 5"
-        placeholderTextColor="#6B7280"
-        value={radioKm}
-        onChangeText={setRadioKm}
-        keyboardType="decimal-pad"
-        />
-    </>
-    )}
-
-
-    <Text style={styles.label}>
-    Ubicación *
-    </Text>
-
-    <View style={styles.locationSearchContainer}>
-    <TextInput
-        style={styles.input}
-        placeholder="Buscar dirección o lugar..."
-        placeholderTextColor="#6B7280"
-        value={busquedaUbicacion}
-        onChangeText={(texto) => {
-        setBusquedaUbicacion(texto);
-        setUbicacionSeleccionada(null);
-        }}
-    />
-
-    </View>
-
-    {buscandoUbicacion && (
-    <Text style={styles.searchingText}>
-        Buscando...
-    </Text>
-    )}
-
-    {resultadosUbicacion.map((resultado) => (
-    <TouchableOpacity
-        key={resultado.placeId}
-        style={styles.locationResult}
-        onPress={() => {
-        setUbicacionSeleccionada(resultado);
-        setBusquedaUbicacion(resultado.nombre);
-        setResultadosUbicacion([]);
-        }}
-    >
-    <View>
-        <Text style={styles.locationResultText}>
-            {resultado.nombre}
-        </Text>
-
-        <Text style={styles.locationResultDetail}>
-            {resultado.detalle}
-        </Text>
-    </View>
-    </TouchableOpacity>
-    ))}
-
-    {ubicacionSeleccionada && (
-    <View style={styles.selectedLocation}>
-        <Text style={styles.selectedLocationTitle}>
-        Ubicación seleccionada
-        </Text>
-
-        <Text style={styles.selectedLocationText}>
-        {ubicacionSeleccionada.nombre}
-        </Text>
-
-        <Text style={styles.locationResultDetail}>
-        {ubicacionSeleccionada.detalle}
-        </Text>
-    </View>
-    )}
-
-    {!oportunidadEditando && (
-    <TouchableOpacity
-        style={styles.publishButton}
-        onPress={() => { if (!validarFormulario(true)) {
-            return;
-             }
-
-            setConfirmacionPublicar(true);
-        }}
-    >
-        <Text style={styles.publishButtonText}>
-        Publicar oportunidad
-        </Text>
-    </TouchableOpacity>
-    )}
-        
-    {oportunidadEditando ? (
-        <TouchableOpacity
-            style={styles.saveButton}
-            onPress={guardarCambios}
-        >
-            <Text style={styles.saveButtonText}>
-            Guardar cambios
-            </Text>
-        </TouchableOpacity>
-        ) : (
-        <TouchableOpacity
-            style={styles.saveButton}
-            onPress={guardarBorrador}
-        >
-            <Text style={styles.saveButtonText}>
-            Guardar borrador
-            </Text>
-        </TouchableOpacity>
-        )}
-
-        <ConfirmModal
-        visible={confirmacionPublicar}
-        title="Publicar oportunidad"
-        message="La oportunidad quedará visible para los voluntarios y ya no podrá modificarse. ¿Deseás continuar?"
-        confirmText="Publicar"
-        cancelText="Volver"
-        destructive={false}
-        onCancel={() => setConfirmacionPublicar(false)}
-        onConfirm={() => {
-            setConfirmacionPublicar(false);
-            publicarOportunidad();
-        }}
-        loading={loading}
-        />
-        
-      </View>
-      </ScrollView>
-  );
 }
 
+
+// ======================================================
+// ENCABEZADO DE CADA PASO
+// ======================================================
+
+function StepIntro({
+  title,
+  description,
+  icon,
+}) {
+
+  return (
+
+    <View style={styles.intro}>
+
+      <View style={styles.introIcon}>
+
+        <AppIcon
+          name={icon}
+          size={22}
+          color={colors.primary}
+        />
+
+      </View>
+
+      <View style={styles.flex}>
+
+        <AppText
+          variant="sectionTitle"
+          color={colors.primaryDark}
+          style={styles.introTitle}
+        >
+          {title}
+        </AppText>
+
+        <AppText
+          variant="secondary"
+          color={colors.textSecondary}
+          style={styles.introDescription}
+        >
+          {description}
+        </AppText>
+
+      </View>
+
+    </View>
+
+  );
+
+}
+
+
+// ======================================================
+// CAMPO DE TEXTO COMPACTO
+// ======================================================
+
+function CompactInput({
+  multiline = false,
+  minHeight,
+  ...props
+}) {
+
+  return (
+
+    <FormInput
+      {...props}
+      multiline={multiline}
+      minHeight={
+        minHeight ??
+        (multiline ? 80 : 44)
+      }
+      style={styles.inputWrapper}
+      containerStyle={styles.inputContainer}
+      inputStyle={[
+        styles.input,
+        multiline && styles.multilineInput,
+      ]}
+    />
+
+  );
+
+}
+
+
+// ======================================================
+// MENSAJE DE ERROR INDIVIDUAL
+// ======================================================
+
+function FieldError({ message }) {
+
+  if (!message) {
+    return null;
+  }
+
+  return (
+
+    <AppText
+      variant="caption"
+      color={colors.error}
+      accessibilityLiveRegion="polite"
+      style={styles.fieldError}
+    >
+      {message}
+    </AppText>
+
+  );
+
+}
+
+
+// ======================================================
+// SELECTOR COMPACTO DE FECHA
+// ======================================================
+
+function DateField({
+  label,
+  value,
+  onPress,
+  disabled,
+  error,
+}) {
+
+  return (
+
+    <View style={styles.field}>
+
+      <AppText variant="bodyMedium">
+
+        {label}
+
+        <AppText color={colors.error}>
+          {' *'}
+        </AppText>
+
+      </AppText>
+
+      <AnimatedPressable
+        onPress={onPress}
+        disabled={disabled}
+        accessibilityRole="button"
+        accessibilityLabel={
+          `${label}: ${
+            value
+              ? formatDate(value)
+              : 'Seleccionar fecha y hora'
+          }`
+        }
+        accessibilityState={{ disabled }}
+        scaleTo={0.98}
+        style={[
+          styles.dateButton,
+          error && styles.errorBorder,
+          disabled && styles.disabled,
+        ]}
+      >
+
+        <AppIcon
+          name="calendar-outline"
+          size={19}
+          color={colors.primary}
+        />
+
+        <AppText
+          variant="label"
+          color={
+            value
+              ? colors.textStrong
+              : colors.textSecondary
+          }
+          style={styles.flex}
+        >
+          {
+            value
+              ? formatDate(value)
+              : 'Seleccionar fecha y hora'
+          }
+        </AppText>
+
+      </AnimatedPressable>
+
+      <FieldError message={error} />
+
+    </View>
+
+  );
+
+}
+
+
+// ======================================================
+// SELECTOR HORIZONTAL DE CATEGORÍAS
+// ======================================================
+
+function CategorySelector({
+  categories,
+  value,
+  onChange,
+  disabled,
+  error,
+}) {
+
+  const scrollRef = React.useRef(null);
+
+  const offsets = React.useRef({});
+
+  const reduceMotion = useReducedMotion();
+
+  const [viewportWidth, setViewportWidth] =
+    React.useState(0);
+
+  const [contentWidth, setContentWidth] =
+    React.useState(0);
+
+  const showHint =
+    viewportWidth > 0 &&
+    contentWidth > viewportWidth + 2;
+
+  const revealSelected = React.useCallback(() => {
+
+    const x = offsets.current[String(value)];
+
+    if (!Number.isFinite(x)) {
+      return;
+    }
+
+    scrollRef.current?.scrollTo({
+      x: horizontalRevealOffset(x, error ? 0 : 20, 8),
+      animated: !reduceMotion,
+    });
+
+  }, [value, reduceMotion, error]);
+
+  React.useEffect(() => {
+
+    revealSelected();
+
+  }, [revealSelected]);
+
+  return (
+
+    <View style={styles.field}>
+
+      <AppText variant="bodyMedium">
+
+        Tipo de actividad
+
+        <AppText color={colors.error}>
+          {' *'}
+        </AppText>
+
+      </AppText>
+
+      <View
+        style={[
+          styles.categoryContainer,
+          error && styles.errorBorder,
+        ]}
+      >
+
+        <HorizontalEdgeScroll
+          ref={scrollRef}
+          inset={error ? 0 : 20}
+          nestedScrollEnabled
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.categories}
+          onLayout={event => {
+            setViewportWidth(
+              event.nativeEvent.layout.width
+            );
+          }}
+          onContentSizeChange={width => {
+            setContentWidth(width);
+            revealSelected();
+          }}
+        >
+
+          {categories.map(category => {
+
+            const visual = getCategoryVisual(
+              category.nombre
+            );
+
+            const selected =
+              String(value) ===
+              String(category.id_tipo_actividad);
+
+            return (
+
+              <View
+                key={category.id_tipo_actividad}
+                onLayout={event => {
+
+                  offsets.current[
+                    String(category.id_tipo_actividad)
+                  ] = event.nativeEvent.layout.x;
+
+                  if (selected) {
+                    revealSelected();
+                  }
+
+                }}
+              >
+
+                <CategoryChip
+                  variant="tile"
+                  label={category.nombre}
+                  icon={visual.icon}
+                  backgroundColor={
+                    visual.backgroundColor
+                  }
+                  iconColor={visual.iconColor}
+                  selected={selected}
+                  disabled={disabled}
+                  onPress={() => {
+                    onChange(
+                      category.id_tipo_actividad
+                    );
+                  }}
+                  style={styles.category}
+                />
+
+              </View>
+
+            );
+
+          })}
+
+        </HorizontalEdgeScroll>
+
+      </View>
+
+      <CarouselHint
+        visible={showHint}
+        text="Deslizá para ver más categorías"
+      />
+
+      <FieldError message={error} />
+
+    </View>
+
+  );
+
+}
+
+
+// ======================================================
+// SELECTOR SIMPLE DE OPCIONES
+// ======================================================
+
+function CompactChoices({
+  options,
+  value,
+  onChange,
+  disabled,
+  error,
+}) {
+
+  return (
+
+    <View style={styles.field}>
+
+      <View
+        style={[
+          styles.choices,
+          error && styles.choiceError,
+        ]}
+      >
+
+        {options.map(option => {
+
+          const selected =
+            value === option.value;
+
+          const selectedColor =
+            option.color || colors.primary;
+
+          const selectedBackground =
+            option.background ||
+            colors.primarySoft;
+
+          return (
+
+            <AnimatedPressable
+              key={option.value}
+              onPress={() => {
+                onChange(option.value);
+              }}
+              disabled={disabled}
+              accessibilityRole="button"
+              accessibilityLabel={option.label}
+              accessibilityState={{
+                selected,
+                disabled,
+              }}
+              scaleTo={0.97}
+              style={[
+                styles.choice,
+                selected && {
+                  backgroundColor:
+                    selectedBackground,
+                  borderColor:
+                    selectedColor,
+                },
+                disabled && styles.disabled,
+              ]}
+            >
+
+              <AppText
+                variant="label"
+                align="center"
+                color={
+                  selected
+                    ? selectedColor
+                    : colors.textSecondary
+                }
+              >
+                {option.label}
+              </AppText>
+
+            </AnimatedPressable>
+
+          );
+
+        })}
+
+      </View>
+
+      <FieldError message={error} />
+
+    </View>
+
+  );
+
+}
+
+
+// ======================================================
+// BARRA INFERIOR DE REVISIÓN
+// ======================================================
+
+function ReviewFooter({
+  editing,
+  disabled,
+  processing,
+  onSaveDraft,
+  onPublish,
+  onSaveChanges,
+}) {
+
+  const { width, fontScale } =
+    useWindowDimensions();
+
+  const stack =
+    width < 340 ||
+    fontScale > 1.2;
+
+  return (
+
+    <View style={styles.reviewFooter}>
+
+      <View style={styles.reviewFooterContent}>
+
+        {!editing ? (
+
+          <View style={styles.footerHint}>
+
+            <AppIcon
+              name="information-circle-outline"
+              size={17}
+              color={colors.textSecondary}
+            />
+
+            <AppText
+              variant="caption"
+              color={colors.textSecondary}
+              style={styles.flex}
+            >
+              Podés guardar un borrador o publicar
+              tu oportunidad.
+            </AppText>
+
+          </View>
+
+        ) : null}
+
+        {processing ? (
+
+          <View style={styles.footerHint}>
+
+            <ActivityIndicator
+              size="small"
+              color={colors.primary}
+            />
+
+            <AppText
+              variant="caption"
+              color={colors.textSecondary}
+            >
+              Procesando la oportunidad…
+            </AppText>
+
+          </View>
+
+        ) : null}
+
+        <View
+          style={[
+            styles.reviewActions,
+            stack && styles.reviewActionsStacked,
+          ]}
+        >
+
+          {!editing ? (
+
+            <View
+              style={
+                stack
+                  ? styles.fullWidth
+                  : styles.flex
+              }
+            >
+
+              <AppButton
+                title="Guardar borrador"
+                variant="outline"
+                onPress={onSaveDraft}
+                disabled={disabled}
+                fullWidth
+                style={styles.footerButton}
+              />
+
+            </View>
+
+          ) : null}
+
+          <View
+            style={
+              stack
+                ? styles.fullWidth
+                : styles.flex
+            }
+          >
+
+            <AppButton
+              title={
+                editing
+                  ? 'Guardar cambios'
+                  : 'Publicar'
+              }
+              variant="primary"
+              onPress={
+                editing
+                  ? onSaveChanges
+                  : onPublish
+              }
+              disabled={disabled}
+              fullWidth
+              style={styles.footerButton}
+            />
+
+          </View>
+
+        </View>
+
+      </View>
+
+    </View>
+
+  );
+
+}
+
+
+// ======================================================
+// PANTALLA PRINCIPAL
+// ======================================================
+
+export default function OportunidadFormScreen({
+
+  tiposActividad = EMPTY,
+
+  onVolver,
+
+  onGuardado,
+
+  showAlert,
+
+  oportunidadEditando,
+
+  nativeBackRef,
+
+  loading,
+
+}) {
+
+  const editing =
+    Boolean(oportunidadEditando);
+
+  const [initial] = React.useState(
+    () => initialOpportunityForm(
+      oportunidadEditando
+    )
+  );
+
+  const [form, setForm] =
+    React.useState(initial);
+
+  const [step, setStep] =
+    React.useState(editing ? 4 : 1);
+
+  const [returnToReview, setReturnToReview] =
+    React.useState(false);
+
+  const [direction, setDirection] =
+    React.useState('left');
+
+  const [error, setError] =
+    React.useState(null);
+
+  const [confirmation, setConfirmation] =
+    React.useState(null);
+
+  const [processing, setProcessing] =
+    React.useState(false);
+
+  const [uncertain, setUncertain] =
+    React.useState(null);
+
+  const [picker, setPicker] =
+    React.useState(null);
+
+  const [results, setResults] =
+    React.useState([]);
+
+  const [searching, setSearching] =
+    React.useState(false);
+
+  const [searchError, setSearchError] =
+    React.useState(false);
+
+  const [searchRevision, retrySearch] =
+    React.useReducer(n => n + 1, 0);
+
+  const [mapVisible, setMapVisible] =
+    React.useState(false);
+
+  const inFlight = React.useRef(false);
+
+  const mounted = React.useRef(false);
+
+  const scroll = React.useRef(null);
+
+  const fieldPositions = React.useRef({});
+
+  const reduceMotion = useReducedMotion();
+
+  const disabled = Boolean(
+    loading ||
+    processing ||
+    uncertain
+  );
+
+  React.useEffect(() => {
+
+    mounted.current = true;
+
+    return () => {
+      mounted.current = false;
+    };
+
+  }, []);
+
+
+  // ====================================================
+  // ACTUALIZACIÓN DE CAMPOS
+  // ====================================================
+
+  const setField = (name, value) => {
+
+    if (inFlight.current || uncertain) {
+      return;
+    }
+
+    setForm(previous => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    setError(previous =>
+
+      previous?.field === name
+        ? null
+        : previous
+
+    );
+
+  };
+
+  const dirty =
+    JSON.stringify(initial) !==
+    JSON.stringify(form);
+
+
+  // ====================================================
+  // NAVEGACIÓN ENTRE PASOS
+  // ====================================================
+
+  const move = (
+    next,
+    fromReview = false
+  ) => {
+
+    setDirection(
+      next > step ? 'left' : 'right'
+    );
+
+    setPicker(null);
+
+    setError(null);
+
+    setStep(next);
+
+    setReturnToReview(fromReview);
+
+  };
+
+  React.useEffect(() => {
+
+    scroll.current?.scrollTo({
+      y: 0,
+      animated: false,
+    });
+
+  }, [step]);
+
+
+  // ====================================================
+  // POSICIÓN DE LOS CAMPOS CON ERRORES
+  // ====================================================
+
+  const scrollToError = React.useCallback(
+
+    problem => {
+
+      if (!problem) {
+        return;
+      }
+
+      const position =
+        fieldPositions.current[
+          `${problem.step}:${problem.field}`
+        ];
+
+      if (!Number.isFinite(position)) {
+        return;
+      }
+
+      scroll.current?.scrollTo({
+        y: Math.max(0, position - 12),
+        animated: !reduceMotion,
+      });
+
+    },
+
+    [reduceMotion]
+
+  );
+
+  React.useEffect(() => {
+
+    if (!error) {
+      return;
+    }
+
+    const frame = requestAnimationFrame(() => {
+
+      scrollToError(error);
+
+    });
+
+    return () => cancelAnimationFrame(frame);
+
+  }, [error, step, scrollToError]);
+
+  const registerField = name => event => {
+
+    const y = event.nativeEvent.layout.y;
+
+    fieldPositions.current[
+      `${step}:${name}`
+    ] = y;
+
+    if (
+      error?.field === name &&
+      error?.step === step
+    ) {
+
+      scrollToError(error);
+
+    }
+
+  };
+
+  const fieldError = name =>
+
+    error?.field === name
+      ? error.message
+      : null;
+
+
+  // ====================================================
+  // SALIDA DEL FORMULARIO
+  // ====================================================
+
+  const exit = React.useCallback(() => {
+
+    if (inFlight.current || loading) {
+      return;
+    }
+
+    if (dirty || uncertain) {
+
+      setConfirmation('EXIT');
+
+    } else {
+
+      onVolver();
+
+    }
+
+  }, [
+    dirty,
+    uncertain,
+    loading,
+    onVolver,
+  ]);
+
+  React.useLayoutEffect(() => {
+
+    if (!nativeBackRef) {
+      return;
+    }
+
+    nativeBackRef.current = exit;
+
+    return () => {
+
+      if (nativeBackRef.current === exit) {
+
+        nativeBackRef.current = null;
+
+      }
+
+    };
+
+  }, [exit, nativeBackRef]);
+
+
+  // ====================================================
+  // BÚSQUEDA DE UBICACIONES
+  // ====================================================
+
+  React.useEffect(() => {
+
+    let cancelled = false;
+
+    setSearchError(false);
+
+    setResults([]);
+
+    setSearching(false);
+
+    const query =
+      form.busquedaUbicacion.trim();
+
+    if (
+      step !== 3 ||
+      form.ubicacionSeleccionada ||
+      query.length < 3 ||
+      uncertain
+    ) {
+
+      return;
+
+    }
+
+    const timeout = setTimeout(async () => {
+
+      setSearching(true);
+
+      let token;
+
+      try {
+
+        token = await obtenerToken();
+
+        if (
+          cancelled ||
+          !esReferenciaSesionActual(token)
+        ) {
+          return;
+        }
+
+        const data =
+          await buscarUbicacionesPorTexto(
+            token,
+            query
+          );
+
+        if (
+          !cancelled &&
+          esReferenciaSesionActual(token)
+        ) {
+
+          setResults(
+            Array.isArray(data?.resultados)
+              ? data.resultados
+              : []
+          );
+
+        }
+
+      } catch (e) {
+
+        if (
+          !cancelled &&
+          !esErrorSesionGestionado(e) &&
+          esReferenciaSesionActual(token)
+        ) {
+
+          setSearchError(true);
+
+        }
+
+      } finally {
+
+        if (!cancelled) {
+
+          setSearching(false);
+
+        }
+
+      }
+
+    }, 600);
+
+    return () => {
+
+      cancelled = true;
+
+      clearTimeout(timeout);
+
+    };
+
+  }, [
+    form.busquedaUbicacion,
+    form.ubicacionSeleccionada,
+    step,
+    searchRevision,
+    uncertain,
+  ]);
+
+
+  // ====================================================
+  // CAMBIAR UBICACIÓN
+  // ====================================================
+
+  const locationInput = text => {
+
+    if (disabled) {
+      return;
+    }
+
+    setMapVisible(false);
+
+    setResults([]);
+
+    setForm(previous => ({
+      ...previous,
+      busquedaUbicacion: text,
+      ubicacionSeleccionada: null,
+    }));
+
+    setError(previous =>
+
+      previous?.field === 'ubicacionSeleccionada'
+        ? null
+        : previous
+
+    );
+
+  };
+
+  const chooseLocation = item => {
+
+    if (disabled) {
+      return;
+    }
+
+    setResults([]);
+
+    setMapVisible(false);
+
+    setForm(previous => ({
+      ...previous,
+      busquedaUbicacion: item.nombre,
+      ubicacionSeleccionada: item,
+    }));
+
+    setError(previous =>
+
+      previous?.field === 'ubicacionSeleccionada'
+        ? null
+        : previous
+
+    );
+
+  };
+
+  const changeLocationType = value => {
+
+    if (disabled) {
+      return;
+    }
+
+    setForm(previous => ({
+      ...previous,
+
+      tipoUbicacion: value,
+
+      radioKm:
+        value === 'EXACTA'
+          ? ''
+          : previous.radioKm,
+    }));
+
+    setError(previous =>
+
+      previous?.field === 'tipoUbicacion' ||
+      (
+        previous?.field === 'radioKm' &&
+        value === 'EXACTA'
+      )
+        ? null
+        : previous
+
+    );
+
+  };
+
+
+  // ====================================================
+  // SELECCIÓN DE FECHAS
+  // ====================================================
+
+  const onDateChange = (
+    event,
+    selected
+  ) => {
+
+    if (!picker) {
+      return;
+    }
+
+    const { field, mode } = picker;
+
+    if (
+      event.type === 'dismissed' ||
+      !selected
+    ) {
+
+      setPicker(null);
+
+      return;
+
+    }
+
+    if (mode === 'date') {
+
+      setField(field, selected);
+
+      setPicker({
+        field,
+        mode: 'time',
+      });
+
+    } else {
+
+      const value = new Date(
+        form[field] || selected
+      );
+
+      value.setHours(
+        selected.getHours(),
+        selected.getMinutes(),
+        0,
+        0
+      );
+
+      setField(field, value);
+
+      setPicker(null);
+
+    }
+
+  };
+
+
+  // ====================================================
+  // VALIDACIONES
+  // ====================================================
+
+  const reportError = problem => {
+
+    setDirection(
+      problem.step < step
+        ? 'right'
+        : 'left'
+    );
+
+    setStep(problem.step);
+
+    setReturnToReview(true);
+
+    setError(problem);
+
+  };
+
+  const advance = () => {
+
+    if (disabled) {
+      return;
+    }
+
+    const problem =
+      validateOpportunityStep(
+        form,
+        step
+      );
+
+    if (problem) {
+
+      setError(problem);
+
+      return;
+
+    }
+
+    move(
+      returnToReview
+        ? 4
+        : step + 1
+    );
+
+  };
+
+  const validateAll = forPublish => {
+
+    const problem =
+      validateOpportunityForm(
+        form,
+        forPublish
+      );
+
+    if (problem) {
+
+      reportError(problem);
+
+      return false;
+
+    }
+
+    return true;
+
+  };
+
+
+  // ====================================================
+  // GUARDADO Y PUBLICACIÓN
+  // ====================================================
+
+  const submit = async mode => {
+
+    if (
+      inFlight.current ||
+      disabled ||
+      !validateAll(mode === 'PUBLISH')
+    ) {
+
+      return;
+
+    }
+
+    inFlight.current = true;
+
+    setProcessing(true);
+
+    setConfirmation(null);
+
+    let token;
+
+    let createdDraft = false;
+
+    let mutationStarted = false;
+
+    const active = () =>
+
+      mounted.current &&
+      esReferenciaSesionActual(token);
+
+    try {
+
+      token = await obtenerToken();
+
+      if (!active()) {
+        return;
+      }
+
+      let idUbicacion =
+
+        form.ubicacionSeleccionada
+          ?.idUbicacion ?? null;
+
+      if (
+        form.ubicacionSeleccionada &&
+        !idUbicacion
+      ) {
+
+        const location =
+          form.ubicacionSeleccionada;
+
+        const data =
+          await registrarUbicacion(token, {
+
+            latitud: location.latitud,
+
+            longitud: location.longitud,
+
+            localidad: location.localidad,
+
+            provincia: location.provincia,
+
+            esAproximada: false,
+
+            direccion: location.nombre,
+
+          });
+
+        if (!active()) {
+          return;
+        }
+
+        idUbicacion =
+          data.ubicacion.id_ubicacion;
+
+      }
+
+      const payload =
+        opportunityPayload(
+          form,
+          idUbicacion
+        );
+
+      mutationStarted = true;
+
+
+      // EDICIÓN
+
+      if (mode === 'EDIT') {
+
+        await actualizarOportunidad(
+
+          token,
+
+          oportunidadEditando.id_oportunidad,
+
+          payload
+
+        );
+
+        if (!active()) {
+          return;
+        }
+
+        showAlert(
+
+          'success',
+
+          'Cambios guardados',
+
+          'La oportunidad se modificó correctamente.'
+
+        );
+
+      } else {
+
+
+        // CREACIÓN DEL BORRADOR
+
+        const result =
+          await crearOportunidad(
+            token,
+            payload
+          );
+
+        if (!active()) {
+          return;
+        }
+
+        createdDraft = true;
+
+
+        // PUBLICACIÓN
+
+        if (mode === 'PUBLISH') {
+
+          await publicarOportunidadService(
+
+            token,
+
+            result.oportunidad.id_oportunidad
+
+          );
+
+          if (!active()) {
+            return;
+          }
+
+          showAlert(
+
+            'success',
+
+            'Oportunidad publicada',
+
+            'La oportunidad se publicó correctamente.'
+
+          );
+
+        } else {
+
+          showAlert(
+
+            'success',
+
+            'Borrador guardado',
+
+            'La oportunidad se guardó correctamente como borrador.'
+
+          );
+
+        }
+
+      }
+
+      await onGuardado();
+
+    } catch (e) {
+
+      if (
+        !active() ||
+        esErrorSesionGestionado(e)
+      ) {
+
+        return;
+
+      }
+
+      const status =
+        e?.response?.status;
+
+      const message =
+        e?.response?.data?.error;
+
+      if (createdDraft) {
+
+        setUncertain(
+
+          'El borrador se creó, pero no se pudo confirmar la publicación. Revisá Mis oportunidades antes de intentar otra vez.'
+
+        );
+
+      } else if (
+
+        mutationStarted &&
+        (!status || status >= 500)
+
+      ) {
+
+        setUncertain(
+
+          'No se pudo confirmar el resultado de la operación. Consultá Mis oportunidades antes de volver a enviarla.'
+
+        );
+
+      } else {
+
+        showAlert(
+
+          'error',
+
+          'No se pudo completar la operación',
+
+          typeof message === 'string'
+            ? message
+            : 'Revisá los datos o la conexión e intentá nuevamente.'
+
+        );
+
+      }
+
+    } finally {
+
+      inFlight.current = false;
+
+      if (mounted.current) {
+
+        setProcessing(false);
+
+      }
+
+    }
+
+  };
+
+
+  // ====================================================
+  // CONFIRMACIÓN DE PUBLICACIÓN
+  // ====================================================
+
+  const requestPublish = () => {
+
+    if (
+      !disabled &&
+      validateAll(true)
+    ) {
+
+      setConfirmation('PUBLISH');
+
+    }
+
+  };
+
+
+  // ====================================================
+  // DATOS DE REVISIÓN
+  // ====================================================
+
+  const completeSteps = [1, 2, 3].filter(
+
+    n => !validateOpportunityStep(form, n)
+
+  );
+
+  const category = tiposActividad.find(
+
+    t =>
+
+      String(t.id_tipo_actividad) ===
+      String(form.idTipoActividad)
+
+  );
+
+  const urgencyLabel =
+
+    URGENCIES.find(
+      u => u.value === form.urgencia
+    )?.label;
+
+
+  // ====================================================
+  // VISTA PREVIA DEL MAPA
+  // ====================================================
+
+  const mapData = React.useMemo(
+
+    () =>
+
+      tieneCoordenadasValidas(
+        form.ubicacionSeleccionada
+      )
+
+        ? [
+
+          {
+
+            id_oportunidad:
+              'vista-previa-local',
+
+            titulo:
+              form.titulo ||
+              'Ubicación seleccionada',
+
+            tipo_actividad:
+              category?.nombre ||
+              'Actividad',
+
+            direccion:
+              form.ubicacionSeleccionada.nombre,
+
+            localidad:
+              form.ubicacionSeleccionada.localidad,
+
+            provincia:
+              form.ubicacionSeleccionada.provincia,
+
+            latitud:
+              form.ubicacionSeleccionada.latitud,
+
+            longitud:
+              form.ubicacionSeleccionada.longitud,
+
+            tipo_ubicacion:
+              form.tipoUbicacion,
+
+            radio_km:
+
+              form.tipoUbicacion === 'RADIO' &&
+              Number(form.radioKm) > 0
+
+                ? Number(form.radioKm)
+
+                : null,
+
+          },
+
+        ]
+
+        : [],
+
+    [
+      form.ubicacionSeleccionada,
+      form.titulo,
+      form.tipoUbicacion,
+      form.radioKm,
+      category,
+    ]
+
+  );
+
+
+  // ====================================================
+  // FILAS COMPACTAS DE REVISIÓN
+  // ====================================================
+
+  const reviewRow = (
+    label,
+    value,
+    icon,
+    vertical = false
+  ) => (
+
+    <FormReviewRow
+
+      label={label}
+
+      value={value}
+
+      icon={icon}
+
+      vertical={vertical}
+
+      style={styles.reviewRow}
+
+    />
+
+  );
+
+
+  // ====================================================
+  // RENDER PRINCIPAL
+  // ====================================================
+
+  return (
+
+    <KeyboardAvoidingView
+
+      style={styles.root}
+
+      behavior={
+        Platform.OS === 'ios'
+          ? 'padding'
+          : undefined
+      }
+
+    >
+
+
+      {/* ENCABEZADO */}
+
+      <FormHeader
+
+        title={
+          editing
+            ? 'Editar oportunidad'
+            : 'Nueva oportunidad'
+        }
+
+        variant="primary"
+
+        compact
+
+        onBack={exit}
+
+        backLabel="Salir del formulario"
+
+        backDisabled={
+          processing || loading
+        }
+
+        style={styles.formHeader}
+
+      >
+
+        <FormStepIndicator
+
+          steps={STEPS}
+
+          currentStep={step}
+
+          completedSteps={completeSteps}
+
+          variant="inverse"
+
+          compact
+
+        />
+
+      </FormHeader>
+
+
+      {/* CONTENIDO DESPLAZABLE */}
+
+      <ScrollView
+
+        ref={scroll}
+
+        style={styles.scroll}
+
+        contentContainerStyle={
+          styles.scrollContent
+        }
+
+        keyboardShouldPersistTaps="handled"
+
+        keyboardDismissMode="on-drag"
+
+        showsVerticalScrollIndicator={false}
+
+      >
+
+        <ScreenTransition
+
+          transitionKey={step}
+
+          direction={direction}
+
+          style={styles.content}
+
+        >
+
+
+          {/* AVISO GENERAL DE OPERACIÓN INCIERTA */}
+
+          {uncertain ? (
+
+            <View style={styles.warningPanel}>
+
+              <AppText
+                variant="bodyMedium"
+                color={colors.warning}
+              >
+                {uncertain}
+              </AppText>
+
+              <AppButton
+
+                title="Actualizar y volver al listado"
+
+                variant="outline"
+
+                onPress={onGuardado}
+
+              />
+
+            </View>
+
+          ) : null}
+
+
+          {/* ========================================== */}
+          {/* PASO 1 — INFORMACIÓN GENERAL               */}
+          {/* ========================================== */}
+
+          {step === 1 ? (
+
+            <>
+
+              <StepIntro
+
+                title="Información general"
+
+                description="Contanos de qué se trata la actividad."
+
+                icon="document-text-outline"
+
+              />
+
+
+              {/* TÍTULO */}
+
+              <View onLayout={registerField('titulo')}>
+
+                <CompactInput
+
+                  label="Título"
+
+                  required
+
+                  value={form.titulo}
+
+                  onChangeText={
+                    v => setField('titulo', v)
+                  }
+
+                  placeholder="Ej. Colecta de alimentos"
+
+                  maxLength={150}
+
+                  showCounter
+
+                  disabled={disabled}
+
+                  error={fieldError('titulo')}
+
+                />
+
+              </View>
+
+
+              {/* DESCRIPCIÓN */}
+
+              <View
+                onLayout={
+                  registerField('descripcion')
+                }
+              >
+
+                <CompactInput
+
+                  label="Descripción"
+
+                  required
+
+                  multiline
+
+                  value={form.descripcion}
+
+                  onChangeText={
+                    v => setField('descripcion', v)
+                  }
+
+                  placeholder="Describí la actividad"
+
+                  disabled={disabled}
+
+                  error={fieldError('descripcion')}
+
+                />
+
+              </View>
+
+
+              {/* CATEGORÍAS */}
+
+              <View
+                onLayout={
+                  registerField('idTipoActividad')
+                }
+              >
+
+                <CategorySelector
+
+                  categories={tiposActividad}
+
+                  value={form.idTipoActividad}
+
+                  onChange={
+                    v => setField(
+                      'idTipoActividad',
+                      v
+                    )
+                  }
+
+                  disabled={disabled}
+
+                  error={
+                    fieldError('idTipoActividad')
+                  }
+
+                />
+
+              </View>
+
+
+              {/* URGENCIA */}
+
+              <View
+
+                style={styles.field}
+
+                onLayout={
+                  registerField('urgencia')
+                }
+
+              >
+
+                <AppText variant="bodyMedium">
+
+                  Nivel de urgencia
+
+                  <AppText color={colors.error}>
+                    {' *'}
+                  </AppText>
+
+                </AppText>
+
+                <CompactChoices
+
+                  options={URGENCIES}
+
+                  value={form.urgencia}
+
+                  onChange={
+                    v => setField('urgencia', v)
+                  }
+
+                  disabled={disabled}
+
+                  error={fieldError('urgencia')}
+
+                />
+
+              </View>
+
+            </>
+
+          ) : null}
+
+
+          {/* ========================================== */}
+          {/* PASO 2 — PARTICIPACIÓN                      */}
+          {/* ========================================== */}
+
+          {step === 2 ? (
+
+            <>
+
+              <StepIntro
+
+                title="Participación"
+
+                description="Definí cuántas personas necesitás y qué deben saber."
+
+                icon="people-outline"
+
+              />
+
+
+              {/* CUPO */}
+
+              <View onLayout={registerField('cupo')}>
+
+                <CompactInput
+
+                  label="Cupo de voluntarios"
+
+                  required
+
+                  value={form.cupo}
+
+                  onChangeText={
+                    v => setField('cupo', v)
+                  }
+
+                  placeholder="Ej. 20"
+
+                  keyboardType="numeric"
+
+                  helperText="Cantidad máxima de voluntarios que podrán participar."
+
+                  disabled={disabled}
+
+                  error={fieldError('cupo')}
+
+                />
+
+              </View>
+
+
+              {/* REQUISITOS */}
+
+              <CompactInput
+
+                label="Requisitos"
+
+                optional
+
+                multiline
+
+                value={form.requisitos}
+
+                onChangeText={
+                  v => setField('requisitos', v)
+                }
+
+                placeholder="Ej. Ser mayor de 18 años"
+
+                disabled={disabled}
+
+              />
+
+            </>
+
+          ) : null}
+
+
+          {/* ========================================== */}
+          {/* PASO 3 — FECHA Y UBICACIÓN                  */}
+          {/* ========================================== */}
+
+          {step === 3 ? (
+
+            <>
+
+              <StepIntro
+
+                title="Fecha y ubicación"
+
+                description="Organizá cuándo y dónde se realizará la actividad."
+
+                icon="calendar-outline"
+
+              />
+
+
+              {/* FECHA DE INICIO */}
+
+              <View
+                onLayout={
+                  registerField('fechaInicio')
+                }
+              >
+
+                <DateField
+
+                  label="Inicio"
+
+                  value={form.fechaInicio}
+
+                  onPress={() => {
+
+                    setPicker({
+                      field: 'fechaInicio',
+                      mode: 'date',
+                    });
+
+                  }}
+
+                  disabled={disabled}
+
+                  error={fieldError('fechaInicio')}
+
+                />
+
+              </View>
+
+
+              {/* FECHA DE FINALIZACIÓN */}
+
+              <View
+                onLayout={
+                  registerField('fechaFin')
+                }
+              >
+
+                <DateField
+
+                  label="Fin previsto"
+
+                  value={form.fechaFin}
+
+                  onPress={() => {
+
+                    setPicker({
+                      field: 'fechaFin',
+                      mode: 'date',
+                    });
+
+                  }}
+
+                  disabled={disabled}
+
+                  error={fieldError('fechaFin')}
+
+                />
+                <View style={styles.autoCloseNotice}>
+
+  <AppIcon
+
+    name="information-circle-outline"
+
+    size={17}
+
+    color={colors.textSecondary}
+
+  />
+
+  <AppText
+
+    variant="caption"
+
+    color={colors.textSecondary}
+
+    style={styles.autoCloseNoticeText}
+
+  >
+
+    Las inscripciones se cerrarán automáticamente al alcanzar esta fecha y hora.
+
+  </AppText>
+
+</View>
+
+              </View>
+
+
+              {picker ? (
+
+                <DateTimePicker
+
+                  key={`${picker.field}-${picker.mode}`}
+
+                  value={
+                    form[picker.field] ||
+                    new Date()
+                  }
+
+                  mode={picker.mode}
+
+                  is24Hour
+
+                  onChange={onDateChange}
+
+                />
+
+              ) : null}
+
+
+              {/* TIPO DE UBICACIÓN */}
+
+              <View
+
+                style={styles.field}
+
+                onLayout={
+                  registerField('tipoUbicacion')
+                }
+
+              >
+
+                <AppText variant="bodyMedium">
+                  Tipo de ubicación
+                </AppText>
+
+                <AppText
+                  variant="caption"
+                  color={colors.textSecondary}
+                >
+                  La ubicación es necesaria para publicar.
+                  Podés guardar un borrador sin completarla.
+                </AppText>
+
+                <CompactChoices
+
+                  options={LOCATION_TYPES}
+
+                  value={form.tipoUbicacion}
+
+                  onChange={changeLocationType}
+
+                  disabled={disabled}
+
+                  error={
+                    fieldError('tipoUbicacion')
+                  }
+
+                />
+
+              </View>
+
+
+              {/* RADIO */}
+
+              {form.tipoUbicacion === 'RADIO' ? (
+
+                <View
+                  onLayout={
+                    registerField('radioKm')
+                  }
+                >
+
+                  <CompactInput
+
+                    label="Radio de cobertura (km)"
+
+                    required
+
+                    value={form.radioKm}
+
+                    onChangeText={
+                      v => setField('radioKm', v)
+                    }
+
+                    keyboardType="decimal-pad"
+
+                    placeholder="Ej. 5"
+
+                    disabled={disabled}
+
+                    error={fieldError('radioKm')}
+
+                  />
+
+                </View>
+
+              ) : null}
+
+
+              {/* BUSCADOR DE DIRECCIONES */}
+
+              <View
+                onLayout={
+                  registerField('ubicacionSeleccionada')
+                }
+              >
+
+                <CompactInput
+
+                  label="Buscar dirección o lugar"
+
+                  icon="search-outline"
+
+                  value={form.busquedaUbicacion}
+
+                  onChangeText={locationInput}
+
+                  placeholder="Ingresá al menos 3 caracteres"
+
+                  disabled={disabled}
+
+                  clearable
+
+                  error={
+                    fieldError('ubicacionSeleccionada')
+                  }
+
+                />
+
+              </View>
+
+
+              {searching ? (
+
+                <ActivityIndicator
+                  color={colors.primary}
+                />
+
+              ) : null}
+
+
+              {searchError ? (
+
+                <AppButton
+
+                  title="Reintentar búsqueda"
+
+                  variant="outline"
+
+                  size="small"
+
+                  onPress={() => retrySearch()}
+
+                  disabled={disabled}
+
+                />
+
+              ) : null}
+
+
+              {/* RESULTADOS DE BÚSQUEDA */}
+
+              {results.map((result, index) => (
+
+                <AppCard
+
+                  key={
+                    String(result.placeId ?? index)
+                  }
+
+                  variant="outlined"
+
+                  padding={8}
+
+                  onPress={
+                    () => chooseLocation(result)
+                  }
+
+                  disabled={disabled}
+
+                  contentStyle={styles.locationRow}
+
+                >
+
+                  <AppIcon
+
+                    name="location-outline"
+
+                    size={19}
+
+                    color={colors.primary}
+
+                  />
+
+                  <View style={styles.flex}>
+
+                    <AppText variant="label">
+                      {result.nombre}
+                    </AppText>
+
+                    <AppText
+
+                      variant="caption"
+
+                      color={colors.textSecondary}
+
+                    >
+                      {result.detalle}
+                    </AppText>
+
+                  </View>
+
+                </AppCard>
+
+              ))}
+
+
+              {/* UBICACIÓN SELECCIONADA */}
+
+              {form.ubicacionSeleccionada ? (
+
+                <AppCard
+
+                  variant="soft"
+
+                  padding={10}
+
+                  contentStyle={
+                    styles.reviewContent
+                  }
+
+                >
+
+                  <AppText
+
+                    variant="bodyMedium"
+
+                    color={colors.primaryDark}
+
+                  >
+                    Ubicación seleccionada
+                  </AppText>
+
+                  <AppText variant="body">
+
+                    {
+                      form.ubicacionSeleccionada.nombre
+                    }
+
+                  </AppText>
+
+                  <AppText
+
+                    variant="caption"
+
+                    color={colors.textSecondary}
+
+                  >
+
+                    {
+                      form.ubicacionSeleccionada.detalle
+                    }
+
+                  </AppText>
+
+
+                  {mapData.length > 0 ? (
+
+                    <>
+
+                      <AppButton
+
+                        title={
+                          mapVisible
+                            ? 'Ocultar mapa'
+                            : 'Ver en mapa'
+                        }
+
+                        variant="outline"
+
+                        size="small"
+
+                        onPress={() => {
+
+                          setMapVisible(v => !v);
+
+                        }}
+
+                      />
+
+                      {mapVisible ? (
+
+                        <MapaLeaflet
+
+                          oportunidades={mapData}
+
+                          mostrarBotonDetalle={false}
+
+                          height={230}
+
+                          borderRadius={12}
+
+                        />
+
+                      ) : null}
+
+                    </>
+
+                  ) : null}
+
+                </AppCard>
+
+              ) : null}
+
+            </>
+
+          ) : null}
+
+
+          {/* ========================================== */}
+          {/* PASO 4 — REVISIÓN                           */}
+          {/* ========================================== */}
+
+          {step === 4 ? (
+
+            <>
+
+              <StepIntro
+
+                title="Revisá tu oportunidad"
+
+                description={
+
+                  editing
+
+                    ? 'Elegí una sección para editarla y confirmá los cambios.'
+
+                    : 'Verificá los datos antes de guardar o publicar.'
+
+                }
+
+                icon="clipboard-outline"
+
+              />
+
+
+              {/* INFORMACIÓN GENERAL */}
+
+              <FormSection
+
+                titulo={SECTION_TITLES[0]}
+
+                variante="card"
+
+                icono="document-text-outline"
+
+                textoAccion="Editar"
+
+                iconoAccion="create-outline"
+
+                onAccion={() => move(1, true)}
+
+                accionDeshabilitada={disabled}
+
+                separadorInferior={false}
+
+                style={styles.reviewSection}
+
+                contentStyle={
+                  styles.reviewSectionContent
+                }
+
+              >
+
+                {
+                  reviewRow(
+                    'Título',
+                    form.titulo,
+                    'text-outline',
+                    true
+                  )
+                }
+
+                {
+                  reviewRow(
+                    'Descripción',
+                    form.descripcion,
+                    'document-text-outline',
+                    true
+                  )
+                }
+
+                {
+                  reviewRow(
+                    'Categoría',
+                    category?.nombre,
+                    'grid-outline'
+                  )
+                }
+
+                {
+                  reviewRow(
+                    'Urgencia',
+                    urgencyLabel,
+                    'flash-outline'
+                  )
+                }
+
+              </FormSection>
+
+
+              {/* PARTICIPACIÓN */}
+
+              <FormSection
+
+                titulo={SECTION_TITLES[1]}
+
+                variante="card"
+
+                icono="people-outline"
+
+                textoAccion="Editar"
+
+                iconoAccion="create-outline"
+
+                onAccion={() => move(2, true)}
+
+                accionDeshabilitada={disabled}
+
+                separadorInferior={false}
+
+                style={styles.reviewSection}
+
+                contentStyle={
+                  styles.reviewSectionContent
+                }
+
+              >
+
+                {
+                  reviewRow(
+                    'Cupo',
+                    form.cupo,
+                    'people-outline'
+                  )
+                }
+
+                {
+                  reviewRow(
+                    'Requisitos',
+                    form.requisitos,
+                    'list-outline',
+                    true
+                  )
+                }
+
+              </FormSection>
+
+
+              {/* FECHA Y UBICACIÓN */}
+
+              <FormSection
+
+                titulo={SECTION_TITLES[2]}
+
+                variante="card"
+
+                icono="calendar-outline"
+
+                textoAccion="Editar"
+
+                iconoAccion="create-outline"
+
+                onAccion={() => move(3, true)}
+
+                accionDeshabilitada={disabled}
+
+                separadorInferior={false}
+
+                style={styles.reviewSection}
+
+                contentStyle={
+                  styles.reviewSectionContent
+                }
+
+              >
+
+                {
+                  reviewRow(
+                    'Inicio',
+                    formatDate(form.fechaInicio),
+                    'calendar-outline'
+                  )
+                }
+
+                {
+                  reviewRow(
+                    'Fin previsto',
+                    formatDate(form.fechaFin),
+                    'time-outline'
+                  )
+                }
+
+                {
+                  reviewRow(
+
+                    'Tipo de ubicación',
+
+                    form.tipoUbicacion === 'RADIO'
+
+                      ? 'Por radio'
+
+                      : form.tipoUbicacion === 'EXACTA'
+
+                        ? 'Exacta'
+
+                        : null,
+
+                    'map-outline'
+
+                  )
+                }
+
+                {
+                  reviewRow(
+
+                    'Ubicación',
+
+                    form.ubicacionSeleccionada?.nombre,
+
+                    'location-outline',
+
+                    true
+
+                  )
+                }
+
+                {form.tipoUbicacion === 'RADIO'
+
+                  ? reviewRow(
+
+                      'Radio',
+
+                      form.radioKm
+                        ? `${form.radioKm} km`
+                        : null,
+
+                      'ellipse-outline'
+
+                    )
+
+                  : null
+
+                }
+
+              </FormSection>
+
+            </>
+
+          ) : null}
+
+        </ScreenTransition>
+
+      </ScrollView>
+
+
+      {/* ============================================== */}
+      {/* BARRA INFERIOR FIJA                            */}
+      {/* ============================================== */}
+
+      {step === 4 ? (
+
+        <ReviewFooter
+
+          editing={editing}
+
+          disabled={disabled}
+
+          processing={processing}
+
+          onSaveDraft={() => submit('DRAFT')}
+
+          onPublish={requestPublish}
+
+          onSaveChanges={() => submit('EDIT')}
+
+        />
+
+      ) : (
+
+        <FormFooter
+
+          primaryLabel={
+
+            returnToReview
+
+              ? 'Volver a revisión'
+
+              : 'Continuar'
+
+          }
+
+          primaryIcon="arrow-forward-outline"
+
+          onPrimary={advance}
+
+          primaryDisabled={disabled}
+
+          showSecondary={
+
+            step > 1 &&
+            !returnToReview
+
+          }
+
+          onSecondary={() => move(step - 1)}
+
+          secondaryDisabled={disabled}
+
+          loading={processing}
+
+          loadingMessage="Procesando la oportunidad…"
+
+        />
+
+      )}
+
+
+      {/* ============================================== */}
+      {/* MODAL DE CONFIRMACIÓN                         */}
+      {/* ============================================== */}
+
+      <ConfirmModal
+
+        visible={confirmation !== null}
+
+        title={
+
+          confirmation === 'EXIT'
+
+            ? 'Salir del formulario'
+
+            : 'Publicar oportunidad'
+
+        }
+
+        message={
+
+          confirmation === 'EXIT'
+
+            ? (
+
+                uncertain
+
+                  ? 'Revisá el listado para confirmar el resultado de la operación. ¿Deseás salir?'
+
+                  : 'Los cambios que no guardaste se perderán. ¿Deseás salir?'
+
+              )
+
+            : 'La oportunidad quedará visible para los voluntarios y ya no podrá modificarse. ¿Deseás continuar?'
+
+        }
+
+        confirmText={
+
+          confirmation === 'EXIT'
+
+            ? 'Salir'
+
+            : 'Publicar'
+
+        }
+
+        cancelText="Volver"
+
+        destructive={
+          confirmation === 'EXIT'
+        }
+
+        icon={
+
+          confirmation === 'EXIT'
+
+            ? 'alert-circle-outline'
+
+            : 'megaphone-outline'
+
+        }
+
+        onCancel={() => {
+
+          setConfirmation(null);
+
+        }}
+
+        onConfirm={() => {
+
+          const action = confirmation;
+
+          setConfirmation(null);
+
+          if (action === 'EXIT') {
+
+            if (uncertain) {
+
+              onGuardado();
+
+            } else {
+
+              onVolver();
+
+            }
+
+          } else if (action === 'PUBLISH') {
+
+            submit('PUBLISH');
+
+          }
+
+        }}
+
+        loading={processing}
+
+      />
+
+    </KeyboardAvoidingView>
+
+  );
+
+}
+
+
+// ======================================================
+// ESTILOS
+// ======================================================
+
 const styles = StyleSheet.create({
-  screen: {
+
+
+  // CONTENEDORES
+
+  root: {
     flex: 1,
-    backgroundColor: 'transparent',
+    backgroundColor: colors.white,
+  },
+
+  formHeader: {
+    flexShrink: 0,
+  },
+
+  scroll: {
+    flex: 1,
+    minHeight: 0,
   },
 
   scrollContent: {
     paddingHorizontal: 20,
-    paddingTop: 50,
-    paddingBottom: 30,
+    paddingTop: 12,
+    paddingBottom: 16,
+    alignItems: 'center',
   },
 
- formContainer: {
-  backgroundColor: '#FFFFFF',
-
-  borderRadius: 20,
-  padding: 10,
-
-  // Borde para diferenciar del fondo
-  borderWidth: 1.5,
-  borderColor: '#B8D3C8',
-
-  // Sombra para dar profundidad
-  shadowColor: '#000000',
-  shadowOffset: {
-    width: 0,
-    height: 3,
+  content: {
+    width: '100%',
+    maxWidth: 600,
+    gap: 12,
   },
-  shadowOpacity: 0.10,
-  shadowRadius: 6,
 
-  // Sombra en Android
-  elevation: 3,
-},
+  flex: {
+    flex: 1,
+    minWidth: 0,
+  },
 
-  titleContainer: {
-  backgroundColor:  '#1F6F5C',
-  borderRadius: 14,
-  paddingVertical: 14,
-  paddingHorizontal: 16,
-  marginBottom: 20,
-},
+  fullWidth: {
+    width: '100%',
+  },
 
-    title: {
-  fontSize: 24,
-  fontWeight: '700',
-  color: '#FFFFFF',
-},
 
-    subtitle: {
-  fontSize: 12,
-  marginTop: 6,
-  textAlign: 'center',
-  color: '#FFFFFF',
-},
+  // ENCABEZADO DEL PASO
 
-  label: {
+  intro: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+    marginBottom: 2,
+  },
+
+  introIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  introTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+  },
+
+  introDescription: {
+    fontSize: 13,
+    lineHeight: 19,
+  },
+
+
+  // CAMPOS DE FORMULARIO
+
+  field: {
+    gap: 6,
+  },
+
+  inputWrapper: {
+    gap: 5,
+  },
+
+  inputContainer: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+  },
+
+  input: {
+    paddingVertical: 7,
     fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 6,
-    marginTop: 12,
   },
 
- input: {
-  backgroundColor: '#F8FAF9',
-  borderWidth: 1,
-  borderColor: '#C8D6D0',
-  borderRadius: 10,
-  paddingHorizontal: 14,
-  paddingVertical: 11,
-  fontSize: 14,
-},
-
-  textArea: {
-    minHeight: 90,
+  multilineInput: {
+    paddingVertical: 8,
     textAlignVertical: 'top',
   },
 
-  backButton: {
-  alignSelf: 'flex-start',
-  backgroundColor: '#1F6F5C',
-  borderRadius: 9,
-  paddingVertical: 10,
-  paddingHorizontal: 16,
-  marginBottom: 16,
-},
 
-backButtonText: {
-  color: '#FFFFFF',
-  fontSize: 14,
-  fontWeight: '700',
-},
+  // ERRORES
 
-    typeContainer: {
+  fieldError: {
+    fontSize: 12,
+    lineHeight: 17,
+  },
+
+  errorBorder: {
+    borderWidth: 1,
+    borderColor: colors.error,
+  },
+
+  choiceError: {
+    borderWidth: 1,
+    borderColor: colors.error,
+    padding: 4,
+    borderRadius: 12,
+  },
+
+  disabled: {
+    opacity: 0.55,
+  },
+
+
+  // CATEGORÍAS
+
+  categoryContainer: {
+    borderRadius: 12,
+  },
+
+  categories: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingVertical: 3,
+    paddingRight: 4,
+  },
+
+  category: {
+    width: 94,
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+
+
+  // OPCIONES DE URGENCIA Y UBICACIÓN
+
+  choices: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent:'space-between',
-    rowGap: 10,
-    marginTop: 4,
-    },
-
-    
-    typeButton: {
-    width: '48%',
-    minHeight: 44,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D7DEDA',
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    },
-
-    typeButtonActive: {
-    backgroundColor: '#1F6F5C',
-    borderColor: '#1F6F5C',
-    },
-
-    typeButtonText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#5F6B76',
-    textAlign:'center',
-    },
-
-    typeButtonTextActive: {
-    color: '#FFFFFF',
-    },
-
-    urgencyContainer: {
-    flexDirection: 'row',
     gap: 8,
-    marginTop: 4,
-    },
+  },
 
-    urgencyButton: {
+  choice: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1,
-    borderColor: '#D7DEDA',
-    borderRadius: 20,
-    paddingVertical: 10,
-    alignItems: 'center',
-    },
-
-    urgencyButtonActive: {
-    backgroundColor: '#1F6F5C',
-    borderColor: '#1F6F5C',
-    },
-
-    urgencyText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#5F6B76',
-    },
-
-    urgencyTextActive: {
-    color: '#FFFFFF',
-    },
-
-    locationTypeContainer: {
-    flexDirection: 'row',
-    gap: 8,
-    marginTop: 4,
-    },
-
-    locationTypeButton: {
-    flex: 1,
+    minWidth: 70,
     minHeight: 44,
-    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 8,
+    paddingVertical: 8,
     borderWidth: 1,
-    borderColor: '#D7DEDA',
+    borderColor: colors.border,
+    backgroundColor: colors.white,
     borderRadius: 12,
+    alignItems: 'center',
     justifyContent: 'center',
+  },
+
+
+  // FECHAS
+
+  dateButton: {
+    flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 10,
-    },
-
-    locationTypeButtonActive: {
-    backgroundColor: '#1F6F5C',
-    borderColor: '#1F6F5C',
-    },
-
-    locationTypeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#5F6B76',
-    textAlign: 'center',
-    },
-
-    locationTypeTextActive: {
-    color: '#FFFFFF',
-    },
-
-    searchingText: {
-    marginTop: 8,
-    color: '#5F6B76',
-    },
-
-    locationResult: {
-    backgroundColor: '#FFFFFF',
+    gap: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#D9DEE3',
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 6,
-    },
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+  },
 
-    locationResultText: {
-    fontSize: 12,
-    color: '#374151',
-    },
 
-    selectedLocation: {
-    backgroundColor: '#E8F3EF',
-    borderRadius: 10,
-    padding: 12,
-    marginTop: 10,
-    },
+  // UBICACIONES
 
-    selectedLocationTitle: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#1F6F5C',
-    marginBottom: 4,
-    },
-
-    selectedLocationText: {
-    fontSize: 12,
-    color: '#374151',
-    },
-
-    locationResultDetail: {
-    fontSize: 11,
-    color: '#6B7280',
-    marginTop: 3,
-    },
-    saveButton: {
-    backgroundColor: '#1F6F5C',
-    borderRadius: 10,
-    paddingVertical: 12,
+  locationRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 20,
-    },
+    gap: 8,
+  },
 
-    saveButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-    },
-    publishButton: {
-    backgroundColor: '#1F6F5C',
-    borderRadius: 10,
-    paddingVertical: 12,
+
+  // REVISIÓN
+
+  reviewContent: {
+    gap: 6,
+  },
+
+  reviewSection: {
+    padding: 12,
+    gap: 6,
+  },
+
+  reviewSectionContent: {
+    gap: 0,
+  },
+
+  reviewRow: {
+    paddingVertical: 6,
+    gap: 8,
+  },
+
+
+  // BARRA INFERIOR
+
+  reviewFooter: {
+    width: '100%',
+    flexShrink: 0,
+    backgroundColor: colors.white,
+    borderTopWidth: 1,
+    borderTopColor: colors.divider,
+  },
+
+  reviewFooterContent: {
+    width: '100%',
+    maxWidth: 600,
+    alignSelf: 'center',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    gap: 8,
+  },
+
+  footerHint: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 20,
-    },
+    gap: 6,
+  },
 
-    publishButtonText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: '600',
-    },
+  reviewActions: {
+    flexDirection: 'row',
+    alignItems: 'stretch',
+    gap: 8,
+  },
+
+  reviewActionsStacked: {
+    flexDirection: 'column',
+  },
+
+  footerButton: {
+    minHeight: 48,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+  },
+
+
+  // AVISOS GENERALES
+
+  warningPanel: {
+    gap: 10,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.warningSoft,
+  },
+
+  autoCloseNotice: {
+
+  flexDirection: 'row',
+
+  alignItems: 'flex-start',
+
+  gap: 7,
+
+  marginTop: 7,
+
+  paddingHorizontal: 2,
+
+},
+
+autoCloseNoticeText: {
+
+  flex: 1,
+
+  minWidth: 0,
+
+  lineHeight: 17,
+
+},
+
 });

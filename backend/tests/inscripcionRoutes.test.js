@@ -248,6 +248,8 @@ beforeEach(() => {
 
     fecha_inicio:
       '2099-01-01T10:00:00.000Z',
+    fecha_fin:
+      '2099-01-02T10:00:00.000Z',
   });
 
 
@@ -512,6 +514,8 @@ describe(
 
             fecha_inicio:
               '2000-01-01T10:00:00.000Z',
+            fecha_fin:
+              '2000-01-02T10:00:00.000Z',
           });
 
 
@@ -734,6 +738,8 @@ describe(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -792,6 +798,8 @@ test(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -1044,6 +1052,8 @@ describe(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -1101,6 +1111,8 @@ test(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -1205,16 +1217,16 @@ describe(
     );
 
     test(
-  'rechaza la cancelación cuando faltan menos de 3 días para la actividad',
+  'rechaza la cancelación cuando la oportunidad está cerrada y faltan menos de 24 horas',
   async () => {
 
     const idInscripcion =
       '11111111-1111-4111-8111-111111111111';
 
-    const fechaEnDosDias =
+    const fechaEnDoceHoras =
       new Date(
         Date.now() +
-        2 * 24 * 60 * 60 * 1000
+        12 * 60 * 60 * 1000
       ).toISOString();
 
 
@@ -1231,10 +1243,11 @@ describe(
           'ACEPTADA',
 
         oportunidad_estado:
-          'PUBLICADA',
+          'CERRADA',
 
         fecha_inicio:
-          fechaEnDosDias,
+          fechaEnDoceHoras,
+        fecha_fin: new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString(),
       });
 
 
@@ -1258,6 +1271,65 @@ describe(
       inscripcionRepository
         .cancelarPorVoluntario
     ).not.toHaveBeenCalled();
+
+  }
+);
+
+test(
+  'permite cancelar una inscripción aceptada en una oportunidad publicada próxima a comenzar',
+  async () => {
+
+    const idInscripcion =
+      '11111111-1111-4111-8111-111111111111';
+
+    const fechaEnDoceHoras =
+      new Date(
+        Date.now() +
+        12 * 60 * 60 * 1000
+      ).toISOString();
+
+
+    inscripcionRepository
+      .buscarPorId
+      .mockResolvedValue({
+        id_inscripcion:
+          idInscripcion,
+
+        id_voluntario:
+          ID_USUARIO_VOLUNTARIO,
+
+        estado:
+          'ACEPTADA',
+
+        oportunidad_estado:
+          'PUBLICADA',
+
+        fecha_inicio:
+          fechaEnDoceHoras,
+        fecha_fin: new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString(),
+      });
+
+
+    const response =
+      await request(app)
+        .patch(
+          `/api/inscripciones/${idInscripcion}/cancelar`
+        )
+        .set(
+          'Authorization',
+          `Bearer ${tokenVoluntario}`
+        );
+
+
+    expect(
+      response.status
+    ).toBe(200);
+
+
+    expect(
+      inscripcionRepository
+        .cancelarPorVoluntario
+    ).toHaveBeenCalledWith(idInscripcion, ID_USUARIO_VOLUNTARIO);
 
   }
 );
@@ -1287,6 +1359,8 @@ test(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -1339,6 +1413,8 @@ test(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -1390,6 +1466,8 @@ test(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -1441,6 +1519,8 @@ test(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -1632,6 +1712,8 @@ describe(
 
             fecha_inicio:
               '2099-01-01T10:00:00.000Z',
+            fecha_fin:
+              '2099-01-02T10:00:00.000Z',
 
             cupo_total:
               10,
@@ -1690,6 +1772,8 @@ describe(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
 
         cupo_total:
           10,
@@ -1834,6 +1918,8 @@ describe(
 
             fecha_inicio:
               '2099-01-01T10:00:00.000Z',
+            fecha_fin:
+              '2099-01-02T10:00:00.000Z',
           });
 
 
@@ -1898,6 +1984,8 @@ describe(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -1976,6 +2064,8 @@ test(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -2037,6 +2127,8 @@ test(
 
         fecha_inicio:
           '2099-01-01T10:00:00.000Z',
+        fecha_fin:
+          '2099-01-02T10:00:00.000Z',
       });
 
 
@@ -2523,6 +2615,8 @@ describe(
 
               fecha_inicio:
                 '2099-01-01T10:00:00.000Z',
+              fecha_fin:
+                '2099-01-02T10:00:00.000Z',
             })
           );
 
@@ -2672,6 +2766,8 @@ describe(
 
             fecha_inicio:
               '2099-01-01T10:00:00.000Z',
+            fecha_fin:
+              '2099-01-02T10:00:00.000Z',
           });
 
 
@@ -2799,6 +2895,8 @@ describe(
 
             fecha_inicio:
               '2099-01-01T10:00:00.000Z',
+            fecha_fin:
+              '2099-01-02T10:00:00.000Z',
           });
 
 

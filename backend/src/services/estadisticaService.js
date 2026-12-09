@@ -208,7 +208,6 @@ exports.obtenerEstadisticasOrganizacion = async (
     PENDIENTE: 0,
     ACEPTADA: 0,
     RECHAZADA: 0,
-    COORDINADA: 0,
     RECIBIDA: 0
   };
 
@@ -697,24 +696,19 @@ oportunidadesPorEstado.forEach(item => {
       PENDIENTE: 0,
       ACEPTADA: 0,
       RECHAZADA: 0,
-      COORDINADA: 0,
       RECIBIDA: 0,
 
     };
 
 
-    donacionesPorEstado.forEach(
-      (item) => {
-
-        donacionesPorEstadoNormalizadas[
-          item.estado
-        ] =
-          Number(
-            item.cantidad
-          );
-
+    donacionesPorEstado.forEach((item) => {
+      if (Object.prototype.hasOwnProperty.call(
+        donacionesPorEstadoNormalizadas,
+        item.estado
+      )) {
+        donacionesPorEstadoNormalizadas[item.estado] = Number(item.cantidad);
       }
-    );
+    });
 
       // ==================================================
 // NORMALIZAR ESTADOS DE CUENTAS DE VOLUNTARIOS
