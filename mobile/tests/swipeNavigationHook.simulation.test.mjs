@@ -363,3 +363,26 @@ scenario('44: reiniciar pista cancela solicitud anterior sin desplazar Inicio', 
   t.swipe(280);const old=t.valueObject();t.resetDeck('ORGANIZACION_INICIO'); settle();await tick();t.flushFrames();
   assert.notEqual(t.valueObject(),old);assert.equal(t.value(),0);
 });
+
+// MF-02: el hook sigue posicionando la pista, pero no navega por gestos.
+for (const screen of ['VOLUNTARIO_HOME', 'ORGANIZACION_HOME', 'ADMIN_ORGANIZACIONES']) {
+  scenario(`MF02: gesto deshabilitado en ${screen}`, () => {
+    const t = setup({ screen, persistent: true });
+    t.enable(false);
+    const position = t.value();
+    for (const x of [80, 280]) {
+      t.start(); assert.equal(t.move(x), false); t.release(x);
+      assert.equal(t.value(), position);
+    }
+    assert.deepEqual(t.actions, []);
+  });
+}
+scenario('MF02: botones conservan posición y transición con gestos deshabilitados', () => {
+  const t = setup({ persistent: true, prepared: ['VOLUNTARIO_HOME'] });
+  t.enable(false); t.render('VOLUNTARIO_HOME');
+  assert.equal(t.value(), -360); assert.equal(t.animations.at(-1).to, -360);
+  t.render('MIS_INSCRIPCIONES'); assert.equal(t.value(), -1080);
+  t.render('OPORTUNIDAD_DETALLE'); assert.equal(t.value(), 0);
+  t.render('VOLUNTARIO_HOME'); assert.equal(t.value(), -360);
+  assert.deepEqual(t.actions, []);
+});

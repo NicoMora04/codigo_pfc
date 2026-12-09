@@ -15997,7 +15997,8 @@ return true;
   const swipe = useSwipeNavigation({
     screen: currentScreen,
     sessionVersion: versionSesionRef,
-    enabled: Platform.OS === 'android' && getSwipeNeighbors(currentScreen).available && !edicionBloqueaSwipe,
+    // MF-02: conservar la pista y animaciones por botones, sin capturar gestos globales.
+    enabled: false,
     canNavigate: puedeNavegarSwipe,
     onNavigate: destino => accionesPestanasSwipe[destino]?.(),
     deck,
