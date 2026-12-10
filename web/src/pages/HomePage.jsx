@@ -312,7 +312,7 @@ if (errorPassword) {
       <section className="home-hero">
         <div className="site-container home-hero__content">
           <span className="home-hero__eyebrow">
-            Voluntariado Geolocalizado
+            GeoVoluntario
           </span>
 
           <h1>

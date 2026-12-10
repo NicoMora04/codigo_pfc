@@ -1313,7 +1313,7 @@ describe('C - Restablecimiento de contraseña', () => {
 
             screen.getByText(
 
-                /Abrí Voluntariado Geolocalizado e iniciá sesión/
+                /Abrí GeoVoluntario e iniciá sesión/
 
             )
 

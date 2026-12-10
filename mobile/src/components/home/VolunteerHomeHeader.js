@@ -76,7 +76,7 @@ mostrarSaludo = true,
               variant="cardTitle"
               color={colors.primaryDark}
             >
-              GeoVolunteer
+              GeoVoluntario
             </AppText>
 
             <AppText

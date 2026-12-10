@@ -607,7 +607,7 @@ const handleRegister = () => {
         {/* IDENTIDAD Y BIENVENIDA                         */}
         {/* ============================================== */}
 
-        <AnimatedEntrance index={0}>
+        <View style={styles.stableHeader}>
 
        <AuthHeader
 
@@ -628,7 +628,7 @@ const handleRegister = () => {
           centered
 
         />
-        </AnimatedEntrance>
+        </View>
 
 
         {/* ============================================== */}
@@ -993,6 +993,11 @@ const styles = StyleSheet.create({
   // ====================================================
   // FORMULARIO
   // ====================================================
+
+  stableHeader: {
+    width: '100%',
+    flexShrink: 0,
+  },
 
   form: {
 

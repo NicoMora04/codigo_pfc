@@ -128,7 +128,7 @@ export default function BrandIdentity({
 
           >
 
-            GeoVolunteer
+            GeoVoluntario
 
           </AppText>
 

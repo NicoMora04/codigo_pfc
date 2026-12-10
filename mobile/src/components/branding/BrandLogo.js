@@ -2,10 +2,10 @@ import React from 'react';
 import Svg, { Path } from 'react-native-svg';
 import { colors } from '../../theme/colors';
 
-// GeoVolunteer: marcador geográfico, manos y corazón.
+// GeoVoluntario: marcador geográfico, manos y corazón.
 export default function BrandLogo({
   size = 80, monochrome = false, color = colors.primary,
-  inverse = false, style, accessibilityLabel = 'GeoVolunteer',
+  inverse = false, style, accessibilityLabel = 'GeoVoluntario',
 }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 120 120"

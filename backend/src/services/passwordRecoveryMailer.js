@@ -198,7 +198,7 @@ async function enviarCorreoRecuperacion(
 
         from: {
 
-            name: 'GeoVolunteer',
+            name: 'GeoVoluntario',
 
             address: process.env.SMTP_USER,
 
@@ -207,7 +207,7 @@ async function enviarCorreoRecuperacion(
         to: envio.email,
 
         subject:
-            'Recuperá tu contraseña - GeoVolunteer',
+            'Recuperá tu contraseña - GeoVoluntario',
 
         text: [
 
@@ -229,7 +229,7 @@ async function enviarCorreoRecuperacion(
 
             '',
 
-            'GeoVolunteer',
+            'GeoVoluntario',
 
         ].join('\n'),
 
@@ -254,7 +254,7 @@ async function enviarCorreoRecuperacion(
                         color: #164C40;
                         margin: 0;
                     ">
-                        GeoVolunteer
+                        GeoVoluntario
                     </h2>
 
                     <p style="

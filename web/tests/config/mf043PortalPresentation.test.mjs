@@ -1,0 +1,10 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { publicLocation, initials, publicImageUrl, opportunityBadges } from '../../src/components/ui/portalPresentation.js'
+const now = Date.parse('2026-12-10T12:00:00Z')
+const active = { estado: 'PUBLICADA', fecha_inicio: '2026-12-09T12:00:00Z', fecha_fin: '2026-12-11T12:00:00Z' }
+test('ubicación pública parcial y vacía', () => { assert.equal(publicLocation({ localidad: 'Santa Fe', provincia: null }), 'Santa Fe'); assert.equal(publicLocation(null), ''); assert.equal(initials(' Fundación Esperanza '), 'FE') })
+test('URLs relativas y absolutas válidas; rechaza esquemas y credenciales', () => { assert.equal(publicImageUrl('/uploads/a.png'), '/uploads/a.png'); assert.equal(publicImageUrl('/uploads/a.png','https://example.org'), 'https://example.org/uploads/a.png'); assert.equal(publicImageUrl('https://example.org/a.png'), 'https://example.org/a.png'); for (const value of ['javascript:alert(1)','//example.org/a','https://u:p@example.org/a','/private/a',null]) assert.equal(publicImageUrl(value),null) })
+test('cupos ilimitados y actividad en curso', () => { assert.deepEqual(opportunityBadges({...active,cupo_ilimitado:true,cupos_disponibles:null},now).map(x=>x.label),['En curso','Cupos ilimitados']) })
+test('cupo completo, unitario y desconocido', () => { assert.equal(opportunityBadges({...active,cupos_disponibles:0},now).at(-1).label,'Sin cupos'); assert.equal(opportunityBadges({...active,cupos_disponibles:1},now).at(-1).label,'1 cupo disponible'); assert.deepEqual(opportunityBadges({...active,cupos_disponibles:null},now).map(x=>x.label),['En curso']) })
+test('cancelada, eliminada, vencida o fecha inválida no anuncia cupos', () => { for (const changes of [{estado:'CANCELADA'},{eliminado_en:'2026-12-09'},{fecha_fin:'2026-12-10T12:00:00Z'},{fecha_fin:'invalid'}]) assert.deepEqual(opportunityBadges({...active,cupo_ilimitado:true,cupos_disponibles:20,...changes},now),[{label:'No vigente',tone:'neutral'}]) })

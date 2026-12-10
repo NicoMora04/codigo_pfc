@@ -1,0 +1,41 @@
+/* MF-04.3: tokens aditivos; no alterar estados semánticos del portal existente. */
+:root {
+  --gv-primary: #1F6F5C;
+  --gv-dark: #164C40;
+  --gv-secondary: #369B7C;
+  --gv-soft: #E6F2EF;
+  --gv-accent: #F4B942;
+  --gv-surface: #FFFFFF;
+  --gv-background: #F6F8F7;
+  --gv-text: #1F2937;
+  --gv-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gv-max-width: 1280px;
+  --gv-radius: 12px;
+  --gv-shadow: 0 8px 28px rgba(22,76,64,.08);
+}
+html { font-family: var(--gv-font); }
+.gv-shell .site-header__content { width: min(calc(100% - 2rem), var(--gv-max-width)); min-height: 72px; gap: 1rem; }
+.gv-shell .site-brand { display: inline-flex; align-items: center; gap: .55rem; font-size: 1.2rem; letter-spacing: -.04em; }
+.gv-shell .site-brand img { flex-shrink: 0; }
+.gv-shell .site-nav { gap: 1.5rem; }
+.gv-shell .site-nav__link { padding: .75rem .25rem; }
+.gv-nav-action { display: inline-flex; justify-content: center; align-items: center; min-height: 44px; padding: .65rem 1rem; border-radius: var(--gv-radius); background: var(--gv-primary); color: white; font-weight: 650; font-size: .9rem; }
+.gv-nav-action:hover { background: var(--gv-dark); }
+.gv-menu-toggle { display: none; align-items: center; justify-content: center; width: 44px; height: 44px; border: 1px solid var(--border); border-radius: 10px; background: white; color: var(--gv-dark); }
+.gv-shell .site-footer { background: var(--gv-dark); }
+.gv-shell .footer-grid, .gv-shell .footer-bottom { max-width: var(--gv-max-width); width: min(calc(100% - 2rem), var(--gv-max-width)); }
+.gv-footer-brand { display: flex; align-items: center; gap: .65rem; margin-bottom: .8rem; }
+.gv-footer-logo { background: var(--gv-surface); border-radius: 10px; padding: 4px; display: inline-flex; }
+.gv-footer-brand h2 { margin: 0; font-size: 1.35rem; }
+.gv-shell .footer-brand p, .gv-shell .footer-column a, .gv-shell .footer-column span, .gv-shell .footer-bottom { color: #E6F2EF; font-size: .9rem; }
+.gv-shell .footer-brand p + p { margin-top: .5rem; }
+.gv-shell .footer-column a:hover { text-decoration: underline; }
+@media (min-width: 900px) { .gv-shell .footer-grid { grid-template-columns: 1.5fr 1fr 1fr 1fr; } }
+@media (min-width: 601px) and (max-width: 899px) { .gv-shell .footer-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 767px) {
+  .gv-shell .site-header__content { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; padding: .55rem 0; gap: .5rem; }
+  .gv-menu-toggle { display: inline-flex; }
+  .gv-shell .site-nav { display: none; width: 100%; margin: 0; flex-direction: column; align-items: stretch; gap: .25rem; padding: .5rem 0; }
+  .gv-shell .site-nav.gv-nav-open { display: flex; }
+  .gv-shell .site-nav__link { padding: .8rem; min-height: 44px; }
+}

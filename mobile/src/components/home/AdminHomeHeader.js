@@ -43,7 +43,7 @@ export default function AdminHomeHeader({
         </View>
         <View style={styles.brandText}>
           <AppText variant="cardTitle" color={colors.primaryDark}>
-            GeoVolunteer
+            GeoVoluntario
           </AppText>
           <AppText variant="label" color={colors.primary} style={styles.eyebrow}>
             ADMINISTRACIÓN

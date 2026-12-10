@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {shareJsonRead} from '../src/utils/tabDeckUtils.js';
-const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const source=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8').replace(/\r\n/g, '\n');
 const app=source('App.js'), detail=source('src/screens/GestionOportunidadScreen.js'), gestion=source('src/screens/GestionInscripcionesScreen.js');
 const ref=current=>({current});
 const deferred=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b});return {promise,resolve,reject}};

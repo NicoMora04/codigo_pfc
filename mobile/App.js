@@ -16417,7 +16417,11 @@ return true;
                 panelScrollRef
               }
 
-              removeClippedSubviews={getSwipeNeighbors(currentScreen).available ? false : undefined}
+              removeClippedSubviews={
+                currentScreen === 'A01' || getSwipeNeighbors(currentScreen).available
+                  ? false
+                  : undefined
+              }
               nestedScrollEnabled={
                 true
               }

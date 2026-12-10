@@ -45,17 +45,7 @@ export default function BrandIdentity({
 
                 <div className="vg-brand__name">
 
-                    <span className="vg-brand__title">
-
-                        Voluntariado
-
-                    </span>
-
-                    <span className="vg-brand__subtitle">
-
-                        Geolocalizado
-
-                    </span>
+                    <span className="vg-brand__title">GeoVoluntario</span>
 
                 </div>
 

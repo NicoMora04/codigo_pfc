@@ -1452,7 +1452,7 @@ solicitudRef.current = controller
 
                             <p>
 
-                                Abrí Voluntariado Geolocalizado e iniciá sesión con tu nueva contraseña.
+                                Abrí GeoVoluntario e iniciá sesión con tu nueva contraseña.
 
                             </p>
 

@@ -17,7 +17,7 @@ export default function StartupScreen({ onMinimumElapsed }) {
       <StatusBar style="dark" />
       <View style={styles.content}>
         <BrandLogo size={150} />
-        <Text accessibilityRole="header" style={styles.name}>GeoVolunteer</Text>
+        <Text accessibilityRole="header" style={styles.name}>GeoVoluntario</Text>
         <Text style={styles.tagline}>Pequeñas acciones, grandes cambios.</Text>
         <ActivityIndicator size="large" color={colors.primary} style={styles.spinner} />
         <Text accessibilityLiveRegion="polite" style={styles.loading}>Cargando aplicación…</Text>
