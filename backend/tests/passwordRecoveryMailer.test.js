@@ -450,7 +450,7 @@ describe('Servicio SMTP de recuperación de contraseña', () => {
                         from: {
 
                             name:
-                                'Voluntariado Geolocalizado',
+                                'GeoVolunteer',
 
                             address:
                                 'notificaciones@example.com',

@@ -337,7 +337,7 @@ function OrganizacionesPage() {
                       return (
                         <article
                           className="org-card"
-                          key={organizacion.slug}
+                          key={organizacion.id_organizacion}
                         >
                           <div
                             className="org-cover"

@@ -541,14 +541,27 @@ describe('Repositorio institucional - oportunidades', () => {
 
     const sql = obtenerSQL(1);
 
-    expect(sql)
-      .not.toMatch(/op\.cupo_total\s*>/i);
+    // El conteo calcula cupos en SELECT; no debe filtrar filas.
+    expect(sql).toContain('COUNT(*)::int');
+    expect(sql).toContain('(op.cupo_total IS NULL) AS cupo_ilimitado');
+    expect(sql).toContain('CASE WHEN op.cupo_total IS NULL THEN NULL');
+    expect(sql).toContain('END AS cupos_disponibles');
+    expect(sql).toContain("i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')");
 
-    expect(sql)
-      .not.toContain('COUNT(*)::int');
+    // Inspeccionar el WHERE exterior sin comentarios ni el SELECT interno.
+    const consulta = pool.query.mock.calls[1][0]
+      .replace(/--[^\r\n]*/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
 
-    expect(sql)
-      .not.toContain("i.estado = 'ACEPTADA'");
+    const filtro = consulta.match(
+      /FROM oportunidad op WHERE (.*?) ORDER BY /i
+    );
+
+    expect(filtro).not.toBeNull();
+    expect(filtro[1]).toBe(
+      "op.id_organizacion = $1 AND op.estado = 'PUBLICADA' AND op.eliminado_en IS NULL AND op.fecha_fin > NOW()"
+    );
 
   });
 

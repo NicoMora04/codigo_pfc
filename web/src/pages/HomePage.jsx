@@ -539,7 +539,7 @@ if (errorPassword) {
             organizacion => (
               <article
                 className="home-org-card"
-                key={organizacion.slug}
+                key={organizacion.id_organizacion}
               >
                 <div
                   className="home-org-cover"

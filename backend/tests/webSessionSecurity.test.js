@@ -28,6 +28,7 @@ const REFRESH_TOKEN =
 
 const entornoOriginal = process.env.NODE_ENV;
 const corsOriginal = process.env.CORS_ORIGINS;
+const cookieSecureOriginal = process.env.WEB_COOKIE_SECURE;
 
 
 const app = express();
@@ -50,6 +51,7 @@ app.post(
 beforeEach(() => {
 
     process.env.NODE_ENV = 'test';
+    delete process.env.WEB_COOKIE_SECURE;
 
     process.env.CORS_ORIGINS =
         ORIGEN_PERMITIDO;
@@ -58,6 +60,12 @@ beforeEach(() => {
 
 
 afterAll(() => {
+
+    if (cookieSecureOriginal === undefined) {
+        delete process.env.WEB_COOKIE_SECURE;
+    } else {
+        process.env.WEB_COOKIE_SECURE = cookieSecureOriginal;
+    }
 
     if (entornoOriginal === undefined) {
 
@@ -114,6 +122,14 @@ describe('Configuracion de cookies web', () => {
 
     });
 
+
+    test('MF04 - exige cookie segura en HTTPS local sin alterar otras opciones', () => {
+        process.env.NODE_ENV = 'development';
+        process.env.WEB_COOKIE_SECURE = 'true';
+        expect(obtenerOpcionesCookieWeb()).toEqual({
+            httpOnly: true, secure: true, sameSite: 'strict', path: COOKIE_PATH
+        });
+    });
 
     test('AW02 - exige cookies seguras en produccion', () => {
 

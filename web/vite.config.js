@@ -1,12 +1,18 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { loadEnv } from 'vite'
+import { crearConfiguracionServidorLocal } from './config/localServer.mjs'
 
 // ======================================================
 // CONFIGURACION VITE Y VITEST
 // MEJORAS UI/UX - ACTIVIDAD 5.8
 // ======================================================
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+
+    server: crearConfiguracionServidorLocal(
+        loadEnv(mode, process.cwd(), 'GEOVOLUNTEER_')
+    ),
 
     plugins: [
         react(),
@@ -38,4 +44,4 @@ export default defineConfig({
 
     },
 
-})
+}))

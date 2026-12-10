@@ -47,7 +47,8 @@ function obtenerOpcionesCookieWeb() {
         httpOnly: true,
 
         secure:
-            process.env.NODE_ENV === 'production',
+            process.env.NODE_ENV === 'production' ||
+            process.env.WEB_COOKIE_SECURE === 'true',
 
         sameSite: 'strict',
 
