@@ -107,6 +107,7 @@ exports.buscarOportunidadPorId = async (idOportunidad) => {
     `
     SELECT
       o.*,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = o.id_oportunidad) AS imagen_version,
       (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       u.latitud,
@@ -295,6 +296,7 @@ exports.buscarOportunidadesPorOrganizacion = async (
     `
     SELECT
       o.*,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = o.id_oportunidad) AS imagen_version,
       (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,
@@ -732,6 +734,7 @@ if (idOrganizacion != null) {
   const query = `
     SELECT
       o.*,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = o.id_oportunidad) AS imagen_version,
       (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,
@@ -804,6 +807,7 @@ exports.buscarOportunidadPublicadaPorId = async (
     `
     SELECT
       o.*,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = o.id_oportunidad) AS imagen_version,
       (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,
@@ -882,6 +886,7 @@ exports.buscarDetalleOportunidadVoluntario = async (
     `
     SELECT
       o.*,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = o.id_oportunidad) AS imagen_version,
       (o.cupo_total IS NULL) AS cupo_ilimitado,
       ta.nombre AS tipo_actividad,
       org.razon_social AS organizacion,

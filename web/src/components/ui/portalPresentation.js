@@ -2,7 +2,25 @@ import { oportunidadPublicaVigente, oportunidadPublicaEnCurso, oportunidadPublic
 
 // Solo datos públicos entregados por el servidor. No autoriza visibilidad.
 export function publicLocation(location) {
-  return [location?.localidad, location?.provincia].filter(v => typeof v === 'string' && v.trim()).join(', ')
+  return joinLocation([location?.localidad, location?.provincia])
+}
+function joinLocation(parts) {
+  const seen = new Set()
+  return parts.filter(v => typeof v === 'string' && v.trim()).map(v => v.trim()).filter(v => {
+    const key = v.toLocaleLowerCase('es-AR')
+    if (seen.has(key)) return false
+    // Una dirección geocodificada puede contener ya la localidad o provincia.
+    for (const part of v.split(',')) { if (part.trim()) seen.add(part.trim().toLocaleLowerCase('es-AR')) }
+    seen.add(key); return true
+  }).join(', ')
+}
+export function opportunityDetailLocation(o) {
+  return joinLocation([o?.ubicacion_publica?.tipo === 'EXACTA' && o.ubicacion_publica.radio_km === null ? o.direccion : null, o?.localidad, o?.provincia])
+}
+export function organizationDetailLocation(profile) {
+  const loc = profile?.ubicacion_institucional
+  const fallback = profile?.ubicacion_aproximada
+  return joinLocation([loc?.es_aproximada === false ? loc.direccion : null, loc?.localidad || fallback?.localidad, loc?.provincia || fallback?.provincia])
 }
 export function initials(name = '') {
   return String(name ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(v => Array.from(v)[0]).join('').toUpperCase()
@@ -10,6 +28,8 @@ export function initials(name = '') {
 export function publicImageUrl(value, backend = '') {
   if (typeof value !== 'string' || !value.trim()) return null
   const url = value.trim()
+  if (['/images/oportunidades/medio-ambiente.webp', '/images/oportunidades/alimentos.webp'].includes(url)) return url
+  if (/^\/api\/public\/oportunidades\/[0-9a-f-]{36}\/imagen\?v=[0-9a-f-]{36}\.(jpg|png)$/i.test(url)) return url
   if (/^https?:\/\//i.test(url)) {
     try { const parsed = new URL(url); return parsed.username || parsed.password ? null : parsed.href } catch { return null }
   }

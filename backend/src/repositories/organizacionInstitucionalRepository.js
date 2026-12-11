@@ -484,6 +484,8 @@ exports.obtenerFichaInstitucionalPorId =
                 SELECT
 
                     op.id_oportunidad,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = op.id_oportunidad) AS imagen_version,
+                    (SELECT ta.nombre FROM tipo_actividad ta WHERE ta.id_tipo_actividad = op.id_tipo_actividad) AS tipo_actividad,
 
                     op.titulo,
 

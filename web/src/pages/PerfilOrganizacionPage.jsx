@@ -1,3 +1,4 @@
+import PublicShare from '../components/ui/PublicShare.jsx'
 import { oportunidadPublicaVigente } from '../utils/publicOpportunityAvailability.js'
 
 import {
@@ -204,6 +205,7 @@ function PerfilPorSlug({ slug }) {
   return (
 
     <main>
+      <div className="site-container gv-profile-share"><PublicShare kind="organizacion" identifier={slug} title={perfil.nombre_visible || "GeoVoluntario"} label="Compartir organización" /></div>
 
       {codigoPlantilla ===
         'comunidad' ? (

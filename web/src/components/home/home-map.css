@@ -1,0 +1,16 @@
+.gv-home-map{padding:clamp(1.75rem,3.5vw,3rem) 0;background:#fff}.gv-home-map-eyebrow{color:#1f6f5c;font-size:.78rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;margin:0 0 .65rem}
+.gv-home-map-filters,.gv-home-map-actions,.gv-home-map-legend{display:flex;flex-wrap:wrap;gap:.65rem;align-items:center;margin-top:1rem}.gv-home-map-actions{justify-content:center}
+.gv-home-map-legend{font-size:.85rem;color:#52635d;gap:1rem}.gv-home-map-legend span{display:flex;gap:.4rem;align-items:center}.gv-map-dot{width:13px;height:13px;border-radius:50%;display:inline-block;flex:none}.gv-map-dot-org{background:#164c40}.gv-map-dot-op{background:#c2410c}.gv-map-dot-area{border:2px dashed #369b7c;background:#e6f2ef}
+.gv-home-map-placeholder{min-height:340px;display:grid;place-items:center;background:#e6f2ef;border-radius:14px;color:#164c40}.gv-home-map-note{color:#52635d;font-size:.8rem;margin-top:.65rem}
+@media(max-width:600px){.gv-home-map-filters .gv-button{flex:1 1 auto;font-size:.85rem}.gv-home-map-placeholder{min-height:280px}}
+
+.gv-home-map .gv-section-header{margin-bottom:1rem}
+.gv-map-trigger{display:flex;align-items:center;gap:.75rem;width:100%;min-height:64px;padding:.75rem 1rem;border:1px solid #c8dbd4;border-radius:12px;background:#fff;color:#164c40;font:inherit;text-align:left;cursor:pointer;transition:background-color .18s,border-color .18s}
+.gv-map-trigger-icon{display:inline-flex;flex:0 0 40px;height:40px;align-items:center;justify-content:center;border-radius:10px;background:#e6f2ef;color:#1f6f5c}
+.gv-map-trigger-label{flex:1;min-width:0;font-weight:700}.gv-map-trigger-chevron{flex:none;transition:transform .18s}
+.gv-map-trigger[aria-expanded="true"]{background:#1f6f5c;border-color:#1f6f5c;color:#fff}.gv-map-trigger[aria-expanded="true"] .gv-map-trigger-chevron{transform:rotate(180deg)}
+.gv-map-trigger:focus-visible{outline:3px solid #164c40;outline-offset:3px}
+#gv-home-map-panel[hidden]{display:none!important}#gv-home-map-panel:not([hidden]){padding-top:1rem}
+@media(hover:hover) and (pointer:fine){.gv-map-trigger[aria-expanded="false"]:hover{background:#edf6f2;border-color:#1f6f5c}}
+@media(max-width:700px){.gv-map-trigger{min-height:56px;padding:.6rem .75rem}}
+@media(prefers-reduced-motion:reduce){.gv-map-trigger,.gv-map-trigger-chevron{transition:none}}

@@ -2,6 +2,8 @@ import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { initials, publicImageUrl, publicLocation, opportunityBadges } from './portalPresentation.js'
 import './portal-ui.css'
+import OpportunityCategoryCover from './OpportunityCategoryCover.jsx'
+import { getCategoryVisual } from './categoryVisuals.js'
 
 export function Button({ children, to, variant = 'primary', type = 'button', disabled = false, className = '', ...props }) {
   const classes = `gv-button gv-button--${variant} ${className}`
@@ -57,33 +59,35 @@ export function ErrorState({ title = 'No pudimos cargar los resultados', descrip
   return <div className="gv-result-state"><div role="alert"><h3>{title}</h3><p>{description}</p></div>{onRetry && <Button onClick={onRetry}>Reintentar</Button>}</div>
 }
 // Los destinos son explícitos: no se inventan slugs ni rutas todavía inexistentes.
-export function OrganizationCard({ organization: o, to, backendUrl = '', verified = false }) {
+export function OrganizationCard({ organization: o, to, backendUrl = '', verified = false, wholeCard = false }) {
   const name = o.nombre_visible || 'Organización'
   const location = publicLocation(o.ubicacion_aproximada)
   const categories = [...new Set((Array.isArray(o.tipos_actividad) ? o.tipos_actividad : []).filter(v => typeof v === 'string' && v.trim()))]
-  return <article className="gv-card">
+  const card = <article className="gv-card">
     <MediaImage src={o.portada?.url} backendUrl={backendUrl} alt={o.portada?.texto_alternativo || ''} fallback="Organización solidaria" className="gv-card-cover" />
     <div className="gv-card-body">
       <div className="gv-card-heading"><MediaImage src={o.logo?.url} backendUrl={backendUrl} alt={o.logo?.texto_alternativo || ''} fallback={initials(name)} className="gv-card-logo" /><div><h3>{name}</h3>{verified && <StatusBadge tone="success">Verificada</StatusBadge>}</div></div>
       {o.descripcion_publica && <p className="gv-card-description">{o.descripcion_publica}</p>}
       {location && <p className="gv-card-meta">{location}</p>}
       {categories.length > 0 && <div className="gv-chips">{categories.map(c => <CategoryChip key={c}>{c}</CategoryChip>)}</div>}
-      {to && <div className="gv-card-footer"><Button to={to} variant="secondary">{o.tiene_perfil_publico && o.slug ? 'Ver página web' : 'Ver organización'}</Button></div>}
+      {to && <div className="gv-card-footer">{wholeCard ? <span className="gv-button gv-button--secondary">{o.tiene_perfil_publico && o.slug ? 'Ver página web' : 'Ver organización'} →</span> : <Button to={to} variant="secondary">{o.tiene_perfil_publico && o.slug ? 'Ver página web' : 'Ver organización'}</Button>}</div>}
     </div>
   </article>
+  return to && wholeCard ? <Link className="gv-organization-link" to={to} aria-label={`Conocer organización: ${name}`}>{card}</Link> : card
 }
 export function OpportunityCard({ opportunity: o, to, organizationName, category, location, image, backendUrl = '', now = Date.now() }) {
   const badges = opportunityBadges(o, now)
   const date = Date.parse(o.fecha_inicio ?? '')
-  return <article className="gv-card">
-    <MediaImage src={image?.url} backendUrl={backendUrl} alt={image?.texto_alternativo || ''} className="gv-card-cover" fallback="Oportunidad solidaria" />
+  const card = <article className="gv-card" data-gv-category={getCategoryVisual(category || o.tipo_actividad).imageKey}>
+    <MediaImage src={image?.url} backendUrl={backendUrl} alt={image?.texto_alternativo || ''} className="gv-card-cover" fallback={<OpportunityCategoryCover category={category || o.tipo_actividad} />} />
     <div className="gv-card-body">
       {category && <CategoryChip>{category}</CategoryChip>}
       <h3>{o.titulo}</h3>{organizationName && <p className="gv-card-meta">{organizationName}</p>}
       {location && <p className="gv-card-meta">{location}</p>}
       {Number.isFinite(date) && <time dateTime={new Date(date).toISOString()}>{new Intl.DateTimeFormat('es-AR', { dateStyle: 'medium', timeZone: 'America/Argentina/Cordoba' }).format(date)}</time>}
       <div className="gv-chips">{badges.map(b => <StatusBadge key={b.label} tone={b.tone}>{b.label}</StatusBadge>)}</div>
-      {to && <div className="gv-card-footer"><Button to={to} variant="secondary">Ver oportunidad</Button></div>}
+      {to && <div className="gv-card-footer"><span className="gv-button gv-button--secondary">Ver oportunidad</span></div>}
     </div>
   </article>
+  return to ? <Link className="gv-opportunity-link" to={to} aria-label={`Ver oportunidad: ${o.titulo}`}>{card}</Link> : card
 }

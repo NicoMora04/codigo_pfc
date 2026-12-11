@@ -1,3 +1,4 @@
+import OpportunityPhotoLayer from '../components/opportunities/OpportunityPhotoLayer';
 import React from 'react';
 
 import {
@@ -233,6 +234,7 @@ const pendientesParticipacion =
           ]}
         >
 
+          <OpportunityPhotoLayer oportunidad={oportunidad} />
           <View style={styles.artworkIcon}>
 
             <AppIcon
@@ -247,7 +249,7 @@ const pendientesParticipacion =
             variant="label"
             color={visual.iconColor}
             numberOfLines={2}
-            style={styles.artworkLabel}
+            style={[styles.artworkLabel, oportunidad.imagen_version ? { backgroundColor: visual.backgroundColor, alignSelf: 'flex-start', borderRadius: 6 } : null]}
           >
             {
               oportunidad.tipo_actividad ||

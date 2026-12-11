@@ -1,0 +1,4 @@
+.gv-category-cover{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;pointer-events:none}
+.gv-category-cover svg{width:clamp(48px,9vw,86px);height:auto;max-height:60%}
+.gv-card-cover,.gv-od-cover{position:relative}
+.gv-od-cover .gv-category-cover svg{width:clamp(88px,14vw,156px)}

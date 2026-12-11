@@ -614,3 +614,59 @@ describe('Actividad 4.10 - Privacidad y moderación del perfil público', () => 
   });
 
 });
+
+// MF-04.4.1 - No permitir el fallback público de perfiles moderados.
+describe('MF-04.4.1 - Restricción administrativa del portal', () => {
+  const restriccion = /NOT EXISTS \( SELECT 1 FROM perfil_publico_organizacion perfil_moderado WHERE perfil_moderado\.id_organizacion = o\.id_organizacion AND perfil_moderado\.estado_publicacion = 'OCULTO' \)/;
+  const normalizar = sql => sql.replace(/\s+/g, ' ').trim();
+
+  test.each([
+    [{}, []],
+    [{ nombre: 'Prueba', idTipoActividad: 2, ubicacion: 'Santa Fe' }, ['%Prueba%', 2, '%Santa Fe%']],
+  ])('el directorio excluye perfiles ocultos con filtros %j', async (filtros, parametros) => {
+    pool.query.mockResolvedValue({ rows: [] });
+    await perfilPublicoRepository.listarOrganizacionesPublicas(filtros);
+    expect(pool.query).toHaveBeenCalledTimes(1);
+    const [consulta, valores] = pool.query.mock.calls[0];
+    const sql = normalizar(consulta);
+    expect(sql.slice(sql.indexOf('WHERE u.estado_cuenta'))).toMatch(restriccion);
+    expect(sql).toMatch(/LEFT JOIN perfil_publico_organizacion p .*?AND p.estado_publicacion = 'PUBLICADO'/);
+    expect(valores).toEqual(parametros);
+  });
+
+  test('la ficha por ID excluye perfiles ocultos antes de consultar sus oportunidades', async () => {
+    pool.query.mockResolvedValue({ rows: [] });
+    const id = '11111111-1111-4111-8111-111111111111';
+    expect(await perfilPublicoRepository.obtenerFichaInstitucionalPorId(id)).toBeNull();
+    expect(pool.query).toHaveBeenCalledTimes(1);
+    const [consulta, valores] = pool.query.mock.calls[0];
+    const sql = normalizar(consulta);
+    expect(sql.slice(sql.indexOf('WHERE o.id_organizacion = $1'))).toMatch(restriccion);
+    expect(valores).toEqual([id]);
+  });
+});
+
+test.each([false,true,null])('perfil por slug expone dirección solo con precisión exacta (%s)', async es_aproximada => {
+  pool.query.mockReset();
+  pool.query.mockResolvedValueOnce({rows:[{localidad:'Santa Fe',provincia:'Santa Fe',direccion:' Calle 123 ',es_aproximada}]}).mockResolvedValue({rows:[]});
+  const perfil = await perfilPublicoRepository.obtenerPerfilPublicoPorSlug('organizacion-prueba');
+  expect(perfil.ubicacion_institucional.direccion).toBe(es_aproximada === false ? 'Calle 123' : null);
+  if (es_aproximada !== false) expect(JSON.stringify(perfil)).not.toContain('Calle 123');
+  expect(pool.query.mock.calls[0][0]).toContain('CASE WHEN ub.es_aproximada IS FALSE THEN ub.direccion ELSE NULL END AS direccion');
+});
+
+describe('MF-04.4.5 organizaciones destacadas', () => {
+  test('prioriza oportunidades vigentes con cupo, mantiene moderación y limita a seis', async () => {
+    pool.query.mockResolvedValue({rows:[]});
+    await perfilPublicoRepository.listarOrganizacionesPublicas({destacadas:true});
+    const [sql,params] = pool.query.mock.calls[0];
+    for (const fragment of ["u.estado_cuenta = 'ACTIVA'", "o.estado_verificacion = 'VERIFICADA'", "perfil_moderado.estado_publicacion = 'OCULTO'", "op.estado = 'PUBLICADA'", 'op.eliminado_en IS NULL', 'op.fecha_fin > NOW()', 'op.cupo_total IS NULL', "'ACEPTADA', 'COMPLETADA', 'AUSENTE'", ') DESC,', 'nombre_visible ASC, o.id_organizacion ASC', 'LIMIT 6']) expect(sql).toContain(fragment);
+    expect(params).toEqual([]);
+  });
+  test('directorio habitual no adquiere límite ni ranking por oportunidades', async () => {
+    pool.query.mockResolvedValue({rows:[]});
+    await perfilPublicoRepository.listarOrganizacionesPublicas({nombre:'Ayuda'});
+    const [sql,params] = pool.query.mock.calls[0];
+    expect(sql).not.toContain('LIMIT 6'); expect(sql).not.toContain('FROM oportunidad op'); expect(params).toEqual(['%Ayuda%']);
+  });
+});

@@ -2,6 +2,7 @@ import React from 'react';
 
 import {
   View,
+  Image,
   ScrollView,
   StyleSheet,
   KeyboardAvoidingView,
@@ -12,6 +13,10 @@ import {
 } from 'react-native';
 
 import DateTimePicker from '@react-native-community/datetimepicker';
+import * as ImagePicker from 'expo-image-picker';
+import { prepararFotoVoluntario } from '../utils/volunteerPhotoSelection';
+import { photoPreview, persistOpportunityPhotoFlow } from '../utils/opportunityPhotoFlow';
+import { consultarImagenOportunidad, subirImagenOportunidad, eliminarImagenOportunidad } from '../services/oportunidadImagenService';
 
 import {
   AppButton,
@@ -754,6 +759,8 @@ export default function OportunidadFormScreen({
 
   nativeBackRef,
 
+  isContextCurrent,
+
   loading,
 
 }) {
@@ -809,6 +816,19 @@ export default function OportunidadFormScreen({
   const [mapVisible, setMapVisible] =
     React.useState(false);
 
+  const [photoIntent, setPhotoIntent] = React.useState({ kind: 'keep' });
+  const [originalPhoto, setOriginalPhoto] = React.useState(null);
+  const [photoRead, setPhotoRead] = React.useState(editing ? 'loading' : 'ready');
+  const [photoError, setPhotoError] = React.useState(null);
+  const [photoRevision, retryPhoto] = React.useReducer(n => n + 1, 0);
+  const [selectingPhoto, setSelectingPhoto] = React.useState(false);
+  const photoPickerBusy = React.useRef(false);
+  const checkpoint = React.useRef({ id: oportunidadEditando?.id_oportunidad || null, phase: null, dataSaved: false });
+  const contextRef = React.useRef(isContextCurrent);
+  contextRef.current = isContextCurrent;
+  const [partialSaved, setPartialSaved] = React.useState(false);
+  const [photoSaveError, setPhotoSaveError] = React.useState(null);
+  const [photoWriteUnconfirmed, setPhotoWriteUnconfirmed] = React.useState(false);
   const inFlight = React.useRef(false);
 
   const mounted = React.useRef(false);
@@ -822,6 +842,7 @@ export default function OportunidadFormScreen({
   const disabled = Boolean(
     loading ||
     processing ||
+    selectingPhoto ||
     uncertain
   );
 
@@ -836,13 +857,71 @@ export default function OportunidadFormScreen({
   }, []);
 
 
+  // Read the stored photo once per edit context, not on each wizard step.
+  React.useEffect(() => {
+    if (!editing) return;
+    let cancelled = false;
+    let token;
+    const active = () => !cancelled && mounted.current && contextRef.current?.() && esReferenciaSesionActual(token);
+    setPhotoRead('loading');
+    setPhotoError(null);
+    (async () => {
+      try {
+        token = await obtenerToken();
+        if (!active()) return;
+        const uri = await consultarImagenOportunidad(token, oportunidadEditando.id_oportunidad);
+        if (!active()) return;
+        setOriginalPhoto(uri);
+        setPhotoRead('ready');
+      } catch (e) {
+        if (!active() || esErrorSesionGestionado(e)) return;
+        setPhotoRead('error');
+        setPhotoError('No se pudo consultar la fotografía actual. Reintentá la consulta.');
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [editing, oportunidadEditando?.id_oportunidad, photoRevision]);
+
+  const selectPhoto = async () => {
+    if (photoPickerBusy.current || inFlight.current || disabled || !contextRef.current?.()) return;
+    photoPickerBusy.current = true;
+    setSelectingPhoto(true);
+    setPhotoError(null);
+    let token;
+    const active = () => mounted.current && contextRef.current?.() && esReferenciaSesionActual(token);
+    try {
+      token = await obtenerToken();
+      if (!active()) return;
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!active()) return;
+      if (!permission.granted) throw new Error('Habilitá el acceso a las fotos en los permisos de la aplicación.');
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: false, allowsMultipleSelection: false, quality: 1 });
+      if (!active() || result.canceled) return;
+      const file = prepararFotoVoluntario(result.assets?.[0]);
+      setPhotoIntent({ kind: 'replace', file });
+    } catch (e) {
+      if (active()) setPhotoError(e.message || 'No se pudo seleccionar la fotografía.');
+    } finally {
+      photoPickerBusy.current = false;
+      if (mounted.current && contextRef.current?.()) setSelectingPhoto(false);
+    }
+  };
+
+  const previewPhoto = photoPreview(photoIntent, originalPhoto);
+  const removePhoto = () => {
+    if (!contextRef.current?.() || disabled || photoPickerBusy.current || inFlight.current) return;
+    // Removing a locally selected photo from a new opportunity is not a DELETE.
+    setPhotoIntent({ kind: originalPhoto || editing || checkpoint.current.id ? 'remove' : 'keep' });
+    setPhotoError(null);
+  };
+
   // ====================================================
   // ACTUALIZACIÓN DE CAMPOS
   // ====================================================
 
   const setField = (name, value) => {
 
-    if (inFlight.current || uncertain) {
+    if (inFlight.current || photoPickerBusy.current || uncertain) {
       return;
     }
 
@@ -863,7 +942,7 @@ export default function OportunidadFormScreen({
 
   const dirty =
     JSON.stringify(initial) !==
-    JSON.stringify(form);
+    JSON.stringify(form) || photoIntent.kind !== 'keep' || partialSaved;
 
 
   // ====================================================
@@ -874,6 +953,8 @@ export default function OportunidadFormScreen({
     next,
     fromReview = false
   ) => {
+
+    if (photoPickerBusy.current || inFlight.current || disabled) return;
 
     setDirection(
       next > step ? 'left' : 'right'
@@ -979,7 +1060,7 @@ export default function OportunidadFormScreen({
 
   const exit = React.useCallback(() => {
 
-    if (inFlight.current || loading) {
+    if (inFlight.current || photoPickerBusy.current || loading) {
       return;
     }
 
@@ -999,6 +1080,17 @@ export default function OportunidadFormScreen({
     loading,
     onVolver,
   ]);
+
+  const refreshAndExit = async () => {
+    if (inFlight.current || photoPickerBusy.current || !contextRef.current?.()) return;
+    inFlight.current = true;
+    setProcessing(true);
+    try { await onGuardado(); }
+    finally {
+      inFlight.current = false;
+      if (mounted.current && contextRef.current?.()) setProcessing(false);
+    }
+  };
 
   React.useLayoutEffect(() => {
 
@@ -1348,6 +1440,7 @@ export default function OportunidadFormScreen({
 
     if (
       inFlight.current ||
+      photoPickerBusy.current ||
       disabled ||
       !validateAll(mode === 'PUBLISH')
     ) {
@@ -1364,13 +1457,15 @@ export default function OportunidadFormScreen({
 
     let token;
 
-    let createdDraft = false;
+    checkpoint.current.phase = null;
+    setPhotoSaveError(null);
 
     let mutationStarted = false;
 
     const active = () =>
 
       mounted.current &&
+      contextRef.current?.() &&
       esReferenciaSesionActual(token);
 
     try {
@@ -1429,93 +1524,26 @@ export default function OportunidadFormScreen({
       mutationStarted = true;
 
 
-      // EDICIÓN
-
-      if (mode === 'EDIT') {
-
-        await actualizarOportunidad(
-
-          token,
-
-          oportunidadEditando.id_oportunidad,
-
-          payload
-
-        );
-
-        if (!active()) {
-          return;
-        }
-
-        showAlert(
-
-          'success',
-
-          'Cambios guardados',
-
-          'La oportunidad se modificó correctamente.'
-
-        );
-
-      } else {
-
-
-        // CREACIÓN DEL BORRADOR
-
-        const result =
-          await crearOportunidad(
-            token,
-            payload
-          );
-
-        if (!active()) {
-          return;
-        }
-
-        createdDraft = true;
-
-
-        // PUBLICACIÓN
-
-        if (mode === 'PUBLISH') {
-
-          await publicarOportunidadService(
-
-            token,
-
-            result.oportunidad.id_oportunidad
-
-          );
-
-          if (!active()) {
-            return;
-          }
-
-          showAlert(
-
-            'success',
-
-            'Oportunidad publicada',
-
-            'La oportunidad se publicó correctamente.'
-
-          );
-
-        } else {
-
-          showAlert(
-
-            'success',
-
-            'Borrador guardado',
-
-            'La oportunidad se guardó correctamente como borrador.'
-
-          );
-
-        }
-
-      }
+      const completed = await persistOpportunityPhotoFlow({
+        mode, payload, intent: photoIntent, checkpoint: checkpoint.current, active,
+        api: {
+          create: data => crearOportunidad(token, data),
+          update: (id, data) => actualizarOportunidad(token, id, data),
+          upload: (id, file) => subirImagenOportunidad(token, id, file),
+          remove: id => eliminarImagenOportunidad(token, id),
+          publish: id => publicarOportunidadService(token, id),
+        },
+        onPhotoSaved: intent => {
+          if (!active()) return;
+          setOriginalPhoto(intent.kind === 'replace' ? intent.file.uri : null);
+          setPhotoIntent({ kind: 'keep' });
+          setPhotoRead('ready');
+          setPhotoWriteUnconfirmed(false);
+        },
+      });
+      if (!completed || !active()) return;
+      showAlert('success', mode === 'EDIT' ? 'Cambios guardados' : mode === 'PUBLISH' ? 'Oportunidad publicada' : 'Borrador guardado',
+        mode === 'EDIT' ? 'La oportunidad se modificó correctamente.' : mode === 'PUBLISH' ? 'La oportunidad se publicó correctamente.' : 'La oportunidad se guardó correctamente como borrador.');
 
       await onGuardado();
 
@@ -1536,27 +1564,19 @@ export default function OportunidadFormScreen({
       const message =
         e?.response?.data?.error;
 
-      if (createdDraft) {
-
-        setUncertain(
-
-          'El borrador se creó, pero no se pudo confirmar la publicación. Revisá Mis oportunidades antes de intentar otra vez.'
-
-        );
-
-      } else if (
-
-        mutationStarted &&
-        (!status || status >= 500)
-
-      ) {
-
-        setUncertain(
-
-          'No se pudo confirmar el resultado de la operación. Consultá Mis oportunidades antes de volver a enviarla.'
-
-        );
-
+      const createdDraft = Boolean(checkpoint.current.id && !editing);
+      const phase = checkpoint.current.phase;
+      if (phase === 'photo' && checkpoint.current.dataSaved) {
+        setPartialSaved(true);
+        setPhotoWriteUnconfirmed(true);
+        setPhotoSaveError('Los datos se guardaron como borrador, pero no se pudo confirmar la fotografía. Podés reintentar sobre el mismo borrador, cambiar la foto o quitarla y guardar nuevamente. No se publicó la oportunidad.');
+      } else if (phase === 'publish' && (!status || status >= 500)) {
+        setUncertain('El borrador se guardó, pero no se pudo confirmar la publicación. Revisá Mis oportunidades antes de intentar otra vez.');
+      } else if (mutationStarted && (!status || status >= 500)) {
+        setUncertain('No se pudo confirmar el resultado de la operación. Consultá Mis oportunidades antes de volver a enviarla.');
+      } else if (createdDraft || checkpoint.current.dataSaved) {
+        setPartialSaved(true);
+        setPhotoSaveError(typeof message === 'string' ? message : 'El borrador se conservó. Revisá los datos y reintentá.');
       } else {
 
         showAlert(
@@ -1577,7 +1597,7 @@ export default function OportunidadFormScreen({
 
       inFlight.current = false;
 
-      if (mounted.current) {
+      if (mounted.current && contextRef.current?.()) {
 
         setProcessing(false);
 
@@ -1769,7 +1789,7 @@ export default function OportunidadFormScreen({
         backLabel="Salir del formulario"
 
         backDisabled={
-          processing || loading
+          processing || selectingPhoto || loading
         }
 
         style={styles.formHeader}
@@ -1824,6 +1844,13 @@ export default function OportunidadFormScreen({
         >
 
 
+          {photoSaveError ? (
+            <View style={styles.warningPanel}>
+              <AppText variant="bodyMedium" color={colors.warning}>{photoSaveError}</AppText>
+              <AppButton title="Revisar fotografía" variant="outline" onPress={() => move(1, true)} disabled={disabled} />
+            </View>
+          ) : null}
+
           {/* AVISO GENERAL DE OPERACIÓN INCIERTA */}
 
           {uncertain ? (
@@ -1843,7 +1870,8 @@ export default function OportunidadFormScreen({
 
                 variant="outline"
 
-                onPress={onGuardado}
+                onPress={refreshAndExit}
+                disabled={processing}
 
               />
 
@@ -1901,6 +1929,26 @@ export default function OportunidadFormScreen({
 
               </View>
 
+
+              {/* FOTOGRAFÍA OPCIONAL — disponible desde el primer paso */}
+              <View style={styles.photoSection}>
+                <AppText variant="bodyMedium" color={colors.textStrong}>Fotografía de la oportunidad (opcional)</AppText>
+                <View style={styles.photoFrame}>
+                  {previewPhoto ? (
+                    <Image source={{ uri: previewPhoto }} style={styles.photoImage} resizeMode="cover" fadeDuration={0} accessibilityLabel="Fotografía de la oportunidad" />
+                  ) : photoRead === 'loading' && photoIntent.kind === 'keep' ? (
+                    <ActivityIndicator color={colors.primary} />
+                  ) : (
+                    <><AppIcon name="image-outline" size={36} color={colors.primary} /><AppText variant="caption" color={colors.textSecondary}>Sin fotografía seleccionada</AppText></>
+                  )}
+                </View>
+                <AppText variant="caption" color={colors.textSecondary}>JPG o PNG · Hasta 5 MB. Si no agregás una foto, se utilizará el icono de la categoría.</AppText>
+                {photoError ? <AppText variant="caption" color={colors.error}>{photoError}</AppText> : null}
+                <AppButton title={selectingPhoto ? 'Abriendo galería…' : previewPhoto ? 'Cambiar fotografía' : 'Agregar fotografía'} variant="outline" iconLeft="image-outline" onPress={selectPhoto} disabled={disabled || photoRead === 'loading'} />
+                {previewPhoto ? <AppButton title="Quitar fotografía" variant="destructiveOutline" iconLeft="trash-outline" onPress={removePhoto} disabled={disabled || photoRead === 'loading'} /> : null}
+                {photoIntent.kind !== 'keep' && !photoWriteUnconfirmed ? <AppButton title="Deshacer cambio de fotografía" variant="ghost" onPress={() => { if (!photoPickerBusy.current && !inFlight.current) { setPhotoIntent({ kind: 'keep' }); setPhotoError(null); } }} disabled={disabled} /> : null}
+                {photoRead === 'error' ? <AppButton title="Reintentar consulta de fotografía" variant="ghost" onPress={retryPhoto} disabled={disabled || photoIntent.kind !== 'keep'} /> : null}
+              </View>
 
               {/* DESCRIPCIÓN */}
 
@@ -2584,6 +2632,10 @@ export default function OportunidadFormScreen({
 
               >
 
+                <View style={styles.photoFrame}>
+                  {previewPhoto ? <Image source={{ uri: previewPhoto }} style={styles.photoImage} resizeMode="cover" fadeDuration={0} accessibilityLabel="Fotografía seleccionada" /> : photoRead === 'loading' && photoIntent.kind === 'keep' ? <ActivityIndicator color={colors.primary} /> : <><AppIcon name="image-outline" size={32} color={colors.primary} /><AppText variant="caption" color={colors.textSecondary}>{photoRead === 'error' && photoIntent.kind === 'keep' ? 'No se pudo consultar la fotografía' : 'Sin fotografía'}</AppText></>}
+                </View>
+                <AppButton title={previewPhoto ? 'Editar fotografía' : 'Agregar fotografía'} variant="ghost" iconLeft="image-outline" onPress={() => move(1, true)} disabled={disabled} />
                 {
                   reviewRow(
                     'Título',
@@ -2866,7 +2918,9 @@ export default function OportunidadFormScreen({
 
                   ? 'Revisá el listado para confirmar el resultado de la operación. ¿Deseás salir?'
 
-                  : 'Los cambios que no guardaste se perderán. ¿Deseás salir?'
+                  : partialSaved || checkpoint.current.dataSaved
+                    ? 'Los datos ya confirmados quedarán guardados como borrador. Si una carga tuvo un resultado incierto, revisá la fotografía al volver a editarlo. ¿Deseás salir?'
+                    : 'Los cambios que no guardaste se perderán. ¿Deseás salir?'
 
               )
 
@@ -2914,9 +2968,9 @@ export default function OportunidadFormScreen({
 
           if (action === 'EXIT') {
 
-            if (uncertain) {
+            if (uncertain || partialSaved || checkpoint.current.dataSaved) {
 
-              onGuardado();
+              refreshAndExit();
 
             } else {
 
@@ -2948,6 +3002,9 @@ export default function OportunidadFormScreen({
 // ======================================================
 
 const styles = StyleSheet.create({
+  photoSection: { gap: 8, paddingVertical: 4 },
+  photoFrame: { width: '100%', height: 164, backgroundColor: colors.primarySoft, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 6 },
+  photoImage: { width: '100%', height: '100%' },
 
 
   // CONTENEDORES

@@ -198,6 +198,7 @@ const obtenerOportunidadesCandidatas =
     const query = `
       SELECT
         o.id_oportunidad,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = o.id_oportunidad) AS imagen_version,
         o.id_tipo_actividad,
         o.titulo,
         o.descripcion,

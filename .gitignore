@@ -35,3 +35,6 @@ trabajo a futuro y cosas a tener en cuenta.txt
 *.p12
 *.jks
 *.keystore
+
+# Fotografias privadas de oportunidades
+/backend/private-media/

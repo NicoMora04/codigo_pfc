@@ -36,8 +36,9 @@ async function listarTiposActividad() {
   return data.tiposActividad || []
 }
 
-async function listarOrganizaciones(filtros = {}) {
+async function listarOrganizaciones(filtros = {}, { signal } = {}) {
   const params = new URLSearchParams()
+  if (filtros.destacadas === true) params.set('destacadas', 'true')
 
   if (filtros.nombre) {
     params.set('nombre', filtros.nombre)
@@ -63,7 +64,7 @@ async function listarOrganizaciones(filtros = {}) {
     ? `/public/organizaciones?${query}`
     : '/public/organizaciones'
 
-  const data = await obtenerJson(path)
+  const data = await obtenerJson(path, { signal, cache: 'no-store' })
 
   return data.organizaciones || []
 }
@@ -133,6 +134,13 @@ async function obtenerMiPerfilOrganizacion() {
 
     organizacion:
       data.organizacion || null,
+
+    ubicacion_institucional: data.organizacion?.ubicacion ? {
+      direccion: data.organizacion.ubicacion.es_aproximada === false ? data.organizacion.ubicacion.direccion || null : null,
+      localidad: data.organizacion.ubicacion.localidad || null,
+      provincia: data.organizacion.ubicacion.provincia || null,
+      es_aproximada: data.organizacion.ubicacion.es_aproximada ?? null,
+    } : null,
 
     ubicacion_aproximada:
       data.organizacion
@@ -923,4 +931,8 @@ export {
   actualizarTiposActividadMiPerfil,
   buscarUbicaciones,
   actualizarUbicacionMiPerfil,
+}
+export async function obtenerFichaPublica(id, { signal } = {}) {
+  const data = await obtenerJson(`/public/organizaciones/id/${encodeURIComponent(id)}`, { signal, cache: 'no-store' })
+  return data.organizacion
 }

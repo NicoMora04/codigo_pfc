@@ -1,3 +1,4 @@
+import { construirEnlacePerfilPublico } from '../utils/publicShare.js';
 import React from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import BottomSheet from '../components/overlays/BottomSheet';
@@ -849,19 +850,11 @@ const compartirPerfilPublico = async () => {
 
   setErrorEnlace(null);
 
-  const nombre =
-    organizacion?.razon_social || 'nuestra organización';
-
-  const url =
-    `${WEB_URL}/organizaciones/${encodeURIComponent(perfilPublico.slug)}`;
-
   try {
-
-    await Share.share({
-      title: 'Compartir perfil público',
-      message:
-        `Conocé a ${nombre} en GeoVoluntario y descubrí cómo colaborar con sus actividades solidarias.\n\n${url}`,
-    });
+    const url = construirEnlacePerfilPublico(WEB_URL, perfilPublico.slug);
+    if (!url) throw new Error('Enlace público inválido');
+    // Android comparte texto: URL sola, sin puntuación ni formato Markdown.
+    await Share.share({ title: 'GeoVoluntario', message: url });
 
   } catch (error) {
 

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { organizationSearchParams, organizationSearchUrl, readOrganizationSearch } from '../components/home/homeSearch.js'
 
 import {
   listarOrganizaciones,
@@ -58,13 +59,14 @@ function obtenerUbicacion(organizacion) {
 }
 
 function OrganizacionesPage() {
-  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  // Cada entrada de historial restaura los filtros aplicados de esa URL.
+  return <Directorio key={`${location.key}:${location.search}`} search={location.search} />
+}
 
-  const tipoInicial =
-    searchParams.get('id_tipo_actividad') || ''
-  
-  const nombreInicial =
-    searchParams.get('nombre') || ''
+function Directorio({ search }) {
+  const navigate = useNavigate()
+  const { nombre: nombreInicial, idTipoActividad: tipoInicial, ubicacion: ubicacionInicial } = readOrganizationSearch(search)
 
   const [organizaciones, setOrganizaciones] =
     useState([])
@@ -81,7 +83,9 @@ function OrganizacionesPage() {
   ] = useState(tipoInicial)
 
   const [ubicacion, setUbicacion] =
-    useState('')
+    useState(ubicacionInicial)
+
+  const [revision, setRevision] = useState(0)
 
   const [cargando, setCargando] =
     useState(true)
@@ -89,85 +93,52 @@ function OrganizacionesPage() {
   const [error, setError] =
     useState('')
 
-  async function cargarOrganizaciones(
-    filtros = {}
-  ) {
-    try {
-      setCargando(true)
-      setError('')
-
-      const organizacionesObtenidas =
-        await listarOrganizaciones(filtros)
-
-      setOrganizaciones(
-        organizacionesObtenidas
-      )
-    } catch (errorCarga) {
-      setError(
-        errorCarga.message ||
-          'No se pudo cargar el directorio'
-      )
-    } finally {
-      setCargando(false)
-    }
-  }
-
   useEffect(() => {
-    async function cargarDatosIniciales() {
-      try {
-        setCargando(true)
-        setError('')
-        setNombre(nombreInicial)
-        setIdTipoActividad(tipoInicial)
-
-        const [
-          organizacionesObtenidas,
-          tiposObtenidos,
-        ] = await 
-        Promise.all([
-          listarOrganizaciones({
-            nombre: nombreInicial,
-            idTipoActividad: tipoInicial,
-          }),
-          listarTiposActividad(),
-        ])
-
-        setOrganizaciones(
-          organizacionesObtenidas
-        )
-
-        setTiposActividad(
-          tiposObtenidos
-        )
-      } catch (errorCarga) {
-        setError(
-          errorCarga.message ||
-            'No se pudo cargar el directorio'
-        )
-      } finally {
-        setCargando(false)
-      }
-    }
-
-    cargarDatosIniciales()
-  }, [nombreInicial, tipoInicial])
-
-  async function manejarFiltros(event) {
-    event.preventDefault()
-
-    await cargarOrganizaciones({
-      nombre: nombre.trim(),
-      idTipoActividad,
-      ubicacion: ubicacion.trim(),
+    let activo = true
+    setCargando(true)
+    setError('')
+    Promise.all([
+      listarOrganizaciones({ nombre: nombreInicial, idTipoActividad: tipoInicial, ubicacion: ubicacionInicial }),
+      listarTiposActividad(),
+    ]).then(([organizacionesObtenidas, tiposObtenidos]) => {
+      if (!activo) return
+      setOrganizaciones(organizacionesObtenidas)
+      setTiposActividad(tiposObtenidos)
+    }).catch(errorCarga => {
+      if (activo) setError(errorCarga.message || 'No se pudo cargar el directorio')
+    }).finally(() => {
+      if (activo) setCargando(false)
     })
+    return () => { activo = false }
+  }, [nombreInicial, tipoInicial, ubicacionInicial, revision])
+
+  const filtrosAplicados = organizationSearchParams({ nombre: nombreInicial, idTipoActividad: tipoInicial, ubicacion: ubicacionInicial }).toString()
+  const filtrosEditados = organizationSearchParams({ nombre, idTipoActividad, ubicacion }).toString()
+  const cambiosPendientes = filtrosEditados !== filtrosAplicados
+
+  function aplicarFiltros(filtros) {
+    const params = organizationSearchParams(filtros)
+    if (params.toString() === filtrosAplicados) {
+      const normalizados = readOrganizationSearch(params)
+      setNombre(normalizados.nombre)
+      setIdTipoActividad(normalizados.idTipoActividad)
+      setUbicacion(normalizados.ubicacion)
+      setRevision(v => v + 1)
+    } else {
+      navigate(organizationSearchUrl(filtros), { replace: false })
+    }
   }
 
-  async function limpiarFiltros() {
+  function manejarFiltros(event) {
+    event.preventDefault()
+    aplicarFiltros({ nombre, idTipoActividad, ubicacion })
+  }
+
+  function limpiarFiltros() {
     setNombre('')
     setIdTipoActividad('')
     setUbicacion('')
-
-    await cargarOrganizaciones()
+    aplicarFiltros({})
   }
 
   return (
@@ -260,6 +231,12 @@ function OrganizacionesPage() {
                 placeholder="Ej. Santa Fe"
               />
             </div>
+
+            <p role="status" style={{ fontSize: '.85rem', margin: '.5rem 0', color: '#496057' }}>
+              {cambiosPendientes
+                ? 'Tenés cambios sin aplicar. Presioná Aplicar filtros para guardar la búsqueda.'
+                : 'Los filtros aplicados se conservan al recargar o volver atrás.'}
+            </p>
 
             <div className="filter-actions">
               <button

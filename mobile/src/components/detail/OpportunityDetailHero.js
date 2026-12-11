@@ -1,3 +1,4 @@
+import OpportunityPhotoLayer from '../opportunities/OpportunityPhotoLayer';
 import React from 'react';
 
 import {
@@ -163,7 +164,8 @@ export default function OpportunityDetailHero({
 
         {/* ICONO DE CATEGORÍA */}
 
-        <View style={styles.iconContainer}>
+        <OpportunityPhotoLayer oportunidad={oportunidad} />
+          <View style={styles.iconContainer}>
 
           <AppIcon
 
@@ -186,7 +188,7 @@ export default function OpportunityDetailHero({
 
           color={visual.iconColor}
 
-          style={styles.categoryLabel}
+          style={[styles.categoryLabel, oportunidad.imagen_version ? { backgroundColor: visual.backgroundColor, borderRadius: 6 } : null]}
 
         >
 
@@ -366,7 +368,7 @@ const styles = StyleSheet.create({
 
     width: '100%',
 
-    minHeight: 64,
+    minHeight: 144,
 
     flexDirection: 'row',
 

@@ -1,0 +1,63 @@
+/* MF-04.4.10: visual refinements are scoped to Home and directory. */
+.gv-shell.gv-ambient.gv-home-ambient > main{background:transparent}
+.gv-shell.gv-ambient.gv-home-ambient > main > :is(.gv-home-help,.gv-home-causes,.gv-home-opportunities,.gv-home-organizations){padding-block:clamp(1.75rem,3.4vw,3.25rem)}
+.gv-shell.gv-ambient.gv-home-ambient > main > :is(.gv-home-map,.gv-home-how,.gv-home-app,.gv-home-faq,.gv-home-final){padding-block:clamp(1.15rem,2.15vw,1.9rem)}
+.gv-home-ambient :is(.gv-home-map,.gv-home-how,.gv-home-app,.gv-home-faq) .gv-section-header{margin-bottom:.75rem}
+.gv-home-ambient .gv-hero-search{background:linear-gradient(125deg,#164c40,#1f6f5c);border-color:#164c40;box-shadow:0 12px 32px #164c4035;padding:clamp(1rem,2vw,1.5rem)}
+.gv-home-ambient .gv-hero-field label{color:#fff}
+.gv-home-ambient .gv-hero-field :is(input,select){background:#eff7f2;color:#163c32;border-color:#a8cdbd}
+.gv-home-ambient .gv-hero-field input::placeholder{color:#52635d;opacity:1}
+.gv-home-ambient .gv-hero-field select:disabled{color:#52635d;opacity:.8}
+.gv-home-ambient .gv-hero-search .gv-hero-submit{background:#f4b942;color:#183a30;border-color:#f4b942;font-weight:750}
+.gv-home-ambient .gv-hero-search .gv-hero-submit:hover:not(:disabled){background:#ffce70;color:#183a30}
+.gv-home-ambient .gv-hero-search :is(input,select,button):focus-visible{outline:3px solid #ffdc85;outline-offset:3px}
+.gv-home-ambient .gv-help-card:nth-child(1){background:linear-gradient(145deg,#e0f2e7,#cfe8db);border-color:#a0c7b3}
+.gv-home-ambient .gv-help-card:nth-child(2){background:linear-gradient(145deg,#fff3dc,#fbe5be);border-color:#dfc18b}
+.gv-home-ambient .gv-help-card:nth-child(3){background:linear-gradient(145deg,#eaf1f9,#d7e6f4);border-color:#a9c2d9}
+.gv-home-ambient .gv-help-card:nth-child(1) .gv-help-icon{background:#1f6f5c;color:#fff}
+.gv-home-ambient .gv-help-card:nth-child(2) :is(.gv-help-icon){background:#94651b;color:#fff}
+.gv-home-ambient .gv-help-card:nth-child(3) .gv-help-icon{background:#315e86;color:#fff}
+.gv-home-ambient .gv-help-card:nth-child(2) :is(h3,.gv-help-link){color:#70480c}
+.gv-home-ambient .gv-help-card:nth-child(3) :is(h3,.gv-help-link){color:#244f75}
+.gv-home-ambient .gv-help-card p{color:#34463e}
+.gv-home-ambient .gv-cause-card{background:linear-gradient(140deg,#eff7f1,#dbeee2);border-color:#a8cbbb}
+.gv-home-ambient .gv-cause-card:hover{background:#cce8d9}
+.gv-home-ambient .gv-cause-icon{background:#c5e4d5;color:#164c40}
+/* Category keys are resolved by the existing catalog presentation helper, not external CSS. */
+.gv-home-ambient .gv-featured-grid .gv-card{--gv-card-tint:#e2f1e8;--gv-card-border:#a7cbb9;background:var(--gv-card-tint);border-color:var(--gv-card-border)}
+.gv-home-ambient .gv-featured-grid [data-gv-category="educacion"]{--gv-card-tint:#eaf2fc;--gv-card-border:#aec5df}
+.gv-home-ambient .gv-featured-grid [data-gv-category="alimento_donaciones"]{--gv-card-tint:#fff1dc;--gv-card-border:#e3c49a}
+.gv-home-ambient .gv-featured-grid [data-gv-category="animales"]{--gv-card-tint:#fff5df;--gv-card-border:#e0c894}
+.gv-home-ambient .gv-featured-grid [data-gv-category="eventos_solidarios"]{--gv-card-tint:#f9eaf3;--gv-card-border:#d9b3cb}
+.gv-home-ambient .gv-featured-grid [data-gv-category="asistencia_social"]{--gv-card-tint:#f0eafa;--gv-card-border:#c6b5df}
+.gv-home-ambient .gv-featured-grid [data-gv-category="salud"]{--gv-card-tint:#fce9e7;--gv-card-border:#e0b2ad}
+.gv-home-ambient .gv-featured-grid [data-gv-category="ambiente"]{--gv-card-tint:#e2f3e5;--gv-card-border:#a4cdb0}
+.gv-home-ambient .gv-featured-grid .gv-card-body{background:linear-gradient(145deg,#ffffff30,transparent);color:#243e34}
+.gv-home-ambient .gv-featured-grid .gv-card-footer{border-color:var(--gv-card-border)}
+.gv-home-ambient .gv-organizations-grid .gv-card,.gv-shell.gv-ambient.gv-directory .org-card{background:linear-gradient(145deg,#eaf5ed,#d6eadf);border-color:#99c1ae;box-shadow:0 12px 26px #164c4026,0 2px 5px #164c4010}
+.gv-home-ambient :is(.gv-featured-grid,.gv-organizations-grid) .gv-card-footer .gv-button{background:#1f6f5c;color:#fff;border-color:#1f6f5c}
+.gv-home-ambient :is(.gv-featured-grid,.gv-organizations-grid) a:hover .gv-card-footer .gv-button{background:#164c40;color:#fff}
+.gv-home-ambient :is(.gv-map-trigger,.gv-how-trigger,.gv-app-trigger,.gv-faq-trigger)[aria-expanded="false"]{background:linear-gradient(120deg,#c3e2d2,#e4f0e8);border-color:#92bfa9;color:#164c40;box-shadow:0 4px 12px #164c4010}
+.gv-home-ambient :is(.gv-map-trigger,.gv-how-trigger,.gv-app-trigger,.gv-faq-trigger)[aria-expanded="false"]:hover{background:linear-gradient(120deg,#b1d8c4,#d7ebdf);border-color:#1f6f5c}
+.gv-home-ambient :is(.gv-map-trigger-icon,.gv-how-icon,.gv-app-trigger-icon,.gv-faq-icon){background:#1f6f5c;color:#fff}
+.gv-home-ambient :is(.gv-map-trigger,.gv-how-trigger,.gv-app-trigger,.gv-faq-trigger)[aria-expanded="true"]{background:#1f6f5c;color:#fff}
+.gv-home-ambient :is(.gv-map-trigger,.gv-how-trigger,.gv-app-trigger,.gv-faq-trigger)[aria-expanded="true"] :is(.gv-map-trigger-icon,.gv-how-icon,.gv-app-trigger-icon,.gv-faq-icon){background:#e3f1e8;color:#164c40}
+.gv-home-ambient :is(.gv-how-step,.gv-faq-item){background:#edf6ef;border-color:#a8cbbb}
+.gv-home-ambient .gv-faq-item h3 button:hover{background:#dbeee3}
+.gv-shell.gv-ambient.gv-directory .page-head{background:linear-gradient(115deg,#c1dfce80,#e8f4eb75)}
+.gv-shell.gv-ambient.gv-directory .panel.filters{background:linear-gradient(145deg,#deefe5,#c9e4d5);border-color:#92bca8;box-shadow:0 12px 30px #164c4025}
+.gv-directory .filters :is(input,select){background:#f0f7f2;color:#183a30;border-color:#95bca9}
+.gv-directory .filters input::placeholder{color:#52635d;opacity:1}
+.gv-directory .filters :is(input,select):focus-visible{outline:3px solid #1f6f5c;outline-offset:2px}
+.gv-directory .filters .secondary-button{background:#eaf4ec;color:#164c40}
+.gv-directory .org-card .chip{background:#eff7f1;color:#24483b;border-color:#a8cbbb}
+.gv-directory .org-card .mini-primary{background:#1f6f5c;color:#fff}
+.gv-directory .org-card .mini-primary:hover{background:#164c40}
+/* Hidden before entering the viewport; layout and observer geometry stay intact. */
+.gv-shell [data-gv-reveal="pending"]{opacity:0;pointer-events:none}
+@keyframes gv-scroll-reveal{from{opacity:0;transform:translateY(var(--gv-reveal-distance,30px))}to{opacity:1;transform:none}}
+.gv-shell [data-gv-reveal="entering"]{animation:gv-scroll-reveal 1.15s cubic-bezier(.25,.65,.3,1) var(--gv-reveal-delay,0ms) backwards}
+.gv-shell :is(.gv-section-header h2,.gv-section-header h3,.gv-section-header p)[data-gv-reveal="entering"]{animation-duration:.95s}
+.gv-shell [data-gv-reveal]:focus-within,.gv-shell [data-gv-reveal]:focus-visible{opacity:1;pointer-events:auto;animation:none;transform:none}
+@media(max-width:700px){.gv-shell [data-gv-reveal="entering"]{--gv-reveal-distance:18px;animation-duration:.85s}.gv-shell :is(.gv-section-header h2,.gv-section-header h3,.gv-section-header p)[data-gv-reveal="entering"]{animation-duration:.75s}.gv-home-ambient .gv-hero-search{gap:.8rem}}
+@media(prefers-reduced-motion:reduce){.gv-shell [data-gv-reveal]{animation:none!important;opacity:1!important;pointer-events:auto;transform:none}}

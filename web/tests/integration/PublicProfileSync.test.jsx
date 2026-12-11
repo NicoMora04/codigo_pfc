@@ -6,6 +6,7 @@ import PerfilOrganizacionPage from '../../src/pages/PerfilOrganizacionPage.jsx'
 import HomePage from '../../src/pages/HomePage.jsx'
 import { obtenerPerfilOrganizacion, listarOrganizaciones, listarTiposActividad } from '../../src/services/publicPortalService.js'
 
+vi.mock('../../src/services/publicOpportunityService.js', () => ({ listarDestacadas: vi.fn().mockResolvedValue([]) }))
 vi.mock('../../src/config/env.js', () => ({ API_URL: 'http://localhost/api', BACKEND_URL: 'http://localhost' }))
 vi.mock('../../src/services/publicPortalService.js', () => ({
   obtenerPerfilOrganizacion: vi.fn(), listarOrganizaciones: vi.fn(), listarTiposActividad: vi.fn(),
@@ -137,4 +138,16 @@ describe('MF-01: presentación web de cupos ilimitados', () => {
     expect(within(screen.getByText('Completa').closest('article')).getByText('Sin cupos')).toBeInTheDocument()
     expect(screen.queryByText('Ilimitada cerrada')).toBeNull()
   })
+})
+
+it.each(['clasica','comunidad'])('perfil %s presenta dirección exacta y oculta referencia aproximada',async codigo=>{
+  const location={direccion:'Calle 123',localidad:'Santa Fe',provincia:'Santa Fe',es_aproximada:false};
+  obtenerPerfilOrganizacion.mockResolvedValue({...profile([],codigo),ubicacion_institucional:location});
+  await mount(); expect(screen.getByText(/Calle 123, Santa Fe/)).toBeInTheDocument();
+  obtenerPerfilOrganizacion.mockResolvedValue({...profile([],codigo),ubicacion_institucional:{...location,es_aproximada:true}});
+  await tick(60000); expect(screen.queryByText(/Calle 123/)).not.toBeInTheDocument();
+});
+
+it('el perfil público ofrece un enlace específico para compartir',async()=>{
+  await mount(); await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Compartir organización'}))});const url=`${window.location.origin}/organizaciones/a`;expect(screen.getByRole('link',{name:url})).toHaveAttribute('href',url)
 })

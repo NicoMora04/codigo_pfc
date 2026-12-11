@@ -1,3 +1,4 @@
+import OpportunityPhotoLayer from '../opportunities/OpportunityPhotoLayer';
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
 import { AppText, AppIcon, AppButton } from '../ui';
@@ -36,10 +37,11 @@ export default function EnrollmentCard({
   return (
     <View style={[styles.card, style]}>
       <View style={[styles.cover, { backgroundColor: visual.backgroundColor }]}>
-        <View style={styles.categoryIcon}>
+        <OpportunityPhotoLayer oportunidad={inscripcion} />
+          <View style={styles.categoryIcon}>
           <AppIcon name={visual.icon} size={28} color={visual.iconColor} />
         </View>
-        <AppText variant="label" color={visual.iconColor} numberOfLines={2} style={styles.categoryLabel}>
+        <AppText variant="label" color={visual.iconColor} numberOfLines={2} style={[styles.categoryLabel, inscripcion.imagen_version ? { backgroundColor: visual.backgroundColor, alignSelf: 'flex-start', borderRadius: 6 } : null]}>
           {categoria}
         </AppText>
       </View>
@@ -73,7 +75,7 @@ export default function EnrollmentCard({
 
 const styles = StyleSheet.create({
   card: { flex: 1, minWidth: 0, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
-  cover: { minHeight: 88, padding: spacing.sm, borderTopLeftRadius: radius.lg - 1, borderTopRightRadius: radius.lg - 1, justifyContent: 'space-between' },
+  cover: { overflow: 'hidden', minHeight: 88, padding: spacing.sm, borderTopLeftRadius: radius.lg - 1, borderTopRightRadius: radius.lg - 1, justifyContent: 'space-between' },
   categoryIcon: { width: 36, height: 36, backgroundColor: 'rgba(255,255,255,0.65)', borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },
   categoryLabel: { marginTop: spacing.xs, minHeight: 34, fontSize: 12 },
   body: { flex: 1, padding: spacing.sm, gap: spacing.xs },

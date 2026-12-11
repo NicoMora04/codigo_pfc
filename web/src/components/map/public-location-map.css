@@ -1,0 +1,13 @@
+.gv-public-map{margin-top:1rem;min-width:0;display:grid;gap:.65rem}
+.gv-public-map-mode{margin:0;color:var(--gv-dark);font-size:.88rem;line-height:1.5}
+.gv-public-map-canvas{height:clamp(245px,32vw,340px);width:100%;min-width:0;border:1px solid #dce5e0;border-radius:14px;overflow:hidden;isolation:isolate;background:#e9eeeb;z-index:0}
+.gv-public-map-pin{background:transparent;border:0}
+.gv-public-map-canvas .leaflet-control-attribution{font-size:10px}
+.gv-public-map-error{font-size:.85rem;display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.gv-public-map-error .gv-button{font-size:.8rem}
+
+.gv-public-map-shell{position:relative;isolation:isolate;min-width:0}
+.gv-public-map-frame{position:absolute;z-index:1;top:12px;right:12px;display:grid;place-items:center;width:44px;height:44px;padding:0;color:#164C40;background:#fff;border:1px solid #c7d8cf;border-radius:10px;box-shadow:0 2px 8px #164c4026;cursor:pointer;touch-action:manipulation}
+.gv-public-map-frame:focus-visible{outline:3px solid #369B7C;outline-offset:2px}
+.gv-public-map-frame:disabled{opacity:.55;cursor:default}
+@media(hover:hover){.gv-public-map-frame:not(:disabled):hover{background:#e6f2ef;border-color:#369b7c}}

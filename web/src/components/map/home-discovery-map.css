@@ -1,0 +1,7 @@
+.gv-discovery-canvas{height:clamp(340px,42vw,530px)}
+.gv-discovery-pin{background:transparent;border:0}
+.gv-discovery-cluster{display:grid;place-items:center;background:#164c40;color:#fff;border:3px solid white;border-radius:50%;box-shadow:0 1px 7px #164c4066;font-weight:750;font-size:14px}
+.gv-discovery-popup{max-height:260px;overflow:auto;min-width:155px;max-width:240px}
+.gv-discovery-popup-item{padding:.4rem 0;overflow-wrap:anywhere}.gv-discovery-popup-item+.gv-discovery-popup-item{border-top:1px solid #dce5e0}
+.gv-discovery-popup-item p{margin:.35rem 0!important}.gv-discovery-popup-item strong{color:#164c40;font-size:14px}
+.gv-discovery-link{display:inline-block;color:#1f6f5c!important;font-weight:700;padding:.4rem 0}.gv-discovery-link:focus-visible{outline:2px solid #1f6f5c}

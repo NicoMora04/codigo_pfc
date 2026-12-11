@@ -57,7 +57,8 @@ exports.listarOrganizacionesPublicas = async (
       .listarOrganizacionesPublicas({
         nombre,
         idTipoActividad,
-        ubicacion
+        ubicacion,
+        ...(filtros.destacadas === true ? { destacadas: true } : {})
       });
 
 
@@ -257,7 +258,7 @@ exports.obtenerFichaInstitucionalPorId = async (
 // ====================================================
 
 const direccion =
-  typeof ficha.direccion === 'string'
+  ficha.es_aproximada === false && typeof ficha.direccion === 'string'
     ? ficha.direccion.trim() || null
     : null;
 

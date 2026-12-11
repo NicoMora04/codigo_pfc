@@ -47,4 +47,10 @@ router.get(
 );
 
 
+const publicOpportunityController = require('../controllers/publicOpportunityController');
+router.get('/oportunidades/destacadas', publicOpportunityController.listarDestacadas);
+router.get('/oportunidades/:id', publicOpportunityController.obtenerPorId);
+
+router.get('/oportunidades/:id/imagen', require('../controllers/oportunidadImagenController').publica);
+router.get('/mapa', require('../controllers/publicMapController').listar);
 module.exports = router;

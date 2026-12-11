@@ -201,6 +201,7 @@ const listarPorVoluntario = async (idVoluntario) => {
   const query = `
     SELECT
       i.*,
+      (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = o.id_oportunidad) AS imagen_version,
 
       o.titulo AS oportunidad_titulo,
       o.descripcion AS oportunidad_descripcion,

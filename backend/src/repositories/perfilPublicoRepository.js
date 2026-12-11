@@ -1,5 +1,17 @@
 const pool = require('../config/db');
 
+// La moderación pública prevalece sobre el fallback institucional.
+// No usar únicamente el LEFT JOIN de perfiles publicados: OCULTO
+// quedaría indistinguible de una organización sin perfil.
+// Aplicar esta condición también a futuras consultas públicas web
+// con la organización identificada mediante el alias o.
+const SIN_RESTRICCION_PUBLICA = `NOT EXISTS (
+  SELECT 1
+  FROM perfil_publico_organizacion perfil_moderado
+  WHERE perfil_moderado.id_organizacion = o.id_organizacion
+    AND perfil_moderado.estado_publicacion = 'OCULTO'
+)`;
+
 
 // ======================================================
 // DIRECTORIO PÚBLICO DE ORGANIZACIONES
@@ -10,14 +22,16 @@ exports.listarOrganizacionesPublicas = async (filtros = {}) => {
   const {
     nombre,
     idTipoActividad,
-    ubicacion
+    ubicacion,
+    destacadas = false
   } = filtros;
 
   const valores = [];
 
   const condiciones = [
     `u.estado_cuenta = 'ACTIVA'`,
-    `o.estado_verificacion = 'VERIFICADA'`
+    `o.estado_verificacion = 'VERIFICADA'`,
+    SIN_RESTRICCION_PUBLICA
   ];
 
 
@@ -171,7 +185,19 @@ if (ubicacion) {
     WHERE ${condiciones.join('\n AND ')}
 
     ORDER BY
-      nombre_visible ASC
+      ${destacadas === true ? `EXISTS (
+        SELECT 1 FROM oportunidad op
+        WHERE op.id_organizacion = o.id_organizacion
+          AND op.estado = 'PUBLICADA' AND op.eliminado_en IS NULL
+          AND op.fecha_fin > NOW()
+          AND (op.cupo_total IS NULL OR op.cupo_total > (
+            SELECT COUNT(*) FROM inscripcion i
+            WHERE i.id_oportunidad = op.id_oportunidad
+              AND i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
+          ))
+      ) DESC,` : ''}
+      nombre_visible ASC, o.id_organizacion ASC
+    ${destacadas === true ? 'LIMIT 6' : ''}
   `;
 
   const result = await pool.query(
@@ -334,6 +360,8 @@ reputacion.calificaciones AS reputacion_calificaciones
       AND o.estado_verificacion =
         'VERIFICADA'
 
+      AND ${SIN_RESTRICCION_PUBLICA}
+
     LIMIT 1
     `,
     [idOrganizacion]
@@ -359,6 +387,8 @@ reputacion.calificaciones AS reputacion_calificaciones
     `
     SELECT
       op.id_oportunidad,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = op.id_oportunidad) AS imagen_version,
+      (SELECT ta.nombre FROM tipo_actividad ta WHERE ta.id_tipo_actividad = op.id_tipo_actividad) AS tipo_actividad,
       op.titulo,
       op.descripcion,
       op.fecha_inicio,
@@ -737,6 +767,8 @@ exports.obtenerPerfilPublicoPorSlug = async (
 
       ub.localidad,
       ub.provincia,
+      CASE WHEN ub.es_aproximada IS FALSE THEN ub.direccion ELSE NULL END AS direccion,
+      ub.es_aproximada,
 
       o.id_organizacion
 
@@ -846,6 +878,8 @@ exports.obtenerPerfilPublicoPorSlug = async (
       `
       SELECT
         op.id_oportunidad,
+        (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = op.id_oportunidad) AS imagen_version,
+        (SELECT ta.nombre FROM tipo_actividad ta WHERE ta.id_tipo_actividad = op.id_tipo_actividad) AS tipo_actividad,
         op.titulo,
         op.descripcion,
         op.requisitos,
@@ -905,6 +939,16 @@ ORDER BY op.fecha_inicio ASC
 
     horario_atencion:
       perfil.horario_atencion,
+
+    ubicacion_institucional:
+      (perfil.localidad || perfil.provincia || (perfil.es_aproximada === false && perfil.direccion))
+        ? {
+            direccion: perfil.es_aproximada === false && typeof perfil.direccion === 'string' ? perfil.direccion.trim() || null : null,
+            localidad: perfil.localidad || null,
+            provincia: perfil.provincia || null,
+            es_aproximada: typeof perfil.es_aproximada === 'boolean' ? perfil.es_aproximada : null
+          }
+        : null,
 
     ubicacion_aproximada:
       perfil.localidad ||

@@ -1,0 +1,14 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {mapPoints,filterMapPoints,groupMapPoints,visitorPoint} from '../../src/components/map/homeMapData.js'
+import {readFileSync} from 'node:fs'
+const id=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`
+const exact={latitud:-31,longitud:-60,tipo:'EXACTA',radio_km:null}
+const org=(n,extra={})=>({id_organizacion:id(n),nombre_visible:'Org',ubicacion_publica:exact,...extra})
+const op=(n,extra={})=>({id_oportunidad:id(n),titulo:'Actividad',estado:'PUBLICADA',fecha_fin:'2099-01-01',cupo_ilimitado:true,ubicacion_publica:exact,...extra})
+test('sin límite de seis y elimina duplicados por tipo',()=>{const points=mapPoints({organizaciones:[...Array.from({length:8},(_,i)=>org(i)),org(0)],oportunidades:[op(0)]});assert.equal(points.length,9);assert.equal(filterMapPoints(points,'org').length,8);assert.equal(filterMapPoints(points,'op').length,1)})
+test('rutas existentes con slug confirmado o ID',()=>{const points=mapPoints({organizaciones:[org(1,{slug:'asociacion',tiene_perfil_publico:true}),org(2)],oportunidades:[op(3)]});assert.deepEqual(points.map(p=>p.to),['/organizaciones/asociacion',`/organizaciones/id/${id(2)}`,`/oportunidades/${id(3)}`])})
+test('omite datos inválidos, institución aproximada y oportunidades no disponibles',()=>{const radius={...exact,tipo:'RADIO',radio_km:2};const points=mapPoints({organizaciones:[org(1,{ubicacion_publica:radius}),org(2,{ubicacion_publica:null})],oportunidades:[op(1,{estado:'CANCELADA'}),op(2,{fecha_fin:'2000-01-01'}),op(3,{cupo_ilimitado:false,cupos_disponibles:0}),op(4,{ubicacion_publica:radius})]});assert.equal(points.length,1);assert.equal(points[0].radius,2000)})
+test('agrupación cambia con zoom y conserva todos los registros',()=>{const points=[{lat:1,lng:2},{lat:1.1,lng:2.1},{lat:8,lng:9}];assert.deepEqual(groupMapPoints(points,([x,y])=>({x:x*10,y:y*10})).map(g=>g.length),[2,1]);assert.deepEqual(groupMapPoints(points,([x,y])=>({x:x*1000,y:y*1000})).map(g=>g.length),[1,1,1])})
+test('coordenadas de visitante válidas incluso cero; inválidas se rechazan',()=>{assert.deepEqual(visitorPoint({latitude:0,longitude:0}),[0,0]);assert.equal(visitorPoint({latitude:91,longitude:0}),null);assert.equal(visitorPoint({latitude:null,longitude:0}),null)})
+test('mapa diferido, geolocalización explícita, referrer OSM y ruta de fotos conservada',()=>{const home=readFileSync(new URL('../../src/components/home/HomeMap.jsx',import.meta.url),'utf8');const map=readFileSync(new URL('../../src/components/map/HomeDiscoveryMap.jsx',import.meta.url),'utf8');const routes=readFileSync(new URL('../../../backend/src/routes/publicRoutes.js',import.meta.url),'utf8');assert.match(home,/lazy\(\(\)=>import/);assert.match(home,/onClick=\{locate\}/);assert.match(map,/referrerPolicy:'strict-origin-when-cross-origin'/);assert.match(map,/textContent/);assert.match(routes,/oportunidades\/:id\/imagen/);assert.match(routes,/router.get\('\/mapa'/)})

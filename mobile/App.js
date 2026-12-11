@@ -18116,23 +18116,16 @@ return true;
 
               onVolver={volverNativo_OPORTUNIDAD_FORM}
               nativeBackRef={oportunidadFormBackRef}
+              isContextCurrent={formularioVigente}
               loading={loading}
 
               onGuardado={
                 async () => {
                   if (!formularioVigente()) return;
-                  await cargarOportunidades();
+                  await cargarOportunidades({ sigueVigente: formularioVigente });
                   if (!formularioVigente()) return;
-                  const origen = contextoFormularioRender;
-                  const destino = origen.origen === 'ORGANIZACION_OPORTUNIDAD_DETALLE' ? origen.origen : 'ORGANIZACION_HOME';
-                  origenFormularioOportunidadRef.current = null;
-
-                  setOportunidadEditando(
-                    null
-                  );
-
-                  restauracionScrollVoluntario.current = { pantalla: destino, posicion: origen.origen === 'ORGANIZACION_HOME' ? origen.posicion : 0 };
-                  setCurrentScreen(destino);
+                  // Reuse the same origin/scroll restoration as form cancellation.
+                  volverNativo_OPORTUNIDAD_FORM();
 
                 }
               }

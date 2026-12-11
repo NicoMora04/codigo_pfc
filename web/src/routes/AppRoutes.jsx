@@ -1,3 +1,6 @@
+import RegistroVoluntarioPage from '../pages/RegistroVoluntarioPage.jsx'
+import FichaOrganizacionPage from '../pages/FichaOrganizacionPage.jsx'
+import PublicOpportunityPage from '../pages/PublicOpportunityPage.jsx'
 import {
   Route,
   Routes,
@@ -48,6 +51,8 @@ function AppRoutes() {
       />
 
 
+      <Route path="/registro-voluntario" element={<RegistroVoluntarioPage />} />
+
       <Route
         path="/acceso-organizacion"
         element={
@@ -69,7 +74,7 @@ function AppRoutes() {
         <Route
           path="/mi-perfil"
           element={
-            <MiPerfilOrganizacionPage />
+            <div className="gv-ambient gv-editor-surface"><MiPerfilOrganizacionPage /></div>
           }
         />
 
@@ -108,6 +113,10 @@ function AppRoutes() {
           }
         />
 
+
+        <Route path="/organizaciones/id/:id" element={<FichaOrganizacionPage />} />
+
+        <Route path="/oportunidades/:id" element={<PublicOpportunityPage />} />
 
         <Route
           path="/organizaciones/:slug"

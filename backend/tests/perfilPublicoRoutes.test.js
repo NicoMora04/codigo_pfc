@@ -45,6 +45,9 @@ jest.mock(
     obtenerPerfilPublicoPorSlug:
       jest.fn(),
 
+    obtenerFichaInstitucionalPorId:
+      jest.fn(),
+
     publicarPerfilPropio:
       jest.fn(),
 
@@ -955,4 +958,34 @@ const simularOrganizacionAutenticada = () => {
 
   });
 
+});
+
+// MF-04.4.1 - Respuesta indistinguible de una organización no disponible.
+test('MF044-M04 - ficha pública no disponible devuelve 404 sin datos administrativos', async () => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  perfilPublicoRepository.obtenerFichaInstitucionalPorId.mockResolvedValue(null);
+  const respuesta = await request(app).get(`/api/public/organizaciones/id/${id}`);
+  expect(respuesta.status).toBe(404);
+  expect(respuesta.body).toEqual({ error: 'Organización no encontrada o no disponible' });
+  expect(perfilPublicoRepository.obtenerFichaInstitucionalPorId).toHaveBeenCalledWith(id);
+  expect(perfilPublicoRepository.obtenerPerfilPublicoPorSlug).not.toHaveBeenCalled();
+});
+
+test.each([false,true,null])('ficha por ID protege dirección institucional aproximada (%s)', async es_aproximada => {
+  const id = '11111111-1111-4111-8111-111111111111';
+  perfilPublicoRepository.obtenerFichaInstitucionalPorId.mockResolvedValue({id_organizacion:id, nombre_visible:'Organización prueba', tiene_perfil_publico:false, direccion:' Calle 123 ', localidad:'Santa Fe', provincia:'Santa Fe', latitud:-31.6, longitud:-60.7, es_aproximada});
+  const res = await request(app).get(`/api/public/organizaciones/id/${id}`);
+  expect(res.status).toBe(200);
+  const loc = res.body.organizacion.ubicacion_institucional;
+  expect(loc.direccion).toBe(es_aproximada === false ? 'Calle 123' : null);
+  expect(loc.mapa_disponible).toBe(es_aproximada === false);
+  if (es_aproximada !== false) expect(JSON.stringify(res.body)).not.toContain('Calle 123');
+});
+
+test('MF045 directorio destacado propaga el modo sin cambiar contrato público', async () => {
+  perfilPublicoRepository.listarOrganizacionesPublicas.mockResolvedValueOnce([{id_organizacion:'24562fb1-604c-4294-95a4-38211c5007ce',nombre_visible:'Cruz azul',tiene_perfil_publico:false,slug:null}]);
+  const response = await request(app).get('/api/public/organizaciones?destacadas=true');
+  expect(response.status).toBe(200);
+  expect(perfilPublicoRepository.listarOrganizacionesPublicas).toHaveBeenLastCalledWith(expect.objectContaining({destacadas:true}));
+  expect(response.body.organizaciones[0]).toMatchObject({nombre_visible:'Cruz azul',tiene_perfil_publico:false,slug:null});
 });

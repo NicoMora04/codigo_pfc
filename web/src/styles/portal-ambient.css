@@ -1,0 +1,23 @@
+/* GeoVoluntario — fondo ambiental estático, sin recursos remotos ni capas interactivas. */
+:root{--gv-ambient-background:radial-gradient(ellipse 54rem 33rem at 100% 6rem,#76bda58c,transparent 75%),radial-gradient(ellipse 37rem 28rem at 0% 37rem,#a7d8c2a6,transparent 75%),url('/images/portal-ambient.svg') right top / 100% 760px repeat-y,linear-gradient(125deg,#c7e3d3 0%,#e6f0e6 48%,#cee6d8 100%)}
+.gv-ambient.gv-ambient,.vg-auth-page .vg-auth-background{background:var(--gv-ambient-background);background-color:#e2efe7;min-height:100vh;min-height:100dvh}
+.gv-shell.gv-ambient .gv-opportunity-page{background:transparent}
+.gv-directory .page-head{background:linear-gradient(115deg,#ffffff80,#b6dfca88);border-bottom:1px solid #b8d8ca;padding-block:clamp(1.8rem,4vw,3rem)}
+.gv-directory .page-head h1{font-size:clamp(2rem,3.8vw,2.8rem);letter-spacing:-.035em}
+.gv-directory .panel,.gv-directory .org-card{border-color:#a9cbbd;box-shadow:0 12px 32px #164c4026,0 3px 8px #164c4014;background:#fff}
+.gv-directory .org-card:hover{box-shadow:0 12px 32px #164c4020}
+.gv-editor-surface{display:flow-root;padding-bottom:1rem}
+@media(max-width:700px){:root{--gv-ambient-background:radial-gradient(ellipse 25rem 23rem at 100% 3rem,#76bda580,transparent 75%),radial-gradient(ellipse 22rem 25rem at 0% 32rem,#a7d8c299,transparent 75%),url('/images/portal-ambient.svg') right top / auto 620px repeat-y,linear-gradient(125deg,#c7e3d3,#e6f0e6 50%,#cee6d8)}}
+#gv-app-download{scroll-margin-top:90px}
+
+/* Superficies de página transparentes; las tarjetas siguen siendo opacas. */
+.gv-shell.gv-ambient.gv-directory > main{background:transparent;min-height:calc(100vh - 72px)}
+.gv-shell.gv-ambient.gv-home-ambient > main > :is(.gv-home-help,.gv-home-causes,.gv-home-opportunities,.gv-home-organizations,.gv-home-map,.gv-home-how,.gv-home-app,.gv-home-faq,.gv-home-final){background:transparent}
+.gv-shell.gv-ambient.gv-home-ambient > main > .gv-home-hero{background:linear-gradient(120deg,#e6f2efb3,#f7faf780)}
+.gv-home-ambient :is(.gv-help-card,.gv-cause-card,.gv-featured-grid .gv-card,.gv-organizations-grid .gv-card){border-color:#b3d1c3;box-shadow:0 10px 28px #164c4020,0 2px 6px #164c4010}
+.gv-home-ambient :is(.gv-help-card,.gv-cause-card):hover{border-color:#369b7c;box-shadow:0 14px 30px #164c402a}
+.gv-directory .results-head{color:#164c40}
+.gv-directory .org-card{transition:box-shadow .18s,border-color .18s}
+.gv-directory .org-card:hover{border-color:#369b7c;box-shadow:0 14px 32px #164c4030}
+#gv-home-app,#gv-home-faq{scroll-margin-top:96px}
+@media(prefers-reduced-motion:reduce){.gv-directory .org-card{transition:none}}

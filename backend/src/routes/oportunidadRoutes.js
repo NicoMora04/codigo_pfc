@@ -120,4 +120,8 @@ router.patch(
   oportunidadController.eliminarLogicamenteOportunidad
 );
 
+const imagen = require('../controllers/oportunidadImagenController');
+router.post('/:id/imagen', verificarToken, verificarRol('ORGANIZACION'), verificarOrganizacionVerificada, imagen.recibir, imagen.guardar);
+router.delete('/:id/imagen', verificarToken, verificarRol('ORGANIZACION'), verificarOrganizacionVerificada, imagen.eliminar);
+router.get('/:id/imagen', verificarToken, verificarRol('ORGANIZACION','VOLUNTARIO'), imagen.privada);
 module.exports = router;

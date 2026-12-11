@@ -1,3 +1,5 @@
+import PublicOpportunityCover from '../ui/PublicOpportunityCover.jsx'
+import { organizationDetailLocation } from '../ui/portalPresentation.js'
 import OportunidadPublicaBadges from './OportunidadPublicaBadges.jsx'
 import {
   BACKEND_URL,
@@ -25,6 +27,8 @@ function PlantillaComunidad({
   oportunidades = [],
   ahora = Date.now(),
 }) {
+
+  const ubicacionPublica = organizationDetailLocation(perfil)
 
   const imagenLogo =
     perfil.imagenes?.find(
@@ -497,7 +501,8 @@ function PlantillaComunidad({
                     }
                   </h3>
 
-                  <OportunidadPublicaBadges oportunidad={oportunidad} ahora={ahora} />
+                  <PublicOpportunityCover oportunidad={oportunidad} />
+                      <OportunidadPublicaBadges oportunidad={oportunidad} ahora={ahora} />
 
 
                   {oportunidad.descripcion && (
@@ -617,30 +622,8 @@ function PlantillaComunidad({
           className="template-community__contact-links"
         >
 
-          {perfil.ubicacion_aproximada && (
-
-            <span>
-
-              📍 {
-                [
-                  perfil
-                    .ubicacion_aproximada
-                    .localidad,
-
-                  perfil
-                    .ubicacion_aproximada
-                    .provincia,
-                ]
-                  .filter(Boolean)
-                  .filter(
-                    (valor, indice, array) =>
-                      array.indexOf(valor) === indice
-                  )
-                  .join(', ')
-              }
-
-            </span>
-
+          {ubicacionPublica && (
+            <span>📍 {ubicacionPublica}</span>
           )}
 
           {perfil.horario_atencion?.texto && (

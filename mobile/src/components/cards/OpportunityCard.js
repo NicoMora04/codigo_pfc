@@ -1,3 +1,4 @@
+import OpportunityPhotoLayer from '../opportunities/OpportunityPhotoLayer';
 import React from 'react';
 
 import {
@@ -240,6 +241,7 @@ const distanciaFormateada = tieneDistancia
 
         >
 
+          <OpportunityPhotoLayer oportunidad={oportunidad} />
           <View style={styles.visualTopRow}>
 
             <View style={styles.categoryIcon}>
@@ -278,7 +280,7 @@ const distanciaFormateada = tieneDistancia
 
             numberOfLines={2}
 
-            style={styles.categoryLabel}
+            style={[styles.categoryLabel, oportunidad.imagen_version ? { backgroundColor: visual.backgroundColor, alignSelf: 'flex-start', borderRadius: 6 } : null]}
 
           >
 
@@ -728,6 +730,7 @@ const styles = StyleSheet.create({
   },
 
   visualHeader: {
+    overflow: 'hidden',
 
     minHeight: 88,
 

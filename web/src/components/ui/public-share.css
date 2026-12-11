@@ -1,0 +1,6 @@
+.gv-public-share { min-width: 0; max-width: 100%; position: relative; }
+.gv-public-share-panel { margin-top: .65rem; padding: .85rem; border: 1px solid #cbded6; background: #fff; border-radius: 12px; display: grid; gap: .65rem; max-width: 100%; }
+.gv-public-share-panel a { color: #1f6f5c; text-decoration: underline; overflow-wrap: anywhere; }
+.gv-public-share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.gv-public-share-panel p { margin: 0; font-size: .875rem; }
+.gv-profile-share { padding-block: 1rem; display: flex; justify-content: flex-end; }

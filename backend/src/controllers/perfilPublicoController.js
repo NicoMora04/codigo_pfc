@@ -28,7 +28,8 @@ exports.listarOrganizacionesPublicas = async (
             req.query.id_tipo_actividad,
 
           ubicacion:
-            req.query.ubicacion
+            req.query.ubicacion,
+          ...(req.query.destacadas === 'true' ? { destacadas: true } : {})
         });
 
     return res.status(200).json({

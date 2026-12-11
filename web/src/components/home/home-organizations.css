@@ -1,0 +1,11 @@
+.gv-home-organizations{padding:clamp(2.5rem,5vw,4.5rem) 0;background:var(--gv-background,#f6f8f7)}
+.gv-organizations-eyebrow{color:var(--gv-primary);font-size:.78rem;font-weight:750;letter-spacing:.07em;text-transform:uppercase;margin:0 0 .65rem}
+.gv-organizations-grid,.gv-home-organizations .gv-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}
+.gv-organization-link{display:flex;flex-direction:column;min-width:0;height:100%;color:inherit;text-decoration:none;border-radius:16px;transition:transform .2s ease,box-shadow .2s ease}
+.gv-organization-link .gv-card{flex:1}.gv-organization-link .gv-card-cover{height:auto;aspect-ratio:16/9;min-height:0}.gv-organization-link .gv-card-cover img{min-height:0;min-width:0}
+.gv-organization-link:focus-visible{outline:3px solid var(--gv-dark);outline-offset:3px}
+.gv-organizations-action{display:flex;justify-content:center;margin-top:1.75rem}
+@media(hover:hover) and (pointer:fine){.gv-organization-link:hover{transform:translateY(-5px);box-shadow:0 12px 28px #164c4026}.gv-organization-link:hover .gv-card{border-color:var(--gv-primary)}}
+@media(max-width:900px){.gv-organizations-grid,.gv-home-organizations .gv-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.gv-organizations-grid,.gv-home-organizations .gv-card-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.gv-organization-link{transition:none;transform:none!important}}

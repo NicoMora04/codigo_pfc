@@ -1,0 +1,26 @@
+.gv-home-help,.gv-home-causes{padding:clamp(2.5rem,5vw,4.5rem) 0;color:var(--gv-text)}
+.gv-home-help{background:var(--gv-surface)}.gv-home-causes{background:var(--gv-background)}
+.gv-help-inner{width:min(calc(100% - 2rem),var(--gv-max-width));margin-inline:auto}
+.gv-help-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}
+.gv-help-card{display:flex;flex-direction:column;align-items:flex-start;gap:.8rem;padding:clamp(1.15rem,2.4vw,2rem);border:1px solid #dce7e1;border-radius:18px;background:white;box-shadow:var(--gv-shadow)}
+.gv-help-card h3{margin:0;color:var(--gv-dark);font-size:1.3rem;line-height:1.25}.gv-help-card p{margin:0 0 .5rem;line-height:1.65;color:#46574f}
+.gv-help-icon,.gv-cause-icon{display:grid;place-items:center;background:var(--gv-soft);color:var(--gv-primary);width:60px;height:60px;border-radius:16px;flex-shrink:0}
+.gv-help-icon--gold{background:#fff3d8;color:#80570c}
+.gv-help-link{display:inline-flex;align-items:center;gap:.5rem;min-height:44px;font-weight:650;color:var(--gv-primary);text-decoration:none}.gv-help-card .gv-help-link{margin-top:auto}.gv-help-link:hover{text-decoration:underline;color:var(--gv-dark)}
+.gv-cause-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:.9rem}
+.gv-cause-card{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:.75rem;min-height:154px;padding:1rem .65rem;border:1px solid #dce7e1;border-radius:16px;background:white;text-align:center;color:var(--gv-dark);font-weight:650;line-height:1.35;text-decoration:none;overflow-wrap:anywhere;transition:background .15s,border-color .15s}
+.gv-cause-card:hover{background:var(--gv-soft);border-color:var(--gv-secondary);color:var(--gv-dark)}.gv-cause-icon{width:52px;height:52px;border-radius:14px}.gv-cause-arrow{margin-top:auto;color:var(--gv-primary)}
+.gv-help-link:focus-visible,.gv-cause-card:focus-visible{outline:3px solid var(--gv-dark);outline-offset:3px}
+.gv-cause-placeholder{height:154px;border-radius:16px;background:#e2ebe6}
+@media(max-width:800px){.gv-help-grid{grid-template-columns:1fr}.gv-cause-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.gv-cause-card{transition:none}}
+
+/* Una sola superficie interactiva por tarjeta, también accesible por teclado. */
+.gv-help-card{color:inherit;text-decoration:none;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
+@media(hover:hover) and (pointer:fine){
+  .gv-help-card:hover{transform:translateY(-5px);border-color:var(--gv-secondary);box-shadow:0 14px 32px rgba(22,76,64,.15)}
+  .gv-help-card:hover .gv-help-link{color:var(--gv-dark);text-decoration:underline}
+}
+.gv-help-card:focus-visible{outline:3px solid var(--gv-dark);outline-offset:3px;border-color:var(--gv-secondary)}
+.gv-help-card:focus-visible .gv-help-link{text-decoration:underline}
+@media(prefers-reduced-motion:reduce){.gv-help-card{transition:none}.gv-help-card:hover{transform:none}}

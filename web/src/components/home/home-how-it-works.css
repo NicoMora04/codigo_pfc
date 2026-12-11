@@ -1,0 +1,23 @@
+.gv-home-how { padding: clamp(1.75rem, 3.5vw, 3rem) 0; background: var(--gv-background, #f6f8f7); }
+.gv-how-eyebrow { margin: 0 0 .5rem; color: var(--gv-primary, #1f6f5c); font-size: .78rem; font-weight: 750; letter-spacing: .07em; text-transform: uppercase; }
+.gv-home-how .gv-section-header { margin-bottom: 1rem; }
+.gv-how-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.gv-how-trigger { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 64px; padding: .75rem 1rem; border: 1px solid #c8dbd4; border-radius: 12px; background: #fff; color: var(--gv-dark, #164c40); font: inherit; text-align: left; cursor: pointer; transition: background-color .18s, border-color .18s; }
+.gv-how-label { flex: 1; min-width: 0; font-weight: 700; }
+.gv-how-icon { display: inline-flex; flex: 0 0 40px; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: 10px; background: #e6f2ef; color: #1f6f5c; }
+.gv-how-chevron { flex-shrink: 0; transition: transform .18s; }
+.gv-how-trigger[aria-expanded="true"] { background: #1f6f5c; border-color: #1f6f5c; color: #fff; }
+.gv-how-trigger[aria-expanded="true"] .gv-how-chevron { transform: rotate(180deg); }
+.gv-how-trigger:focus-visible { outline: 3px solid #164c40; outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .gv-how-trigger[aria-expanded="false"]:hover { background: #edf6f2; border-color: #1f6f5c; } }
+.gv-how-panel[hidden] { display: none !important; }
+.gv-how-panel { padding-top: 1rem; }
+.gv-how-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .75rem; list-style: none; margin: 0; padding: 0; }
+.gv-how-step { padding: 1rem; border: 1px solid #dbe7e2; border-radius: 12px; background: #fff; min-width: 0; }
+.gv-how-step-top { display: flex; align-items: center; gap: .65rem; margin-bottom: .75rem; }
+.gv-how-step-number { color: #1f6f5c; text-transform: uppercase; font-size: .75rem; font-weight: 750; letter-spacing: .05em; }
+.gv-how-step h3 { margin: 0 0 .4rem; color: #164c40; font-size: 1.05rem; }
+.gv-how-step p { margin: 0; line-height: 1.55; color: #52635d; font-size: .94rem; }
+.gv-how-actions { display: flex; justify-content: center; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
+@media (max-width: 700px) { .gv-how-options, .gv-how-steps { grid-template-columns: minmax(0, 1fr); } .gv-how-trigger { min-height: 56px; padding: .6rem .75rem; } .gv-how-actions > * { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .gv-how-trigger, .gv-how-chevron { transition: none; } }
