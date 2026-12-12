@@ -39,17 +39,26 @@ async function listarTiposActividad() {
 async function listarOrganizaciones(filtros = {}, { signal } = {}) {
   const params = new URLSearchParams()
   if (filtros.destacadas === true) params.set('destacadas', 'true')
+  if (['nombre_desc', 'disponibilidad'].includes(filtros.orden)) params.set('orden', filtros.orden)
 
   if (filtros.nombre) {
     params.set('nombre', filtros.nombre)
   }
 
-  if (filtros.idTipoActividad) {
-    params.set(
-      'id_tipo_actividad',
-      filtros.idTipoActividad
-    )
-  }
+  const tiposActividad = Array.isArray(filtros.idTipoActividad)
+    ? filtros.idTipoActividad
+    : typeof filtros.idTipoActividad === 'string' && filtros.idTipoActividad.includes(',')
+      ? filtros.idTipoActividad.split(',')
+      : filtros.idTipoActividad
+        ? [filtros.idTipoActividad]
+        : []
+
+  tiposActividad
+    .map(tipo => String(tipo).trim())
+    .filter(Boolean)
+    .forEach(tipo => {
+      params.append('id_tipo_actividad', tipo)
+    })
 
   if (filtros.ubicacion) {
     params.set(

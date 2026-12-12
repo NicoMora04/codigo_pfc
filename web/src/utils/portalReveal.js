@@ -9,12 +9,12 @@ export const REVEAL_SELECTOR = [TITLE, SUBTITLE, ACTION, EYEBROW,
   '.gv-home-ambient .gv-organizations-grid .gv-organization-link',
   '.gv-home-ambient .gv-map-trigger', '.gv-home-ambient .gv-how-trigger',
   '.gv-home-ambient .gv-app-trigger', '.gv-home-ambient .gv-faq-trigger',
-  '.gv-home-ambient .gv-final-symbol', '.gv-directory .results-list .org-card',
+  '.gv-home-ambient .gv-final-symbol',
 ].join(', ')
 // Survives effect restarts and DOM reparenting; garbage collected with each element.
 const revealed = new WeakSet()
 
-// One introductory visit per route and browser-tab session. The in-memory set
+// One introductory Home visit per browser-tab session. The in-memory set
 // also works when storage is disabled. No user identifiers are stored.
 const visitedRoutes = new Set()
 export function allowPortalReveal(location, visitRef, environment = globalThis) {
@@ -23,7 +23,7 @@ export function allowPortalReveal(location, visitRef, environment = globalThis) 
   // React StrictMode can replay the layout effect for the same committed visit.
   if (visitRef.current?.visit === visit) return visitRef.current.allowed
   let allowed = false
-  if (pathname === '/' || pathname === '/organizaciones') {
+  if (pathname === '/') {
     const storageKey = `gv:portal-reveal:v1:${pathname}`
     let seen = visitedRoutes.has(pathname)
     try { seen = seen || environment.sessionStorage?.getItem(storageKey) === '1' } catch { /* storage unavailable */ }

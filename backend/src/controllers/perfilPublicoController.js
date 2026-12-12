@@ -23,13 +23,10 @@ exports.listarOrganizacionesPublicas = async (
       await perfilPublicoService
         .listarOrganizacionesPublicas({
           nombre: req.query.nombre,
-
-          idTipoActividad:
-            req.query.id_tipo_actividad,
-
-          ubicacion:
-            req.query.ubicacion,
-          ...(req.query.destacadas === 'true' ? { destacadas: true } : {})
+          idTipoActividad: req.query.id_tipo_actividad,
+          ubicacion: req.query.ubicacion,
+          ...(req.query.destacadas === 'true' ? { destacadas: true } : {}),
+          ...(req.query.orden !== undefined ? { orden: req.query.orden } : {})
         });
 
     return res.status(200).json({

@@ -23,42 +23,55 @@ exports.listarOrganizacionesPublicas = async (
       ? filtros.ubicacion.trim()
       : '';
 
-  let idTipoActividad = null;
+  const idsTipoActividadBrutos =
+    Array.isArray(filtros.idTipoActividad)
+      ? filtros.idTipoActividad
+      : typeof filtros.idTipoActividad === 'string'
+        ? filtros.idTipoActividad.split(',')
+        : filtros.idTipoActividad !== undefined &&
+          filtros.idTipoActividad !== null &&
+          filtros.idTipoActividad !== ''
+          ? [filtros.idTipoActividad]
+          : [];
 
+  const idsTipoActividad =
+    [...new Set(
+      idsTipoActividadBrutos
+        .map(valor => Number(String(valor).trim()))
+        .filter(Number.isInteger)
+    )];
 
   if (
-    filtros.idTipoActividad !== undefined &&
-    filtros.idTipoActividad !== null &&
-    filtros.idTipoActividad !== ''
+    idsTipoActividadBrutos.length > 0 &&
+    (
+      idsTipoActividad.length !== idsTipoActividadBrutos
+        .map(valor => String(valor).trim())
+        .filter(Boolean).length ||
+      idsTipoActividad.some(id => id <= 0)
+    )
   ) {
-
-    idTipoActividad =
-      Number(filtros.idTipoActividad);
-
-    if (
-      !Number.isInteger(idTipoActividad) ||
-      idTipoActividad <= 0
-    ) {
-
-      const error =
-        new Error(
-          'El tipo de actividad indicado no es válido'
-        );
-
-      error.status = 400;
-
-      throw error;
-    }
+    const error = new Error(
+      'El tipo de actividad indicado no es válido'
+    );
+    error.status = 400;
+    throw error;
   }
 
+  const orden = filtros.orden ?? 'nombre_asc';
+  if (!['nombre_asc', 'nombre_desc', 'disponibilidad'].includes(orden)) {
+    const error = new Error('El orden indicado no es válido');
+    error.status = 400;
+    throw error;
+  }
 
   const organizaciones =
     await perfilPublicoRepository
       .listarOrganizacionesPublicas({
         nombre,
-        idTipoActividad,
+        idTipoActividad: idsTipoActividad,
         ubicacion,
-        ...(filtros.destacadas === true ? { destacadas: true } : {})
+        ...(filtros.destacadas === true ? { destacadas: true } : {}),
+        ...(orden !== 'nombre_asc' ? { orden } : {})
       });
 
 

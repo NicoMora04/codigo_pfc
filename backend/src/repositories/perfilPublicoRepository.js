@@ -23,7 +23,8 @@ exports.listarOrganizacionesPublicas = async (filtros = {}) => {
     nombre,
     idTipoActividad,
     ubicacion,
-    destacadas = false
+    destacadas = false,
+    orden = 'nombre_asc'
   } = filtros;
 
   const valores = [];
@@ -57,10 +58,13 @@ exports.listarOrganizacionesPublicas = async (filtros = {}) => {
   // FILTRO POR TIPO DE ACTIVIDAD
   // ====================================================
 
-  if (idTipoActividad != null) {
+  // Cada etiqueta seleccionada es obligatoria. EXISTS evita duplicar organizaciones.
+  const tipos = [...new Set(Array.isArray(idTipoActividad)
+    ? idTipoActividad
+    : idTipoActividad == null || idTipoActividad === '' ? [] : [idTipoActividad])];
 
-    valores.push(idTipoActividad);
-
+  for (const tipo of tipos) {
+    valores.push(tipo);
     condiciones.push(`
       EXISTS (
         SELECT 1
@@ -185,7 +189,7 @@ if (ubicacion) {
     WHERE ${condiciones.join('\n AND ')}
 
     ORDER BY
-      ${destacadas === true ? `EXISTS (
+      ${destacadas === true || orden === 'disponibilidad' ? `EXISTS (
         SELECT 1 FROM oportunidad op
         WHERE op.id_organizacion = o.id_organizacion
           AND op.estado = 'PUBLICADA' AND op.eliminado_en IS NULL
@@ -196,7 +200,9 @@ if (ubicacion) {
               AND i.estado IN ('ACEPTADA', 'COMPLETADA', 'AUSENTE')
           ))
       ) DESC,` : ''}
-      nombre_visible ASC, o.id_organizacion ASC
+      ${destacadas === true
+        ? 'nombre_visible ASC, o.id_organizacion ASC'
+        : `LOWER(COALESCE(NULLIF(p.nombre_visible, ''), o.razon_social)) ${orden === 'nombre_desc' ? 'DESC' : 'ASC'}, o.id_organizacion ASC`}
     ${destacadas === true ? 'LIMIT 6' : ''}
   `;
 

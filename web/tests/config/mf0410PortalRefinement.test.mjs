@@ -40,12 +40,12 @@ test('scroll rápido y regreso no repiten animación, incluso tras reiniciar el 
 })
 
 
-test('una visita por ruta, retorno POP, filtros, anclas, remontaje y almacenamiento de sesión', async()=>{
+test('solo Inicio una vez por sesión; directorio, filtros, retorno y remontaje sin animación', async()=>{
   const storage = new Map(), env = {sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}}
   const ref = {current:null}, home={pathname:'/',key:'home'}, directory={pathname:'/organizaciones',key:'directory'}
   assert.equal(allowPortalReveal(home,ref,env),true)
   assert.equal(allowPortalReveal(home,ref,env),true) // StrictMode effect replay
-  assert.equal(allowPortalReveal(directory,ref,env),true)
+  assert.equal(allowPortalReveal(directory,ref,env),false)
   assert.equal(allowPortalReveal({...directory,search:'?nombre=cruz',key:'filter'},ref,env),false)
   assert.equal(allowPortalReveal({pathname:'/organizaciones/id/123',key:'detail'},ref,env),false)
   assert.equal(allowPortalReveal(directory,ref,env),false)
@@ -56,7 +56,7 @@ test('una visita por ruta, retorno POP, filtros, anclas, remontaje y almacenamie
   const fresh = await import('../../src/utils/portalReveal.js?reload-test')
   assert.equal(fresh.allowPortalReveal(home,{current:null},env),false)
   assert.equal(fresh.allowPortalReveal(directory,{current:null},env),false)
-  assert.equal(storage.size,2)
+  assert.deepEqual([...storage.keys()],['gv:portal-reveal:v1:/'])
 })
 test('nueva sesión, acceso por ancla y almacenamiento bloqueado',async()=>{
   const fresh=await import('../../src/utils/portalReveal.js?new-session-test')
@@ -65,6 +65,19 @@ test('nueva sesión, acceso por ancla y almacenamiento bloqueado',async()=>{
   assert.equal(fresh.allowPortalReveal({pathname:'/acceso-organizacion',key:'login'},ref,env),false)
   assert.equal(fresh.allowPortalReveal({pathname:'/',hash:'#gv-home-faq',key:'anchor'},ref,env),false)
   assert.equal(fresh.allowPortalReveal({pathname:'/',key:'home'},ref,env),false)
-  assert.equal(fresh.allowPortalReveal({pathname:'/organizaciones',key:'directory'},ref,env),true)
+  assert.equal(fresh.allowPortalReveal({pathname:'/organizaciones',key:'directory'},ref,env),false)
   assert.equal(fresh.allowPortalReveal({pathname:'/organizaciones',key:'directory2'},ref,env),false)
+})
+
+ test('MF-04.5: entrada directa al directorio no consume la primera visita a Inicio',async()=>{
+  const fresh=await import('../../src/utils/portalReveal.js?directory-first-mf045')
+  const storage=new Map(),env={sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)}}
+  const ref={current:null}
+  for(const search of ['', '?nombre=cruz', '?id_tipo_actividad=2']) assert.equal(fresh.allowPortalReveal({pathname:'/organizaciones',search,key:search},ref,env),false)
+  assert.equal(storage.size,0)
+  assert.doesNotMatch(fresh.REVEAL_SELECTOR,/gv-directory|org-card|results-list/)
+  assert.ok(fresh.REVEAL_SELECTOR.split(', ').every(selector=>selector.startsWith('.gv-home-ambient ')))
+  assert.equal(fresh.allowPortalReveal({pathname:'/',key:'first-home'},ref,env),true)
+  assert.equal(fresh.allowPortalReveal({pathname:'/organizaciones',key:'return-directory'},ref,env),false)
+  assert.equal(fresh.allowPortalReveal({pathname:'/',key:'first-home'},ref,env),false)
 })

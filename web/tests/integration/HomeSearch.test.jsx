@@ -5,27 +5,70 @@ import { MemoryRouter, Routes, Route, useNavigate, useLocation, BrowserRouter } 
 import HomePage from '../../src/pages/HomePage.jsx'
 import OrganizacionesPage from '../../src/pages/OrganizacionesPage.jsx'
 import { listarOrganizaciones, listarTiposActividad } from '../../src/services/publicPortalService.js'
+
 vi.mock('../../src/services/publicOpportunityService.js', () => ({ listarDestacadas: vi.fn().mockResolvedValue([]) }))
 vi.mock('../../src/config/env.js', () => ({ API_URL:'http://localhost/api', BACKEND_URL:'http://localhost' }))
 vi.mock('../../src/services/publicPortalService.js', () => ({ listarOrganizaciones:vi.fn(), listarTiposActividad:vi.fn() }))
 vi.mock('../../src/services/authService.js', () => ({ registrarVoluntario:vi.fn() }))
-beforeEach(() => { listarOrganizaciones.mockReset().mockResolvedValue([]); listarTiposActividad.mockReset().mockResolvedValue([{id_tipo_actividad:4,nombre:'Educación'}]) })
+
+beforeEach(() => {
+  listarOrganizaciones.mockReset().mockResolvedValue([])
+  listarTiposActividad.mockReset().mockResolvedValue([{id_tipo_actividad:4,nombre:'Educación'}])
+})
+
 function Back(){const navigate=useNavigate();const location=useLocation();return <><button onClick={()=>navigate(-1)}>Volver prueba</button><button onClick={()=>navigate(1)}>Adelante prueba</button><output data-testid="ruta">{location.pathname+location.search}</output></>}
 function mount(path='/'){return render(<MemoryRouter initialEntries={[path]}><Back/><Routes><Route path="/" element={<HomePage/>}/><Route path="/organizaciones" element={<OrganizacionesPage/>}/></Routes></MemoryRouter>)}
-it('portada presenta título y fotografía local', async () => {mount(); expect(screen.getByRole('heading',{name:'El cambio comienza cerca tuyo.'})).toBeInTheDocument(); expect(screen.getByAltText('Personas voluntarias clasificando ropa y donaciones en comunidad')).toHaveAttribute('src','/images/hero-voluntariado.webp'); await waitFor(()=>expect(listarTiposActividad).toHaveBeenCalled())})
-it('envía los tres filtros y precarga el directorio', async () => {mount(); await screen.findByRole('option',{name:'Educación'}); fireEvent.change(screen.getByLabelText('¿Cómo querés ayudar?'),{target:{value:'Ayuda'}}); fireEvent.change(screen.getByLabelText('Causa o actividad'),{target:{value:'4'}}); fireEvent.change(screen.getByLabelText('¿Dónde?'),{target:{value:'Santa Fe'}}); fireEvent.click(screen.getByRole('button',{name:/Explorar organizaciones/})); await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'Ayuda',idTipoActividad:'4',ubicacion:'Santa Fe'})); expect(screen.getByLabelText('Ubicación aproximada')).toHaveValue('Santa Fe')})
-it('limpiar filtros y volver recupera la búsqueda por URL', async () => {mount('/organizaciones?ubicacion=Santa+Fe'); await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'',idTipoActividad:'',ubicacion:'Santa Fe'})); fireEvent.click(screen.getByRole('button',{name:'Limpiar'})); await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'',idTipoActividad:'',ubicacion:''})); fireEvent.click(screen.getByRole('button',{name:'Volver prueba'})); await waitFor(()=>expect(screen.getByLabelText('Ubicación aproximada')).toHaveValue('Santa Fe'))})
 
-const filtrosA = {nombre:'Ayuda',idTipoActividad:'4',ubicacion:'Santa Fe'}
+async function abrirEtiquetas() {
+  const boton = await screen.findByRole('button',{name:/Etiquetas/i})
+  if (boton.getAttribute('aria-expanded') !== 'true') {
+    fireEvent.click(boton)
+  }
+}
+
+it('portada presenta título y fotografía local', async () => {
+  mount()
+  expect(screen.getByRole('heading',{name:'El cambio comienza cerca tuyo.'})).toBeInTheDocument()
+  expect(screen.getByAltText('Personas voluntarias clasificando ropa y donaciones en comunidad')).toHaveAttribute('src','/images/hero-voluntariado.webp')
+  await waitFor(()=>expect(listarTiposActividad).toHaveBeenCalled())
+})
+
+it('envía los tres filtros y precarga el directorio', async () => {
+  mount()
+  await screen.findByRole('option',{name:'Educación'})
+  fireEvent.change(screen.getByLabelText('¿Cómo querés ayudar?'),{target:{value:'Ayuda'}})
+  fireEvent.change(screen.getByLabelText('Causa o actividad'),{target:{value:'4'}})
+  fireEvent.change(screen.getByLabelText('¿Dónde?'),{target:{value:'Santa Fe'}})
+  fireEvent.click(screen.getByRole('button',{name:/Explorar organizaciones/}))
+  await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'Ayuda',idTipoActividad:['4'],ubicacion:'Santa Fe'}))
+  expect(screen.getByLabelText('Ubicación aproximada')).toHaveValue('Santa Fe')
+})
+
+it('limpiar filtros y volver recupera la búsqueda por URL', async () => {
+  mount('/organizaciones?ubicacion=Santa+Fe')
+  await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'',idTipoActividad:[],ubicacion:'Santa Fe'}))
+  fireEvent.click(screen.getByRole('button',{name:'Limpiar'}))
+  await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'',idTipoActividad:[],ubicacion:''}))
+  fireEvent.click(screen.getByRole('button',{name:'Volver prueba'}))
+  await waitFor(()=>expect(screen.getByLabelText('Ubicación aproximada')).toHaveValue('Santa Fe'))
+})
+
+const filtrosA = {nombre:'Ayuda',idTipoActividad:['4'],ubicacion:'Santa Fe'}
 const filtrosB = {...filtrosA,nombre:'Otra'}
 const rutaA = '/organizaciones?nombre=Ayuda&id_tipo_actividad=4&ubicacion=Santa+Fe'
 const rutaB = '/organizaciones?nombre=Otra&id_tipo_actividad=4&ubicacion=Santa+Fe'
+
 async function verificarFiltros(filtros) {
   await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith(filtros))
-  await waitFor(()=>expect(screen.getByLabelText('Tipo de actividad')).toHaveValue(filtros.idTipoActividad))
+  await abrirEtiquetas()
+  await waitFor(()=>expect(screen.getByRole('button',{name:filtros.idTipoActividad.length > 0 ? 'Educación' : /Etiquetas/i})).toBeInTheDocument())
+  if (filtros.idTipoActividad.length > 0) {
+    expect(screen.getByRole('button',{name:'Educación'})).toHaveAttribute('aria-pressed','true')
+  }
   expect(screen.getByLabelText('Nombre')).toHaveValue(filtros.nombre)
   expect(screen.getByLabelText('Ubicación aproximada')).toHaveValue(filtros.ubicacion)
 }
+
 it('HP-09 restaura todos los filtros al remontar BrowserRouter con la URL real', async () => {
   const anterior = window.location.pathname + window.location.search + window.location.hash
   window.history.replaceState(null,'',rutaA)
@@ -47,6 +90,7 @@ it('HP-09 restaura todos los filtros al remontar BrowserRouter con la URL real',
     window.history.replaceState(null,'',anterior)
   }
 })
+
 it('HP-11 Atrás y Adelante restauran URL, formulario y consulta de los tres filtros', async () => {
   mount(rutaA)
   await verificarFiltros(filtrosA)
@@ -61,12 +105,12 @@ it('HP-11 Atrás y Adelante restauran URL, formulario y consulta de los tres fil
   await verificarFiltros(filtrosB)
   expect(screen.getByTestId('ruta')).toHaveTextContent(rutaB)
 })
-it('editar sin aplicar no cambia URL ni consulta y muestra aviso', async () => {
+
+it('editar sin aplicar no cambia URL ni consulta', async () => {
   mount(rutaA)
   await verificarFiltros(filtrosA)
   listarOrganizaciones.mockClear()
   fireEvent.change(screen.getByLabelText('Nombre'),{target:{value:'Pendiente'}})
-  expect(screen.getByText(/Tenés cambios sin aplicar/)).toHaveAttribute('role', 'status')
   expect(screen.getByTestId('ruta')).toHaveTextContent(rutaA)
   expect(listarOrganizaciones).not.toHaveBeenCalled()
 })

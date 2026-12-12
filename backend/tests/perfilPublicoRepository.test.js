@@ -35,25 +35,66 @@ describe(
               'Santa Fe, Santa Fe',
           });
 
-        expect(
-          pool.query
-        ).toHaveBeenCalledTimes(1);
+        expect(pool.query).toHaveBeenCalledTimes(1);
 
-        const [
-          query,
-          valores,
-        ] = pool.query.mock.calls[0];
+        const [query, valores] = pool.query.mock.calls[0];
 
-        expect(
-          query
-        ).toContain(
-          'CONCAT_WS'
-        );
+        expect(query).toContain('CONCAT_WS');
+        expect(valores).toContain('%Santa Fe, Santa Fe%');
+      }
+    );
 
-        expect(
-          valores
-        ).toContain(
-          '%Santa Fe, Santa Fe%'
+    test(
+      'exige todas las etiquetas seleccionadas mediante EXISTS unidos por AND',
+      async () => {
+
+        pool.query.mockResolvedValue({
+          rows: [],
+        });
+
+        await perfilPublicoRepository
+          .listarOrganizacionesPublicas({
+            idTipoActividad: [2, 3],
+          });
+
+        const [query, valores] = pool.query.mock.calls[0];
+
+        expect(query).toMatch(/id_tipo_actividad = \$1\s*\)\s*AND\s+EXISTS\s*\([\s\S]*?id_tipo_actividad = \$2/);
+        expect(valores).toEqual([2, 3]);
+        expect(query).not.toContain('ANY(');
+      }
+    );
+
+    test('tres etiquetas obligatorias se combinan con nombre y ubicación sin repetir parámetros', async () => {
+      pool.query.mockResolvedValue({ rows: [] });
+      await perfilPublicoRepository.listarOrganizacionesPublicas({
+        nombre: 'Ayuda', idTipoActividad: [2, 3, 5, 3], ubicacion: 'Santa Fe'
+      });
+      const [query, valores] = pool.query.mock.calls[0];
+      expect(valores).toEqual(['%Ayuda%', 2, 3, 5, '%Santa Fe%']);
+      expect(query).toMatch(/id_tipo_actividad = \$2\s*\)\s*AND\s+EXISTS[\s\S]*?id_tipo_actividad = \$3\s*\)\s*AND\s+EXISTS[\s\S]*?id_tipo_actividad = \$4/);
+      expect(query).toContain('ub.localidad ILIKE $5');
+      expect(query).toContain("perfil_moderado.estado_publicacion = 'OCULTO'");
+    });
+
+    test(
+      'ordena por nombre descendente cuando se solicita Z-A',
+      async () => {
+
+        pool.query.mockResolvedValue({
+          rows: [],
+        });
+
+        await perfilPublicoRepository
+          .listarOrganizacionesPublicas({
+            orden: 'nombre_desc',
+          });
+
+        const [query] = pool.query.mock.calls[0];
+        const sql = query.replace(/\s+/g, ' ').trim();
+
+        expect(sql).toContain(
+          "LOWER(COALESCE(NULLIF(p.nombre_visible, ''), o.razon_social)) DESC"
         );
       }
     );
@@ -669,4 +710,37 @@ describe('MF-04.4.5 organizaciones destacadas', () => {
     const [sql,params] = pool.query.mock.calls[0];
     expect(sql).not.toContain('LIMIT 6'); expect(sql).not.toContain('FROM oportunidad op'); expect(params).toEqual(['%Ayuda%']);
   });
+});
+
+
+describe('MF-04.5.B ordenamiento del directorio', () => {
+  test.each(['nombre_asc','nombre_desc','disponibilidad'])('orden %s sin limitar resultados', async orden => {
+    pool.query.mockResolvedValue({rows:[]});
+    await perfilPublicoRepository.listarOrganizacionesPublicas({orden,nombre:'Ayuda',idTipoActividad:2,ubicacion:'Santa Fe'});
+    const [sql,params]=pool.query.mock.calls[0];
+    expect(params).toEqual(['%Ayuda%',2,'%Santa Fe%']);
+    expect(sql).not.toContain('LIMIT 6');
+    expect(sql).toContain("perfil_moderado.estado_publicacion = 'OCULTO'");
+    expect(sql).toContain(`LOWER(COALESCE(NULLIF(p.nombre_visible, ''), o.razon_social)) ${orden==='nombre_desc'?'DESC':'ASC'}, o.id_organizacion ASC`);
+    expect(sql).toContain('ota_filtro.id_tipo_actividad = $2');
+    if(orden==='disponibilidad') {
+      for(const fragment of ["op.estado = 'PUBLICADA'",'op.eliminado_en IS NULL','op.fecha_fin > NOW()','op.cupo_total IS NULL',"'ACEPTADA', 'COMPLETADA', 'AUSENTE'",') DESC,']) expect(sql).toContain(fragment);
+    } else expect(sql).not.toContain('FROM oportunidad op');
+  });
+  test('destacadas conserva su orden y límite aunque se pida descendente', async () => {
+    pool.query.mockResolvedValue({rows:[]});
+    await perfilPublicoRepository.listarOrganizacionesPublicas({destacadas:true,orden:'nombre_desc'});
+    const [sql]=pool.query.mock.calls[0];
+    expect(sql).toContain('nombre_visible ASC, o.id_organizacion ASC');
+    expect(sql).toContain('LIMIT 6');
+  });
+});
+
+
+test('MF-04.5.B conserva el filtro individual también al recibir un array unitario', async () => {
+  pool.query.mockResolvedValue({rows:[]});
+  await perfilPublicoRepository.listarOrganizacionesPublicas({idTipoActividad:[2]});
+  const [sql,params] = pool.query.mock.calls[0];
+  expect(sql).toContain('ota_filtro.id_tipo_actividad = $1');
+  expect(params).toEqual([2]);
 });

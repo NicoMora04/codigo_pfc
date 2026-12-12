@@ -989,3 +989,17 @@ test('MF045 directorio destacado propaga el modo sin cambiar contrato público',
   expect(perfilPublicoRepository.listarOrganizacionesPublicas).toHaveBeenLastCalledWith(expect.objectContaining({destacadas:true}));
   expect(response.body.organizaciones[0]).toMatchObject({nombre_visible:'Cruz azul',tiene_perfil_publico:false,slug:null});
 });
+
+
+test.each(['nombre_desc','disponibilidad'])('MF045B acepta orden %s con los filtros existentes', async orden => {
+  perfilPublicoRepository.listarOrganizacionesPublicas.mockResolvedValueOnce([]);
+  const res=await request(app).get(`/api/public/organizaciones?nombre=Ayuda&id_tipo_actividad=2&id_tipo_actividad=3&ubicacion=Santa+Fe&orden=${orden}`);
+  expect(res.status).toBe(200);
+  expect(perfilPublicoRepository.listarOrganizacionesPublicas).toHaveBeenLastCalledWith({nombre:'Ayuda',idTipoActividad:[2,3],ubicacion:'Santa Fe',orden});
+});
+test.each(['arbitrario','nombre_desc;DROP TABLE organizacion'])('MF045B rechaza orden inválido %s', async orden => {
+  perfilPublicoRepository.listarOrganizacionesPublicas.mockClear();
+  const res=await request(app).get('/api/public/organizaciones?orden='+encodeURIComponent(orden));
+  expect(res.status).toBe(400);
+  expect(perfilPublicoRepository.listarOrganizacionesPublicas).not.toHaveBeenCalled();
+});
