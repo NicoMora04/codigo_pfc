@@ -1,3 +1,5 @@
+import { esRecursoPrivado } from '../services/perfilVersionadoWebService.js'
+import { useBorradorMediaEstado } from '../hooks/useBorradorMedia.js'
 import {
   useEffect,
   useState,
@@ -24,6 +26,8 @@ function PrevisualizacionPerfilPage() {
     perfil,
     setPerfil,
   ] = useState(null)
+  const { urls: imagenesPrivadas, cargando: cargandoMedia, fallos: fallosMedia, reintentar } = useBorradorMediaEstado(perfil)
+
 
 
   const [
@@ -40,6 +44,7 @@ function PrevisualizacionPerfilPage() {
 
   useEffect(() => {
 
+    let activo = true
     const cargarPerfil =
       async () => {
 
@@ -54,14 +59,12 @@ function PrevisualizacionPerfilPage() {
             await obtenerMiPerfilOrganizacion()
 
 
-          setPerfil(
-            data
-          )
+          if (activo) setPerfil(data)
 
         }
         catch (error) {
 
-          setError(
+          if (activo) setError(
             error.message ||
             'No se pudo cargar la previsualización'
           )
@@ -69,7 +72,7 @@ function PrevisualizacionPerfilPage() {
         }
         finally {
 
-          setLoading(false)
+          if (activo) setLoading(false)
 
         }
 
@@ -77,6 +80,7 @@ function PrevisualizacionPerfilPage() {
 
 
     cargarPerfil()
+    return () => { activo = false }
 
   }, [])
 
@@ -155,6 +159,9 @@ function PrevisualizacionPerfilPage() {
 
   }
 
+
+  const perfilVista = { ...perfil, imagenes: (perfil.imagenes || []).filter(i => !esRecursoPrivado(i.url) || imagenesPrivadas[i.url]).map(i => esRecursoPrivado(i.url) ? { ...i, url: imagenesPrivadas[i.url] } : i),
+    secciones: (perfil.secciones || []).map(s => s.tipo_seccion === 'ACTUALIDAD' && Array.isArray(s.contenido?.items) ? { ...s, contenido: { ...s.contenido, items: s.contenido.items.map(i=>esRecursoPrivado(i.imagen)?{...i,imagen:imagenesPrivadas[i.imagen]||''}:i) } } : s) }
 
   const codigoPlantilla =
     perfil.plantilla?.codigo ||
@@ -246,11 +253,21 @@ function PrevisualizacionPerfilPage() {
       {/* PLANTILLA SELECCIONADA */}
       {/* ================================================= */}
 
+      {cargandoMedia ? (
+        <main className="site-container loading-state" role="status">Cargando imágenes de la previsualización...</main>
+      ) : (<>
+      {fallosMedia > 0 && (
+        <div className="site-container" role="status">
+          No se pudieron cargar {fallosMedia} imágenes.
+          {' '}<button type="button" className="secondary-button" onClick={reintentar}>Reintentar imágenes</button>
+        </div>
+      )}
       {codigoPlantilla ===
         'comunidad' ? (
 
         <PlantillaComunidad
-          perfil={perfil}
+          perfil={perfilVista}
+          privada={true}
           oportunidades={
             oportunidades
           }
@@ -259,13 +276,15 @@ function PrevisualizacionPerfilPage() {
       ) : (
 
         <PlantillaClasica
-          perfil={perfil}
+          perfil={perfilVista}
+          privada={true}
           oportunidades={
             oportunidades
           }
         />
 
       )}
+      </>)}
 
     </div>
 

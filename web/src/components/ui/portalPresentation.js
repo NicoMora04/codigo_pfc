@@ -30,6 +30,7 @@ export function publicImageUrl(value, backend = '') {
   const url = value.trim()
   if (['/images/oportunidades/medio-ambiente.webp', '/images/oportunidades/alimentos.webp'].includes(url)) return url
   if (/^\/api\/public\/oportunidades\/[0-9a-f-]{36}\/imagen\?v=[0-9a-f-]{36}\.(jpg|png)$/i.test(url)) return url
+  if (/^\/api\/public\/perfiles\/recursos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url)) return url
   if (/^https?:\/\//i.test(url)) {
     try { const parsed = new URL(url); return parsed.username || parsed.password ? null : parsed.href } catch { return null }
   }

@@ -14,3 +14,9 @@ test('JPEG falso con firma es rechazado',async()=>{await assert.rejects(sanear(B
 test('formato diferente rechazado',async()=>{await assert.rejects(sanear(await raw().png().toBuffer(),'jpg'),{status:400});});
 test('límite de píxeles',async()=>{const b=await sharp({create:{width:5000,height:5000,channels:3,background:'red'}}).jpeg().toBuffer();await assert.rejects(sanear(b,'jpg'),{status:400});});
 test('diagnóstico no elimina archivos y distingue recientes y faltantes',async()=>{const dir=await fs.mkdtemp(path.join(os.tmpdir(),'gv-'));try{const a='11111111-1111-4111-8111-111111111111.jpg',b='22222222-2222-4222-8222-222222222222.jpg',c='33333333-3333-4333-8333-333333333333.png';await fs.writeFile(path.join(dir,a),'a');await fs.writeFile(path.join(dir,b),'b');await fs.utimes(path.join(dir,a),new Date(0),new Date(0));const r=await diagnosticar({query:async()=>({rows:[{nombre_archivo:c,saneada:false}]})},dir);assert.deepEqual(r.posiblesHuerfanos,[a]);assert.deepEqual(r.recientesSinReferencia,[b]);assert.deepEqual(r.faltantes,[c]);assert.equal((await fs.readdir(dir)).length,2);}finally{await fs.rm(dir,{recursive:true,force:true});}});
+
+test('CP05 seis imágenes simultáneas se procesan sin 503 y conservan formato',async()=>{
+ const b=await raw().withMetadata({orientation:6}).jpeg().toBuffer();
+ const resultados=await Promise.all(Array.from({length:6},()=>sanear(b,'jpg')));
+ for(const salida of resultados){const m=await sharp(salida).metadata();assert.equal(m.format,'jpeg');assert.equal(m.exif,undefined);assert.equal(m.width,20);assert.equal(m.height,40);}
+});

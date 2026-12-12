@@ -1,3 +1,5 @@
+import { perfilesVersionados, esRecursoPrivado } from '../services/perfilVersionadoWebService.js'
+import { useBorradorMedia } from '../hooks/useBorradorMedia.js'
 import {
   useEffect,
   useState,
@@ -44,6 +46,8 @@ const [
     perfil,
     setPerfil,
   ] = useState(null)
+const imagenesPrivadas = useBorradorMedia(perfil)
+
 
 
 const [
@@ -577,6 +581,7 @@ const [
       if (!url) {
         return ''
       }
+      if (esRecursoPrivado(url)) return imagenesPrivadas[url] || ''
 
       if (
         url.startsWith(
@@ -749,7 +754,7 @@ const [
 
       await subirLogoPerfil(
         archivo,
-        textoAlternativoLogo
+        textoAlternativoLogo, perfil?.revision_borrador
       )
 
 
@@ -835,7 +840,7 @@ const handleSubirPortada =
 
       await subirPortadaPerfil(
         archivo,
-        textoAlternativoPortada
+        textoAlternativoPortada, perfil?.revision_borrador
       )
 
 
@@ -897,7 +902,7 @@ const handleAgregarGaleria =
 
       await agregarImagenGaleriaPerfil(
         archivo,
-        textoAlternativoGaleria
+        textoAlternativoGaleria, perfil?.revision_borrador
       )
 
 
@@ -1095,7 +1100,7 @@ const handleCambiarTipoActividad =
                     .trim(),
 
               },
-            }
+            }, perfil?.revision_borrador
           )
 
 
@@ -1352,7 +1357,7 @@ const handleCrearPerfil =
 
 
         await actualizarPlantillaMiPerfil(
-          codigoPlantilla
+          codigoPlantilla, perfil?.revision_borrador
         )
 
 
@@ -1418,8 +1423,14 @@ const handleCrearPerfil =
 
 
         await eliminarImagenGaleriaPerfil(
-          idImagen
+          idImagen, perfil?.revision_borrador
         )
+        if (perfilesVersionados) {
+          const rutaEliminada = perfil?.imagenes?.find(i => i.id_imagen === idImagen)?.url
+          if (rutaEliminada) setSeccionesFormulario(prev => ({ ...prev, ACTUALIDAD: { ...prev.ACTUALIDAD,
+            items: (prev.ACTUALIDAD.items || []).map(item => item.imagen === rutaEliminada ? { ...item, imagen: '' } : item) } }))
+        }
+
 
 
         const perfilActualizado =
@@ -1478,7 +1489,7 @@ const handleCrearPerfil =
 
         await guardarSeccionPerfil(
           tipo,
-          datos
+          datos, perfil?.revision_borrador
         )
 
 
@@ -1587,7 +1598,7 @@ const handleMoverSeccion =
 
 
       await actualizarOrdenSeccionesMiPerfil(
-        nuevoOrden
+        nuevoOrden, perfil?.revision_borrador, nuevoOrden.map(tipo => perfil?.secciones?.find(s => s.tipo_seccion === tipo)?.id_seccion).filter(Boolean)
       )
 
 
@@ -1841,7 +1852,7 @@ const handlePublicarPerfil =
         setMensaje('')
 
 
-        await publicarMiPerfil()
+        await publicarMiPerfil(perfil?.revision_borrador)
 
 
         const perfilActualizado =
@@ -1898,7 +1909,7 @@ const handlePublicarPerfil =
         setMensaje('')
 
 
-        await retirarMiPerfil()
+        await retirarMiPerfil(perfil?.revision_borrador)
 
 
         const perfilActualizado =
@@ -2215,7 +2226,8 @@ const handleCerrarSesion =
                       .estado_publicacion
                   }
                 </span>
-
+                {perfilesVersionados && perfil.estado_publicacion === 'PUBLICADO' && perfil.cambios_pendientes && <p role="status">Cambios sin publicar</p>}
+                {perfilesVersionados && perfil.noticias_imagenes_pendientes > 0 && <p role="status">Hay imágenes de noticias sin una referencia válida. Revisá y guardá la sección Actualidad antes de publicar.</p>}
 
                 <h2
                   style={{
@@ -2285,6 +2297,12 @@ const handleCerrarSesion =
                         Ver perfil público
                       </Link>
 
+
+                      {perfilesVersionados && perfil.cambios_pendientes && (
+                        <button type="button" className="primary-button" onClick={handlePublicarPerfil} disabled={cambiandoPublicacion}>
+                          {cambiandoPublicacion ? 'Publicando...' : 'Publicar cambios'}
+                        </button>
+                      )}
 
                       <button
                         type="button"

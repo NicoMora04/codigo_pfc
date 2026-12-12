@@ -1,3 +1,4 @@
+import { perfilesVersionados, versionado, cargarBorrador, subirRecursoVersionado } from './perfilVersionadoWebService.js'
 import {
 
     apiFetch,
@@ -136,6 +137,7 @@ async function obtenerMiPerfilOrganizacion() {
   if (!data.perfil) {
     return null
   }
+  if (perfilesVersionados) data = await cargarBorrador(data)
 
 
   return {
@@ -173,8 +175,13 @@ async function obtenerMiPerfilOrganizacion() {
 }
 
 async function actualizarMiPerfilOrganizacion(
-  datos
+  datos, revision
 ) {
+  if (perfilesVersionados) return versionado('/identidad','PATCH',{ revision, datos: {
+    nombre_visible: datos.nombreVisible, descripcion_publica: datos.descripcionPublica,
+    email_contacto_publico: datos.emailContactoPublico, telefono_contacto_publico: datos.telefonoContactoPublico,
+    sitio_web_url: datos.sitioWebUrl, redes_sociales: datos.redesSociales, horario_atencion: datos.horarioAtencion
+  } })
 
 
   const response =
@@ -321,8 +328,9 @@ async function listarPlantillasPerfil() {
 }
 
 async function actualizarPlantillaMiPerfil(
-  codigoPlantilla
+  codigoPlantilla, revision
 ) {
+  if (perfilesVersionados) return versionado('/plantilla','PATCH',{ revision, codigo: codigoPlantilla })
 
   
 
@@ -378,9 +386,9 @@ async function actualizarPlantillaMiPerfil(
 }
 
 async function subirLogoPerfil(
-  archivo,
-  textoAlternativo = ''
+  archivo, textoAlternativo = '', revision
 ) {
+  if (perfilesVersionados) return subirRecursoVersionado('LOGO',archivo,textoAlternativo,revision)
 
 
 
@@ -436,9 +444,9 @@ async function subirLogoPerfil(
 }
 
 async function subirPortadaPerfil(
-  archivo,
-  textoAlternativo = ''
+  archivo, textoAlternativo = '', revision
 ) {
+  if (perfilesVersionados) return subirRecursoVersionado('PORTADA',archivo,textoAlternativo,revision)
 
 
 
@@ -493,9 +501,9 @@ async function subirPortadaPerfil(
 }
 
 async function agregarImagenGaleriaPerfil(
-  archivo,
-  textoAlternativo = ''
+  archivo, textoAlternativo = '', revision
 ) {
+  if (perfilesVersionados) return subirRecursoVersionado('GALERIA',archivo,textoAlternativo,revision)
 
 
 
@@ -550,8 +558,9 @@ async function agregarImagenGaleriaPerfil(
 }
 
 async function eliminarImagenGaleriaPerfil(
-  idImagen
+  idImagen, revision
 ) {
+  if (perfilesVersionados) return versionado(`/imagenes/${encodeURIComponent(idImagen)}`,'DELETE',{ revision })
 
   
 
@@ -588,9 +597,9 @@ async function eliminarImagenGaleriaPerfil(
 }
 
 async function guardarSeccionPerfil(
-  tipo,
-  datos
+  tipo, datos, revision
 ) {
+  if (perfilesVersionados) return versionado(`/secciones/${encodeURIComponent(tipo)}`,'PATCH',{ revision, datos })
 
 
 
@@ -633,8 +642,9 @@ async function guardarSeccionPerfil(
 }
 
 async function actualizarOrdenSeccionesMiPerfil(
-  secciones
+  secciones, revision, ids
 ) {
+  if (perfilesVersionados) return versionado('/orden','PATCH',{ revision, ids })
 
   
 
@@ -688,7 +698,8 @@ async function actualizarOrdenSeccionesMiPerfil(
 
 }
 
-async function publicarMiPerfil() {
+async function publicarMiPerfil(revision) {
+  if (perfilesVersionados) return versionado('/publicar','PATCH',{ revision })
 
   
 
@@ -723,7 +734,8 @@ async function publicarMiPerfil() {
 }
 
 
-async function retirarMiPerfil() {
+async function retirarMiPerfil(revision) {
+  if (perfilesVersionados) return versionado('/retirar','PATCH',{ revision })
 
  
 

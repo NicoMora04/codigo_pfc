@@ -5,7 +5,7 @@ import {
   BACKEND_URL,
 } from '../../config/env.js'
 
-function obtenerUrlImagen(url) {
+function obtenerUrlImagenPublica(url) {
 
   if (!url) {
     return ''
@@ -24,9 +24,12 @@ function obtenerUrlImagen(url) {
 
 function PlantillaComunidad({
   perfil,
+  privada = false,
   oportunidades = [],
   ahora = Date.now(),
 }) {
+
+  const obtenerUrlImagen = url => privada && typeof url === 'string' && url.startsWith('blob:') ? url : obtenerUrlImagenPublica(url)
 
   const ubicacionPublica = organizationDetailLocation(perfil)
 

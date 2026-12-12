@@ -89,6 +89,35 @@ app.use(
 
 );
 app.use(express.json());
+// MF-04.6.A: activación explícita en pruebas o en la base local validada.
+// No habilitar en otros entornos sin una revisión de despliegue.
+if (process.env.MF046A_INTEGRACION === 'true') {
+  const baseIntegracion = process.env.DB_NAME;
+  const permitida = baseIntegracion === 'codigo_pfc_test' ||
+    (baseIntegracion === 'voluntariado_db' && process.env.MF046A_ACTIVAR_BASE_LOCAL === 'true' && process.env.NODE_ENV !== 'production');
+  if (!permitida) throw new Error('MF046A: base no autorizada para integración');
+  const media = require('./services/perfilVersionadoMedia');
+  const almacen = media.crearAlmacen();
+  const repo = require('./repositories/perfilVersionadoIntegracionRepository').crearIntegracion(pool, almacen);
+  const rutas = require('./routes/perfilVersionadoIntegracionRoutes').crearRutas({
+    express, multer: require('multer'), pool, repo, consultar: media.crearConsulta(pool, almacen),
+    autenticar: require('./middleware/authMiddleware'),
+    rol: require('./middleware/roleMiddleware')('ORGANIZACION'),
+    verificada: require('./middleware/organizacionVerificadaMiddleware')
+  });
+  const comprobarBase = async (req, res, next) => {
+    try {
+      const {rows:[r]} = await pool.query('SELECT current_database() AS base');
+      if (r.base !== baseIntegracion) return res.status(503).json({error:'Base de integración incorrecta'});
+      next();
+    } catch { return res.status(503).json({error:'No se pudo verificar la base de integración'}); }
+  };
+  app.use('/api/organizaciones/mi-perfil/versionado', comprobarBase, rutas.privadas);
+  app.use('/api/public/perfiles', comprobarBase, rutas.publicas);
+  app.use('/api/organizaciones/mi-perfil', comprobarBase, rutas.bloquearLegado);
+  app.use('/uploads', comprobarBase, rutas.protegerUploads);
+}
+
 app.use(
   '/uploads',
   express.static(
@@ -397,6 +426,11 @@ const ejecutarCierreOportunidades = async () => {
     console.log(
       `Servidor backend corriendo en el puerto ${PORT}`
     );
+
+    if (process.env.MF046A_INTEGRACION === 'true' && process.env.DB_NAME === 'codigo_pfc_test') {
+      console.log('MF046A: integración sobre base de pruebas; workers deshabilitados.');
+      return;
+    }
 
     // Facilita identificar el proceso correcto durante las pruebas F3.D.
     console.log(

@@ -1,3 +1,8 @@
+// Esta suite verifica el contrato legado con repositorios simulados.
+// La integracion versionada se valida por separado contra PostgreSQL real.
+process.env.MF046A_INTEGRACION = 'false';
+process.env.MF046A_ACTIVAR_BASE_LOCAL = 'false';
+
 const {
   configurarAutenticacionPruebas,
   generarTokenPrueba,
