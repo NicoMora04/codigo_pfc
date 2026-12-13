@@ -1,0 +1,16 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {habilitada} = require('../src/services/identidadInstitucionalPublicada');
+const {disponible} = require('../src/services/perfilSincronizacionInstitucional');
+const {resolverActivacionVersionada} = require('../src/config/perfilVersionadoActivacion');
+const base = {DB_NAME:'voluntariado_db', DB_HOST:'localhost', NODE_ENV:'development', MF046A_INTEGRACION:'true', MF046A_ACTIVAR_BASE_LOCAL:'true', MF047_ACTIVAR_MODULAR_LOCAL:'true', MF048_ACTIVAR_BASE_LOCAL:'true', MF048_IDENTIDAD_PUBLICA:'true', MF048_SINCRONIZACION:'true'};
+const negar = e => {assert.equal(habilitada(e),false); assert.equal(disponible(e),false);};
+test('G7-01 base habitual con permisos explicitos y host local',()=>{for(const DB_HOST of ['localhost','LOCALHOST','127.0.0.1','::1']){const e={...base,DB_HOST};assert.equal(habilitada(e),true);assert.equal(disponible(e),true);assert.equal(resolverActivacionVersionada(e).habilitarModular,true);}});
+test('G7-02 cada permiso de lectura es obligatorio',()=>{for(const k of ['MF046A_INTEGRACION','MF046A_ACTIVAR_BASE_LOCAL','MF047_ACTIVAR_MODULAR_LOCAL','MF048_ACTIVAR_BASE_LOCAL','MF048_IDENTIDAD_PUBLICA'])for(const v of [undefined,'false','TRUE','1',''])negar({...base,[k]:v});});
+test('G7-03 lectura independiente de escritura; escritura exige opt-in',()=>{for(const v of [undefined,'false','TRUE','1','']){const e={...base,MF048_SINCRONIZACION:v};assert.equal(habilitada(e),true);assert.equal(disponible(e),false);}});
+test('G7-04 produccion, test y entorno ausente no habilitan base habitual',()=>{for(const NODE_ENV of ['production','test','staging',undefined,''])negar({...base,NODE_ENV});});
+test('G7-05 bases ajenas, restauracion y nombre ausente rechazados',()=>{for(const DB_NAME of ['postgres','otra','voluntariado_restore_mf048_fixture',undefined,''])negar({...base,DB_NAME});});
+test('G7-06 host remoto o ausente no habilita la base habitual',()=>{for(const DB_HOST of ['192.168.1.18','example.org','127.0.0.2','localhost.example.org',undefined,''])negar({...base,DB_HOST});});
+test('G7-07 base aislada conserva contrato previo sin permisos locales',()=>{const e={DB_NAME:'codigo_pfc_test',NODE_ENV:'test',MF046A_INTEGRACION:'true',MF048_IDENTIDAD_PUBLICA:'true',MF048_SINCRONIZACION:'true'};assert.equal(habilitada(e),true);assert.equal(disponible(e),true);for(const k of ['MF046A_INTEGRACION','MF048_IDENTIDAD_PUBLICA'])negar({...e,[k]:'false'});});
+test('G7-08 base aislada no se habilita fuera de test ni con todos los indicadores',()=>{for(const NODE_ENV of ['development','production',undefined])negar({...base,DB_NAME:'codigo_pfc_test',NODE_ENV});});

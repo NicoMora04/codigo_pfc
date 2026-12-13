@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const identidad = require('../services/identidadInstitucionalPublicada');
 
 
 // ======================================================
@@ -16,6 +17,7 @@ exports.listarOrganizacionesInstitucionales =
         } = filtros;
 
         const valores = [];
+        const sincronizar = identidad.habilitada();
 
         const condiciones = [
 
@@ -35,7 +37,7 @@ exports.listarOrganizacionesInstitucionales =
             valores.push(`%${nombre}%`);
 
             condiciones.push(
-                `o.razon_social ILIKE $${valores.length}`
+                sincronizar ? `(o.razon_social ILIKE $${valores.length} OR p.nombre_visible ILIKE $${valores.length})` : `o.razon_social ILIKE $${valores.length}`
             );
 
         }
@@ -163,7 +165,7 @@ exports.listarOrganizacionesInstitucionales =
                     '[]'::json
 
                 ) AS tipos_actividad
-
+                ${sincronizar ? identidad.columnas : ''}
 
             FROM organizacion o
 
@@ -186,14 +188,14 @@ exports.listarOrganizacionesInstitucionales =
 
                 AND p.estado_publicacion =
                     'PUBLICADO'
-
+            ${sincronizar ? identidad.uniones : ''}
 
             WHERE ${condiciones.join('\n AND ')}
 
 
             ORDER BY
 
-                LOWER(o.razon_social) ASC,
+                ${sincronizar ? "LOWER(COALESCE(NULLIF(p.nombre_visible, ''), o.razon_social))" : 'LOWER(o.razon_social)'} ASC,
 
                 o.id_organizacion ASC
 
@@ -204,7 +206,7 @@ exports.listarOrganizacionesInstitucionales =
         );
 
 
-        return result.rows;
+        return sincronizar ? result.rows.map(identidad.proyectar) : result.rows;
 
     };
 
@@ -216,6 +218,7 @@ exports.listarOrganizacionesInstitucionales =
 
 exports.obtenerFichaInstitucionalPorId =
     async (idOrganizacion) => {
+        const sincronizar = identidad.habilitada();
 
         const result = await pool.query(
 
@@ -346,7 +349,7 @@ exports.obtenerFichaInstitucionalPorId =
 
                 reputacion.calificaciones
                     AS reputacion_calificaciones
-
+                ${sincronizar ? identidad.columnas : ''}
 
             FROM organizacion o
 
@@ -370,7 +373,7 @@ exports.obtenerFichaInstitucionalPorId =
 
                 AND p.estado_publicacion =
                     'PUBLICADO'
-
+            ${sincronizar ? identidad.uniones : ''}
 
             LEFT JOIN LATERAL (
 
@@ -468,7 +471,7 @@ exports.obtenerFichaInstitucionalPorId =
         }
 
 
-        const organizacion = result.rows[0];
+        const organizacion = sincronizar ? identidad.proyectar(result.rows[0]) : result.rows[0];
 
 
         // ==============================================

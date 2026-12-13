@@ -32,6 +32,7 @@ import {
   StyleSheet,
   Linking,
   Share,
+  Switch,
 } from 'react-native';
 import {
   WEB_URL,
@@ -67,6 +68,8 @@ export default function MiOrganizacionScreen({
   loadingPerfilPublico,
   perfilPublicoConsultado = false,
   onRecargarPerfilPublico,
+  sincronizacionWebHabilitada = false,
+  onSincronizarPerfilWeb,
   onLogout,
   reputacion,
   loadingReputacion = false,
@@ -661,6 +664,23 @@ const obtenerUrlImagen = url => {
 const logoUrl = obtenerUrlImagen(organizacion?.foto_perfil_url);
 const portadaUrl = obtenerUrlImagen(organizacion?.portada_url);
 const activo = useTabActive();
+const [syncPreview,setSyncPreview]=React.useState(null);
+const [syncBusy,setSyncBusy]=React.useState(false);
+const [syncError,setSyncError]=React.useState('');
+const [syncMensaje,setSyncMensaje]=React.useState('');
+const [syncCorreo,setSyncCorreo]=React.useState(false);
+const [syncTelefono,setSyncTelefono]=React.useState(false);
+const syncLock=React.useRef(false),syncContexto=React.useRef(0);
+React.useEffect(()=>{setSyncPreview(null);setSyncError('');setSyncMensaje('');return()=>{++syncContexto.current;}},[activo,organizacion?.id_organizacion]);
+const prepararSync=async()=>{
+ if(syncLock.current||!activo)return;syncLock.current=true;const ctx=syncContexto.current;setSyncBusy(true);setSyncError('');setSyncMensaje('');setSyncCorreo(false);setSyncTelefono(false);
+ try{const r=await onSincronizarPerfilWeb();if(ctx===syncContexto.current)setSyncPreview(r)}catch(e){if(ctx===syncContexto.current)setSyncError(e.response?.data?.error||e.message||'No se pudo consultar la sincronización')}
+ finally{syncLock.current=false;setSyncBusy(false)}
+};
+const confirmarSync=async()=>{
+ if(!syncPreview||syncLock.current||!activo)return;syncLock.current=true;const ctx=syncContexto.current;setSyncBusy(true);setSyncError('');
+ try{const r=await onSincronizarPerfilWeb({revision:syncPreview.revision,huella:syncPreview.huella,codigo:'comunidad',correo:syncCorreo,telefono:syncTelefono},syncPreview.contextoConfirmacion);if(!r?.documento)throw Error('Resultado no confirmado');if(ctx===syncContexto.current){setSyncPreview(null);setSyncMensaje('Borrador sincronizado. Revisalo y publicalo desde la web.')}}catch(e){if(ctx===syncContexto.current){setSyncPreview(null);setSyncError((e.response?.data?.error||e.message||'No se pudo sincronizar')+'. Volvé a consultar antes de reintentar.')}}finally{syncLock.current=false;setSyncBusy(false)}
+};
 const [reputacionVisible, setReputacionVisible] = React.useState(false);
 const resumenReputacion = reputacion?.resumen;
 const { promedio, tieneValoraciones } = normalizarResumenReputacion(resumenReputacion);
@@ -826,7 +846,7 @@ const coordenadasVistaPrevia = React.useMemo(() => {
 const bloquearSwipePerfil = activo && (editandoDescripcion || editandoTiposActividad ||
   editandoUbicacion || cargandoTiposActividad || guardandoDescripcion ||
   guardandoTiposActividad || guardandoUbicacion || editandoTelefono || menuImagen ||
-  Boolean(confirmarImagen) || ocupadoIdentidad);
+  Boolean(confirmarImagen) || ocupadoIdentidad || syncBusy || Boolean(syncPreview));
 React.useLayoutEffect(() => {
   onSwipeBlockedChange?.(bloquearSwipePerfil);
 }, [onSwipeBlockedChange, bloquearSwipePerfil]);
@@ -1080,6 +1100,13 @@ const compartirPerfilPublico = async () => {
                   onPress={() => abrirPortal(`/organizaciones/${encodeURIComponent(perfilPublico.slug)}`)} />}
               </>
             )}
+            {sincronizacionWebHabilitada && <>
+              <AppText variant="secondary" color={colors.textSecondary}>Editá aquí tus datos móviles de origen. El perfil visible para terceros usa la última publicación web si existe.</AppText>
+              <ProfileActionRow icon="sync-outline" title="Sincronizar perfil con la web" description="Importar datos e imágenes guardados al borrador web. No publica cambios." disabled={syncBusy || ocupadoIdentidad || editandoDescripcion || editandoTiposActividad || editandoUbicacion || editandoTelefono} onPress={prepararSync}/>
+              {syncBusy&&!syncPreview&&<ActivityIndicator color={colors.primary}/>}
+              {!!syncError&&<AppText color={colors.error} accessibilityLiveRegion="polite">{syncError}</AppText>}
+              {!!syncMensaje&&<AppText color={colors.success} accessibilityLiveRegion="polite">{syncMensaje}</AppText>}
+            </>}
             <ProfileActionRow
   icon="create-outline"
   title={perfilPublicoConsultado && !perfilPublico
@@ -1107,6 +1134,20 @@ const compartirPerfilPublico = async () => {
         <Text style={styles.sectionTitle}>CUENTA</Text>
         <ProfileActionRow icon="log-out-outline" title="Cerrar sesión" onPress={onLogout} destructive showChevron={false} divider={false} />
       </View>
+      <BottomSheet visible={Boolean(syncPreview)} title="Sincronizar con la web" closeDisabled={syncBusy} dismissOnBackdrop={!syncBusy} onClose={()=>{if(!syncBusy)setSyncPreview(null)}}>
+        {syncPreview&&<View style={{gap:spacing.sm,paddingVertical:spacing.sm}}>
+          <AppText variant="label">{syncPreview.datos.nombre}</AppText>
+          <AppText>{syncPreview.datos.descripcion||'Sin descripción móvil; se conserva la descripción web existente.'}</AppText>
+          <AppText>{syncPreview.datos.logo?'Logo disponible':'Sin logo móvil (se conserva el web)'} · {syncPreview.datos.portada?'Portada disponible':'Sin portada móvil (se conserva la web)'}</AppText>
+          <AppText variant="secondary">{syncPreview.revision===null?'Se creará un borrador Comunidad.':syncPreview.formato==='LEGADO'?'Se convertirá el borrador anterior al formato modular y se importará la identidad.':'Se actualizará la identidad del borrador existente.'} Las categorías, ubicación autorizada y oportunidades siguen siendo datos compartidos.</AppText>
+          <AppText color={colors.textSecondary}>Se reemplazarán nombre, descripción e imágenes disponibles. El diseño y los otros bloques se conservan. No se publicará nada.</AppText>
+          {syncPreview.datos.correo&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><AppText style={{flex:1}}>Autorizar correo de acceso como contacto público</AppText><Switch accessibilityLabel="Autorizar correo como contacto público" disabled={syncBusy} value={syncCorreo} onValueChange={setSyncCorreo}/></View>}
+          {syncPreview.datos.telefono&&<View style={{flexDirection:'row',alignItems:'center',justifyContent:'space-between'}}><AppText style={{flex:1}}>Autorizar teléfono como contacto público</AppText><Switch accessibilityLabel="Autorizar teléfono como contacto público" disabled={syncBusy} value={syncTelefono} onValueChange={setSyncTelefono}/></View>}
+          <ProfileActionRow icon="checkmark-circle-outline" title="Confirmar sincronización" onPress={confirmarSync} disabled={syncBusy}/>
+          <ProfileActionRow icon="close-outline" title="Cancelar" onPress={()=>setSyncPreview(null)} disabled={syncBusy} divider={false}/>
+          {syncBusy&&<ActivityIndicator color={colors.primary}/>}
+        </View>}
+      </BottomSheet>
       <BottomSheet visible={menuImagen} title={nombreImagen} closeDisabled={ocupadoIdentidad} dismissOnBackdrop={!ocupadoIdentidad}
         onClose={() => setMenuImagen(false)} onClosed={() => {
           const tipo = eliminarAlCerrarMenu.current;

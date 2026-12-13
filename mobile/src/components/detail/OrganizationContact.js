@@ -34,6 +34,9 @@ export default function OrganizationContact({
     email,
 
     telefono,
+    sitioWeb,
+    whatsapp,
+    identidadPublicada = false,
 
     onError,
     useGmailIcon = false,
@@ -49,7 +52,7 @@ export default function OrganizationContact({
         normalizarContactoTexto(telefono);
 
     const tieneContacto =
-        Boolean(correo || celular);
+        Boolean(correo || celular || sitioWeb || whatsapp);
 
 
     return (
@@ -121,7 +124,7 @@ export default function OrganizationContact({
 
                             styles.contactRow,
 
-                            !!celular && styles.rowDivider,
+                            !!(celular || sitioWeb || whatsapp) && styles.rowDivider,
 
                         ]}>
 
@@ -145,7 +148,7 @@ export default function OrganizationContact({
 
                     {!!celular && (
 
-                        <View style={styles.contactRow}>
+                        <View style={[styles.contactRow, !!(sitioWeb || whatsapp) && styles.rowDivider]}>
 
                             <ContactInfoField
 
@@ -155,7 +158,7 @@ export default function OrganizationContact({
 
                                 value={celular}
 
-                                allowWhatsApp
+                                allowWhatsApp={!identidadPublicada}
 
                                 onError={onError}
 
@@ -165,6 +168,12 @@ export default function OrganizationContact({
 
                     )}
 
+                    {!!sitioWeb && <View style={[styles.contactRow, !!whatsapp && styles.rowDivider]}>
+                        <ContactInfoField type="web" label="Sitio web" value={sitioWeb} onError={onError} />
+                    </View>}
+                    {!!whatsapp && <View style={styles.contactRow}>
+                        <ContactInfoField type="web" label="WhatsApp publicado" value={whatsapp} onError={onError} />
+                    </View>}
                 </View>
 
             ) : (

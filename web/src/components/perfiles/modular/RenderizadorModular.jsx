@@ -1,5 +1,6 @@
 import { portadas, contenidoPortada } from './identidadPortada.js'
-import { enlaceHttps as https, clickBloqueEdicion, enlaceCorreo, enlaceTelefono } from './enlaces.js'
+import { accionDonacion, donacionVisible, DESTINO_APP_DONACION } from './donaciones.js'
+import { enlaceHttps as https, clickBloqueEdicion } from './enlaces.js'
 import { normalizarRed, normalizarWhatsApp } from './redesSociales.js'
 import { normalizarUbicacionInstitucional } from './ubicacionInstitucional.js'
 import { admiteColumnas, disenoBloque } from './disenos.js'
@@ -77,10 +78,10 @@ function Contenido({b,ctx}) {
     case 'UBICACION':return <Ubicacion b={b} ctx={ctx} titulo={textoFormato(b,'titulo',titulo)}/>
     case 'TEXTO':return <TextoLibre b={b}/>
     case 'DONACIONES': {
-      const url=https(c.enlace), email=ctx.documento.contacto.email_contacto_publico, contacto=ctx.anclas.CONTACTO, whatsapp=normalizarWhatsApp(ctx.documento.contacto.redes_sociales?.whatsapp);
-      const href=url||(contacto?`#mp-${contacto}`:enlaceCorreo(email)||whatsapp||enlaceTelefono(ctx.documento.contacto.telefono_contacto_publico));
-      if(!c.texto&&!url&&ctx.modo!=='edicion')return null;
-      return <div className={`mp-donation mp-donation-${disenoBloque(b,ctx.documento.plantilla.codigo)}`}><span className="mp-solidarity-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 21 3.8 12.7C-1 7.8 6.6 1.5 12 7c5.4-5.5 13 0.8 8.2 5.7Z"/></svg></span><div>{h}{c.texto&&<p>{textoFormato(b,'contenido.texto',c.texto)}</p>}{href&&(c.texto||url||ctx.modo==='edicion')&&<a className="mp-button" href={href} {...(href.startsWith('https:')?{target:'_blank',rel:'noopener noreferrer'}:{})}>{textoFormato(b,'contenido.boton',c.boton||(url?'Cómo donar':'Consultar cómo donar'))}</a>}{ctx.modo==='edicion'&&!href&&<p className="mp-composition-empty">Indicá qué donaciones reciben y agregá un enlace HTTPS o un contacto público.</p>}</div></div>
+      const accion=accionDonacion(c,ctx.documento.contacto,ctx.anclas.CONTACTO), href=accion?.href;
+      const visible=donacionVisible(c,ctx.documento.contacto,ctx.anclas.CONTACTO);
+      if(!visible&&ctx.modo!=='edicion')return null;
+      return <div className={`mp-donation mp-donation-${disenoBloque(b,ctx.documento.plantilla.codigo)}`}><span className="mp-solidarity-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 21 3.8 12.7C-1 7.8 6.6 1.5 12 7c5.4-5.5 13 0.8 8.2 5.7Z"/></svg></span><div>{h}{c.texto&&<p>{textoFormato(b,'contenido.texto',c.texto)}</p>}{c.modo_donacion==='app'&&<p>Para donar bienes, ingresá como voluntario en la aplicación Android y buscá esta organización en la sección Donar.</p>}{href&&(visible||ctx.modo==='edicion')&&<a className="mp-button" href={href} {...(href.startsWith('https:')||(href===DESTINO_APP_DONACION&&ctx.modo!=='publico')?{target:'_blank',rel:'noopener noreferrer'}:{})}>{textoFormato(b,'contenido.boton',c.boton||accion.label)}</a>}{ctx.modo==='edicion'&&!href&&c.modo_donacion!=='informativo'&&<p className="mp-composition-empty">Configurá un destino disponible: enlace externo, contacto público o donación de bienes desde la app.</p>}</div></div>
     }
     case 'CTA':return <div className={`mp-cta mp-cta-editorial mp-cta-${disenoBloque(b,ctx.documento.plantilla.codigo)}`}><div>{h}{c.texto&&<p>{textoFormato(b,'contenido.texto',c.texto)}</p>}<Boton c={c} ctx={ctx} b={b}/>{ctx.modo==='edicion'&&(!c.boton||!ctx.anclas[destinos[c.destino]])&&<p>Configurá el texto del botón y agregá una sección visible de destino.</p>}</div></div>
     case 'SEPARADOR':return <Separador b={b}/>
@@ -91,7 +92,7 @@ function Contenido({b,ctx}) {
 }
 function tieneContenidoPublico(b,documento,datos){
  const c=documento.contacto;
- if(b.tipo==='DONACIONES')return Boolean(b.contenido.texto?.trim()||https(b.contenido.enlace));
+ if(b.tipo==='DONACIONES')return donacionVisible(b.contenido,c,null);
  if(b.tipo==='REDES_SOCIALES')return ['instagram','facebook','linkedin'].some(id=>normalizarRed(id,c.redes_sociales?.[id]));
  if(b.tipo==='UBICACION')return Boolean(normalizarUbicacionInstitucional(datos.ubicacionInstitucional));
  if(b.tipo==='CONTACTO')return Boolean(normalizarWhatsApp(c.redes_sociales?.whatsapp)||c.email_contacto_publico?.trim()||c.telefono_contacto_publico?.trim()||c.horario_atencion?.texto?.trim()||https(c.sitio_web_url)||normalizarUbicacionInstitucional(datos.ubicacionInstitucional));

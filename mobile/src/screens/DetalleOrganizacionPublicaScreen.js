@@ -1,3 +1,4 @@
+import OrganizationSocialLinks from '../components/detail/OrganizationSocialLinks';
 import React, {
   useRef,
   useState,
@@ -698,12 +699,16 @@ return (
     email={organizacion.email_institucional}
 
     telefono={organizacion.telefono_institucional}
+    sitioWeb={organizacion.sitio_web_url}
+    whatsapp={organizacion.redes_sociales?.whatsapp}
+    identidadPublicada={organizacion.identidad_publicada === true}
 
     onError={onErrorContacto}
 
     style={styles.informationSection}
 
 />
+<OrganizationSocialLinks redesSociales={organizacion.redes_sociales} onError={onErrorContacto} style={styles.informationSection} />
 
   </>
 

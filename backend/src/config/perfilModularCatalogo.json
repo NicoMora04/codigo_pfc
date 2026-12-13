@@ -308,12 +308,14 @@
       "campos": {
         "texto": "texto",
         "boton": "tituloOpcional",
-        "enlace": "urlOpcional"
+        "enlace": "urlOpcional",
+        "modo_donacion": "modoDonacionOpcional"
       },
       "inicial": {
         "texto": "",
         "boton": "",
-        "enlace": ""
+        "enlace": "",
+        "modo_donacion": "automatico"
       },
       "disenos": {
         "opciones": [

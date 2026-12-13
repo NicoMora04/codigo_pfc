@@ -106,7 +106,7 @@ function OpportunityDetail({ id }) {
           {text(o.organizacion) && <div className="gv-od-organization">
             <span className="gv-od-org-avatar" aria-hidden="true">{initials(o.organizacion)}</span>
             <div className="gv-od-org-text"><span className="gv-od-eyebrow">Organización responsable</span>
-              {o.organizacion_slug ? <Link className="gv-od-org-link" to={`/organizaciones/${encodeURIComponent(o.organizacion_slug)}`}>{o.organizacion}<Icon name="chevron" /></Link> : <strong>{o.organizacion}</strong>}
+              {o.organizacion_slug || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.id_organizacion || "") ? <Link className="gv-od-org-link" to={o.organizacion_slug ? `/organizaciones/${encodeURIComponent(o.organizacion_slug)}` : `/organizaciones/id/${encodeURIComponent(o.id_organizacion)}`}>{o.organizacion}<Icon name="chevron" /></Link> : <strong>{o.organizacion}</strong>}
               <span className="gv-od-verified"><Icon name="check" /> Organización verificada</span>
             </div>
           </div>}

@@ -135,7 +135,7 @@ exports.obtenerPerfilPropio = async (
         );
 
     return res.status(200).json(
-      resultado
+      require('../services/perfilSincronizacionInstitucional').disponible()?{...resultado,sincronizacion_institucional_habilitada:true}:resultado
     );
 
   } catch (error) {

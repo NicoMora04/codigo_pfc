@@ -334,3 +334,16 @@
 .gv-studio .gvs-action-history .gvs-button:disabled,.gv-studio .gvs-action-write .gvs-button:not(.gvs-primary):disabled{opacity:.48}
 @media(max-width:700px){.gv-studio > .gvs-topbar{grid-template-columns:minmax(0,1fr);gap:8px;padding:10px 12px}.gv-studio .gvs-status{justify-self:start;grid-row:2}.gv-studio .gvs-topbar .gvs-actions{justify-content:flex-start;gap:7px}.gv-studio .gvs-action-history{border:0;padding:0}.gv-studio .gvs-brand small{max-width:26ch}.gv-studio .gvs-brand strong{font-size:.96rem}}
 @media(max-width:380px){.gv-studio .gvs-brand{gap:7px}.gv-studio .gvs-brand-mark{width:38px;height:38px}.gv-studio .gvs-back-profile{padding-inline:6px}.gv-studio .gvs-topbar .gvs-actions .gvs-button{padding:7px 8px;font-size:.74rem}}
+
+/* MF-04.8.C: diálogo nativo de salida del editor. */
+.gv-studio dialog.gvs-salida-modal{position:fixed;inset:0;margin:auto;width:min(440px,calc(100% - 32px));max-height:calc(100dvh - 32px);overflow:auto;z-index:1000;color:var(--gvs-main);background:#fff;border:1px solid var(--gvs-line);border-radius:14px;padding:24px;box-shadow:0 20px 60px #163b3340}
+.gv-studio dialog.gvs-salida-modal::backdrop{background:#102e2ab0}
+.gv-studio dialog.gvs-salida-modal .gvs-inline{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px}
+
+/* MF-04.8 — acciones directas del inventario multimedia. */
+.gvs-media-asignacion{display:grid;gap:4px;margin:8px 0}.gvs-media-asignacion .gvs-button{justify-content:flex-start;white-space:normal;text-align:left}.gvs-media-aviso{background:#fff5df;border-radius:6px;padding:8px;color:#6c4a20;font-size:.76rem}.gvs-media-aviso p{margin:0 0 4px}
+
+/* Selector contextual de imágenes */
+.gvs-foto-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;max-height:45vh;overflow:auto;margin:12px 0}
+.gvs-foto-opcion{display:flex;flex-direction:column;align-items:stretch;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.gvs-foto-opcion img{width:100%;height:82px;object-fit:cover;border-radius:6px}

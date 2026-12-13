@@ -35,6 +35,22 @@ export function trasladarDiseno(documento, base){
  const contacto=salida.findIndex(b=>b.tipo==='CONTACTO');salida.splice(contacto<0?salida.length:contacto,0,...pendientes);
  salida.forEach(limpiar);n.bloques=ordenar(salida);n.plantilla=copia(base.plantilla);n.tema=copia(base.tema);return n;
 }
+export function activarRecursos(documento, ids){
+ for(const id of ids){const recurso=documento.imagenes.find(i=>i.id_recurso===id);if(!recurso)throw Error('La imagen no pertenece al borrador');recurso.visible=true}
+}
+export function seleccionarFoto(documento,objetivo,id){
+ activarRecursos(documento,[id]);
+ const b=localizar(documento.bloques,objetivo.bloque)?.b;
+ if(objetivo.campo==='galeria'&&b?.contenido.imagenes?.includes(id)){
+   if(objetivo.indice==null||b.contenido.imagenes[objetivo.indice]===id)return documento;
+   throw Error('La imagen ya está en esta galería');
+ }
+ return asociarFoto(documento,objetivo,id);
+}
+export function referenciaVisible(d,id){
+ const visibles=bs=>bs.filter(b=>b.visible).map(b=>b.tipo==='COLUMNAS'?{...b,contenido:{...b.contenido,columnas:b.contenido.columnas.map(visibles)}}:b);
+ return recursoEnUso({...d,bloques:visibles(d.bloques)},id);
+}
 export function asociarFoto(documento, objetivo, id){
  const b=localizar(documento.bloques,objetivo.bloque)?.b;if(!b)throw Error('La sección ya no existe');
  const c=b.contenido, campos=catalogo.bloques[b.tipo].campos;

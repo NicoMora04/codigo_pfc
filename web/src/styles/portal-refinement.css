@@ -11,14 +11,11 @@
 .gv-home-ambient .gv-hero-search .gv-hero-submit{background:#f4b942;color:#183a30;border-color:#f4b942;font-weight:750}
 .gv-home-ambient .gv-hero-search .gv-hero-submit:hover:not(:disabled){background:#ffce70;color:#183a30}
 .gv-home-ambient .gv-hero-search :is(input,select,button):focus-visible{outline:3px solid #ffdc85;outline-offset:3px}
-.gv-home-ambient .gv-help-card:nth-child(1){background:linear-gradient(145deg,#e0f2e7,#cfe8db);border-color:#a0c7b3}
-.gv-home-ambient .gv-help-card:nth-child(2){background:linear-gradient(145deg,#fff3dc,#fbe5be);border-color:#dfc18b}
-.gv-home-ambient .gv-help-card:nth-child(3){background:linear-gradient(145deg,#eaf1f9,#d7e6f4);border-color:#a9c2d9}
-.gv-home-ambient .gv-help-card:nth-child(1) .gv-help-icon{background:#1f6f5c;color:#fff}
-.gv-home-ambient .gv-help-card:nth-child(2) :is(.gv-help-icon){background:#94651b;color:#fff}
-.gv-home-ambient .gv-help-card:nth-child(3) .gv-help-icon{background:#315e86;color:#fff}
-.gv-home-ambient .gv-help-card:nth-child(2) :is(h3,.gv-help-link){color:#70480c}
-.gv-home-ambient .gv-help-card:nth-child(3) :is(h3,.gv-help-link){color:#244f75}
+.gv-home-ambient .gv-help-card--volunteer{background:linear-gradient(145deg,#e0f2e7,#cfe8db);border-color:#a0c7b3}
+.gv-home-ambient .gv-help-card--organization{background:linear-gradient(145deg,#eaf1f9,#d7e6f4);border-color:#a9c2d9}
+.gv-home-ambient .gv-help-card--volunteer .gv-help-icon{background:#1f6f5c;color:#fff}
+.gv-home-ambient .gv-help-card--organization .gv-help-icon{background:#315e86;color:#fff}
+.gv-home-ambient .gv-help-card--organization :is(h3,.gv-help-link){color:#244f75}
 .gv-home-ambient .gv-help-card p{color:#34463e}
 .gv-home-ambient .gv-cause-card{background:linear-gradient(140deg,#eff7f1,#dbeee2);border-color:#a8cbbb}
 .gv-home-ambient .gv-cause-card:hover{background:#cce8d9}

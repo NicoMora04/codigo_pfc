@@ -61,6 +61,7 @@ export function ErrorState({ title = 'No pudimos cargar los resultados', descrip
 // Los destinos son explícitos: no se inventan slugs ni rutas todavía inexistentes.
 export function OrganizationCard({ organization: o, to, backendUrl = '', verified = false, wholeCard = false }) {
   const name = o.nombre_visible || 'Organización'
+  const action = o.tiene_perfil_publico && o.slug ? 'Ver página web' : 'Ver organización'
   const location = publicLocation(o.ubicacion_aproximada)
   const categories = [...new Set((Array.isArray(o.tipos_actividad) ? o.tipos_actividad : []).filter(v => typeof v === 'string' && v.trim()))]
   const card = <article className="gv-card">
@@ -70,7 +71,7 @@ export function OrganizationCard({ organization: o, to, backendUrl = '', verifie
       {o.descripcion_publica && <p className="gv-card-description">{o.descripcion_publica}</p>}
       {location && <p className="gv-card-meta">{location}</p>}
       {categories.length > 0 && <div className="gv-chips">{categories.map(c => <CategoryChip key={c}>{c}</CategoryChip>)}</div>}
-      {to && <div className="gv-card-footer">{wholeCard ? <span className="gv-button gv-button--secondary">{o.tiene_perfil_publico && o.slug ? 'Ver página web' : 'Ver organización'} →</span> : <Button to={to} variant="secondary">{o.tiene_perfil_publico && o.slug ? 'Ver página web' : 'Ver organización'}</Button>}</div>}
+      {to && <div className="gv-card-footer">{wholeCard ? <span className="gv-button gv-button--secondary">{action} →</span> : <Button to={to} variant="secondary">{action}</Button>}</div>}
     </div>
   </article>
   return to && wholeCard ? <Link className="gv-organization-link" to={to} aria-label={`Conocer organización: ${name}`}>{card}</Link> : card

@@ -13,6 +13,10 @@ function crearRutas({express,multer,pool,repo,consultar,autenticar,rol,verificad
  const rev=req=>D.revision(req.body?.revision);
  privadas.get('/',wrap(async req=>({...await repo.obtener(oid(req)),editor_modular_habilitado:habilitarModular===true})));
  const exigirModular=(req,res,next)=>habilitarModular?next():responderError(res,D.error(409,'Constructor modular aún no habilitado en esta base'));
+ const exigirSincronizacion=(req,res,next)=>require('../services/perfilSincronizacionInstitucional').disponible()?next():responderError(res,D.error(409,'Sincronización no habilitada en este entorno'));
+ privadas.get('/modular/sincronizar',exigirModular,exigirSincronizacion,wrap(req=>repo.prepararSincronizacion(oid(req))));
+ privadas.post('/modular/sincronizar',exigirModular,exigirSincronizacion,wrap(req=>repo.sincronizar(oid(req),req.body)));
+ privadas.post('/modular/crear',exigirModular,async(req,res)=>{try{E.campos(req.body,['codigo']);return res.status(201).json(await repo.crearModular(oid(req),req.body.codigo));}catch(e){return responderError(res,e);}});
  privadas.post('/modular/convertir',exigirModular,wrap(req=>{E.campos(req.body,['revision']);return repo.convertir(oid(req),rev(req));}));
  privadas.put('/modular',exigirModular,wrap(req=>{E.campos(req.body,['revision','documento']);return repo.guardarModular(oid(req),rev(req),req.body.documento);}));
  privadas.patch('/identidad',wrap(req=>{E.campos(req.body,['revision','datos']);return repo.identidad(oid(req),rev(req),req.body.datos);}));

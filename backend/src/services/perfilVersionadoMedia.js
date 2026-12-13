@@ -37,18 +37,28 @@ async function leerLimitado(dir,nombre) {
   } finally {await h.close();}
 }
 function crearAlmacen({directorio=privado,directorioLegacy=legado,sanear=(b,e)=>require('./oportunidadImagenProcessing').sanear(b,e)}={}) {
+  async function guardarBuffer(buffer,ext,mime){
+    if(!Buffer.isBuffer(buffer)||!buffer.length||buffer.length>MAX)throw D.error(400,'Imagen procesada inválida');
+    const clave_almacenamiento=`${randomUUID()}.${ext}`;
+    await fs.mkdir(directorio,{recursive:true});
+    const h=await fs.open(path.join(directorio,clave_almacenamiento),'wx',0o600);
+    try {await h.writeFile(buffer);await h.sync();}catch(e){await h.close().catch(()=>{});await fs.unlink(path.join(directorio,clave_almacenamiento)).catch(()=>{});throw e;}
+    await h.close();return {clave_almacenamiento,mime_type:mime,tamano_bytes:buffer.length};
+  }
   return {
+    async importarInstitucional(url,candidatos=[]){
+      const m=typeof url==='string'&&/^\/uploads\/perfiles\/(institucional-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(?:jpg|jpeg|png))$/i.exec(url);
+      if(!m)throw D.error(409,'La imagen institucional no tiene una ruta local válida. Volvé a cargarla desde Android.');
+      const mime=mimeNombre(m[1]), ext=mime==='image/png'?'png':'jpg';
+      let buffer;try{buffer=await sanear(await leerLimitado(directorioLegacy,m[1]),ext);}catch(e){if(e.code==='ENOENT'||[400,404,413].includes(e.status))throw D.error(409,'No se pudo recuperar la imagen institucional. Volvé a cargarla desde Android.');throw e;}
+      for(const r of candidatos){if(!claveValida.test(r.clave_almacenamiento)||r.mime_type!==mime||Number(r.tamano_bytes)!==buffer.length)continue;try{if((await leerLimitado(directorio,r.clave_almacenamiento)).equals(buffer))return {id_recurso:r.id_recurso};}catch(e){if(e.code!=='ENOENT'&&e.status!==404)throw e;}}
+      return guardarBuffer(buffer,ext,mime);
+    },
     // El llamador debe registrar el recurso en su transacción. No eliminar
     // tras un COMMIT incierto; la conciliación de huérfanos será explícita.
     async preparar(file){
       const ext=extArchivo(file), buffer=await sanear(file.buffer,ext);
-      if(!Buffer.isBuffer(buffer)||!buffer.length||buffer.length>MAX)throw D.error(400,'Imagen procesada inválida');
-      const clave_almacenamiento=`${randomUUID()}.${ext}`;
-      await fs.mkdir(directorio,{recursive:true});
-      const h=await fs.open(path.join(directorio,clave_almacenamiento),'wx',0o600);
-      try {await h.writeFile(buffer);await h.sync();}catch(e){await h.close().catch(()=>{});await fs.unlink(path.join(directorio,clave_almacenamiento)).catch(()=>{});throw e;}
-      await h.close();
-      return {clave_almacenamiento,mime_type:file.mimetype,tamano_bytes:buffer.length};
+      return guardarBuffer(buffer,ext,file.mimetype);
     },
     async leer(recurso){
       const clave=recurso.clave_almacenamiento;

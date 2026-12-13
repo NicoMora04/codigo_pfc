@@ -366,7 +366,7 @@ exports.listarDisponiblesParaDonacion =
 
     const nombreVisible =
 
-    razonSocial ||
+    (organizacion.identidad_publicada && normalizarTexto(organizacion.nombre_visible)) || razonSocial ||
 
     'Organización social';
 
@@ -409,7 +409,7 @@ const portada = normalizarImagen(
 
     organizacion.portada_url,
 
-    `Portada institucional de ${nombreVisible}`
+    organizacion.portada_texto_alternativo || `Portada institucional de ${nombreVisible}`
 
 );
 
@@ -418,7 +418,7 @@ const logo = normalizarImagen(
 
     organizacion.foto_perfil_url,
 
-    `Foto institucional de ${nombreVisible}`
+    organizacion.logo_texto_alternativo || `Foto institucional de ${nombreVisible}`
 
 );
 
@@ -439,6 +439,7 @@ const logo = normalizarImagen(
 
         nombre_visible:
           nombreVisible,
+        ...(organizacion.identidad_publicada ? { identidad_publicada: true } : {}),
 
         estado_verificacion:
           organizacion.estado_verificacion,

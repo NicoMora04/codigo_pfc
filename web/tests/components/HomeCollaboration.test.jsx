@@ -5,11 +5,12 @@ import { MemoryRouter } from 'react-router-dom'
 import HomeCollaboration from '../../src/components/home/HomeCollaboration.jsx'
 
 const mount = props => render(<MemoryRouter><HomeCollaboration {...props} /></MemoryRouter>)
-it('presenta las tres formas de colaborar con destinos disponibles', () => {
+it('presenta dos formas de colaborar sin un recorrido duplicado de donación', () => {
   mount({})
   expect(screen.getByRole('heading',{name:'Hay muchas maneras de ayudar'})).toBeInTheDocument()
   expect(screen.getByRole('link',{name:/Registrarme como voluntario/})).toHaveAttribute('href','/registro-voluntario')
-  expect(screen.getByRole('link',{name:/Conocer organizaciones/})).toHaveAttribute('href','/organizaciones')
+  expect(screen.queryByRole('heading',{name:'Donar',exact:true})).not.toBeInTheDocument()
+  expect(document.querySelectorAll('.gv-help-grid .gv-help-card')).toHaveLength(2)
   expect(screen.getByRole('link',{name:/Acceso institucional/})).toHaveAttribute('href','/acceso-organizacion')
 })
 it('utiliza categorías reales y sus identificadores, incluso desconocidos', () => {
@@ -40,7 +41,6 @@ it('cada tarjeta completa es un único enlace con su destino original', () => {
   mount({})
   for (const [title, href] of [
     ['Ser voluntario', '/registro-voluntario'],
-    ['Donar', '/organizaciones'],
     ['Sumar una organización', '/acceso-organizacion'],
   ]) {
     const card = screen.getByRole('heading', { name: title }).closest('a')
@@ -51,3 +51,5 @@ it('cada tarjeta completa es un único enlace con su destino original', () => {
     expect(card.querySelector('a, button')).toBeNull()
   }
 })
+
+it('cuando existen categorías no repite el acceso genérico al directorio en el encabezado',()=>{mount({tiposActividad:[{id_tipo_actividad:12,nombre:'Educación'}]});expect(screen.queryByRole('link',{name:/Ver todas las organizaciones/})).toBeNull()})

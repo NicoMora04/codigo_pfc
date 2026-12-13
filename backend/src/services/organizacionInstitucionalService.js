@@ -80,7 +80,7 @@ function normalizarIdentidadVisual(organizacion) {
 
     const nombre =
 
-        normalizarTexto(organizacion.razon_social) ||
+        normalizarTexto(organizacion.identidad_publicada ? organizacion.nombre_visible : organizacion.razon_social) ||
 
         'Organización social';
 
@@ -115,7 +115,7 @@ function normalizarIdentidadVisual(organizacion) {
                     url: fotoUrl,
 
                     texto_alternativo:
-                        `Foto institucional de ${nombre}`,
+                        normalizarTexto(organizacion.logo_texto_alternativo) || `Foto institucional de ${nombre}`,
 
                 }
 
@@ -131,7 +131,7 @@ function normalizarIdentidadVisual(organizacion) {
                     url: portadaUrl,
 
                     texto_alternativo:
-                        `Portada institucional de ${nombre}`,
+                        normalizarTexto(organizacion.portada_texto_alternativo) || `Portada institucional de ${nombre}`,
 
                 }
 
@@ -316,11 +316,9 @@ function normalizarOrganizacion(organizacion) {
         razon_social:
             razonSocial,
 
-        // Compatibilidad temporal con la UI existente.
-        // No utiliza el nombre personalizado de la web.
-
         nombre_visible:
-            razonSocial,
+            (organizacion.identidad_publicada && normalizarTexto(organizacion.nombre_visible)) || razonSocial,
+        ...(organizacion.identidad_publicada ? { identidad_publicada: true } : {}),
 
         descripcion_institucional:
 
@@ -600,6 +598,11 @@ exports.obtenerFichaInstitucionalPorId =
                 normalizarTexto(
                     ficha.telefono_institucional
                 ),
+
+            ...(ficha.identidad_publicada ? {
+                sitio_web_url: ficha.sitio_web_url,
+                redes_sociales: ficha.redes_sociales,
+            } : {}),
 
             ubicacion_institucional:
 

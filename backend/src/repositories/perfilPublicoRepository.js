@@ -961,6 +961,7 @@ ORDER BY op.fecha_inicio ASC
 
   return {
     ...(perfil.documento_modular ? { documento_modular: perfil.documento_modular } : {}),
+    id_organizacion: perfil.id_organizacion,
     nombre_visible:
       perfil.nombre_visible,
 

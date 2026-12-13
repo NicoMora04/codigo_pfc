@@ -314,7 +314,7 @@ import {
 } from './src/services/notificacionService';
 
 import {
-  obtenerMiPerfilPublico
+  obtenerMiPerfilPublico, sincronizacionInstitucional
 } from './src/services/perfilPublicoService';
 
 // ======================================================
@@ -1601,6 +1601,9 @@ export default function App() {
     perfilPublicoOrganizacion,
     setPerfilPublicoOrganizacion
   ] = useState(null);
+
+  const [sincronizacionWebHabilitada,setSincronizacionWebHabilitada]=useState(false);
+  const sincronizacionWebRef=useRef(null);
 
   const [
     loadingPerfilPublicoOrganizacion,
@@ -7860,6 +7863,8 @@ return true;
       setEstadoFiltroDonacionesRecibidas('TODAS');
       setDatosOrganizacion(null);
       setPerfilPublicoOrganizacion(null);
+      setSincronizacionWebHabilitada(false);
+      sincronizacionWebRef.current=null;
       setLoadingConsultaOportunidadesOrg(false);
       setLoadingDonacionesRecibidas(false);
       setEstadisticasOrganizacion(null);
@@ -11755,6 +11760,7 @@ return true;
 
         if (!vigente()) return false;
         setPerfilPublicoOrganizacion(data.perfil || null);
+        setSincronizacionWebHabilitada(data.sincronizacion_institucional_habilitada===true);
         confirmarLectura('cargarPerfilPublicoOrganizacion', versionLectura);
 
         return true;
@@ -11763,6 +11769,7 @@ return true;
       catch (error) {
         if (!vigente()) return false;
         setLecturasConfirmadas(prev => ({ ...prev, cargarPerfilPublicoOrganizacion: null }));
+        setSincronizacionWebHabilitada(false);
 
         if (esErrorSesionGestionado(error)) { return false; }
 
@@ -11791,6 +11798,21 @@ return true;
       }
 
     };
+
+  // La confirmación pertenece a la sesión que abrió la vista previa.
+  const sincronizarPerfilWeb = async (solicitud, contextoConfirmacion) => {
+    const contexto = solicitud === undefined ? capturarContextoSesion() : contextoConfirmacion;
+    if (!sincronizacionWebHabilitada || !contextoSesionVigente(contexto) || sincronizacionWebRef.current) throw Error('La sesión o la sincronización no están disponibles.');
+    const operacion={}; sincronizacionWebRef.current=operacion;
+    try {
+      const token=await obtenerToken();
+      if (!token || !contextoSesionVigente(contexto)) throw Error('La sesión cambió.');
+      const resultado=await sincronizacionInstitucional(token,solicitud);
+      if (!contextoSesionVigente(contexto)) throw Error('La sesión cambió.');
+      if (solicitud!==undefined) { await cargarPerfilPublicoOrganizacion(); if(!contextoSesionVigente(contexto))throw Error('La sesión cambió.'); }
+      return solicitud===undefined?{...resultado,contextoConfirmacion:contexto}:resultado;
+    } finally { if(sincronizacionWebRef.current===operacion)sincronizacionWebRef.current=null; }
+  };
 
   // ======================================================
   // CARGAR REPUTACIÓN DE LA ORGANIZACIÓN
@@ -17724,6 +17746,8 @@ return true;
 
                     perfilPublicoConsultado={lecturaDisponible('cargarPerfilPublicoOrganizacion')}
                     onRecargarPerfilPublico={cargarPerfilPublicoOrganizacion}
+                    sincronizacionWebHabilitada={sincronizacionWebHabilitada && lecturaDisponible('cargarPerfilPublicoOrganizacion')}
+                    onSincronizarPerfilWeb={sincronizarPerfilWeb}
 
                     onLogout={
                       handleLogout

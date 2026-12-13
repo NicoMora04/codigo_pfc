@@ -32,3 +32,10 @@ export const obtenerMiPerfilPublico =
     return response.data;
 
   };
+// MF-04.8.D: los datos se recuperan del servidor; nunca se envían imágenes ni datos arbitrarios.
+export async function sincronizacionInstitucional(token, solicitud) {
+  const url = `${BASE_URL}/organizaciones/mi-perfil/versionado/modular/sincronizar`;
+  const config = { headers: { Authorization: `Bearer ${token}` } };
+  const response = solicitud === undefined ? await axios.get(url, config) : await axios.post(url, solicitud, config);
+  return response.data;
+}

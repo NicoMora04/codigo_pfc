@@ -1,11 +1,13 @@
+import SincronizarIdentidad, {sincronizacionHabilitada} from '../components/perfiles/SincronizarIdentidad.jsx'
 import BrandLogo from '../components/branding/BrandLogo.jsx'
 import CargaDiferida from '../components/CargaDiferida.jsx'
 import './miPerfilDashboard.css'
-import { perfilesVersionados, esRecursoPrivado, convertirBorradorModular } from '../services/perfilVersionadoWebService.js'
+import { perfilesVersionados, esRecursoPrivado, convertirBorradorModular, crearPerfilModular } from '../services/perfilVersionadoWebService.js'
 import { useBorradorMedia } from '../hooks/useBorradorMedia.js'
 import {
   lazy,
   useEffect,
+  useRef,
   useState,
 } from 'react'
 
@@ -55,6 +57,10 @@ const [
 const imagenesPrivadas = useBorradorMedia(perfil)
 const [studioAbierto,setStudioAbierto]=useState(false)
 const [abriendoStudio,setAbriendoStudio]=useState(false)
+const [disenoInicial,setDisenoInicial]=useState('comunidad')
+const [creacionIncierta,setCreacionIncierta]=useState(false)
+const [falloCargaInicial,setFalloCargaInicial]=useState(false)
+const bloqueoCreacion=useRef(false)
 
 
 
@@ -239,6 +245,7 @@ const [
         try {
 
           setLoading(true)
+          setFalloCargaInicial(false)
 
           setError('')
 
@@ -476,6 +483,7 @@ const [
 
         }
         catch (error) {
+          setFalloCargaInicial(true)
 
           setError(
             error.message ||
@@ -1251,7 +1259,44 @@ const handleCambiarTipoActividad =
 // CREAR PERFIL
 // ======================================================
 
-const handleCrearPerfil =
+// Recover the saved server state; never fabricate a draft or convert an existing legacy profile.
+const recuperarCreacion = async () => {
+  const actualizado = await obtenerMiPerfilOrganizacion()
+  if (!actualizado) return false
+  if (!actualizado.documento_modular) { window.location.reload(); return true }
+  setPerfil(actualizado)
+  setIdsTiposActividad((actualizado.tipos_actividad || []).map(t=>Number(t.id_tipo_actividad)))
+  setUbicacionSeleccionada(actualizado.organizacion?.ubicacion || null)
+  setEditando(false)
+  setCreacionIncierta(false)
+  setStudioAbierto(!!actualizado.documento_modular && actualizado.editor_modular_habilitado===true)
+  return true
+}
+const handleComprobarCreacion = async () => {
+  if(bloqueoCreacion.current)return
+  bloqueoCreacion.current=true;setCreando(true);setError('')
+  try {
+    if(await recuperarCreacion())setMensaje('Perfil existente recuperado correctamente.')
+    else {setCreacionIncierta(false);setMensaje('Todavía no hay un perfil. Podés iniciar la creación.')}
+  } catch(e) {setError(e.message || 'No se pudo comprobar el perfil. Reintentá la comprobación.')}
+  finally {bloqueoCreacion.current=false;setCreando(false)}
+}
+const handleCrearPerfil = async () => {
+  if(bloqueoCreacion.current || creacionIncierta || falloCargaInicial)return
+  if(!perfilesVersionados)return handleCrearPerfilLegado()
+  bloqueoCreacion.current=true;setCreando(true);setError('');setMensaje('')
+  try {
+    await crearPerfilModular(disenoInicial)
+    if(!await recuperarCreacion())throw Error('El perfil no se pudo recuperar después de crearlo.')
+    setMensaje('Borrador institucional creado. Todavía no es público.')
+  } catch(e) {
+    // A response can be lost after commit. Do not issue a second write until a read succeeds.
+    setCreacionIncierta(true)
+    setError((e.message || 'No se pudo completar la creación') + '. Comprobá si el perfil ya existe antes de reintentar.')
+  } finally {bloqueoCreacion.current=false;setCreando(false)}
+}
+
+const handleCrearPerfilLegado =
     async () => {
 
       setError('')
@@ -2037,6 +2082,7 @@ const handleCerrarSesion =
           </article>}
         </div>
       </section>
+      {sincronizacionHabilitada&&perfil.editor_modular_habilitado&&<SincronizarIdentidad revision={perfil.revision_borrador} codigo={perfil.documento_modular.plantilla.codigo} disabled={cambiandoPublicacion} onActualizado={async()=>{setPerfil(await obtenerMiPerfilOrganizacion());setMensaje('Borrador sincronizado. Revisalo antes de publicar.')}}/>}
       <section className="gv-dashboard-visibility"><div className="gv-dashboard-action-icon">{icono('seguridad')}</div><div className="gv-dashboard-visibility-copy"><h2>Publicación y visibilidad</h2><p>Los cambios guardados son privados hasta que publiques el perfil. Retirar la publicación no elimina tu borrador.</p>{oculto&&<p>La administración debe rehabilitar el perfil antes de publicarlo.</p>}</div>{perfil.editor_modular_habilitado&&publicado&&<button type="button" className="secondary-button gv-dashboard-danger" disabled={cambiandoPublicacion} onClick={handleRetirarPerfil}>Retirar publicación</button>}</section>
     </main>
   }
@@ -2176,6 +2222,7 @@ const handleCerrarSesion =
       {/* PERFIL INEXISTENTE */}
       {/* ================================================= */}
 
+      {sincronizacionHabilitada&&perfilesVersionados&&perfil&&!perfil.documento_modular&&perfil.editor_modular_habilitado&&!editando&&<SincronizarIdentidad revision={perfil.revision_borrador} disabled={guardando} onActualizado={async()=>{if(!await recuperarCreacion())throw Error('No se pudo recuperar el borrador')}}/>}
       {!perfil && (
 
         <section
@@ -2189,7 +2236,7 @@ const handleCerrarSesion =
           <span
             className="verified-badge"
           >
-            SIN CREAR
+            {falloCargaInicial ? 'ESTADO NO DISPONIBLE' : 'SIN CREAR'}
           </span>
 
 
@@ -2202,7 +2249,7 @@ const handleCerrarSesion =
                 '1rem',
             }}
           >
-            Tu perfil público todavía no fue creado
+            {falloCargaInicial ? 'No pudimos comprobar tu perfil' : 'Tu perfil público todavía no fue creado'}
           </h2>
 
 
@@ -2218,13 +2265,24 @@ const handleCerrarSesion =
                 '650px',
             }}
           >
-            Completá la información institucional
-            para crear el perfil público de tu
-            organización.
+            {falloCargaInicial ? 'Reintentá la carga antes de iniciar cualquier modificación.' : perfilesVersionados
+              ? 'Elegí un diseño inicial para tu página. Crearemos un borrador privado con el nombre y la descripción institucional disponibles. Podrás personalizarlo antes de publicar.'
+              : 'Completá la información institucional para crear el perfil público de tu organización.'}
           </p>
 
 
-          <button
+          {perfilesVersionados && !falloCargaInicial && <div className="gv-crear-perfil-diseno">
+            <label htmlFor="diseno-inicial">Diseño inicial</label>
+            <select id="diseno-inicial" value={disenoInicial} disabled={creando || creacionIncierta} onChange={e=>setDisenoInicial(e.target.value)}>
+              <option value="comunidad">Comunidad</option>
+              <option value="impacto">Impacto</option>
+              <option value="institucional">Institucional</option>
+              <option value="libre">Libre — lienzo vacío</option>
+            </select>
+            <p>Podés cambiar el diseño desde el constructor y conservar el contenido.</p>
+          </div>}
+          {sincronizacionHabilitada&&perfilesVersionados&&!falloCargaInicial&&!creacionIncierta&&<SincronizarIdentidad revision={null} codigo={disenoInicial} disabled={creando} onActualizado={async()=>{if(!await recuperarCreacion())throw Error('No se pudo recuperar el borrador')}}/>}
+          {falloCargaInicial ? <button type="button" className="secondary-button" onClick={()=>window.location.reload()}>Reintentar carga del perfil</button> : creacionIncierta ? <button type="button" className="secondary-button" disabled={creando} onClick={handleComprobarCreacion}>{creando?'Comprobando…':'Comprobar perfil existente'}</button> : <button
             type="button"
             className="primary-button"
             onClick={
@@ -2237,7 +2295,7 @@ const handleCerrarSesion =
             {creando
               ? 'Creando perfil...'
               : 'Crear perfil'}
-          </button>
+          </button>}
 
         </section>
 

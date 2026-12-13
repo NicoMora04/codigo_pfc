@@ -1,0 +1,19 @@
+import {beforeEach,describe,it,expect,vi} from 'vitest'
+import {render,screen,fireEvent} from '@testing-library/react'
+import {MemoryRouter} from 'react-router-dom'
+import MiPerfilOrganizacionPage from '../../src/pages/MiPerfilOrganizacionPage.jsx'
+import {crearDocumento} from '../../src/components/perfiles/modular/modelo.js'
+import {obtenerMiPerfilOrganizacion,crearMiPerfilOrganizacion,listarPlantillasPerfil,listarTiposActividad} from '../../src/services/publicPortalService.js'
+import {crearPerfilModular} from '../../src/services/perfilVersionadoWebService.js'
+vi.mock('../../src/config/env.js',()=>({API_URL:'/api',BACKEND_URL:''}))
+vi.mock('../../src/services/publicPortalService.js',async original=>({...await original(),obtenerMiPerfilOrganizacion:vi.fn(),crearMiPerfilOrganizacion:vi.fn(),listarPlantillasPerfil:vi.fn(),listarTiposActividad:vi.fn()}))
+vi.mock('../../src/services/perfilVersionadoWebService.js',async original=>({...await original(),perfilesVersionados:true,crearPerfilModular:vi.fn()}))
+const perfil=()=>({documento_modular:crearDocumento('impacto',{nombre_visible:'Organización real',descripcion_publica:'Descripción real'}),editor_modular_habilitado:true,estado_publicacion:'BORRADOR',revision_borrador:'1',slug:'organizacion-real',imagenes:[],secciones:[],tipos_actividad:[],organizacion:{razon_social:'Organización real'}})
+const mount=()=>render(<MemoryRouter><MiPerfilOrganizacionPage/></MemoryRouter>)
+beforeEach(()=>{vi.resetAllMocks();listarPlantillasPerfil.mockResolvedValue([]);listarTiposActividad.mockResolvedValue([]);crearPerfilModular.mockResolvedValue({});obtenerMiPerfilOrganizacion.mockResolvedValue(null)})
+describe('MF-04.8.A creación directa',()=>{
+ it('ofrece cuatro diseños y abre directamente el constructor recuperado',async()=>{obtenerMiPerfilOrganizacion.mockResolvedValueOnce(null).mockResolvedValueOnce(perfil());mount();const select=await screen.findByLabelText('Diseño inicial');expect([...select.options].map(x=>x.value)).toEqual(['comunidad','impacto','institucional','libre']);fireEvent.change(select,{target:{value:'impacto'}});fireEvent.click(screen.getByRole('button',{name:'Crear perfil'}));expect(await screen.findByRole('main',{name:'Constructor de perfiles institucionales'},{timeout:5000})).toBeInTheDocument();expect(crearPerfilModular).toHaveBeenCalledExactlyOnceWith('impacto');expect(crearMiPerfilOrganizacion).not.toHaveBeenCalled()});
+ it('bloquea doble envío y recupera tras perder respuesta',async()=>{let reject;crearPerfilModular.mockImplementation(()=>new Promise((_resolve,r)=>{reject=r}));obtenerMiPerfilOrganizacion.mockResolvedValueOnce(null).mockResolvedValueOnce(perfil());mount();const boton=await screen.findByRole('button',{name:'Crear perfil'});fireEvent.click(boton);fireEvent.click(boton);expect(crearPerfilModular).toHaveBeenCalledTimes(1);reject(Error('Respuesta perdida'));fireEvent.click(await screen.findByRole('button',{name:'Comprobar perfil existente'}));expect(await screen.findByRole('main',{name:'Constructor de perfiles institucionales'},{timeout:5000})).toBeInTheDocument();expect(crearPerfilModular).toHaveBeenCalledTimes(1)});
+ it('ausencia confirmada permite reintentar sin escritura automática',async()=>{crearPerfilModular.mockRejectedValueOnce(Error('Red'));mount();fireEvent.click(await screen.findByRole('button',{name:'Crear perfil'}));fireEvent.click(await screen.findByRole('button',{name:'Comprobar perfil existente'}));expect(await screen.findByRole('button',{name:'Crear perfil'})).toBeEnabled();expect(crearPerfilModular).toHaveBeenCalledTimes(1)});
+ it('fallo de lectura inicial no ofrece creación',async()=>{obtenerMiPerfilOrganizacion.mockRejectedValueOnce(Error('Sin conexión'));mount();expect(await screen.findByRole('button',{name:'Reintentar carga del perfil'})).toBeInTheDocument();expect(screen.queryByRole('button',{name:'Crear perfil'})).not.toBeInTheDocument()});
+})

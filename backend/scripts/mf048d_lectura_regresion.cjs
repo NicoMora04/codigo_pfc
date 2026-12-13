@@ -1,0 +1,36 @@
+'use strict';
+const test=require('node:test');const assert=require('node:assert/strict');
+const {proyectar,habilitada,columnas,uniones}=require('../src/services/identidadInstitucionalPublicada');
+const M=require('../src/services/perfilModularDocumento');
+const logo='11111111-1111-4111-8111-111111111111', portada='22222222-2222-4222-8222-222222222222', otro='33333333-3333-4333-8333-333333333333';
+const url=id=>'/api/public/perfiles/recursos/'+id;
+const base={razon_social:'Razón social',descripcion_institucional:'Base móvil',foto_perfil_url:'/uploads/perfiles/logo.png',portada_url:'/uploads/perfiles/portada.png',email_institucional:'correo-base@ejemplo.invalid',telefono_institucional:'12345',tiene_perfil_publico:true,slug:'organizacion'};
+const inventario=(id,tipo,orden,visible=true)=>({id_recurso:id,tipo,orden,visible,texto_alternativo:null});
+const recurso=(id)=>({id_recurso:id,url:url(id),texto_alternativo:'Alt publicado'});
+function doc(){const d=M.crearDocumento('libre',{nombre_visible:'Nombre público',descripcion_publica:'Descripción publicada'});d.contacto.email_contacto_publico='equipo@ejemplo.invalid';d.contacto.sitio_web_url='https://example.org/';d.contacto.redes_sociales={instagram:'https://www.instagram.com/ejemplo/',whatsapp:'https://wa.me/5493420000000'};d.imagenes=[inventario(logo,'LOGO',0),inventario(portada,'GALERIA',1),inventario(otro,'PORTADA',2)];const hero=M.nuevoBloque('PORTADA',0);hero.contenido.imagen=portada;d.bloques=[hero];return M.validarDocumento(d);}
+const fila=(d=doc(),r=[recurso(logo),recurso(portada),recurso(otro)])=>({...base,identidad_documento_publicado:d,identidad_recursos_publicados:r});
+test('D-R01 activación solo en base aislada y con dos indicadores',()=>{const env={DB_NAME:'codigo_pfc_test',NODE_ENV:'test',MF046A_INTEGRACION:'true',MF048_IDENTIDAD_PUBLICA:'true'};assert.equal(habilitada(env),true);for(const cambio of [{DB_NAME:'voluntariado_db'},{NODE_ENV:'production'},{MF048_IDENTIDAD_PUBLICA:'false'},{MF046A_INTEGRACION:'false'}])assert.equal(habilitada({...env,...cambio}),false);});
+test('D-R02 proyección modular usa identidad publicada, conserva razón social y no muta entrada',()=>{const f=fila(),copia=structuredClone(f),p=proyectar(f);assert.deepEqual(f,copia);assert.equal(p.nombre_visible,'Nombre público');assert.equal(p.razon_social,'Razón social');assert.equal(p.descripcion_institucional,'Descripción publicada');assert.equal(p.logo_url,url(logo));assert.equal(p.foto_perfil_url,url(logo));assert.equal(p.portada_url,url(portada));assert.ok(!Object.hasOwn(p,'identidad_documento_publicado'));assert.ok(!Object.hasOwn(p,'identidad_recursos_publicados'));});
+test('D-R03 ausencia de autorización de recurso impide mostrar logo y portada',()=>{const p=proyectar(fila(doc(),[recurso(otro)]));assert.equal(p.foto_perfil_url,null);assert.equal(p.portada_url,null);});
+test('D-R04 portada oculta o eliminada no recupera la foto móvil ni otra portada',()=>{const d=doc();d.bloques[0].visible=false;assert.equal(proyectar(fila(d)).portada_url,null);d.bloques[0].visible=true;d.bloques[0].contenido.imagen=null;assert.equal(proyectar(fila(d)).portada_url,null);});
+test('D-R05 contactos publicados explícitos, nunca correo o teléfono base como respaldo',()=>{const d=doc(),p=proyectar(fila(d));assert.equal(p.email_institucional,'equipo@ejemplo.invalid');assert.equal(p.telefono_institucional,null);assert.equal(p.sitio_web_url,'https://example.org/');assert.equal(p.redes_sociales.whatsapp,'https://wa.me/5493420000000');d.contacto.email_contacto_publico=null;d.contacto.sitio_web_url='javascript:alert(1)';assert.equal(proyectar(fila(d)).email_institucional,null);assert.equal(proyectar(fila(d)).sitio_web_url,null);});
+test('D-R06 organización sin perfil o retirada conserva datos móviles sin exponer documento',()=>{const f={...fila(),tiene_perfil_publico:false,slug:null};const p=proyectar(f);assert.equal(p.foto_perfil_url,base.foto_perfil_url);assert.equal(p.descripcion_institucional,base.descripcion_institucional);assert.ok(!Object.hasOwn(p,'identidad_documento_publicado'));assert.ok(!Object.hasOwn(p,'identidad_publicada'));});
+test('D-R07 legado utiliza imágenes autorizadas y no rutas ajenas',()=>{const d=doc();d.formato='LEGADO';d.bloques=[];const p=proyectar(fila(d));assert.equal(p.foto_perfil_url,url(logo));assert.equal(p.portada_url,url(otro));assert.equal(proyectar(fila(d,[{...recurso(logo),url:'/uploads/ajeno.png'}])).foto_perfil_url,null);});
+test('D-R08 consulta exige revisión publicada, referencia de la misma revisión y visibilidad; no lee borradores',()=>{assert.match(uniones,/v_identidad\.revision = p\.revision_publicada/);assert.match(uniones,/f\.revision_version = v_identidad\.revision/);assert.match(uniones,/i\.visible = TRUE/);assert.doesNotMatch(columnas+uniones,/perfil_publico_borrador/);});
+
+test('D-R09 repositorios y servicios reales con pool simulado: cuatro contratos sin datos auxiliares',async()=>{
+ const db=require.resolve('../src/config/db'),old=require.cache[db],env={};
+ for(const [k,v] of Object.entries({DB_NAME:'codigo_pfc_test',NODE_ENV:'test',MF046A_INTEGRACION:'true',MF048_IDENTIDAD_PUBLICA:'true'})){env[k]=process.env[k];process.env[k]=v;}
+ const llamadas=[],id='44444444-4444-4444-8444-444444444444';
+ const pool={query:async(sql,args)=>{llamadas.push({sql,args});return {rows:sql.includes('FROM oportunidad op')&&!sql.includes('FROM organizacion o')?[]:[{...fila(),id_organizacion:id,estado_verificacion:'VERIFICADA',tipos_actividad:[],localidad:'Santa Fe',provincia:'Santa Fe',es_aproximada:true}]};}};
+ require.cache[db]={id:db,filename:db,loaded:true,exports:pool};
+ try{
+  const institucional=require('../src/services/organizacionInstitucionalService'),donaciones=require('../src/services/organizacionService');
+  const l=await institucional.listarOrganizacionesInstitucionales({nombre:'Nombre público'}),ld=await donaciones.listarDisponiblesParaDonacion({nombre:'Nombre público'}),f=await institucional.obtenerFichaInstitucionalPorId(id),fd=await donaciones.obtenerDetalleDisponibleDonacion(id);
+  for(const x of [l[0],ld[0],f,fd]){assert.equal(x.nombre_visible,'Nombre público');assert.equal(x.razon_social,'Razón social');assert.equal(x.foto_perfil_url,url(logo));assert.equal(x.portada_url,url(portada));assert.ok(!Object.hasOwn(x,'identidad_documento_publicado'));}
+  for(const x of [f,fd]){assert.equal(x.descripcion_institucional,'Descripción publicada');assert.equal(x.email_institucional,'equipo@ejemplo.invalid');assert.equal(x.redes_sociales.whatsapp,'https://wa.me/5493420000000');}
+  const principales=llamadas.filter(x=>x.sql.includes('FROM organizacion o'));assert.equal(principales.length,4);for(const x of principales)assert.match(x.sql,/v_identidad\.revision = p\.revision_publicada/);
+  assert.match(principales[0].sql,/p\.nombre_visible ILIKE \$1/);assert.deepEqual(principales[0].args,['%Nombre público%']);assert.match(principales[1].sql,/p\.nombre_visible ILIKE \$1/);
+  process.env.MF048_IDENTIDAD_PUBLICA='false';await institucional.listarOrganizacionesInstitucionales({nombre:'Razón social'});assert.doesNotMatch(llamadas.at(-1).sql,/perfil_publico_version/);
+ }finally{for(const [k,v] of Object.entries(env))if(v===undefined)delete process.env[k];else process.env[k]=v;if(old)require.cache[db]=old;else delete require.cache[db];}
+});

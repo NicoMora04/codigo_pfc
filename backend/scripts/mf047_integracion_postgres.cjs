@@ -104,5 +104,18 @@ test('MF47-B: integración modular HTTP y PostgreSQL real',async t=>{
    const oculto=structuredClone(r.documento);oculto.bloques[0].visible=false;r=ok(await guardar(oculto));r=await patch(a,'/publicar',{revision:r.revision_borrador});assert.equal((await tarjeta()).portada,null);assert.equal((await tarjeta()).logo.url,U+logo);
    r=await patch(a,'/retirar',{revision:r.revision_borrador});const listado=ok(await request.get('/api/public/organizaciones')).organizaciones;const retirada=listado.find(o=>o.id_organizacion===a.oid);if(retirada){assert.equal(retirada.tiene_perfil_publico,false);assert.equal(retirada.portada,null);assert.equal(retirada.logo,null);}ok(await request.get(U+logo),404);
   });
+  await t.test('A-PG16 creación modular directa, privacidad, concurrencia y publicación',async()=>{
+   const nueva=await organizacion();await q("UPDATE organizacion SET descripcion='Descripción institucional de prueba' WHERE id_organizacion=$1",[nueva.oid]);
+   const endpoint=P+'/modular/crear';ok(await request.post(endpoint).send({codigo:'impacto'}),401);
+   ok(await auth(request.post(endpoint),nueva).send({codigo:'invalido'}),400);
+   const resultados=await Promise.all([auth(request.post(endpoint),nueva).send({codigo:'impacto'}),auth(request.post(endpoint),nueva).send({codigo:'impacto'})]);
+   const creados=(await q('SELECT id_perfil_publico FROM perfil_publico_organizacion WHERE id_organizacion=$1',[nueva.oid])).rows;perfiles.push(...creados.map(x=>x.id_perfil_publico));
+   assert.equal(creados.length,1);assert.deepEqual(resultados.map(x=>x.status).sort(),[201,409]);
+   const inicial=ok(resultados.find(x=>x.status===201),201);const pub='/api/public/organizaciones/'+inicial.slug;
+   assert.equal(inicial.revision_borrador,'1');assert.equal(inicial.revision_publicada,null);assert.equal(inicial.documento.formato,'MODULAR');assert.equal(inicial.documento.plantilla.codigo,'impacto');assert.equal(inicial.documento.identidad.descripcion_publica,'Descripción institucional de prueba');assert.equal(inicial.documento.contacto.email_contacto_publico,null);
+   assert.deepEqual((await estado(nueva)).documento,inicial.documento);ok(await request.get(pub),404);
+   const versiones=await q('SELECT count(*)::int AS cantidad FROM perfil_publico_version WHERE id_perfil_publico=$1',[inicial.id_perfil_publico]);assert.equal(versiones.rows[0].cantidad,0);
+   const publicada=await patch(nueva,'/publicar',{revision:inicial.revision_borrador});assert.equal(publicada.estado_publicacion,'PUBLICADO');assert.equal(ok(await request.get(pub)).perfil.documento_modular.formato,'MODULAR');
+  });
  }finally{try{await cleanup();}finally{await pool.end();}}
 });

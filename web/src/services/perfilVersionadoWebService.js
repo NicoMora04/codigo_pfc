@@ -43,3 +43,5 @@ export async function obtenerBlobPrivado(url, signal) {
 
 export const convertirBorradorModular = revision => versionado('/modular/convertir','POST',{revision})
 export const guardarBorradorModular = (revision,documento) => versionado('/modular','PUT',{revision,documento})
+
+export const crearPerfilModular = codigo => versionado('/modular/crear','POST',{codigo})

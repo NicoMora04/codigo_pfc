@@ -1,8 +1,10 @@
 'use strict';
 const D=require('../services/perfilVersionadoDocumento');
+const {crearPerfilModular}=require('./perfilModularCreacion');
 const E=require('../services/perfilVersionadoEdicion');
 const M=require('../services/perfilModularDocumento');
 const P=require('../services/perfilModularProyeccion');
+const S=require('../services/perfilSincronizacionInstitucional');
 const {isDeepStrictEqual}=require('node:util');
 const {randomUUID}=require('node:crypto');
 // Reutiliza el formato legado validado; el constructor modular tendrá otro esquema.
@@ -26,6 +28,23 @@ function crearIntegracion(pool,almacen){
  async function guardar(c,p,b,v,d){P.validar(d);if(isDeepStrictEqual(d,b.documento))return estado(p,b,v);const {rows:[n]}=await c.query('UPDATE perfil_publico_borrador SET documento=$2,revision=revision+1,actualizado_en=now() WHERE id_perfil_publico=$1 AND revision=$3 RETURNING revision::text,documento',[p.id_perfil_publico,d,b.revision]);if(!n)throw D.error(409,'Revisión desactualizada');return estado(p,n,v);}
  function editar(oid,rev,mutar){return tx(oid,async(c,p,b,v)=>{exigir(b,rev);return guardar(c,p,b,v,await mutar(c,P.exigirLegado(b.documento)));});}
  return {
+  crearModular:(oid,codigo)=>crearPerfilModular(pool,oid,codigo),
+  prepararSincronizacion:async oid=>{
+   const {rows:[r]}=await pool.query(`SELECT fuente.*,p.id_perfil_publico,b.revision::text,b.documento FROM (${S.origenSQL}) fuente LEFT JOIN perfil_publico_organizacion p USING(id_organizacion) LEFT JOIN perfil_publico_borrador b USING(id_perfil_publico)`,[oid]);
+   if(!r||r.estado_verificacion!=='VERIFICADA'||r.estado_cuenta!=='ACTIVA')throw D.error(403,'Organización no habilitada');
+   if(r.id_perfil_publico&&!r.revision)throw D.error(409,'Abrí Mi perfil en la web para recuperar el borrador antes de sincronizar');
+   return S.resumen(r,r.revision?r:null);
+  },
+  sincronizar:async(oid,solicitud)=>{
+   const s=S.validarSolicitud(solicitud);
+   if(s.revision===null)return crearPerfilModular(pool,oid,s.codigo,async(c,p,d)=>S.importar(c,p.id_perfil_publico,d,await S.origen(c,oid),s,almacen));
+   return tx(oid,async(c,p,b,v)=>{
+    exigir(b,s.revision);const o=await S.origen(c,oid);S.comprobar(o,s);
+    let d=b.documento;
+    if(!P.modular(d)){const rs=(await c.query('SELECT id_recurso,url_legacy FROM recurso_perfil_publico WHERE id_perfil_publico=$1',[p.id_perfil_publico])).rows;d=M.convertirLegado(d,rs);}
+    return guardar(c,p,b,v,await S.importar(c,p.id_perfil_publico,d,o,s,almacen));
+   });
+  },
   obtener:oid=>tx(oid,async(c,p,b,v)=>estado(p,b,v)),
   convertir:(oid,rev)=>tx(oid,async(c,p,b,v)=>{exigir(b,rev);if(P.modular(b.documento))return estado(p,b,v);const rs=(await c.query('SELECT id_recurso,url_legacy FROM recurso_perfil_publico WHERE id_perfil_publico=$1',[p.id_perfil_publico])).rows;return guardar(c,p,b,v,M.convertirLegado(b.documento,rs));}),
   guardarModular:(oid,rev,d)=>tx(oid,async(c,p,b,v)=>{exigir(b,rev);if(!P.modular(b.documento))throw D.error(409,'Convertí primero el borrador');M.validarPropiedad(d,b.documento.imagenes.map(i=>i.id_recurso));await c.query('DELETE FROM perfil_publico_recurso WHERE id_perfil_publico=$1 AND revision_version IS NULL AND NOT(id_recurso=ANY($2::uuid[]))',[p.id_perfil_publico,d.imagenes.map(i=>i.id_recurso)]);return guardar(c,p,b,v,d);}),

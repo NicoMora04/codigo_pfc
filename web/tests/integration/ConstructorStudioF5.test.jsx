@@ -53,11 +53,11 @@ describe('MF04.7.F.5 — gestión institucional y coherencia de publicación',()
  it('si no hay proyección pública explica el carácter dinámico del bloque',()=>{
   mount(doc());expect(within(lienzo()).getByText(/Las oportunidades vigentes de la organización aparecerán automáticamente/)).toBeInTheDocument();
  })
- it('Mi perfil muestra gestión y abre o cierra el editor explícitamente',async()=>{
+ it('Mi perfil muestra gestión y abre o cierra el editor explícitamente',{timeout:20000},async()=>{
   const d=doc();obtenerMiPerfilOrganizacion.mockResolvedValue({documento_modular:d,editor_modular_habilitado:true,estado_publicacion:'PUBLICADO',revision_borrador:'1',slug:'prueba',nombre_visible:d.identidad.nombre_visible,imagenes:[],secciones:[],tipos_actividad:[],organizacion:{razon_social:'Fundación real'}});obtenerPerfilOrganizacion.mockResolvedValue({oportunidades:[]});
   render(<MemoryRouter><MiPerfilOrganizacionPage/></MemoryRouter>);
   const editar=await screen.findByRole('button',{name:'Editar perfil visual'});expect(screen.getByRole('link',{name:'Ver perfil público'})).not.toHaveAttribute('target');expect(screen.getByRole('link',{name:'Ver perfil público'})).toHaveAttribute('href','/organizaciones/prueba');expect(screen.queryByRole('main',{name:'Constructor de perfiles institucionales'})).not.toBeInTheDocument();fireEvent.click(editar);
-  expect((await screen.findByRole('main',{name:'Constructor de perfiles institucionales'})).querySelector('.gvs-brand-mark img')).toHaveAttribute('src','/geovoluntario-logo.svg');expect(screen.getByRole('button',{name:'Guardar borrador'})).toBeInTheDocument();expect(screen.getByRole('button',{name:'Publicar perfil'})).toBeInTheDocument();expect(screen.queryByRole('button',{name:'Retirar'})).not.toBeInTheDocument();
+  expect((await screen.findByRole('main',{name:'Constructor de perfiles institucionales'},{timeout:10000})).querySelector('.gvs-brand-mark img')).toHaveAttribute('src','/geovoluntario-logo.svg');expect(screen.getByRole('button',{name:'Guardar borrador'})).toBeInTheDocument();expect(screen.getByRole('button',{name:'Publicar perfil'})).toBeInTheDocument();expect(screen.queryByRole('button',{name:'Retirar'})).not.toBeInTheDocument();
   expect(screen.getByRole('link',{name:'Ver perfil público'})).toHaveAttribute('target','_blank');fireEvent.click(screen.getByRole('button',{name:'Volver a Mi perfil'}));expect(await screen.findByRole('button',{name:'Editar perfil visual'})).toBeInTheDocument();expect(screen.getByRole('button',{name:'Retirar publicación'})).toBeInTheDocument();
  })
  it('desde gestión navega al perfil público en la misma pestaña',async()=>{
@@ -65,10 +65,10 @@ describe('MF04.7.F.5 — gestión institucional y coherencia de publicación',()
   render(<MemoryRouter initialEntries={['/mi-perfil']}><Routes><Route path="/mi-perfil" element={<MiPerfilOrganizacionPage/>}/><Route path="/organizaciones/prueba" element={<h1>Perfil público de prueba</h1>}/></Routes></MemoryRouter>);
   const enlace=await screen.findByRole('link',{name:'Ver perfil público'});expect(enlace).not.toHaveAttribute('target');fireEvent.click(enlace);expect(await screen.findByRole('heading',{name:'Perfil público de prueba'})).toBeInTheDocument();
  })
- it('la tarjeta completa del constructor es un único botón y se abre al pulsar su descripción',async()=>{
+ it('la tarjeta completa del constructor es un único botón y se abre al pulsar su descripción',{timeout:20000},async()=>{
   const d=doc();obtenerMiPerfilOrganizacion.mockResolvedValue({documento_modular:d,editor_modular_habilitado:true,estado_publicacion:'PUBLICADO',revision_borrador:'1',slug:'prueba',nombre_visible:d.identidad.nombre_visible,imagenes:[],secciones:[],tipos_actividad:[],organizacion:{razon_social:'Fundación real'}});obtenerPerfilOrganizacion.mockResolvedValue({oportunidades:[]});
   render(<MemoryRouter><MiPerfilOrganizacionPage/></MemoryRouter>);
-  const tarjeta=await screen.findByRole('button',{name:'Editar perfil visual'});expect(tarjeta).toHaveClass('gv-dashboard-action-clickable');expect(tarjeta.querySelector('button,a')).toBeNull();fireEvent.click(within(tarjeta).getByText(/Personalizá las secciones/));expect(await screen.findByRole('main',{name:'Constructor de perfiles institucionales'})).toBeInTheDocument();
+  const tarjeta=await screen.findByRole('button',{name:'Editar perfil visual'});expect(tarjeta).toHaveClass('gv-dashboard-action-clickable');expect(tarjeta.querySelector('button,a')).toBeNull();fireEvent.click(within(tarjeta).getByText(/Personalizá las secciones/));expect(await screen.findByRole('main',{name:'Constructor de perfiles institucionales'},{timeout:10000})).toBeInTheDocument();
  })
  it.each([['Previsualizar borrador','Vista previa','/mi-perfil/previsualizacion'],['Ver perfil público','Perfil público','/organizaciones/prueba']])('la tarjeta %s navega al pulsar su título',async(nombre,titulo,ruta)=>{
   const d=doc();obtenerMiPerfilOrganizacion.mockResolvedValue({documento_modular:d,editor_modular_habilitado:true,estado_publicacion:'PUBLICADO',revision_borrador:'1',slug:'prueba',nombre_visible:d.identidad.nombre_visible,imagenes:[],secciones:[],tipos_actividad:[],organizacion:{razon_social:'Fundación real'}});

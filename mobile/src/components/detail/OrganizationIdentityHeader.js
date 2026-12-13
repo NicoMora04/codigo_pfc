@@ -51,7 +51,7 @@ const resolverUrlImagen = imagen => {
     return url;
   }
 
-  if (url.startsWith('/uploads/')) {
+  if (url.startsWith('/uploads/') || /^\/api\/public\/perfiles\/recursos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(url)) {
 
     return `${
       BACKEND_URL.replace(/\/+$/, '')
@@ -346,7 +346,7 @@ export default function OrganizationIdentityHeader({
 
  const nombreReal =
     normalizarTexto(
-        organizacion.razon_social
+        (organizacion.identidad_publicada && organizacion.nombre_visible) || organizacion.razon_social
     );
 
   const nombre =

@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict'),{randomUUID}=require('node:crypto');const M=require('../src/services/perfilModularDocumento');
+const {registerHooks}=require('node:module');
+registerHooks({load(url,context,nextLoad){return nextLoad(url,url.endsWith('/modular/catalogo.json')?{...context,importAttributes:{type:'json'}}:context)}});
+const importar=()=>import('../../web/src/components/perfiles/studio/edicionStudio.js');
+function fixture(){const d=M.crearDocumento('comunidad',{nombre_visible:'Prueba',descripcion_publica:'Descripción'});const ids=[randomUUID(),randomUUID(),randomUUID()];d.imagenes=ids.map((id,i)=>({id_recurso:id,tipo:'GALERIA',orden:i,visible:i===0,texto_alternativo:'Foto '+i}));return {d,ids,p:d.bloques.find(x=>x.tipo==='PORTADA'),g:d.bloques.find(x=>x.tipo==='GALERIA')}}
+test('selección explícita de foto oculta habilita solo esa foto y publica',async()=>{const {d,ids,p}=fixture(),{seleccionarFoto}=await importar();seleccionarFoto(d,{bloque:p.id,campo:'imagen'},ids[1]);a.equal(d.imagenes[1].visible,true);a.equal(d.imagenes[2].visible,false);a.equal(p.contenido.imagen,ids[1]);a.equal(M.consolidar(d,ids).imagenes[0].id_recurso,ids[1])});
+test('galería no duplica recursos elegidos',async()=>{const {d,ids,g}=fixture(),{seleccionarFoto}=await importar();const obj={bloque:g.id,campo:'galeria'};seleccionarFoto(d,obj,ids[0]);seleccionarFoto(d,obj,ids[0]);a.deepEqual(g.contenido.imagenes,[ids[0]]);M.consolidar(d,ids)});
+test('detecta conflicto de imagen oculta en bloque visible y permite reparación explícita',async()=>{const {d,ids,p}=fixture(),{activarRecursos,referenciaVisible}=await importar();p.contenido.imagen=ids[1];a.equal(referenciaVisible(d,ids[1]),true);a.throws(()=>M.consolidar(d,ids),/imagen oculta/);activarRecursos(d,[ids[1]]);M.consolidar(d,ids);p.visible=false;a.equal(referenciaVisible(d,ids[1]),false)});
+test('no permite seleccionar recurso ajeno',async()=>{const {d,p}=fixture(),{seleccionarFoto}=await importar();a.throws(()=>seleccionarFoto(d,{bloque:p.id,campo:'imagen'},randomUUID()),/no pertenece/);a.equal(p.contenido.imagen,null)});

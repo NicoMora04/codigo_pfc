@@ -5,7 +5,6 @@ import './home-collaboration.css'
 
 const paths = {
   heart: <><path d="M20.8 8.6c0 4-8.8 9.4-8.8 9.4S3.2 12.6 3.2 8.6A4.6 4.6 0 0 1 12 6.7a4.6 4.6 0 0 1 8.8 1.9Z"/><path d="M9 12h6m-3-3v6"/></>,
-  box: <><path d="m3 8 9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"/></>,
   building: <><path d="M3 21h18M5 21V7l7-4 7 4v14M10 21v-5h4v5M9 9h1m4 0h1m-6 4h1m4 0h1"/></>,
   food: <><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M20 3c-4 2-5 5-5 10h5m0-10v18"/></>,
   paw: <><ellipse cx="5" cy="8" rx="2" ry="3"/><ellipse cx="10" cy="5" rx="2" ry="3"/><ellipse cx="15" cy="5" rx="2" ry="3"/><ellipse cx="20" cy="8" rx="2" ry="3"/><path d="M6 18c0-3 4-7 6-7s6 4 6 7c0 4-4 2-6 2s-6 2-6-2Z"/></>,
@@ -33,15 +32,14 @@ export default function HomeCollaboration({ tiposActividad = [], cargandoTipos =
       <div className="gv-help-inner">
         <SectionHeader title={<span id="gv-help-title">Hay muchas maneras de ayudar</span>} description="Cada aporte cuenta. Elegí cómo querés involucrarte con tu comunidad." />
         <div className="gv-help-grid">
-          <Link className="gv-help-card" to="/registro-voluntario" aria-label="Registrarme como voluntario"><span className="gv-help-icon"><Icon name="heart" /></span><h3>Ser voluntario</h3><p>Compartí tu tiempo y tus habilidades. Creá tu cuenta y participá desde la aplicación móvil.</p><span className="gv-help-link">Registrarme como voluntario <span aria-hidden="true">→</span></span></Link>
-          <Link className="gv-help-card" to="/organizaciones" aria-label="Conocer organizaciones"><span className="gv-help-icon gv-help-icon--gold"><Icon name="box" /></span><h3>Donar</h3><p>Conocé las organizaciones de tu comunidad y consultá cómo colaborar con ellas.</p><span className="gv-help-link">Conocer organizaciones <span aria-hidden="true">→</span></span></Link>
-          <Link className="gv-help-card" to="/acceso-organizacion" aria-label="Acceso institucional"><span className="gv-help-icon"><Icon name="building" /></span><h3>Sumar una organización</h3><p>Registrá tu organización desde la aplicación móvil. Si ya tenés cuenta, accedé a tu espacio institucional.</p><span className="gv-help-link">Acceso institucional <span aria-hidden="true">→</span></span></Link>
+          <Link className="gv-help-card gv-help-card--volunteer" to="/registro-voluntario" aria-label="Registrarme como voluntario"><span className="gv-help-icon"><Icon name="heart" /></span><h3>Ser voluntario</h3><p>Compartí tu tiempo y tus habilidades. Creá tu cuenta y participá desde la aplicación móvil.</p><span className="gv-help-link">Registrarme como voluntario <span aria-hidden="true">→</span></span></Link>
+          <Link className="gv-help-card gv-help-card--organization" to="/acceso-organizacion" aria-label="Acceso institucional"><span className="gv-help-icon"><Icon name="building" /></span><h3>Sumar una organización</h3><p>Registrá tu organización desde la aplicación móvil. Si ya tenés cuenta, accedé a tu espacio institucional.</p><span className="gv-help-link">Acceso institucional <span aria-hidden="true">→</span></span></Link>
         </div>
       </div>
     </section>
     <section className="gv-home-causes" aria-labelledby="gv-causes-title">
       <div className="gv-help-inner">
-        <SectionHeader title={<span id="gv-causes-title">Elegí una causa que te inspire</span>} description="Explorá organizaciones según las actividades que realizan." action={<Link className="gv-help-link" to="/organizaciones">Ver todas las organizaciones <span aria-hidden="true">→</span></Link>} />
+        <SectionHeader title={<span id="gv-causes-title">Elegí una causa que te inspire</span>} description="Explorá organizaciones según las actividades que realizan." action={!tiposActividad.length && !cargandoTipos && !errorTipos ? <Link className="gv-help-link" to="/organizaciones">Ver todas las organizaciones <span aria-hidden="true">→</span></Link> : undefined} />
         {cargandoTipos ? <div role="status" className="gv-cause-grid"><span className="gv-sr-only">Cargando categorías...</span>{Array.from({length:7}, (_,i)=><div key={i} className="gv-cause-placeholder" aria-hidden="true" />)}</div> : errorTipos ? <ErrorState title="No pudimos cargar las categorías" description={errorTipos} onRetry={onRetry} /> : tiposActividad.length === 0 ? <EmptyState title="No hay categorías disponibles" description="Podés consultar el directorio completo." /> : <div className="gv-cause-grid">{tiposActividad.map(tipo => <Link key={tipo.id_tipo_actividad} className="gv-cause-card" to={organizationSearchUrl({idTipoActividad:tipo.id_tipo_actividad})}><span className="gv-cause-icon"><Icon name={categoryIcon(tipo.nombre)} /></span><span>{tipo.nombre}</span><span className="gv-cause-arrow" aria-hidden="true">→</span></Link>)}</div>}
       </div>
     </section>

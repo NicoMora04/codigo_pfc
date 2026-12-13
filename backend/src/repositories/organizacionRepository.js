@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const identidad = require('../services/identidadInstitucionalPublicada');
 
 
 
@@ -63,6 +64,7 @@ exports.listarDisponiblesParaDonacion = async (
 
 
   const valores = [];
+  const sincronizar = identidad.habilitada();
 
 
   // ====================================================
@@ -104,7 +106,7 @@ if (nombre) {
 
     condiciones.push(`
 
-        o.razon_social ILIKE $${indiceNombre}
+        ${sincronizar ? `(o.razon_social ILIKE $${indiceNombre} OR p.nombre_visible ILIKE $${indiceNombre})` : `o.razon_social ILIKE $${indiceNombre}`}
 
     `);
 
@@ -329,7 +331,7 @@ SELECT
 
     o.portada_url,
 
-    o.razon_social AS nombre_visible,
+    ${sincronizar ? "COALESCE(NULLIF(p.nombre_visible, ''),o.razon_social)" : 'o.razon_social'} AS nombre_visible,
 
 
       (
@@ -400,6 +402,7 @@ SELECT
 NULL::text AS logo_texto_alternativo,
 
 NULL::text AS portada_texto_alternativo
+      ${sincronizar ? identidad.columnas : ''}
 
 
     FROM organizacion o
@@ -424,8 +427,7 @@ NULL::text AS portada_texto_alternativo
 
       AND p.estado_publicacion =
         'PUBLICADO'
-
-
+      ${sincronizar ? identidad.uniones : ''}
 
     WHERE
 
@@ -453,6 +455,6 @@ NULL::text AS portada_texto_alternativo
     );
 
 
-  return result.rows;
+  return sincronizar ? result.rows.map(identidad.proyectar) : result.rows;
 
 };
