@@ -5,13 +5,16 @@ const M=require('../services/perfilVersionadoMedia');
 function cabeceras(res){res.set('Cache-Control','private, no-store');res.set('X-Content-Type-Options','nosniff');}
 function responderError(res,e){cabeceras(res);const s=[400,401,403,404,409,413,503].includes(e.status)?e.status:500;if(s===500)console.error('MF046A integración:',e.code||e.name);return res.status(s).json({error:s===500?'No se pudo completar la operación':e.message});}
 function enviarImagen(res,r){cabeceras(res);return res.type(r.mime).send(r.buffer);}
-function crearRutas({express,multer,pool,repo,consultar,autenticar,rol,verificada}){
+function crearRutas({express,multer,pool,repo,consultar,autenticar,rol,verificada,habilitarModular=false}){
  const privadas=express.Router(),publicas=express.Router();
  privadas.use((req,res,next)=>{cabeceras(res);next();},autenticar,rol,verificada);
  const oid=req=>req.organizacion.id_organizacion;
  const wrap=fn=>async(req,res)=>{try{return res.json(await fn(req));}catch(e){return responderError(res,e);}};
  const rev=req=>D.revision(req.body?.revision);
- privadas.get('/',wrap(req=>repo.obtener(oid(req))));
+ privadas.get('/',wrap(async req=>({...await repo.obtener(oid(req)),editor_modular_habilitado:habilitarModular===true})));
+ const exigirModular=(req,res,next)=>habilitarModular?next():responderError(res,D.error(409,'Constructor modular aún no habilitado en esta base'));
+ privadas.post('/modular/convertir',exigirModular,wrap(req=>{E.campos(req.body,['revision']);return repo.convertir(oid(req),rev(req));}));
+ privadas.put('/modular',exigirModular,wrap(req=>{E.campos(req.body,['revision','documento']);return repo.guardarModular(oid(req),rev(req),req.body.documento);}));
  privadas.patch('/identidad',wrap(req=>{E.campos(req.body,['revision','datos']);return repo.identidad(oid(req),rev(req),req.body.datos);}));
  privadas.patch('/plantilla',wrap(req=>{E.campos(req.body,['revision','codigo']);return repo.plantilla(oid(req),rev(req),req.body.codigo);}));
  privadas.patch('/secciones/:tipo',wrap(req=>{E.campos(req.body,['revision','datos']);return repo.seccion(oid(req),rev(req),req.params.tipo,req.body.datos);}));

@@ -1,0 +1,72 @@
+/* MF-04.7.F.8 — estilos de gestión extraídos sin cambios de F.5.3. */
+.gv-modular-dashboard{max-width:1120px;padding-block:36px 60px;display:grid;gap:20px;color:#164c40}
+.gv-modular-dashboard-heading,.gv-modular-dashboard-card{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.gv-modular-dashboard-heading h1{margin:5px 0 8px}.gv-modular-dashboard-heading small{font-weight:750;letter-spacing:.08em}
+.gv-modular-dashboard-heading p,.gv-modular-dashboard-card p{margin:8px 0;color:#526b60;max-width:70ch}
+.gv-modular-dashboard-card{padding:24px}.gv-modular-dashboard-card h2{margin:10px 0 4px;font-size:1.4rem}
+.gv-modular-dashboard-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.gv-modular-dashboard .gv-dashboard-danger{color:#a52727;border-color:#a52727}.gv-modular-dashboard-message{padding:12px;background:white;border-radius:8px}
+.gv-modular-dashboard>a{justify-self:start}
+/* F.5.2 — Institutional dashboard and editor chrome; never the public theme. */
+.gv-modular-dashboard.gv-dashboard-v2{width:min(1120px,calc(100% - 36px));max-width:1120px;margin-inline:auto;padding:24px 0 48px;display:grid;gap:24px;font-family:Inter,system-ui,sans-serif;box-sizing:border-box}
+.gv-dashboard-v2 *{box-sizing:border-box}
+.gv-dashboard-v2 svg{width:20px;height:20px;flex:none}
+.gv-dashboard-v2 a,.gv-dashboard-v2 button{overflow-wrap:normal;word-break:normal}
+.gv-dashboard-v2 a:focus-visible,.gv-dashboard-v2 button:focus-visible{outline:3px solid #d97706;outline-offset:3px}
+.gv-dashboard-nav,.gv-dashboard-nav-actions,.gv-dashboard-brand,.gv-dashboard-back{display:flex;align-items:center;gap:12px;min-width:0}
+.gv-dashboard-nav{justify-content:space-between;flex-wrap:wrap}
+.gv-dashboard-brand{color:#164c40;text-decoration:none;font-size:1.15rem;gap:9px}
+.gv-dashboard-brand img{object-fit:contain;flex:none}
+.gv-dashboard-nav-actions{flex-wrap:wrap;justify-content:flex-end}
+.gv-dashboard-back{color:#164c40;text-decoration:none;font-size:.86rem;font-weight:650}
+.gv-dashboard-nav-actions .secondary-button{display:inline-flex;align-items:center;gap:8px;min-height:42px;background:#fff}
+.gv-dashboard-hero{position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:32px;background:linear-gradient(115deg,#123e35,#216b57);border-radius:24px;padding:clamp(24px,4vw,44px);color:white;box-shadow:0 10px 24px #164c401b}
+.gv-dashboard-hero::before,.gv-dashboard-hero::after{content:'';position:absolute;z-index:-1;pointer-events:none;border:1px solid #ffffff24;border-radius:50%;width:400px;height:400px;right:-110px;top:-180px}
+.gv-dashboard-hero::after{width:475px;height:475px;right:-150px;top:-220px}
+.gv-dashboard-hero-copy small,.gv-dashboard-section-title small{font-size:.69rem;letter-spacing:.13em;font-weight:750}
+.gv-dashboard-hero-copy small{color:#f4c96a}
+.gv-dashboard-hero h1{font-size:clamp(1.85rem,3.7vw,3rem);line-height:1.12;margin:10px 0 14px;color:white;letter-spacing:-.035em}
+.gv-dashboard-hero-copy p{margin:0;line-height:1.6;color:#d8ede4;font-size:.95rem;max-width:44ch}
+.gv-dashboard-identity{min-width:0;padding:22px;background:#ffffff13;border:1px solid #ffffff36;border-radius:16px;overflow-wrap:anywhere}
+.gv-dashboard-identity h2{font-size:clamp(1.35rem,2.3vw,1.8rem);color:white;margin:12px 0 3px;line-height:1.25}
+.gv-dashboard-identity p{color:#d8ede4;font-size:.85rem;margin:0 0 15px}
+.gv-dashboard-state{display:inline-flex;align-items:center;gap:7px;padding:5px 10px;border-radius:30px;background:#fff5df;color:#694711;font-size:.75rem;font-weight:700;max-width:100%}
+.gv-dashboard-state[data-state=PUBLICADO]{background:#d5f0df;color:#17543b}
+.gv-dashboard-state[data-state=OCULTO]{background:#fce2de;color:#8a2f2a}
+.gv-dashboard-state>span{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.gv-dashboard-draft{border-top:1px solid #ffffff30;padding-top:12px;color:#f1f7f4;font-size:.82rem;line-height:1.5}
+.gv-dashboard-work{display:grid;gap:14px;min-width:0}.gv-dashboard-section-title small{color:#1f6f5c}.gv-dashboard-section-title h2{font-size:1.45rem;color:#164c40;margin:5px 0 0;letter-spacing:-.02em}
+.gv-dashboard-action-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.gv-dashboard-action{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:16px;background:#fff;border:1px solid #d3e1d9;border-radius:18px;padding:22px;box-shadow:0 5px 14px #164c4009}
+.gv-dashboard-action-main{background:#f5faf7;border-color:#9fc8b5;border-top:4px solid #1f6f5c;padding-top:19px}
+.gv-dashboard-action-icon{width:46px;height:46px;display:grid;place-items:center;border-radius:13px;background:#e6f2ef;color:#1f6f5c;flex:none}
+.gv-dashboard-action-icon svg{width:25px;height:25px}.gv-dashboard-action-main .gv-dashboard-action-icon{background:#164c40;color:#fff}
+.gv-dashboard-action h3{color:#164c40;font-size:1.15rem;margin:0 0 8px}.gv-dashboard-action p,.gv-dashboard-visibility p{font-size:.9rem;line-height:1.55;color:#526b60;margin:0}
+.gv-dashboard-action .primary-button,.gv-dashboard-action .secondary-button,.gv-dashboard-unavailable{margin-top:auto;width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;font-size:.85rem;white-space:normal;text-align:left}
+.gv-dashboard-action .primary-button{background:#1f6f5c;color:white;border-color:#1f6f5c}.gv-dashboard-action .secondary-button{background:white;color:#164c40;border-color:#bdd2c7}
+.gv-dashboard-unavailable{padding:10px 12px;background:#eff3f0;color:#526b60;border-radius:9px}
+.gv-dashboard-visibility{display:flex;align-items:center;gap:16px;flex-wrap:wrap;background:#f8fbf9;border:1px solid #cdded4;border-radius:16px;padding:20px 22px}
+.gv-dashboard-visibility-copy{flex:1 1 260px;min-width:0}.gv-dashboard-visibility h2{font-size:1.1rem;margin:0 0 6px;color:#164c40}.gv-dashboard-visibility .gv-dashboard-danger{background:#fff;white-space:normal}
+@media(max-width:780px){.gv-dashboard-hero{grid-template-columns:1fr;gap:22px}.gv-dashboard-action-grid{grid-template-columns:1fr}.gv-dashboard-v2 .gv-dashboard-action{gap:12px}.gv-dashboard-nav-actions{justify-content:flex-start}.gv-dashboard-visibility{align-items:flex-start}}
+@media(max-width:420px){.gv-modular-dashboard.gv-dashboard-v2{width:calc(100% - 24px);gap:18px}.gv-dashboard-nav{gap:10px}.gv-dashboard-nav-actions{gap:10px}.gv-dashboard-nav-actions .secondary-button{font-size:.8rem;padding:8px}.gv-dashboard-hero{padding:20px}.gv-dashboard-identity{padding:16px}.gv-dashboard-action{padding:17px}}
+/* MF-04.7.F.5.3: whole-card actions; same local hover as the directory. */
+.gv-dashboard-v2 .gv-dashboard-action-clickable {
+  appearance: none; font: inherit; color: inherit; text-align: left;
+  text-decoration: none; cursor: pointer; width: 100%; box-sizing: border-box;
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.gv-dashboard-v2 .gv-dashboard-action-copy { display: block; width: 100%; min-width: 0; }
+.gv-dashboard-v2 .gv-dashboard-action-title { display: block; color: #164c40; font-size: 1.15rem; font-weight: 700; margin: 0 0 8px; }
+.gv-dashboard-v2 .gv-dashboard-action-description { display: block; font-size: .9rem; line-height: 1.55; color: #526b60; }
+.gv-dashboard-v2 .gv-dashboard-action-cta { box-sizing: border-box; transition: background-color .22s ease, border-color .22s ease, color .22s ease; }
+.gv-dashboard-v2 .gv-dashboard-action-clickable:focus-visible { outline: 3px solid #164c40; outline-offset: 3px; }
+@media (hover:hover) and (pointer:fine) {
+  .gv-dashboard-v2 .gv-dashboard-action-clickable:hover {
+    transform: translateY(-5px); box-shadow: 0 14px 28px #164c4030; border-color: #1f6f5c;
+  }
+  .gv-dashboard-v2 .gv-dashboard-action-clickable:hover .gv-dashboard-action-cta { background: #164c40; border-color: #164c40; color: #fff; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gv-dashboard-v2 .gv-dashboard-action-clickable, .gv-dashboard-v2 .gv-dashboard-action-cta { transition: none; }
+  .gv-dashboard-v2 .gv-dashboard-action-clickable:hover { transform: none; }
+}

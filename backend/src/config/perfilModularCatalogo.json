@@ -1,0 +1,785 @@
+{
+  "version_esquema": 2,
+  "bloques": {
+    "PORTADA": {
+      "nombre": "Portada",
+      "categoria": "Presentación",
+      "campos": {
+        "titulo": "titulo",
+        "subtitulo": "texto",
+        "imagen": "recursoOpcional",
+        "boton": "titulo",
+        "destino": "destino"
+      },
+      "inicial": {
+        "titulo": "",
+        "subtitulo": "",
+        "imagen": null,
+        "boton": "",
+        "destino": "oportunidades"
+      },
+      "disenos": {
+        "opciones": [
+          "imagen_derecha",
+          "panoramica",
+          "editorial",
+          "centrada",
+          "fondo",
+          "imagen_izquierda",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "imagen_derecha",
+          "impacto": "panoramica",
+          "institucional": "editorial",
+          "libre": "fondo"
+        }
+      }
+    },
+    "SOBRE_NOSOTROS": {
+      "nombre": "Quiénes somos",
+      "categoria": "Presentación",
+      "campos": {
+        "texto": "texto",
+        "imagen": "recursoOpcional"
+      },
+      "inicial": {
+        "texto": "",
+        "imagen": null
+      },
+      "disenos": {
+        "opciones": [
+          "imagen_derecha",
+          "imagen_izquierda",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "imagen_derecha",
+          "impacto": "imagen_izquierda",
+          "institucional": "vertical",
+          "libre": "imagen_derecha"
+        }
+      }
+    },
+    "HISTORIA": {
+      "nombre": "Historia",
+      "categoria": "Presentación",
+      "campos": {
+        "texto": "texto",
+        "imagen": "recursoOpcional"
+      },
+      "inicial": {
+        "texto": "",
+        "imagen": null
+      },
+      "disenos": {
+        "opciones": [
+          "imagen_derecha",
+          "imagen_izquierda",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "imagen_derecha",
+          "impacto": "imagen_izquierda",
+          "institucional": "vertical",
+          "libre": "imagen_derecha"
+        }
+      }
+    },
+    "MISION": {
+      "nombre": "Misión",
+      "categoria": "Presentación",
+      "campos": {
+        "texto": "texto",
+        "imagen": "recursoOpcional"
+      },
+      "inicial": {
+        "texto": "",
+        "imagen": null
+      },
+      "disenos": {
+        "opciones": [
+          "imagen_derecha",
+          "imagen_izquierda",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "imagen_derecha",
+          "impacto": "imagen_izquierda",
+          "institucional": "vertical",
+          "libre": "imagen_derecha"
+        }
+      }
+    },
+    "VISION": {
+      "nombre": "Visión",
+      "categoria": "Presentación",
+      "campos": {
+        "texto": "texto",
+        "imagen": "recursoOpcional"
+      },
+      "inicial": {
+        "texto": "",
+        "imagen": null
+      },
+      "disenos": {
+        "opciones": [
+          "imagen_derecha",
+          "imagen_izquierda",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "imagen_derecha",
+          "impacto": "imagen_izquierda",
+          "institucional": "vertical",
+          "libre": "imagen_derecha"
+        }
+      }
+    },
+    "TEXTO": {
+      "nombre": "Texto libre",
+      "categoria": "Composición",
+      "campos": {
+        "texto": "texto"
+      },
+      "inicial": {
+        "texto": ""
+      }
+    },
+    "VALORES": {
+      "nombre": "Valores",
+      "categoria": "Presentación",
+      "campos": {
+        "items": {
+          "lista": {
+            "titulo": "titulo",
+            "texto": "texto",
+            "imagen": "recursoOpcional",
+            "enlace": "url"
+          }
+        }
+      },
+      "inicial": {
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "directorio"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "cuadricula",
+          "institucional": "cuadricula",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "AREAS": {
+      "nombre": "Áreas de actividad",
+      "categoria": "Organización",
+      "campos": {
+        "items": {
+          "lista": {
+            "titulo": "titulo",
+            "texto": "texto",
+            "imagen": "recursoOpcional",
+            "enlace": "url"
+          }
+        }
+      },
+      "inicial": {
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "destacado",
+          "directorio",
+          "vertical",
+          "imagen_izquierda",
+          "imagen_derecha"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "destacado",
+          "institucional": "directorio",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "PROYECTOS": {
+      "nombre": "Proyectos",
+      "categoria": "Organización",
+      "campos": {
+        "items": {
+          "lista": {
+            "titulo": "titulo",
+            "texto": "texto",
+            "imagen": "recursoOpcional",
+            "enlace": "url"
+          }
+        }
+      },
+      "inicial": {
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "destacado",
+          "directorio",
+          "vertical",
+          "imagen_izquierda",
+          "imagen_derecha"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "destacado",
+          "institucional": "directorio",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "EQUIPO": {
+      "nombre": "Equipo",
+      "categoria": "Organización",
+      "campos": {
+        "items": {
+          "lista": {
+            "nombre": "titulo",
+            "cargo": "titulo",
+            "texto": "texto",
+            "imagen": "recursoOpcional"
+          }
+        }
+      },
+      "inicial": {
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "destacado",
+          "directorio",
+          "vertical",
+          "imagen_izquierda",
+          "imagen_derecha"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "destacado",
+          "institucional": "directorio",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "OPORTUNIDADES": {
+      "nombre": "Oportunidades",
+      "categoria": "Participación",
+      "campos": {
+        "limite": "limite",
+        "solo_disponibles": "booleano"
+      },
+      "inicial": {
+        "limite": 6,
+        "solo_disponibles": true
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "destacado",
+          "directorio",
+          "vertical",
+          "imagen_izquierda",
+          "imagen_derecha"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "destacado",
+          "institucional": "directorio",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "DONACIONES": {
+      "nombre": "Donaciones",
+      "categoria": "Participación",
+      "campos": {
+        "texto": "texto",
+        "boton": "tituloOpcional",
+        "enlace": "urlOpcional"
+      },
+      "inicial": {
+        "texto": "",
+        "boton": "",
+        "enlace": ""
+      },
+      "disenos": {
+        "opciones": [
+          "panel",
+          "centrada",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "panel",
+          "impacto": "panel",
+          "institucional": "panel",
+          "libre": "panel"
+        }
+      }
+    },
+    "CTA": {
+      "nombre": "Llamada a la acción",
+      "categoria": "Participación",
+      "campos": {
+        "texto": "texto",
+        "boton": "titulo",
+        "destino": "destino"
+      },
+      "inicial": {
+        "texto": "",
+        "boton": "",
+        "destino": "oportunidades"
+      },
+      "disenos": {
+        "opciones": [
+          "panel",
+          "centrada"
+        ],
+        "predeterminados": {
+          "comunidad": "panel",
+          "impacto": "panel",
+          "institucional": "panel",
+          "libre": "panel"
+        }
+      }
+    },
+    "IMAGEN": {
+      "nombre": "Imagen",
+      "categoria": "Multimedia",
+      "campos": {
+        "imagen": "recursoOpcional",
+        "pie": "textoOpcional",
+        "proporcion": "proporcionOpcional"
+      },
+      "inicial": {
+        "imagen": null,
+        "pie": "",
+        "proporcion": "original"
+      }
+    },
+    "IMAGEN_TEXTO": {
+      "nombre": "Imagen con texto",
+      "categoria": "Multimedia",
+      "campos": {
+        "imagen": "recursoOpcional",
+        "texto": "texto"
+      },
+      "inicial": {
+        "imagen": null,
+        "texto": ""
+      },
+      "disenos": {
+        "opciones": [
+          "imagen_derecha",
+          "imagen_izquierda",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "imagen_derecha",
+          "impacto": "imagen_izquierda",
+          "institucional": "vertical",
+          "libre": "imagen_derecha"
+        }
+      }
+    },
+    "GALERIA": {
+      "nombre": "Galería",
+      "categoria": "Multimedia",
+      "campos": {
+        "imagenes": "recursos"
+      },
+      "inicial": {
+        "imagenes": []
+      },
+      "disenos": {
+        "opciones": [
+          "mosaico",
+          "cuadricula",
+          "carrusel",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "mosaico",
+          "impacto": "carrusel",
+          "institucional": "cuadricula",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "VIDEO": {
+      "nombre": "Video",
+      "categoria": "Multimedia",
+      "campos": {
+        "url": "video",
+        "texto": "texto"
+      },
+      "inicial": {
+        "url": "",
+        "texto": ""
+      },
+      "disenos": {
+        "opciones": [
+          "vertical",
+          "panel"
+        ],
+        "predeterminados": {
+          "comunidad": "vertical",
+          "impacto": "vertical",
+          "institucional": "vertical",
+          "libre": "vertical"
+        }
+      }
+    },
+    "ACTUALIDAD": {
+      "nombre": "Noticias",
+      "categoria": "Comunicación",
+      "campos": {
+        "items": {
+          "lista": {
+            "titulo": "titulo",
+            "fecha": "fecha",
+            "texto": "texto",
+            "imagen": "recursoOpcional",
+            "enlace": "url"
+          }
+        }
+      },
+      "inicial": {
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "destacado",
+          "directorio",
+          "vertical",
+          "imagen_izquierda",
+          "imagen_derecha"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "destacado",
+          "institucional": "directorio",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "TESTIMONIOS": {
+      "nombre": "Testimonios",
+      "categoria": "Comunicación",
+      "campos": {
+        "items": {
+          "lista": {
+            "nombre": "titulo",
+            "texto": "texto",
+            "imagen": "recursoOpcional",
+            "cargo": "tituloOpcional"
+          }
+        }
+      },
+      "inicial": {
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "vertical",
+          "destacado"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "destacado",
+          "institucional": "vertical",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "FAQ": {
+      "nombre": "Preguntas frecuentes",
+      "categoria": "Comunicación",
+      "campos": {
+        "items": {
+          "lista": {
+            "pregunta": "titulo",
+            "respuesta": "texto"
+          }
+        }
+      },
+      "inicial": {
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "acordeon",
+          "vertical"
+        ],
+        "predeterminados": {
+          "comunidad": "acordeon",
+          "impacto": "acordeon",
+          "institucional": "acordeon",
+          "libre": "acordeon"
+        }
+      }
+    },
+    "ENLACES": {
+      "nombre": "Enlaces",
+      "categoria": "Comunicación",
+      "campos": {
+        "items": {
+          "lista": {
+            "titulo": "titulo",
+            "url": "url"
+          }
+        }
+      },
+      "inicial": {
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "directorio"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "cuadricula",
+          "institucional": "cuadricula",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "IMPACTO": {
+      "nombre": "Indicadores de impacto",
+      "categoria": "Resultados",
+      "campos": {
+        "texto": "texto",
+        "items": {
+          "lista": {
+            "valor": "titulo",
+            "etiqueta": "titulo",
+            "unidad": "titulo"
+          }
+        }
+      },
+      "inicial": {
+        "texto": "",
+        "items": []
+      },
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "franja",
+          "directorio"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "franja",
+          "institucional": "directorio",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "CONTACTO": {
+      "nombre": "Contacto",
+      "categoria": "Contacto",
+      "campos": {},
+      "inicial": {},
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "panel",
+          "directorio"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "panel",
+          "institucional": "directorio",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "UBICACION": {
+      "nombre": "Ubicación",
+      "categoria": "Contacto",
+      "campos": {},
+      "inicial": {},
+      "disenos": {
+        "opciones": [
+          "vertical",
+          "panel",
+          "directorio"
+        ],
+        "predeterminados": {
+          "comunidad": "vertical",
+          "impacto": "vertical",
+          "institucional": "vertical",
+          "libre": "vertical"
+        }
+      }
+    },
+    "REDES_SOCIALES": {
+      "nombre": "Redes sociales",
+      "categoria": "Contacto",
+      "campos": {},
+      "inicial": {},
+      "disenos": {
+        "opciones": [
+          "cuadricula",
+          "franja",
+          "directorio"
+        ],
+        "predeterminados": {
+          "comunidad": "cuadricula",
+          "impacto": "cuadricula",
+          "institucional": "cuadricula",
+          "libre": "cuadricula"
+        }
+      }
+    },
+    "SEPARADOR": {
+      "nombre": "Separador",
+      "categoria": "Composición",
+      "campos": {
+        "variante": "separadorOpcional"
+      },
+      "inicial": {
+        "variante": "continua"
+      }
+    },
+    "ESPACIO": {
+      "nombre": "Espacio",
+      "categoria": "Composición",
+      "campos": {
+        "altura": "altura"
+      },
+      "inicial": {
+        "altura": 32
+      }
+    },
+    "COLUMNAS": {
+      "nombre": "Columnas",
+      "categoria": "Composición",
+      "campos": {
+        "columnas": "columnas"
+      },
+      "inicial": {
+        "columnas": [
+          [],
+          []
+        ]
+      }
+    }
+  },
+  "plantillas": {
+    "comunidad": {
+      "nombre": "Comunidad",
+      "descripcion": "Cercana, humana y participativa.",
+      "version": "2.0",
+      "tema": {
+        "color_primario": "#1F6F5C",
+        "color_secundario": "#E6F2EF",
+        "color_acento": "#F4B942",
+        "color_fondo": "#FFFFFF",
+        "color_texto": "#1F2937",
+        "tipografia": "sans",
+        "radio": 18,
+        "espaciado": 32,
+        "ancho": "amplio",
+        "tamano_titulo": "grande"
+      },
+      "bloques": [
+        "PORTADA",
+        "SOBRE_NOSOTROS",
+        "PROYECTOS",
+        "IMPACTO",
+        "GALERIA",
+        "OPORTUNIDADES",
+        "TESTIMONIOS",
+        "CONTACTO"
+      ]
+    },
+    "impacto": {
+      "nombre": "Impacto",
+      "descripcion": "Resultados y proyectos que transforman.",
+      "version": "2.0",
+      "tema": {
+        "color_primario": "#164C40",
+        "color_secundario": "#E6F2EF",
+        "color_acento": "#F4B942",
+        "color_fondo": "#FFFFFF",
+        "color_texto": "#1F2937",
+        "tipografia": "sans",
+        "radio": 10,
+        "espaciado": 40,
+        "ancho": "amplio",
+        "tamano_titulo": "grande"
+      },
+      "bloques": [
+        "PORTADA",
+        "IMPACTO",
+        "PROYECTOS",
+        "HISTORIA",
+        "OPORTUNIDADES",
+        "CTA",
+        "CONTACTO"
+      ]
+    },
+    "institucional": {
+      "nombre": "Institucional",
+      "descripcion": "Identidad, trayectoria y confianza.",
+      "version": "2.0",
+      "tema": {
+        "color_primario": "#294B55",
+        "color_secundario": "#E8F0EF",
+        "color_acento": "#F4B942",
+        "color_fondo": "#FFFFFF",
+        "color_texto": "#1F2937",
+        "tipografia": "serif",
+        "radio": 6,
+        "espaciado": 36,
+        "ancho": "amplio",
+        "tamano_titulo": "grande"
+      },
+      "bloques": [
+        "PORTADA",
+        "SOBRE_NOSOTROS",
+        "MISION",
+        "VISION",
+        "AREAS",
+        "EQUIPO",
+        "ACTUALIDAD",
+        "CONTACTO"
+      ]
+    },
+    "libre": {
+      "nombre": "Libre",
+      "descripcion": "Construí desde un lienzo vacío.",
+      "version": "2.0",
+      "tema": {
+        "color_primario": "#1F6F5C",
+        "color_secundario": "#E6F2EF",
+        "color_acento": "#F4B942",
+        "color_fondo": "#FFFFFF",
+        "color_texto": "#1F2937",
+        "tipografia": "sans",
+        "radio": 18,
+        "espaciado": 32,
+        "ancho": "amplio",
+        "tamano_titulo": "grande"
+      },
+      "bloques": []
+    }
+  }
+}

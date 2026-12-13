@@ -1,0 +1,13 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict');
+const M=require('../src/services/perfilModularDocumento'),P=require('../src/services/perfilModularProyeccion');
+const {randomUUID}=require('node:crypto');
+const plantilla={id_plantilla:9,codigo:'clasica',version:'1.0'};
+const doc=()=>M.crearDocumento('comunidad',{nombre_visible:'Organización',descripcion_publica:'Descripción'});
+test('BI01 proyección conserva identidad y contacto, no aplana bloques repetidos',()=>{const d=doc();d.bloques.push(M.nuevoBloque('TEXTO',d.bloques.length),M.nuevoBloque('TEXTO',d.bloques.length+1));const x=P.proyeccion(d,plantilla);a.deepEqual(x.identidad,d.identidad);a.deepEqual(x.contacto,d.contacto);a.deepEqual(x.bloques,[]);a.equal(d.bloques.length,10);a.ok(P.coincide(d,x));});
+test('BI02 discrepancia pública bloqueada',()=>{const d=doc(),x=structuredClone(P.proyeccion(d,plantilla));x.identidad.nombre_visible='Alterado';a.equal(P.coincide(d,x),false);});
+test('BI03 no se modifica un modular por el contrato legado',()=>{a.throws(()=>P.exigirLegado(doc()),e=>e.status===409);const l=P.proyeccion(doc(),plantilla);a.equal(P.exigirLegado(l),l);a.ok(P.coincide(l,l));});
+test('BI04 imágenes referenciadas no desaparecen en silencio',()=>{const id=randomUUID(),d=P.agregarImagen(doc(),'PORTADA',id,null);d.bloques[0].contenido.imagen=id;a.throws(()=>P.cambiarInventario(d,[]),e=>e.status===400);a.throws(()=>P.agregarImagen(d,'PORTADA',randomUUID(),null),e=>e.status===400);a.equal(d.imagenes.length,1);});
+test('BI05 inventario modular admite 64 imágenes, no 65',()=>{let d=doc();for(let i=0;i<64;i++)d=P.agregarImagen(d,'GALERIA',randomUUID(),null);a.equal(d.imagenes.length,64);a.throws(()=>P.agregarImagen(d,'GALERIA',randomUUID(),null),e=>e.status===400);});
+test('BI06 proyección conserva orden de imágenes determinista',()=>{let d=P.agregarImagen(doc(),'GALERIA',randomUUID(),null);d=P.agregarImagen(d,'LOGO',randomUUID(),null);d.imagenes.reverse();const p=P.proyeccion(d,plantilla);a.equal(p.imagenes[0].orden,0);a.equal(d.imagenes[0].orden,1);});
+test('BI07 rutas de conversión y guardado deshabilitadas fuera de prueba',async()=>{const {crearRutas}=require('../src/routes/perfilVersionadoIntegracionRoutes');const paths={};const noop=()=>{};const Router=()=>({use:noop,get:noop,patch:noop,delete:noop,post:(p,...f)=>paths[p]=f,put:(p,...f)=>paths[p]=f});const multer=()=>({single:()=>noop});multer.memoryStorage=()=>({});crearRutas({express:{Router},multer,pool:{},repo:{},consultar:noop,autenticar:noop,rol:noop,verificada:noop});for(const p of ['/modular/convertir','/modular']){const res={set:noop,status(n){a.equal(n,409);return this},json:noop};paths[p][0]({},res,()=>a.fail('No debe habilitarse'));}});

@@ -75,7 +75,7 @@ export function OrganizationCard({ organization: o, to, backendUrl = '', verifie
   </article>
   return to && wholeCard ? <Link className="gv-organization-link" to={to} aria-label={`Conocer organización: ${name}`}>{card}</Link> : card
 }
-export function OpportunityCard({ opportunity: o, to, organizationName, category, location, image, backendUrl = '', now = Date.now() }) {
+export function OpportunityCard({ opportunity: o, to, organizationName, category, location, image, backendUrl = '', now = Date.now(), linkTarget }) {
   const badges = opportunityBadges(o, now)
   const date = Date.parse(o.fecha_inicio ?? '')
   const card = <article className="gv-card" data-gv-category={getCategoryVisual(category || o.tipo_actividad).imageKey}>
@@ -89,5 +89,5 @@ export function OpportunityCard({ opportunity: o, to, organizationName, category
       {to && <div className="gv-card-footer"><span className="gv-button gv-button--secondary">Ver oportunidad</span></div>}
     </div>
   </article>
-  return to ? <Link className="gv-opportunity-link" to={to} aria-label={`Ver oportunidad: ${o.titulo}`}>{card}</Link> : card
+  return to ? <Link className="gv-opportunity-link" to={to} target={linkTarget} rel={linkTarget==='_blank'?'noopener noreferrer':undefined} aria-label={`Ver oportunidad: ${o.titulo}`}>{card}</Link> : card
 }

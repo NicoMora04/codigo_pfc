@@ -88,18 +88,21 @@ app.use(
     })
 
 );
+// El documento modular admite 512 KiB; permitir su envoltorio JSON sin ampliar otras rutas.
+if (process.env.MF046A_INTEGRACION === 'true') {
+  app.use('/api/organizaciones/mi-perfil/versionado/modular', express.json({limit:'768kb'}));
+}
 app.use(express.json());
 // MF-04.6.A: activación explícita en pruebas o en la base local validada.
 // No habilitar en otros entornos sin una revisión de despliegue.
 if (process.env.MF046A_INTEGRACION === 'true') {
-  const baseIntegracion = process.env.DB_NAME;
-  const permitida = baseIntegracion === 'codigo_pfc_test' ||
-    (baseIntegracion === 'voluntariado_db' && process.env.MF046A_ACTIVAR_BASE_LOCAL === 'true' && process.env.NODE_ENV !== 'production');
-  if (!permitida) throw new Error('MF046A: base no autorizada para integración');
+  const { baseIntegracion, habilitarModular } =
+    require('./config/perfilVersionadoActivacion').resolverActivacionVersionada();
   const media = require('./services/perfilVersionadoMedia');
   const almacen = media.crearAlmacen();
   const repo = require('./repositories/perfilVersionadoIntegracionRepository').crearIntegracion(pool, almacen);
   const rutas = require('./routes/perfilVersionadoIntegracionRoutes').crearRutas({
+    habilitarModular,
     express, multer: require('multer'), pool, repo, consultar: media.crearConsulta(pool, almacen),
     autenticar: require('./middleware/authMiddleware'),
     rol: require('./middleware/roleMiddleware')('ORGANIZACION'),

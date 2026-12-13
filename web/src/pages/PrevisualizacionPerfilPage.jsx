@@ -1,3 +1,5 @@
+import { useOportunidadesPerfil } from '../hooks/useOportunidadesPerfil.js'
+import RenderizadorModular from '../components/perfiles/modular/RenderizadorModular.jsx'
 import { esRecursoPrivado } from '../services/perfilVersionadoWebService.js'
 import { useBorradorMediaEstado } from '../hooks/useBorradorMedia.js'
 import {
@@ -26,6 +28,7 @@ function PrevisualizacionPerfilPage() {
     perfil,
     setPerfil,
   ] = useState(null)
+  const oportunidadesStudio=useOportunidadesPerfil(perfil?.slug,!!perfil?.documento_modular&&perfil.estado_publicacion==='PUBLICADO')
   const { urls: imagenesPrivadas, cargando: cargandoMedia, fallos: fallosMedia, reintentar } = useBorradorMediaEstado(perfil)
 
 
@@ -262,7 +265,9 @@ function PrevisualizacionPerfilPage() {
           {' '}<button type="button" className="secondary-button" onClick={reintentar}>Reintentar imágenes</button>
         </div>
       )}
-      {codigoPlantilla ===
+      {perfil.documento_modular ? (
+        <div className="mp-public-shell"><RenderizadorModular documento={perfil.documento_modular} modo="preview" datos={{ oportunidades:oportunidadesStudio.lista, oportunidadesDisponibles:oportunidadesStudio.disponibles, verificada: true, ubicacionInstitucional: perfil.ubicacion_institucional }} resolverImagen={id => imagenesPrivadas[`/api/organizaciones/mi-perfil/versionado/recursos/${id}`]} /></div>
+      ) : codigoPlantilla ===
         'comunidad' ? (
 
         <PlantillaComunidad

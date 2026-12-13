@@ -50,6 +50,8 @@ const COOKIE =
 
 const corsOriginal =
     process.env.CORS_ORIGINS;
+const cookieSecureOriginal = process.env.WEB_COOKIE_SECURE;
+const nodeEnvOriginal = process.env.NODE_ENV;
 
 
 const app = express();
@@ -215,6 +217,8 @@ function verificarCookieEliminada(respuesta) {
 beforeEach(() => {
 
     jest.resetAllMocks();
+    process.env.NODE_ENV = 'test';
+    process.env.WEB_COOKIE_SECURE = 'false';
 
     process.env.CORS_ORIGINS =
         ORIGEN;
@@ -230,6 +234,10 @@ beforeEach(() => {
 
 
 afterAll(() => {
+    if (cookieSecureOriginal === undefined) delete process.env.WEB_COOKIE_SECURE;
+    else process.env.WEB_COOKIE_SECURE = cookieSecureOriginal;
+    if (nodeEnvOriginal === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = nodeEnvOriginal;
 
     if (corsOriginal === undefined) {
 
@@ -280,7 +288,8 @@ describe('POST /api/auth/web/refresh', () => {
     });
 
 
-    test('AW14 - entrega la nueva credencial mediante cookie segura', async () => {
+    test.each([['false', false], ['true', true]])('AW14 - entrega la nueva credencial con WEB_COOKIE_SECURE=%s', async (config, secure) => {
+        process.env.WEB_COOKIE_SECURE = config;
 
         sessionService.renovarSesion
             .mockResolvedValue(
@@ -317,8 +326,11 @@ describe('POST /api/auth/web/refresh', () => {
         expect(cookies[0])
             .toContain('Expires=');
 
-        expect(cookies[0])
-            .not.toMatch(/;\s*Secure(?:;|$)/i);
+        if (secure) {
+            expect(cookies[0]).toMatch(/;\s*Secure(?:;|$)/i);
+        } else {
+            expect(cookies[0]).not.toMatch(/;\s*Secure(?:;|$)/i);
+        }
 
     });
 

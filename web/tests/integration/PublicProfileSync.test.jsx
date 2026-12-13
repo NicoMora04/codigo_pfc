@@ -151,3 +151,24 @@ it.each(['clasica','comunidad'])('perfil %s presenta dirección exacta y oculta 
 it('el perfil público ofrece un enlace específico para compartir',async()=>{
   await mount(); await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Compartir organización'}))});const url=`${window.location.origin}/organizaciones/a`;expect(screen.getByRole('link',{name:url})).toHaveAttribute('href',url)
 })
+
+it('BI-W03 perfil público modular usa el documento publicado y conserva actualización', async () => {
+  const { crearDocumento, nuevoBloque } = await import('../../src/components/perfiles/modular/modelo.js')
+  const d = crearDocumento('libre', {nombre_visible:'MF47 público',descripcion_publica:null})
+  const bloque = nuevoBloque('TEXTO',0); bloque.contenido.texto='Texto de la versión publicada';d.bloques=[bloque]
+  obtenerPerfilOrganizacion.mockResolvedValue({...profile([],'libre','MF47 público'),documento_modular:d})
+  await mount(); expect(screen.getByText('Texto de la versión publicada')).toBeInTheDocument()
+  const nuevo=structuredClone(d);nuevo.bloques[0].contenido.texto='Nueva versión modular'
+  obtenerPerfilOrganizacion.mockResolvedValue({...profile([],'libre','MF47 público'),documento_modular:nuevo})
+  await tick(60000);expect(screen.getByText('Nueva versión modular')).toBeInTheDocument();expect(screen.queryByText('Texto de la versión publicada')).toBeNull()
+})
+
+it('C2-W18 actualiza las tarjetas modulares sin cambiar la publicación', async () => {
+  const { crearDocumento, nuevoBloque } = await import('../../src/components/perfiles/modular/modelo.js')
+  const d=crearDocumento('libre',{nombre_visible:'MF47 público',descripcion_publica:null});d.bloques=[nuevoBloque('OPORTUNIDADES',0)]
+  const id='11111111-1111-4111-8111-111111111111',otro='22222222-2222-4222-8222-222222222222'
+  obtenerPerfilOrganizacion.mockResolvedValue({...profile([op('Primera actividad',{id_oportunidad:id})],'libre'),documento_modular:d})
+  await mount();expect(screen.getByRole('link',{name:'Ver oportunidad: Primera actividad'})).toHaveAttribute('href',`/oportunidades/${id}`)
+  obtenerPerfilOrganizacion.mockResolvedValue({...profile([op('Primera actividad',{id_oportunidad:id,cupos_disponibles:0}),op('Nueva actividad',{id_oportunidad:otro,cupo_ilimitado:true})],'libre'),documento_modular:d})
+  await tick(60000);expect(screen.queryByRole('link',{name:'Ver oportunidad: Primera actividad'})).not.toBeInTheDocument();expect(screen.getByRole('link',{name:'Ver oportunidad: Nueva actividad'})).toHaveAttribute('href',`/oportunidades/${otro}`)
+})

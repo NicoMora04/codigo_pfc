@@ -1,3 +1,4 @@
+import RenderizadorModular from '../components/perfiles/modular/RenderizadorModular.jsx'
 import PublicShare from '../components/ui/PublicShare.jsx'
 import { oportunidadPublicaVigente } from '../utils/publicOpportunityAvailability.js'
 
@@ -207,7 +208,9 @@ function PerfilPorSlug({ slug }) {
     <main>
       <div className="site-container gv-profile-share"><PublicShare kind="organizacion" identifier={slug} title={perfil.nombre_visible || "GeoVoluntario"} label="Compartir organización" /></div>
 
-      {codigoPlantilla ===
+      {perfil.documento_modular ? (
+        <div className="mp-public-shell"><RenderizadorModular documento={perfil.documento_modular} datos={{ verificada: true, oportunidades: oportunidadesVigentes, ubicacionInstitucional: perfil.ubicacion_institucional }} ahora={ahora} /></div>
+      ) : codigoPlantilla ===
         'comunidad' ? (
 
         <PlantillaComunidad

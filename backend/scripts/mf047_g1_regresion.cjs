@@ -1,0 +1,13 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {resolverActivacionVersionada: resolver} = require('../src/config/perfilVersionadoActivacion');
+const base = {DB_NAME:'voluntariado_db', NODE_ENV:'development', MF046A_INTEGRACION:'true'};
+test('G1-01 integración deshabilitada no abre rutas incluso con indicadores locales',()=>assert.deepEqual(resolver({...base,MF046A_INTEGRACION:'false',MF046A_ACTIVAR_BASE_LOCAL:'true',MF047_ACTIVAR_MODULAR_LOCAL:'true'}),{baseIntegracion:'voluntariado_db',habilitada:false,habilitarModular:false}));
+test('G1-02 base de pruebas conserva el constructor sin indicadores locales',()=>assert.equal(resolver({...base,DB_NAME:'codigo_pfc_test',NODE_ENV:'test'}).habilitarModular,true));
+test('G1-03 base habitual requiere permiso de integración local',()=>assert.throws(()=>resolver(base),/base no autorizada/));
+test('G1-04 integración local conserva bloqueo modular por defecto',()=>assert.equal(resolver({...base,MF046A_ACTIVAR_BASE_LOCAL:'true'}).habilitarModular,false));
+test('G1-05 activación modular local sola no autoriza la base',()=>assert.throws(()=>resolver({...base,MF047_ACTIVAR_MODULAR_LOCAL:'true'}),/base no autorizada/));
+test('G1-06 ambos permisos explícitos habilitan el constructor local',()=>assert.deepEqual(resolver({...base,MF046A_ACTIVAR_BASE_LOCAL:'true',MF047_ACTIVAR_MODULAR_LOCAL:'true'}),{baseIntegracion:'voluntariado_db',habilitada:true,habilitarModular:true}));
+test('G1-07 producción no habilita la base habitual ni con ambos permisos',()=>assert.throws(()=>resolver({...base,NODE_ENV:'production',MF046A_ACTIVAR_BASE_LOCAL:'true',MF047_ACTIVAR_MODULAR_LOCAL:'true'}),/base no autorizada/));
+test('G1-08 otra base o base ausente no puede habilitarse',()=>{for(const DB_NAME of ['postgres','otra',undefined])assert.throws(()=>resolver({...base,DB_NAME,MF046A_ACTIVAR_BASE_LOCAL:'true',MF047_ACTIVAR_MODULAR_LOCAL:'true'}),/base no autorizada/);});

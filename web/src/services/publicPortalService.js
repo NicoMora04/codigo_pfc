@@ -1,3 +1,4 @@
+import { normalizarUbicacionInstitucional } from '../components/perfiles/modular/ubicacionInstitucional.js'
 import { perfilesVersionados, versionado, cargarBorrador, subirRecursoVersionado } from './perfilVersionadoWebService.js'
 import {
 
@@ -146,12 +147,7 @@ async function obtenerMiPerfilOrganizacion() {
     organizacion:
       data.organizacion || null,
 
-    ubicacion_institucional: data.organizacion?.ubicacion ? {
-      direccion: data.organizacion.ubicacion.es_aproximada === false ? data.organizacion.ubicacion.direccion || null : null,
-      localidad: data.organizacion.ubicacion.localidad || null,
-      provincia: data.organizacion.ubicacion.provincia || null,
-      es_aproximada: data.organizacion.ubicacion.es_aproximada ?? null,
-    } : null,
+    ubicacion_institucional: normalizarUbicacionInstitucional(data.organizacion?.ubicacion),
 
     ubicacion_aproximada:
       data.organizacion

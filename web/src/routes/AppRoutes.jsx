@@ -1,3 +1,5 @@
+import { lazy } from 'react'
+import CargaDiferida from '../components/CargaDiferida.jsx'
 import RegistroVoluntarioPage from '../pages/RegistroVoluntarioPage.jsx'
 import FichaOrganizacionPage from '../pages/FichaOrganizacionPage.jsx'
 import PublicOpportunityPage from '../pages/PublicOpportunityPage.jsx'
@@ -18,8 +20,6 @@ import HomePage
 import OrganizacionesPage
   from '../pages/OrganizacionesPage.jsx'
 
-import PerfilOrganizacionPage
-  from '../pages/PerfilOrganizacionPage.jsx'
 
 import ResetPasswordPage
   from '../pages/ResetPasswordPage.jsx'
@@ -27,11 +27,16 @@ import ResetPasswordPage
 import LoginOrganizacionPage
   from '../pages/LoginOrganizacionPage.jsx'
 
-import MiPerfilOrganizacionPage
-  from '../pages/MiPerfilOrganizacionPage.jsx'
 
-import PrevisualizacionPerfilPage
-  from '../pages/PrevisualizacionPerfilPage.jsx'
+
+// Las rutas privadas solo descargan sus módulos después de superar el guard.
+// La proyección pública es independiente de la implementación del editor.
+const MiPerfilOrganizacionPage = lazy(() => import('../pages/MiPerfilOrganizacionPage.jsx'))
+const PrevisualizacionPerfilPage = lazy(() => import('../pages/PrevisualizacionPerfilPage.jsx'))
+const PerfilOrganizacionPage = lazy(() => import('../pages/PerfilOrganizacionPage.jsx'))
+const ConstructorStudioDemo = import.meta.env.DEV
+  ? lazy(() => import('../components/perfiles/studio/ConstructorStudio.jsx').then(m => ({ default: m.ConstructorStudioDemo })))
+  : null
 
 function AppRoutes() {
 
@@ -74,14 +79,16 @@ function AppRoutes() {
         <Route
           path="/mi-perfil"
           element={
-            <div className="gv-ambient gv-editor-surface"><MiPerfilOrganizacionPage /></div>
+            <div className="gv-ambient gv-editor-surface"><CargaDiferida key="gestion" mensaje="Cargando Mi perfil…"><MiPerfilOrganizacionPage /></CargaDiferida></div>
           }
         />
+
+        {ConstructorStudioDemo && <Route path="/mi-perfil/constructor-demo" element={<CargaDiferida key="demo" mensaje="Cargando demostración…"><ConstructorStudioDemo /></CargaDiferida>} />}
 
         <Route
           path="/mi-perfil/previsualizacion"
           element={
-            <PrevisualizacionPerfilPage />
+            <CargaDiferida key="preview" mensaje="Cargando vista previa…"><PrevisualizacionPerfilPage /></CargaDiferida>
           }
         />
 
@@ -121,7 +128,7 @@ function AppRoutes() {
         <Route
           path="/organizaciones/:slug"
           element={
-            <PerfilOrganizacionPage />
+            <CargaDiferida key="publico" mensaje="Cargando perfil público…"><PerfilOrganizacionPage /></CargaDiferida>
           }
         />
 

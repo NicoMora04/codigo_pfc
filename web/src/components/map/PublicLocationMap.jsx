@@ -6,7 +6,7 @@ import './public-location-map.css'
 import PublicMapFrameControl from './PublicMapFrameControl.jsx'
 import { framePublicMap } from './publicMapFrame.js'
 
-export default function PublicLocationMap({ location }) {
+export default function PublicLocationMap({ location, contexto = 'actividad' }) {
   const point = publicMapLocation(location)
   const lat = point?.lat, lng = point?.lng, radius = point?.radius
   const ref = useRef(null)
@@ -33,7 +33,7 @@ export default function PublicLocationMap({ location }) {
         target.bounds = circle.getBounds()
         framePublicMap(map, [target], L.latLngBounds)
       }
-      L.marker([lat,lng], { icon, title: radius === null ? 'Ubicación de la actividad' : 'Centro del área aproximada', keyboard: false }).addTo(map)
+      L.marker([lat,lng], { icon, title: radius === null ? (contexto === 'organizacion' ? 'Ubicación institucional' : 'Ubicación de la actividad') : 'Centro del área aproximada', keyboard: false }).addTo(map)
       frameRef.current = () => {
         map.invalidateSize({ pan: false })
         framePublicMap(map, [target], L.latLngBounds)
@@ -50,8 +50,8 @@ export default function PublicLocationMap({ location }) {
       map?.remove(); map = null
     }
     return () => { active = false; frameRef.current = null; observer?.disconnect(); map?.remove() }
-  }, [lat,lng,radius,attempt])
-  if (!point) return <p className="gv-od-muted">No hay coordenadas públicas disponibles para esta actividad.</p>
+  }, [lat,lng,radius,attempt,contexto])
+  if (!point) return <p className="gv-od-muted">No hay coordenadas públicas disponibles para {contexto === 'organizacion' ? 'esta organización' : 'esta actividad'}.</p>
   const approximate = radius !== null
   return <div className="gv-public-map">
     <p className="gv-public-map-mode"><strong>{approximate ? 'Ubicación aproximada' : 'Ubicación exacta'}</strong>{approximate && <> · Radio de referencia: {(radius / 1000).toLocaleString('es-AR', { maximumFractionDigits: 3 })} km</>}</p>

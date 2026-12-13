@@ -20,11 +20,12 @@ export async function cargarBorrador(datosLegados) {
   const imagenes = d.imagenes.map(i => ({ ...i, id_imagen: i.id_recurso, url: prefijoPrivado + i.id_recurso }))
   const map = new Map(imagenes.flatMap(i => [[`/api/public/perfiles/recursos/${i.id_recurso}`, i.url], [i.url,i.url]]))
   for (const r of estado.recursos_legacy || []) if (imagenes.some(i=>i.id_recurso===r.id_recurso)) map.set(r.url_legacy,prefijoPrivado+r.id_recurso)
-  const noticiasImagenesPendientes = d.bloques.filter(b=>b.tipo==='ACTUALIDAD'&&Array.isArray(b.contenido?.items)).flatMap(b=>b.contenido.items).filter(x=>x.imagen&&!map.has(x.imagen)).length
+  const noticiasImagenesPendientes = d.formato === 'MODULAR' ? 0 : d.bloques.filter(b=>b.tipo==='ACTUALIDAD'&&Array.isArray(b.contenido?.items)).flatMap(b=>b.contenido.items).filter(x=>x.imagen&&!map.has(x.imagen)).length
   const secciones = d.bloques.map(b => ({ ...b, id_seccion: b.id, tipo_seccion: b.tipo,
     contenido: b.tipo === 'ACTUALIDAD' && Array.isArray(b.contenido?.items) ? { ...b.contenido, items: b.contenido.items.map(x=>({...x,imagen:map.get(x.imagen)||''})) } : b.contenido }))
   return { ...datosLegados, perfil: { ...datosLegados.perfil, ...estado, ...d.identidad, ...d.contacto,
     plantilla: { ...d.plantilla, nombre: d.plantilla.codigo === 'comunidad' ? 'Comunidad' : 'Clásica' },
+    ...(d.formato === 'MODULAR' ? { documento_modular: d, plantilla: { ...d.plantilla, nombre: d.plantilla.codigo } } : {}),
     imagenes, secciones, noticias_imagenes_pendientes: noticiasImagenesPendientes } }
 }
 export function subirRecursoVersionado(tipo, archivo, alt, revision) {
@@ -39,3 +40,6 @@ export async function obtenerBlobPrivado(url, signal) {
   if (!['image/jpeg','image/png'].includes(blob.type) || !blob.size || blob.size > 5*1024*1024) throw new Error('Imagen privada inválida')
   return blob
 }
+
+export const convertirBorradorModular = revision => versionado('/modular/convertir','POST',{revision})
+export const guardarBorradorModular = (revision,documento) => versionado('/modular','PUT',{revision,documento})

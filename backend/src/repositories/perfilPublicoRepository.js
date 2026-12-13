@@ -1,4 +1,6 @@
 const pool = require('../config/db');
+const { ubicacionInstitucionalPublica } = require('../services/ubicacionInstitucionalPublica');
+const { resolverImagenesDirectorio } = require('../services/perfilModularDirectorio');
 
 // La moderación pública prevalece sobre el fallback institucional.
 // No usar únicamente el LEFT JOIN de perfiles publicados: OCULTO
@@ -100,6 +102,8 @@ if (ubicacion) {
 }
 
 
+  // En modo legado no se consultan tablas de la migración versionada.
+  const versionado = process.env.MF046A_INTEGRACION === 'true';
   const query = `
  SELECT
   o.id_organizacion,
@@ -142,6 +146,9 @@ if (ubicacion) {
       logo.url AS logo_url,
       logo.texto_alternativo
         AS logo_texto_alternativo
+      ${versionado ? `,
+      version_modular.documento AS documento_directorio,
+      recursos_modulares.imagenes AS imagenes_directorio` : ''}
 
     FROM organizacion o
 
@@ -186,6 +193,28 @@ if (ubicacion) {
       LIMIT 1
     ) logo ON TRUE
 
+    ${versionado ? `
+    LEFT JOIN perfil_publico_version version_modular
+      ON version_modular.id_perfil_publico = p.id_perfil_publico
+      AND version_modular.revision = p.revision_publicada
+      AND version_modular.documento->>'formato' = 'MODULAR'
+
+    LEFT JOIN LATERAL (
+      SELECT jsonb_agg(jsonb_build_object(
+        'id_recurso', i.id_imagen,
+        'url', i.url,
+        'texto_alternativo', i.texto_alternativo
+      )) AS imagenes
+      FROM imagen_perfil_organizacion i
+      INNER JOIN perfil_publico_recurso f
+        ON f.id_perfil_publico = i.id_perfil_publico
+        AND f.id_recurso = i.id_imagen
+        AND f.revision_version = version_modular.revision
+      WHERE i.id_perfil_publico = version_modular.id_perfil_publico
+        AND i.visible = TRUE
+    ) recursos_modulares ON TRUE
+    ` : ''}
+
     WHERE ${condiciones.join('\n AND ')}
 
     ORDER BY
@@ -211,7 +240,7 @@ if (ubicacion) {
     valores
   );
 
-  return result.rows;
+  return versionado ? result.rows.map(resolverImagenesDirectorio) : result.rows;
 };
 
 // ======================================================
@@ -395,6 +424,8 @@ reputacion.calificaciones AS reputacion_calificaciones
       op.id_oportunidad,
         (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = op.id_oportunidad) AS imagen_version,
       (SELECT ta.nombre FROM tipo_actividad ta WHERE ta.id_tipo_actividad = op.id_tipo_actividad) AS tipo_actividad,
+        ubic_op.localidad,
+        ubic_op.provincia,
       op.titulo,
       op.descripcion,
       op.fecha_inicio,
@@ -412,6 +443,7 @@ reputacion.calificaciones AS reputacion_calificaciones
       ) END AS cupos_disponibles
 
     FROM oportunidad op
+    LEFT JOIN ubicacion ubic_op ON ubic_op.id_ubicacion = op.id_ubicacion
 
 WHERE op.id_organizacion = $1
 
@@ -766,6 +798,7 @@ exports.obtenerPerfilPublicoPorSlug = async (
       p.horario_atencion,
       p.estado_publicacion,
       p.publicado_en,
+      ${process.env.MF046A_INTEGRACION === 'true' ? `(SELECT v.documento FROM perfil_publico_version v WHERE v.id_perfil_publico=p.id_perfil_publico AND v.revision=p.revision_publicada AND v.documento->>'formato'='MODULAR') AS documento_modular,` : ''}
 
       pl.codigo AS plantilla_codigo,
       pl.nombre AS plantilla_nombre,
@@ -774,6 +807,8 @@ exports.obtenerPerfilPublicoPorSlug = async (
       ub.localidad,
       ub.provincia,
       CASE WHEN ub.es_aproximada IS FALSE THEN ub.direccion ELSE NULL END AS direccion,
+      CASE WHEN ub.es_aproximada IS FALSE AND NULLIF(BTRIM(ub.direccion), '') IS NOT NULL THEN ub.latitud ELSE NULL END AS latitud,
+      CASE WHEN ub.es_aproximada IS FALSE AND NULLIF(BTRIM(ub.direccion), '') IS NOT NULL THEN ub.longitud ELSE NULL END AS longitud,
       ub.es_aproximada,
 
       o.id_organizacion
@@ -886,6 +921,8 @@ exports.obtenerPerfilPublicoPorSlug = async (
         op.id_oportunidad,
         (SELECT im.nombre_archivo FROM imagen_oportunidad im WHERE im.id_oportunidad = op.id_oportunidad) AS imagen_version,
         (SELECT ta.nombre FROM tipo_actividad ta WHERE ta.id_tipo_actividad = op.id_tipo_actividad) AS tipo_actividad,
+        ubic_op.localidad,
+        ubic_op.provincia,
         op.titulo,
         op.descripcion,
         op.requisitos,
@@ -907,6 +944,7 @@ exports.obtenerPerfilPublicoPorSlug = async (
         op.tipo_ubicacion
 
       FROM oportunidad op
+      LEFT JOIN ubicacion ubic_op ON ubic_op.id_ubicacion = op.id_ubicacion
 
       WHERE op.id_organizacion = $1
   AND op.estado = 'PUBLICADA'
@@ -922,6 +960,7 @@ ORDER BY op.fecha_inicio ASC
 
 
   return {
+    ...(perfil.documento_modular ? { documento_modular: perfil.documento_modular } : {}),
     nombre_visible:
       perfil.nombre_visible,
 
@@ -946,15 +985,7 @@ ORDER BY op.fecha_inicio ASC
     horario_atencion:
       perfil.horario_atencion,
 
-    ubicacion_institucional:
-      (perfil.localidad || perfil.provincia || (perfil.es_aproximada === false && perfil.direccion))
-        ? {
-            direccion: perfil.es_aproximada === false && typeof perfil.direccion === 'string' ? perfil.direccion.trim() || null : null,
-            localidad: perfil.localidad || null,
-            provincia: perfil.provincia || null,
-            es_aproximada: typeof perfil.es_aproximada === 'boolean' ? perfil.es_aproximada : null
-          }
-        : null,
+    ubicacion_institucional: ubicacionInstitucionalPublica(perfil),
 
     ubicacion_aproximada:
       perfil.localidad ||
@@ -969,13 +1000,13 @@ ORDER BY op.fecha_inicio ASC
 
     plantilla: {
       codigo:
-        perfil.plantilla_codigo,
+        perfil.documento_modular?.plantilla.codigo || perfil.plantilla_codigo,
 
       nombre:
-        perfil.plantilla_nombre,
+        (perfil.documento_modular ? require('../config/perfilModularCatalogo.json').plantillas[perfil.documento_modular.plantilla.codigo].nombre : perfil.plantilla_nombre),
 
       version:
-        perfil.plantilla_version
+        perfil.documento_modular?.plantilla.version || perfil.plantilla_version
     },
 
     tipos_actividad:
