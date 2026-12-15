@@ -8,7 +8,7 @@
 .gv-modular-dashboard .gv-dashboard-danger{color:#a52727;border-color:#a52727}.gv-modular-dashboard-message{padding:12px;background:white;border-radius:8px}
 .gv-modular-dashboard>a{justify-self:start}
 /* F.5.2 — Institutional dashboard and editor chrome; never the public theme. */
-.gv-modular-dashboard.gv-dashboard-v2{width:min(1120px,calc(100% - 36px));max-width:1120px;margin-inline:auto;padding:24px 0 48px;display:grid;gap:24px;font-family:Inter,system-ui,sans-serif;box-sizing:border-box}
+.gv-modular-dashboard.gv-dashboard-v2{width:min(1120px,calc(100% - 36px));max-width:1120px;margin-inline:auto;padding:24px 0 48px;display:grid;gap:24px;font-family:var(--gv-font);box-sizing:border-box}
 .gv-dashboard-v2 *{box-sizing:border-box}
 .gv-dashboard-v2 svg{width:20px;height:20px;flex:none}
 .gv-dashboard-v2 a,.gv-dashboard-v2 button{overflow-wrap:normal;word-break:normal}
@@ -79,3 +79,143 @@
 .gv-crear-perfil-diseno p{margin:0;color:var(--muted);font-size:.9rem;line-height:1.5}
 
 .gv-sync-identidad{display:grid;gap:.75rem;margin:1rem 0;padding:1rem;border:1px solid #d4e5da;border-radius:12px;background:#f6faf7;color:#254b3c;overflow-wrap:anywhere}.gv-sync-identidad p{margin:0;font-size:.9rem;line-height:1.5}.gv-sync-confirmacion{display:grid;gap:.65rem}.gv-sync-confirmacion label{display:flex;align-items:flex-start;gap:.5rem;font-size:.9rem}.gv-sync-acciones{display:flex;flex-wrap:wrap;gap:.5rem}.gv-sync-identidad button{white-space:normal}
+
+/* WEB-09A — panel modular; no modifica el lienzo ni las plantillas públicas. */
+.gv-editor-surface.gv-ambient:has(.gv-dashboard-v2) {
+  background: var(--gv-glow-auth, #fff);
+  background-color: #fff;
+}
+
+.gv-dashboard-v2 .gv-dashboard-back {
+  min-height: 44px;
+  padding: .6rem 1rem;
+  border: 1px solid #c5dfd4;
+  border-radius: 10px;
+  background: #e6f2ef;
+}
+
+.gv-dashboard-v2 .gv-dashboard-back:hover {
+  background: #d2e8df;
+}
+
+.gv-dashboard-v2 .gv-dashboard-nav-actions .secondary-button {
+  min-height: 44px;
+  border-color: #c5dfd4;
+  border-radius: 10px;
+}
+
+.gv-dashboard-v2 .gv-dashboard-hero {
+  padding: clamp(20px, 3vw, 34px);
+  border-radius: 18px;
+  box-shadow: none;
+}
+
+.gv-dashboard-v2 .gv-dashboard-hero::before,
+.gv-dashboard-v2 .gv-dashboard-hero::after {
+  content: none;
+}
+
+.gv-dashboard-v2 .gv-dashboard-hero h1 {
+  margin: 0 0 12px;
+}
+
+.gv-dashboard-v2 .gv-dashboard-identity {
+  padding: 18px;
+  border-radius: 12px;
+}
+
+.gv-dashboard-v2 .gv-dashboard-identity h2 {
+  margin: 10px 0 12px;
+}
+
+.gv-dashboard-v2 .gv-dashboard-action {
+  padding: 20px;
+  border: 1px solid #d3e1d9;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: none;
+}
+
+.gv-dashboard-v2 .gv-dashboard-action .gv-dashboard-action-cta,
+.gv-dashboard-v2 .gv-dashboard-unavailable {
+  justify-content: center;
+  text-align: center;
+}
+
+.gv-dashboard-v2 .gv-dashboard-action .secondary-button {
+  background: #e6f2ef;
+  color: #164c40;
+  border-color: #c5dfd4;
+}
+
+.gv-dashboard-v2 .gv-sync-identidad {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px 20px;
+  margin: 0;
+  padding: 16px 0;
+  border: 0;
+  border-block: 1px solid #dbe7e2;
+  border-radius: 0;
+  background: transparent;
+}
+
+.gv-dashboard-v2 .gv-dashboard-sync-copy h2 {
+  margin: 0 0 6px;
+  color: #164c40;
+  font-size: 1.1rem;
+}
+
+.gv-dashboard-v2 .gv-sync-identidad > button {
+  min-height: 44px;
+  padding-inline: 1rem;
+  background: #e6f2ef;
+  border-color: #c5dfd4;
+  color: #164c40;
+}
+
+.gv-dashboard-v2 .gv-sync-identidad > :is(p, .gv-sync-confirmacion) {
+  grid-column: 1 / -1;
+}
+
+.gv-dashboard-v2 .gv-sync-confirmacion {
+  padding: 16px;
+  border: 1px solid #dbe7e2;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.gv-dashboard-v2 .gv-dashboard-visibility {
+  padding: 16px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.gv-dashboard-v2 .gv-dashboard-visibility:not(.gv-sync-identidad + *) {
+  border-top: 1px solid #dbe7e2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .gv-dashboard-v2 .gv-dashboard-action-clickable:hover {
+    transform: none;
+    box-shadow: 0 5px 16px #164c400c;
+    border-color: #9fc8b5;
+  }
+
+  .gv-dashboard-v2 .gv-dashboard-action-clickable:hover .secondary-button {
+    background: #d2e8df;
+    border-color: #9fc8b5;
+    color: #164c40;
+  }
+}
+
+@media (max-width: 780px) {
+  .gv-dashboard-v2 .gv-sync-identidad {
+    grid-template-columns: 1fr;
+  }
+
+  .gv-dashboard-v2 .gv-sync-identidad > button {
+    justify-self: stretch;
+  }
+}

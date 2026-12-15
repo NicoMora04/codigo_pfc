@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AuthIcon from '../components/auth/AuthIcon.jsx'
 import BrandLogo from '../components/branding/BrandLogo.jsx'
 import { PASSWORD_MIN_LENGTH, validarPasswordNueva } from '../utils/passwordPolicy.js'
 import { registrarVoluntario } from '../services/authService.js'
@@ -19,23 +20,23 @@ export default function RegistroVoluntarioPage() {
     confirmarPassword: '',
   })
 
-
   const [
     registrandoVoluntario,
     setRegistrandoVoluntario,
   ] = useState(false)
-
 
   const [
     errorRegistroVoluntario,
     setErrorRegistroVoluntario,
   ] = useState('')
 
-
   const [
     exitoRegistroVoluntario,
     setExitoRegistroVoluntario,
   ] = useState('')
+
+  const [passwordVisible, setPasswordVisible] = useState(false)
+  const [confirmacionVisible, setConfirmacionVisible] = useState(false)
 
   const confirmacionRef = useRef(null)
 
@@ -52,7 +53,6 @@ export default function RegistroVoluntarioPage() {
       value,
     } = event.target
 
-
     setRegistroVoluntario(
       anterior => ({
         ...anterior,
@@ -61,7 +61,6 @@ export default function RegistroVoluntarioPage() {
     )
 
   }
-
 
   async function manejarRegistroVoluntario(
     event
@@ -72,7 +71,6 @@ export default function RegistroVoluntarioPage() {
 
     setErrorRegistroVoluntario('')
     setExitoRegistroVoluntario('')
-
 
     if (
       registroVoluntario.password !==
@@ -87,30 +85,26 @@ export default function RegistroVoluntarioPage() {
 
     }
 
+    const errorPassword = validarPasswordNueva(
 
-  const errorPassword = validarPasswordNueva(
+      registroVoluntario.password
 
-    registroVoluntario.password
-
-)
-
-
-if (errorPassword) {
-
-    setErrorRegistroVoluntario(
-        errorPassword
     )
 
-    return
+    if (errorPassword) {
 
-}
+      setErrorRegistroVoluntario(
+        errorPassword
+      )
 
+      return
+
+    }
 
     try {
 
       registroEnCurso.current = true
       setRegistrandoVoluntario(true)
-
 
       await registrarVoluntario({
         nombre:
@@ -129,11 +123,12 @@ if (errorPassword) {
           registroVoluntario.password,
       })
 
-
       setExitoRegistroVoluntario(
         'Cuenta creada correctamente. Ya podés ingresar desde la aplicación móvil.'
       )
 
+      setPasswordVisible(false)
+      setConfirmacionVisible(false)
 
       setRegistroVoluntario({
         nombre: '',
@@ -162,16 +157,29 @@ if (errorPassword) {
 
   }
 
-  return <main className="gv-register-page gv-ambient">
+  return <main className="gv-register-page gv-ambient gv-volunteer-register">
     <div className="site-container gv-register-container">
-      <Link className="gv-register-back" to="/">← Volver al portal público</Link>
+      <Link className="gv-register-back" to="/">Volver al portal público</Link>
       <div className="gv-register-grid">
         <aside className="gv-register-brand">
-          <Link to="/" className="gv-register-brand-link"><BrandLogo size={64} decorative/> GeoVoluntario</Link>
+          <Link to="/" className="gv-register-brand-link"><BrandLogo size={56} decorative /> GeoVoluntario</Link>
+          <AuthIcon
+            name="person"
+            size={100}
+            color="#e6f2ef"
+            strokeWidth={1.5}
+            className="gv-volunteer-art"
+          />
           <span className="gv-register-eyebrow">Pequeñas acciones, grandes cambios</span>
           <h2>Sumate al cambio</h2>
           <p>Formá parte de una comunidad solidaria.</p>
-          <ul><li>Descubrí oportunidades cerca tuyo.</li><li>Colaborá con las causas que te interesan.</li><li>Conectá con organizaciones sociales.</li></ul>
+          <p className="gv-volunteer-mobile-note">Desde la aplicación móvil:</p>
+          <ul className="gv-volunteer-benefits">
+            <li><AuthIcon name="checkCircle" /> Descubrí oportunidades cerca tuyo.</li>
+            <li><AuthIcon name="checkCircle" /> Participá en actividades de voluntariado.</li>
+            <li><AuthIcon name="checkCircle" /> Colaborá mediante donaciones materiales.</li>
+            <li><AuthIcon name="checkCircle" /> Conectá con organizaciones sociales.</li>
+          </ul>
         </aside>
         <section className="gv-register-card" aria-labelledby="gv-volunteer-register-title">
           {exitoRegistroVoluntario ? (
@@ -179,8 +187,8 @@ if (errorPassword) {
               <div role="status" aria-live="polite">
                 <div className="gv-register-confirmation-icon" aria-hidden="true">
                   <svg viewBox="0 0 64 64" width="64" height="64" fill="none">
-                    <circle cx="32" cy="32" r="30" fill="#1f6f5c"/>
-                    <path d="m18 32 9 9 19-19" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/>
+                    <circle cx="32" cy="32" r="30" fill="#1f6f5c" />
+                    <path d="m18 32 9 9 19-19" stroke="white" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 </div>
                 <h1 id="gv-volunteer-register-title" ref={confirmacionRef} tabIndex={-1}>¡Tu cuenta fue creada con éxito!</h1>
@@ -195,181 +203,208 @@ if (errorPassword) {
                 </ol>
               </div>
               <Link className="primary-button gv-register-return" to="/">Volver al portal público</Link>
-              <a href="/#gv-home-app">Información de descarga para Android</a>
+              <a href="/#gv-home-app" className="gv-volunteer-app">
+                <AuthIcon name="smartphone" />
+                Información de descarga para Android
+              </a>
               <button type="button" className="gv-register-again" onClick={() => setExitoRegistroVoluntario('')}>Registrar otra cuenta</button>
             </div>
           ) : <>
-          <h1 id="gv-volunteer-register-title">Creá tu cuenta de voluntario</h1>
-          <p>Registrate desde la web y utilizá las mismas credenciales para ingresar en la aplicación móvil.</p>
-  <form
-    className="gv-register-form"
-    onSubmit={manejarRegistroVoluntario}
-  >
+            <h1 id="gv-volunteer-register-title">Creá tu cuenta de voluntario</h1>
+            <p>Registrate desde la web y utilizá las mismas credenciales para ingresar en la aplicación móvil.</p>
+            <form
+              className="gv-register-form"
+              onSubmit={manejarRegistroVoluntario}
+              aria-busy={registrandoVoluntario}
+            >
 
-    <div className="field-row">
+              <div className="field-row">
 
-      <div className="field">
+                <div className="field">
 
-        <label htmlFor="registroNombre">
-          Nombre
-        </label>
+                  <label htmlFor="registroNombre">
+                    Nombre
+                  </label>
 
-        <input
-          id="registroNombre"
-          name="nombre"
-          autoComplete="given-name"
-          type="text"
-          value={registroVoluntario.nombre}
-          onChange={manejarCambioRegistro}
-          required
-          disabled={registrandoVoluntario}
-        />
+                  <input
+                    id="registroNombre"
+                    placeholder="Ingresá tu nombre"
+                    name="nombre"
+                    autoComplete="given-name"
+                    type="text"
+                    value={registroVoluntario.nombre}
+                    onChange={manejarCambioRegistro}
+                    required
+                    disabled={registrandoVoluntario}
+                  />
 
-      </div>
+                </div>
 
+                <div className="field">
 
-      <div className="field">
+                  <label htmlFor="registroApellido">
+                    Apellido
+                  </label>
 
-        <label htmlFor="registroApellido">
-          Apellido
-        </label>
+                  <input
+                    id="registroApellido"
+                    placeholder="Ingresá tu apellido"
+                    name="apellido"
+                    autoComplete="family-name"
+                    type="text"
+                    value={registroVoluntario.apellido}
+                    onChange={manejarCambioRegistro}
+                    required
+                    disabled={registrandoVoluntario}
+                  />
 
-        <input
-          id="registroApellido"
-          name="apellido"
-          autoComplete="family-name"
-          type="text"
-          value={registroVoluntario.apellido}
-          onChange={manejarCambioRegistro}
-          required
-          disabled={registrandoVoluntario}
-        />
+                </div>
 
-      </div>
+              </div>
 
-    </div>
+              <div className="field-row">
 
+                <div className="field">
 
-    <div className="field-row">
+                  <label htmlFor="registroEmail">
+                    Correo electrónico
+                  </label>
 
-      <div className="field">
+                  <input
+                    id="registroEmail"
+                    placeholder="nombre@ejemplo.com"
+                    name="email"
+                    autoComplete="email"
+                    type="email"
+                    value={registroVoluntario.email}
+                    onChange={manejarCambioRegistro}
+                    required
+                    disabled={registrandoVoluntario}
+                  />
 
-        <label htmlFor="registroEmail">
-          Correo electrónico
-        </label>
+                </div>
 
-        <input
-          id="registroEmail"
-          name="email"
-          autoComplete="email"
-          type="email"
-          value={registroVoluntario.email}
-          onChange={manejarCambioRegistro}
-          required
-          disabled={registrandoVoluntario}
-        />
+                <div className="field">
 
-      </div>
+                  <label htmlFor="registroTelefono">
+                    Teléfono
+                  </label>
 
+                  <input
+                    id="registroTelefono"
+                    name="telefono"
+                    autoComplete="tel"
+                    type="tel"
+                    value={registroVoluntario.telefono}
+                    onChange={manejarCambioRegistro}
+                    placeholder="Opcional"
+                    disabled={registrandoVoluntario}
+                  />
 
-      <div className="field">
+                </div>
 
-        <label htmlFor="registroTelefono">
-          Teléfono
-        </label>
+              </div>
 
-        <input
-          id="registroTelefono"
-          name="telefono"
-          autoComplete="tel"
-          type="tel"
-          value={registroVoluntario.telefono}
-          onChange={manejarCambioRegistro}
-          placeholder="Opcional"
-          disabled={registrandoVoluntario}
-        />
+              <div className="field-row">
 
-      </div>
+                <div className="field">
 
-    </div>
+                  <label htmlFor="registroPassword">
+                    Contraseña
+                  </label>
 
+                  <div className="gv-volunteer-password">
+                    <input
+                      id="registroPassword"
+                      placeholder="Ingresá tu contraseña"
+                      aria-describedby="gv-register-password-hint"
+                      name="password"
+                      autoComplete="new-password"
+                      type={passwordVisible ? 'text' : 'password'}
+                      value={registroVoluntario.password}
+                      onChange={manejarCambioRegistro}
+                      required
+                      minLength={PASSWORD_MIN_LENGTH}
+                      disabled={registrandoVoluntario}
+                    />
+                    <button
+                      type="button"
+                      className="gv-volunteer-eye"
+                      aria-label={passwordVisible ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                      onClick={() => setPasswordVisible(value => !value)}
+                      disabled={registrandoVoluntario}
+                    >
+                      <AuthIcon name={passwordVisible ? 'eyeOff' : 'eye'} />
+                    </button>
+                  </div>
 
-    <div className="field-row">
+                </div>
 
-      <div className="field">
+                <div className="field">
 
-        <label htmlFor="registroPassword">
-          Contraseña
-        </label>
+                  <label htmlFor="registroConfirmarPassword">
+                    Confirmar contraseña
+                  </label>
 
-        <input
-          id="registroPassword"
-          aria-describedby="gv-register-password-hint"
-          name="password"
-          autoComplete="new-password"
-          type="password"
-          value={registroVoluntario.password}
-          onChange={manejarCambioRegistro}
-          required
-          minLength={PASSWORD_MIN_LENGTH}
-          disabled={registrandoVoluntario}
-        />
+                  <div className="gv-volunteer-password">
+                    <input
+                      id="registroConfirmarPassword"
+                      placeholder="Repetí tu contraseña"
+                      name="confirmarPassword"
+                      autoComplete="new-password"
+                      type={confirmacionVisible ? 'text' : 'password'}
+                      value={
+                        registroVoluntario.confirmarPassword
+                      }
+                      onChange={manejarCambioRegistro}
+                      required
+                      minLength={PASSWORD_MIN_LENGTH}
+                      disabled={registrandoVoluntario}
+                    />
+                    <button
+                      type="button"
+                      className="gv-volunteer-eye"
+                      aria-label={confirmacionVisible ? 'Ocultar confirmación de contraseña' : 'Mostrar confirmación de contraseña'}
+                      onClick={() => setConfirmacionVisible(value => !value)}
+                      disabled={registrandoVoluntario}
+                    >
+                      <AuthIcon name={confirmacionVisible ? 'eyeOff' : 'eye'} />
+                    </button>
+                  </div>
 
-      </div>
+                </div>
 
+              </div>
 
-      <div className="field">
+              <p id="gv-register-password-hint" className="gv-register-hint">La contraseña debe tener al menos {PASSWORD_MIN_LENGTH} caracteres.</p>
 
-        <label htmlFor="registroConfirmarPassword">
-          Confirmar contraseña
-        </label>
+              {errorRegistroVoluntario && (
 
-        <input
-          id="registroConfirmarPassword"
-          name="confirmarPassword"
-          autoComplete="new-password"
-          type="password"
-          value={
-            registroVoluntario.confirmarPassword
-          }
-          onChange={manejarCambioRegistro}
-          required
-          minLength={PASSWORD_MIN_LENGTH}
-          disabled={registrandoVoluntario}
-        />
+                <div
+                  className="error-state"
+                  role="alert"
+                >
+                  {errorRegistroVoluntario}
+                </div>
 
-      </div>
+              )}
 
-    </div>
+              <button
+                type="submit"
+                className="primary-button"
+                disabled={registrandoVoluntario}
+              >
+                {registrandoVoluntario
+                  ? 'Creando cuenta...'
+                  : 'Crear cuenta de voluntario'}
+              </button>
 
-
-    <p id="gv-register-password-hint" className="gv-register-hint">La contraseña debe tener al menos {PASSWORD_MIN_LENGTH} caracteres.</p>
-
-    {errorRegistroVoluntario && (
-
-      <div
-        className="error-state"
-        role="alert"
-      >
-        {errorRegistroVoluntario}
-      </div>
-
-    )}
-
-
-    <button
-      type="submit"
-      className="primary-button"
-      disabled={registrandoVoluntario}
-    >
-      {registrandoVoluntario
-        ? 'Creando cuenta...'
-        : 'Crear cuenta de voluntario'}
-    </button>
-
-  </form>
-          <p className="gv-register-existing">¿Ya tenés una cuenta? Ingresá desde la aplicación móvil.</p>
-          <a href="/#gv-home-app">Información de descarga para Android</a>
+            </form>
+            <p className="gv-register-existing">¿Ya tenés una cuenta? Ingresá desde la aplicación móvil.</p>
+            <a href="/#gv-home-app" className="gv-volunteer-app">
+              <AuthIcon name="smartphone" />
+              Información de descarga para Android
+            </a>
           </>}
         </section>
       </div>

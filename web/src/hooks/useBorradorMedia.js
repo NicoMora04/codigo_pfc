@@ -14,7 +14,8 @@ export function useBorradorMediaEstado(perfil) {
     const abort = new AbortController(), creadas = []
     let activo = true
     const lista = rutas.split('|').filter(Boolean)
-    setEstado({ key, urls: {}, fallos: 0, cargando: lista.length > 0 })
+    let resultado = { key, urls: {}, fallos: 0, cargando: lista.length > 0 }
+
     async function cargar() {
       for (const ruta of lista) {
         if (!activo) break
@@ -23,13 +24,15 @@ export function useBorradorMediaEstado(perfil) {
           if (!activo) break
           const url = URL.createObjectURL(blob)
           creadas.push(url)
-          setEstado(prev => prev.key === key ? { ...prev, urls: { ...prev.urls, [ruta]: url } } : prev)
+          resultado = { ...resultado, urls: { ...resultado.urls, [ruta]: url } }
+          setEstado(resultado)
         } catch {
           if (!activo) break
-          setEstado(prev => prev.key === key ? { ...prev, fallos: prev.fallos + 1 } : prev)
+          resultado = { ...resultado, fallos: resultado.fallos + 1 }
+          setEstado(resultado)
         }
       }
-      if (activo) setEstado(prev => prev.key === key ? { ...prev, cargando: false } : prev)
+      if (activo && lista.length) setEstado({ ...resultado, cargando: false })
     }
     cargar()
     return () => { activo = false; abort.abort(); creadas.forEach(url => URL.revokeObjectURL(url)) }

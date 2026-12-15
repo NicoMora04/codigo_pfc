@@ -30,3 +30,35 @@ test('B17 conversión clásica conserva identidad, ocultos, IDs y multimedia',()
 test('B18 conversión comunidad y noticias con referencia propia',()=>{const l=legado();l.plantilla.codigo='comunidad';l.bloques[0]={...l.bloques[0],tipo:'ACTUALIDAD',visible:true,contenido:{items:[{titulo:'Noticia',imagen:'/uploads/perfiles/a.png'}]}};const a=convertirLegado(l,[{id_recurso:id2,url_legacy:'/uploads/perfiles/a.png'}]);assert.equal(a.plantilla.codigo,'comunidad');assert.equal(a.bloques.find(b=>b.tipo==='ACTUALIDAD').contenido.items[0].imagen,id2);});
 test('B19 conversión rechaza incompatibilidades en lugar de descartar contenido',()=>{const a=legado();a.bloques[0].contenido.extra='dato';assert.throws(()=>convertirLegado(a),err);const b=legado();b.bloques[0].tipo='ACTUALIDAD';b.bloques[0].contenido={items:[{imagen:'https://example.com/a.png'}]};assert.throws(()=>convertirLegado(b),err);});
 test('B20 no se acepta documento modular como documento legado',()=>{const D=require('../src/services/perfilVersionadoDocumento');assert.throws(()=>D.validarLegado(d()),e=>e.status===409);});
+
+test('B21 admite los seis estilos de Studio y conserva la tipografía anterior', () => {
+  for (const tipografia of ['sans', 'serif', 'humanista', 'editorial', 'geometrica', 'serena', 'system']) {
+    const doc = d();
+    doc.tema.tipografia = tipografia;
+    const bloque = agregar(doc, 'TEXTO', { texto: 'Texto de prueba' });
+    bloque.estilo = {
+      tipografia,
+      textos: { 'contenido.texto': { base: { fuente: 'DM Sans', tamano: 37 } } },
+    };
+    validarDocumento(doc);
+    const publicado = consolidar(doc, []);
+    assert.equal(publicado.tema.tipografia, tipografia);
+    assert.deepEqual(publicado.bloques[0].estilo, bloque.estilo);
+    bloque.estilo.tipografia = 'fuente-arbitraria';
+    assert.throws(() => validarDocumento(doc), err);
+    bloque.estilo.tipografia = tipografia;
+    bloque.estilo.textos['contenido.texto'].base.fuente = 'fuente-arbitraria';
+    assert.throws(() => validarDocumento(doc), err);
+  }
+});
+
+
+test('B22 familias adicionales se validan y conservan al publicar', () => {
+  for (const fuente of ['Lato', 'Montserrat', 'Poppins', 'Merriweather', 'Playfair Display', 'Roboto']) {
+    const doc = d();
+    const bloque = agregar(doc, 'TEXTO', { texto: 'Texto de prueba' });
+    bloque.estilo = { textos: { 'contenido.texto': { base: { fuente } } } };
+    validarDocumento(doc);
+    assert.equal(consolidar(doc, []).bloques[0].estilo.textos['contenido.texto'].base.fuente, fuente);
+  }
+});

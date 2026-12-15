@@ -22,10 +22,16 @@ export const inscribirseOportunidad = async (
   return response.data;
 };
 
-export const obtenerMisInscripciones = async (token) => {
+export const obtenerMisInscripciones = async (token, opciones = {}) => {
+  const config = authHeaders(token);
+
+  if (opciones.signal) {
+    config.signal = opciones.signal;
+  }
+
   const response = await axios.get(
     `${BASE_URL}/inscripciones/mis-inscripciones`,
-    authHeaders(token)
+    config
   );
 
   return response.data;

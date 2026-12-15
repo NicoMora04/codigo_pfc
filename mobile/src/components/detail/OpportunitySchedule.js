@@ -218,7 +218,7 @@ export default function OpportunitySchedule({
 
       <ScheduleItem
 
-        label="Fin previsto"
+        label="Fecha de finalización"
 
         fecha={fechaFin}
 

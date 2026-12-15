@@ -11,7 +11,7 @@ export async function versionado(path = '', method = 'GET', datos) {
   else if (datos !== undefined) { options.headers = { 'Content-Type': 'application/json' }; options.body = JSON.stringify(datos) }
   const res = await apiFetchAutenticado(ruta + path, options)
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) { const e = new Error(body.error || 'No se pudo guardar el borrador'); e.status = res.status; throw e }
+  if (!res.ok) { const e = new Error(body.error || 'No se pudo guardar el borrador'); e.status = res.status; e.contexto = body.contexto; throw e }
   return body
 }
 export async function cargarBorrador(datosLegados) {
@@ -32,12 +32,18 @@ export function subirRecursoVersionado(tipo, archivo, alt, revision) {
   const form = new FormData(); form.append('revision', String(revision)); form.append('texto_alternativo', alt || ''); form.append('imagen', archivo)
   return versionado(`/imagenes/${tipo}`, 'POST', form)
 }
+export function subirVideoVersionado(archivo, revision) {
+  const form = new FormData()
+  form.append('revision', String(revision))
+  form.append('video', archivo)
+  return versionado('/videos', 'POST', form)
+}
 export async function obtenerBlobPrivado(url, signal) {
   if (!esRecursoPrivado(url)) throw new Error('Ruta de imagen privada inválida')
   const res = await apiFetchAutenticado(url.slice(4), { signal, cache: 'no-store' })
   if (!res.ok) throw Object.assign(new Error('No se pudo cargar la imagen privada'), { status: res.status })
   const blob = await res.blob()
-  if (!['image/jpeg','image/png'].includes(blob.type) || !blob.size || blob.size > 5*1024*1024) throw new Error('Imagen privada inválida')
+  if (!['image/jpeg','image/png','video/mp4'].includes(blob.type) || !blob.size || blob.size > (blob.type==='video/mp4'?25:5)*1024*1024) throw new Error('Imagen privada inválida')
   return blob
 }
 

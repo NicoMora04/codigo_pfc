@@ -1,5 +1,7 @@
 import React, { memo, useLayoutEffect, useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import useReducedMotion from '../../hooks/useReducedMotion';
+import { animationDuration, animationEasing } from '../../theme';
 import { TabActivityContext, TabActivityRefContext } from './TabActivityContext';
 import { TabMotionContext, tabMotionContextValue } from '../motion/TabMotionContext';
 import { tabGroup, tabSlot, navigationNow, reportTabPerformance } from '../../utils/tabDeckUtils';
@@ -31,7 +33,26 @@ function equalNode(a, b) {
 }
 const ScreenContent = memo(function ScreenContent({ element }) { return element; }, (a, b) => !b.active && equalNode(a.element, b.element));
 
-function TabPane({ screen, active, main, positioned = main, revisit, width, globalScrollRef, renderScreen, session }) {
+function TabPane({ screen, active, main, positioned = main, stacked = false, revisit, width, globalScrollRef, renderScreen, session }) {
+  const reduceMotion = useReducedMotion();
+  const entryOpacity = useRef(new Animated.Value(1)).current;
+  // Solo se anima el contenido entrante: la visibilidad y el destino
+  // siguen dependiendo exclusivamente de active, nunca de la animación.
+  useLayoutEffect(() => {
+    entryOpacity.stopAnimation();
+    entryOpacity.setValue(1);
+    if (!stacked || !active || reduceMotion) return;
+    entryOpacity.setValue(0.85);
+    const animation = Animated.timing(entryOpacity, {
+      toValue: 1,
+      duration: animationDuration.tab,
+      easing: animationEasing.entrance,
+      useNativeDriver: true,
+      isInteraction: false,
+    });
+    animation.start();
+    return () => { animation.stop(); entryOpacity.setValue(1); };
+  }, [active, stacked, reduceMotion, entryOpacity]);
   const localScrollRef = useRef(null);
   const activityRef = useRef({ active, generation: 0 });
   useLayoutEffect(() => {
@@ -59,7 +80,7 @@ function TabPane({ screen, active, main, positioned = main, revisit, width, glob
   };
   return (
     <View
-      style={positioned ? [styles.page, { left: tabSlot(screen) * width, width }] : styles.single}
+      style={stacked ? [styles.stackedPage, active ? styles.visiblePage : styles.hiddenPage] : positioned ? [styles.page, { left: tabSlot(screen) * width, width }] : styles.single}
       pointerEvents={active ? 'auto' : 'none'}
       importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}
       accessibilityElementsHidden={!active}
@@ -69,7 +90,9 @@ function TabPane({ screen, active, main, positioned = main, revisit, width, glob
       <TabActivityRefContext.Provider value={activityRef}>
       <TabActivityContext.Provider value={active}>
         <TabMotionContext.Provider value={tabMotionContextValue(main, main && (!active || revisit))}>
-          <ScreenContent active={active} element={renderScreen(screen, localScrollRef)} />
+          <Animated.View style={[styles.content, { opacity: entryOpacity }]}>
+            <ScreenContent active={active} element={renderScreen(screen, localScrollRef)} />
+          </Animated.View>
         </TabMotionContext.Provider>
       </TabActivityContext.Provider>
       </TabActivityRefContext.Provider>
@@ -77,16 +100,21 @@ function TabPane({ screen, active, main, positioned = main, revisit, width, glob
   );
 }
 
-export default function RetainedTabDeck({ deck, screen, session, revisit, globalScrollRef, renderScreen }) {
+export default function RetainedTabDeck({ deck, screen, session, revisit, globalScrollRef, renderScreen, horizontal = true }) {
   if (!deck) return <TabPane key={`single:${session}:${screen}`} screen={screen} active main={!!tabGroup(screen)} positioned={false} revisit={revisit} globalScrollRef={globalScrollRef} renderScreen={renderScreen} session={session} />;
   return (
-    <View collapsable={false} style={[styles.track, { width: deck.trackWidth }]}>
-      {deck.pages.map(page => <TabPane key={`${session}:${page}`} screen={page} active={page === screen} main revisit={page === screen ? revisit : true} width={deck.width} globalScrollRef={globalScrollRef} renderScreen={renderScreen} session={session} />)}
+    <View collapsable={false} style={[styles.track, { width: horizontal ? deck.trackWidth : '100%' }]}>
+      {deck.pages.map(page => <TabPane key={`${session}:${page}`} screen={page} active={page === screen} main stacked={!horizontal} revisit={page === screen ? revisit : true} width={deck.width} globalScrollRef={globalScrollRef} renderScreen={renderScreen} session={session} />)}
     </View>
   );
 }
 const styles = StyleSheet.create({
   track: { flex: 1, position: 'relative', alignSelf: 'flex-start', flexShrink: 0 },
   single: { flex: 1, width: '100%' },
+  content: { flex: 1 },
+  // Cada panel conserva su montaje y su scroll, pero solo el activo es visible.
+  stackedPage: { ...StyleSheet.absoluteFillObject, backgroundColor: '#FFFFFF', overflow: 'hidden' },
+  visiblePage: { opacity: 1, zIndex: 1 },
+  hiddenPage: { opacity: 0, zIndex: 0 },
   page: { position: 'absolute', top: 0, bottom: 0, backgroundColor: '#FFFFFF', overflow: 'hidden' },
 });

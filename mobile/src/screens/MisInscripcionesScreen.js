@@ -29,7 +29,7 @@ import SkeletonLoader, {
 import {
 
   filtrarInscripciones,
-  FILTROS_INSCRIPCIONES,
+  contarInscripcionesPorFiltro,
 
   obtenerResumenInscripciones,
 
@@ -222,15 +222,14 @@ const enviarCalificacion = async (
 
 };
 
-const inscripcionesFiltradas =
-
-  filtrarInscripciones(
-
-    inscripciones,
-
-    filtroEstado
-
-  );
+const inscripcionesFiltradas = React.useMemo(
+  () => filtrarInscripciones(inscripciones, filtroEstado),
+  [inscripciones, filtroEstado]
+);
+const cantidadesFiltros = React.useMemo(
+  () => inscripcionesCargadas ? contarInscripcionesPorFiltro(inscripciones) : {},
+  [inscripciones, inscripcionesCargadas]
+);
 
   // ======================================================
 // RESUMEN DE PARTICIPACIÓN
@@ -555,9 +554,7 @@ const [
  <EnrollmentFilters
 
   filtroEstado={filtroEstado}
-  cantidades={inscripcionesCargadas ? Object.fromEntries(
-    FILTROS_INSCRIPCIONES.map(({ key }) => [key, filtrarInscripciones(inscripciones, key).length])
-  ) : {}}
+  cantidades={cantidadesFiltros}
 
   onCambiarFiltroEstado={cambiarFiltroInscripciones}
 

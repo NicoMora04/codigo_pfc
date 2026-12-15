@@ -126,7 +126,7 @@ CERRAR: {
   confirm: 'Cerrar inscripciones',
 
   message:
-    'Al cerrar las inscripciones, no podrás recibir nuevas solicitudes ni aceptar nuevos voluntarios. Las solicitudes pendientes serán rechazadas automáticamente.',
+    'Al cerrar las inscripciones, no podrás recibir nuevas solicitudes ni aceptar nuevos voluntarios. Las solicitudes pendientes serán rechazadas automáticamente y los voluntarios aceptados ya no podrán cancelar su participación.',
 
 },
 

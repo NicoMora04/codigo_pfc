@@ -2206,7 +2206,7 @@ export default function OportunidadFormScreen({
 
                 <DateField
 
-                  label="Fin previsto"
+                  label="Fecha de finalización"
 
                   value={form.fechaFin}
 
@@ -2246,7 +2246,7 @@ export default function OportunidadFormScreen({
 
   >
 
-    Las inscripciones se cerrarán automáticamente al alcanzar esta fecha y hora.
+    Al llegar esta fecha, la actividad finaliza automáticamente. Se rechazan las solicitudes pendientes y se conserva a los voluntarios aceptados para registrar su asistencia.
 
   </AppText>
 
@@ -2759,7 +2759,7 @@ export default function OportunidadFormScreen({
 
                 {
                   reviewRow(
-                    'Fin previsto',
+                    'Fecha de finalización',
                     formatDate(form.fechaFin),
                     'time-outline'
                   )

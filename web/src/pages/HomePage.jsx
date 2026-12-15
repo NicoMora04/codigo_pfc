@@ -14,40 +14,42 @@ import { listarTiposActividad } from '../services/publicPortalService.js'
 
 function HomeContent({ hash }) {
 
-  const [tiposActividad, setTiposActividad] =
-    useState([])
-
-  const [cargandoTipos, setCargandoTipos] =
-    useState(true)
+  const [tiposActividad, setTiposActividad] = useState([])
+  const [cargandoTipos, setCargandoTipos] = useState(true)
   const [errorTipos, setErrorTipos] = useState('')
+  const [intentoTipos, setIntentoTipos] = useState(0)
 
-  async function cargarTipos() {
+  function reintentarTipos() {
+    setCargandoTipos(true)
+    setErrorTipos('')
+    setIntentoTipos(value => value + 1)
+  }
+
+  useEffect(() => {
+    let activo = true
+
+    async function cargarTipos() {
       try {
-        setCargandoTipos(true)
-        setErrorTipos('')
-
-        const tipos =
-          await listarTiposActividad()
-
-        setTiposActividad(tipos)
+        const tipos = await listarTiposActividad()
+        if (activo) setTiposActividad(tipos)
       } catch {
-        setErrorTipos(
-          'No se pudieron cargar las categorías.'
-        )
+        if (activo) setErrorTipos('No se pudieron cargar las categorías.')
       } finally {
-        setCargandoTipos(false)
+        if (activo) setCargandoTipos(false)
       }
     }
 
-  useEffect(() => {
-    cargarTipos()
-  }, [])
+    void cargarTipos()
+    return () => {
+      activo = false
+    }
+  }, [intentoTipos])
 
   return (
     <main>
       <HomeHero tiposActividad={tiposActividad} cargandoTipos={cargandoTipos} errorTipos={errorTipos} />
 
-      <HomeCollaboration tiposActividad={tiposActividad} cargandoTipos={cargandoTipos} errorTipos={errorTipos} onRetry={cargarTipos} />
+      <HomeCollaboration tiposActividad={tiposActividad} cargandoTipos={cargandoTipos} errorTipos={errorTipos} onRetry={reintentarTipos} />
 
       <HomeOpportunities />
 

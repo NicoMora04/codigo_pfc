@@ -1137,8 +1137,6 @@ solicitudRef.current = controller
 
                                 type="submit"
 
-                                icon="arrowRight"
-
                                 loading={procesando}
 
                                 loadingText="Actualizando contraseña..."
@@ -1316,8 +1314,6 @@ solicitudRef.current = controller
                             <AuthButton
 
                                 type="submit"
-
-                                icon="arrowRight"
 
                                 loading={procesando}
 

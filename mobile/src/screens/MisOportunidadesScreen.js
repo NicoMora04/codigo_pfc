@@ -1,4 +1,5 @@
 import OpportunityPhotoLayer from '../components/opportunities/OpportunityPhotoLayer';
+import OrganizationOpportunityActionsSheet from '../components/opportunities/OrganizationOpportunityActionsSheet';
 import React from 'react';
 
 import {
@@ -187,6 +188,7 @@ const OrganizationOpportunityCard = React.memo(
     oportunidad,
     width,
     onOpen,
+    onManage,
   }) {
 
     const visual = getCategoryVisual(
@@ -214,14 +216,17 @@ const pendientesParticipacion =
       <AppCard
         variant="outlined"
         padding={12}
-        onPress={() => onOpen(oportunidad)}
         style={{ width }}
         contentStyle={styles.cardContent}
-        accessibilityLabel={
-          `Gestionar ${oportunidad.titulo}, ` +
-          opportunityState(oportunidad.estado).label
-        }
       >
+
+        <AnimatedPressable
+          onPress={() => onOpen(oportunidad)}
+          accessibilityRole="button"
+          accessibilityLabel={`Ver detalle de ${oportunidad.titulo}`}
+          style={styles.cardMain}
+          scaleTo={animationScale.cardPressed}
+        >
 
         {/* CABECERA DE CATEGORÍA */}
 
@@ -234,7 +239,13 @@ const pendientesParticipacion =
           ]}
         >
 
-          <OpportunityPhotoLayer oportunidad={oportunidad} />
+          {!!oportunidad.imagen_version && (
+            <View style={styles.photoHeader}>
+              <AppIcon name={visual.icon} size={28} color={visual.iconColor} />
+              <OpportunityPhotoLayer oportunidad={oportunidad} />
+            </View>
+          )}
+          <View style={!!oportunidad.imagen_version ? styles.photoCategoryRow : styles.plainCategory}>
           <View style={styles.artworkIcon}>
 
             <AppIcon
@@ -249,13 +260,14 @@ const pendientesParticipacion =
             variant="label"
             color={visual.iconColor}
             numberOfLines={2}
-            style={[styles.artworkLabel, oportunidad.imagen_version ? { backgroundColor: visual.backgroundColor, alignSelf: 'flex-start', borderRadius: 6 } : null]}
+            style={[styles.artworkLabel, !!oportunidad.imagen_version && styles.photoCategoryLabel]}
           >
             {
               oportunidad.tipo_actividad ||
               'Sin categoría'
             }
           </AppText>
+          </View>
 
         </View>
 
@@ -423,10 +435,18 @@ const pendientesParticipacion =
 
         <View style={styles.spacer} />
 
+        </AnimatedPressable>
 
-        {/* GESTIONAR */}
+        {/* GESTIONAR: abre las acciones contextuales de la oportunidad */}
 
-        <View style={styles.cardAction}>
+        <AnimatedPressable
+          onPress={() => onManage(oportunidad)}
+          accessibilityRole="button"
+          accessibilityLabel={`Opciones de ${oportunidad.titulo}`}
+          accessibilityHint="Elegí ver el detalle o acceder a las opciones de gestión de la oportunidad."
+          style={styles.cardAction}
+          scaleTo={animationScale.buttonPressed}
+        >
 
           <AppText
             variant="buttonSmall"
@@ -441,7 +461,7 @@ const pendientesParticipacion =
             color={colors.primary}
           />
 
-        </View>
+        </AnimatedPressable>
 
       </AppCard>
 
@@ -470,6 +490,8 @@ export default function MisOportunidadesScreen({
   onCambiarBusqueda,
 
   onVerDetalle,
+  onGestionarInscripcionesDesdeListado,
+  onGestionarOportunidadDesdeListado,
 
   error,
   onReintentar,
@@ -577,6 +599,36 @@ export default function MisOportunidadesScreen({
     []
 
   );
+
+  const [oportunidadAcciones, setOportunidadAcciones] = React.useState(null);
+
+  const manageRef = React.useRef(onGestionarInscripcionesDesdeListado);
+
+  React.useLayoutEffect(() => {
+
+    manageRef.current = onGestionarInscripcionesDesdeListado;
+
+  }, [onGestionarInscripcionesDesdeListado]);
+
+  const manageFromSheet = React.useCallback(oportunidad => {
+
+    manageRef.current?.(oportunidad);
+
+  }, []);
+
+  const manageOpportunityRef = React.useRef(onGestionarOportunidadDesdeListado);
+
+  React.useLayoutEffect(() => {
+
+    manageOpportunityRef.current = onGestionarOportunidadDesdeListado;
+
+  }, [onGestionarOportunidadDesdeListado]);
+
+  const manageOpportunityFromSheet = React.useCallback(oportunidad => {
+
+    manageOpportunityRef.current?.(oportunidad);
+
+  }, []);
 
   const restoreOffset = React.useCallback(() => {
 
@@ -1145,6 +1197,7 @@ export default function MisOportunidadesScreen({
             width={cardWidth}
 
             onOpen={open}
+            onManage={setOportunidadAcciones}
 
           />
 
@@ -1205,6 +1258,15 @@ export default function MisOportunidadesScreen({
 
       />
 
+      <OrganizationOpportunityActionsSheet
+        visible={Boolean(oportunidadAcciones)}
+        oportunidad={oportunidadAcciones}
+        onClose={() => setOportunidadAcciones(null)}
+        onViewDetail={open}
+        onManageInscripciones={manageFromSheet}
+        onManageOpportunity={manageOpportunityFromSheet}
+      />
+
     </View>
 
   );
@@ -1236,6 +1298,11 @@ function GridSeparator() {
 // ======================================================
 
 const styles = StyleSheet.create({
+  photoHeader: { height: 88, marginTop: -12, marginHorizontal: -12, marginBottom: spacing.xs, alignSelf: 'stretch', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  photoCategoryRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: spacing.xs },
+  photoCategoryLabel: { flex: 1, minWidth: 0, marginTop: 0, minHeight: 0, fontSize: 12 },
+  plainCategory: { alignSelf: 'stretch', alignItems: 'flex-start', gap: 8 },
+
 
 
   // ====================================================
@@ -1402,6 +1469,12 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 
+  cardMain: {
+    flex: 1,
+    minWidth: 0,
+    gap: 7,
+  },
+
 
   // CABECERA DE CATEGORÍA
 
@@ -1514,9 +1587,11 @@ const styles = StyleSheet.create({
   // ====================================================
 
   cardAction: {
+    minHeight: 44,
     borderTopWidth: 1,
     borderColor: colors.divider,
     paddingTop: 9,
+    paddingBottom: 2,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

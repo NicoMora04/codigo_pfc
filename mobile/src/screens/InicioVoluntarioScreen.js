@@ -130,23 +130,16 @@ obteniendoUbicacionRecomendaciones = false,
 
 const relojOportunidades = useOpportunityClock();
 
-const ahora = new Date(relojOportunidades);
+const oportunidadesDisponibles = React.useMemo(
+  () => filtrarOportunidadesPublicadasVigentes(oportunidades, new Date(relojOportunidades)),
+  [oportunidades, relojOportunidades]
+);
 
-const oportunidadesDisponibles =
-  filtrarOportunidadesPublicadasVigentes(
-    oportunidades,
-    ahora
-  );
+const recomendacionesValidas = React.useMemo(
+  () => filtrarOportunidadesPublicadasVigentes(recomendaciones, new Date(relojOportunidades)),
+  [recomendaciones, relojOportunidades]
+);
 
-const recomendacionesValidas =
-  filtrarOportunidadesPublicadasVigentes(
-    recomendaciones,
-    ahora
-  );
-
-
-
-  
   // ====================================================
   // RENDER PRINCIPAL
   // ====================================================

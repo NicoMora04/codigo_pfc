@@ -11,13 +11,13 @@ const pool=require('../src/config/db');
 const {crearAlmacen,nombreLegacy}=require('../src/services/perfilVersionadoMedia');
 const privado=path.join(raiz,'private-media','perfiles'), legado=path.join(raiz,'uploads','perfiles');
 const almacen=crearAlmacen({directorio:privado,directorioLegacy:legado});
-const claveValida=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png)$/;
+const claveValida=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|mp4)$/;
 function uso(doc,id){
  if(!doc)return '-';const i=doc.imagenes?.find(x=>x.id_recurso===id);if(!i)return 'NO_INCLUIDA';if(!i.visible)return 'OCULTA';
  if(doc.formato!=='MODULAR')return `LEGADO:${i.tipo}`;
  const bs=[];function visitar(xs){for(const b of xs||[]){if(!b.visible)continue;if(b.tipo==='COLUMNAS')b.contenido.columnas.forEach(visitar);else bs.push(b)}}visitar(doc.bloques);
  const usos=[];if(i.tipo==='LOGO')usos.push('LOGO');if(bs.find(b=>b.tipo==='PORTADA')?.contenido.imagen===id)usos.push('PORTADA');if(bs.some(b=>b.tipo==='GALERIA'&&b.contenido.imagenes.includes(id)))usos.push('GALERIA');
- if(bs.some(b=>b.tipo!=='GALERIA'&&(b.contenido?.imagen===id||b.contenido?.items?.some?.(x=>x.imagen===id))))usos.push('BLOQUE');return usos.join('+')||'SIN_ASIGNAR';
+ if(bs.some(b=>b.tipo!=='GALERIA'&&(b.contenido?.archivo===id||b.contenido?.imagen===id||b.contenido?.items?.some?.(x=>x.imagen===id))))usos.push('BLOQUE');return usos.join('+')||'SIN_ASIGNAR';
 }
 (async()=>{let c;try{
  c=await pool.connect();await c.query('BEGIN READ ONLY');const {rows:[{base}]}=await c.query('SELECT current_database() AS base');if(base!=='codigo_pfc_test')throw Error('Base incorrecta');

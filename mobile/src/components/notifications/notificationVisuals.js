@@ -89,6 +89,16 @@ const NOTIFICATION_VISUALS = Object.freeze({
 
 },
 
+  OPORTUNIDAD_FINALIZADA_AUTOMATICAMENTE: {
+
+    icon: 'checkmark-done-outline',
+
+    color: colors.primaryDark,
+
+    backgroundColor: colors.primarySoft,
+
+  },
+
 INSCRIPCION_RECHAZADA: {
 
   icon: 'close-circle-outline',

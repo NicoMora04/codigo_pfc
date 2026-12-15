@@ -37,13 +37,20 @@ export default function EnrollmentCard({
   return (
     <View style={[styles.card, style]}>
       <View style={[styles.cover, { backgroundColor: visual.backgroundColor }]}>
-        <OpportunityPhotoLayer oportunidad={inscripcion} />
+        {!!inscripcion.imagen_version && (
+            <View style={styles.photoHeader}>
+              <AppIcon name={visual.icon} size={28} color={visual.iconColor} />
+              <OpportunityPhotoLayer oportunidad={inscripcion} />
+            </View>
+          )}
+          <View style={!!inscripcion.imagen_version ? styles.photoCategoryRow : styles.plainCategory}>
           <View style={styles.categoryIcon}>
           <AppIcon name={visual.icon} size={28} color={visual.iconColor} />
         </View>
-        <AppText variant="label" color={visual.iconColor} numberOfLines={2} style={[styles.categoryLabel, inscripcion.imagen_version ? { backgroundColor: visual.backgroundColor, alignSelf: 'flex-start', borderRadius: 6 } : null]}>
+        <AppText variant="label" color={visual.iconColor} numberOfLines={2} style={[styles.categoryLabel, !!inscripcion.imagen_version && styles.photoCategoryLabel]}>
           {categoria}
         </AppText>
+          </View>
       </View>
       <View style={styles.body}>
         <EnrollmentStatusBadge estado={obtenerEstadoVisualInscripcion(inscripcion)} compacto style={styles.status} />
@@ -74,6 +81,11 @@ export default function EnrollmentCard({
 }
 
 const styles = StyleSheet.create({
+  photoHeader: { height: 88, marginTop: -spacing.sm, marginHorizontal: -spacing.sm, marginBottom: spacing.xs, alignSelf: 'stretch', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  photoCategoryRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: spacing.xs },
+  photoCategoryLabel: { flex: 1, minWidth: 0, marginTop: 0, minHeight: 0, fontSize: 12 },
+  plainCategory: { alignSelf: 'stretch', alignItems: 'flex-start' },
+
   card: { flex: 1, minWidth: 0, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radius.lg },
   cover: { overflow: 'hidden', minHeight: 88, padding: spacing.sm, borderTopLeftRadius: radius.lg - 1, borderTopRightRadius: radius.lg - 1, justifyContent: 'space-between' },
   categoryIcon: { width: 36, height: 36, backgroundColor: 'rgba(255,255,255,0.65)', borderRadius: radius.md, alignItems: 'center', justifyContent: 'center' },

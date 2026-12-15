@@ -24,10 +24,9 @@ test('M04: retirar pendiente y cancelar aceptada durante vigencia', () => {
   assert.equal(puedeCancelarInscripcion({ ...base, estado: 'PENDIENTE' }, ahora), true);
   assert.equal(puedeCancelarInscripcion(base, new Date(base.fecha_fin)), false);
 });
-test('M04: oportunidad cerrada conserva el límite de 24 horas', () => {
+test('M04: oportunidad cerrada bloquea la cancelación de pendientes y aceptadas', () => {
   const cerrada = { ...base, oportunidad_estado: 'CERRADA' };
-  assert.equal(puedeCancelarInscripcion(cerrada, ahora), true);
-  assert.equal(puedeCancelarInscripcion(cerrada, new Date(ahora.getTime() + 1)), false);
+  assert.equal(puedeCancelarInscripcion(cerrada, ahora), false);
   assert.equal(puedeCancelarInscripcion({ ...cerrada, estado: 'PENDIENTE' }, ahora), false);
 });
 test('M04: ocultar solo los estados admitidos por la regla vigente', () => {

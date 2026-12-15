@@ -1217,16 +1217,16 @@ describe(
     );
 
     test(
-  'rechaza la cancelación cuando la oportunidad está cerrada y faltan menos de 24 horas',
+  'rechaza la cancelación cuando la oportunidad está cerrada, aunque falte tiempo para finalizar',
   async () => {
 
     const idInscripcion =
       '11111111-1111-4111-8111-111111111111';
 
-    const fechaEnDoceHoras =
+    const fechaEnVariosDias =
       new Date(
         Date.now() +
-        12 * 60 * 60 * 1000
+        5 * 24 * 60 * 60 * 1000
       ).toISOString();
 
 
@@ -1246,8 +1246,8 @@ describe(
           'CERRADA',
 
         fecha_inicio:
-          fechaEnDoceHoras,
-        fecha_fin: new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString(),
+          fechaEnVariosDias,
+        fecha_fin: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
       });
 
 

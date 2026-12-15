@@ -1,0 +1,44 @@
+.gv-institution-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin-block: 16px 8px;
+}
+.gv-institution-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 11px;
+  border-radius: 999px;
+  font-size: .78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-shadow: none;
+  max-width: 100%;
+}
+.gv-institution-tag svg {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+}
+.gv-institution-category-options .gvs-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-block: 7px;
+}
+.gv-institution-category-options .gv-institution-tag {
+  border-radius: 7px;
+  padding: 6px 8px;
+}
+.mp-hero-content[style*="center"] .gv-institution-tags,
+.mp-hero-centrada .gv-institution-tags,
+.mp-hero-editorial .gv-institution-tags,
+.mp-hero-vertical .gv-institution-tags {
+  justify-content: center;
+}
+.mp-hero-content[style*="right"] .gv-institution-tags {
+  justify-content: flex-end;
+}
+.mp-header:has(.gv-institution-tags) { flex-wrap: wrap; }
+.mp-header .gv-institution-tags { flex-basis: 100%; margin-block: 0; }

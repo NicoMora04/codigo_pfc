@@ -10,7 +10,7 @@ test('nombre, categoría y localidad se codifican juntos', () => {
 })
 test('localidad independiente', () => assert.equal(organizationSearchUrl({ubicacion:'Laguna Paiva'}), '/organizaciones?ubicacion=Laguna+Paiva'))
 test('recurso WebP local incluido', () => {
-  const bytes=readFileSync(new URL('../../public/images/hero-voluntariado.webp',import.meta.url))
+  const bytes=readFileSync(new URL('../../public/images/hero-voluntariado-costanera.webp',import.meta.url))
   assert.equal(bytes.toString('ascii',0,4),'RIFF'); assert.equal(bytes.toString('ascii',8,12),'WEBP')
 })
 
@@ -25,6 +25,6 @@ test('URL vacía y parámetros ajenos no inventan filtros', () => {
 })
 test('la foto conserva el texto alternativo sin leyenda visible', () => {
   const source = readFileSync(new URL('../../src/components/home/HomeHero.jsx',import.meta.url),'utf8')
-  assert.match(source, /alt="Personas voluntarias clasificando ropa y donaciones en comunidad"/)
+  assert.match(source, /alt="Personas voluntarias preparando donaciones de alimentos junto al río"/)
   assert.doesNotMatch(source, /<figcaption|Imagen ilustrativa de voluntariado/)
 })

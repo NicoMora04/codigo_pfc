@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import './public-location-map.css'
 import './home-discovery-map.css'
+import { oportunidadPublicaEnCurso } from '../../utils/publicOpportunityAvailability.js'
 import { getCategoryVisual } from '../ui/categoryVisuals.js'
 import { publicLocation } from '../ui/portalPresentation.js'
 import { mapIcons } from './homeMapIcons.js'
@@ -19,34 +20,98 @@ function popupContent(group,navigate) {
  const root=document.createElement('div');root.className='gv-discovery-popup'
  for(const p of group){
    const item=document.createElement('div');item.className='gv-discovery-popup-item'
-   const line=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;item.append(el)}
+   const line=(tag,text,icon)=>{const el=document.createElement(tag);if(icon){el.className='gv-discovery-meta';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.8');svg.setAttribute('aria-hidden','true');svg.innerHTML=mapIcons[icon]||mapIcons['grid-outline'];el.append(svg)}const span=document.createElement('span');span.textContent=text;el.append(span);item.append(el);return el}
+   if(p.kind==='op' && p.row.tipo_actividad){const visual=getCategoryVisual(p.row.tipo_actividad);const badge=line('p',p.row.tipo_actividad,visual.icon);badge.classList.add('gv-discovery-category');badge.style.backgroundColor=visual.backgroundColor;badge.style.color=visual.iconColor}
    line('strong',p.title)
-   if(p.kind==='org') {line('p','Organización verificada'); if(Array.isArray(p.row.tipos_actividad)) line('p',p.row.tipos_actividad.join(' · '))}
-   else {line('p',[p.row.organizacion,p.row.tipo_actividad].filter(Boolean).join(' · '));const date=new Date(p.row.fecha_inicio);if(Number.isFinite(date.getTime()))line('p',date.toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}));line('p',p.row.cupo_ilimitado===true?'Cupos ilimitados':`${p.row.cupos_disponibles} cupos disponibles`)}
-   const loc=publicLocation(p.row);if(loc)line('p',loc)
-   if(p.radius!==null)line('p',`Área aproximada · Radio ${(p.radius/1000).toLocaleString('es-AR')} km`)
-   const a=document.createElement('a');a.href=p.to;a.textContent=p.kind==='org'?'Ver organización':'Ver oportunidad';a.className='gv-discovery-link';a.addEventListener('click',e=>{if(e.button===0&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){e.preventDefault();navigate(p.to)}});item.append(a);root.append(item)
+   if(p.kind==='org') {line('p','Organización verificada','checkmark-circle-outline'); if(Array.isArray(p.row.tipos_actividad)) line('p',p.row.tipos_actividad.join(' · '),'grid-outline')}
+   else {if(p.row.organizacion)line('p',p.row.organizacion,'business-outline');const date=new Date(p.row.fecha_inicio);if(p.row.fecha_inicio&&Number.isFinite(date.getTime()))line('p',date.toLocaleDateString('es-AR',{timeZone:'America/Argentina/Buenos_Aires'}),'calendar-outline');line('p',p.row.cupo_ilimitado===true?'Cupos ilimitados':`${p.row.cupos_disponibles} cupos disponibles`,'people-outline');line('p',oportunidadPublicaEnCurso(p.row)?'En curso':'Inscripciones abiertas','checkmark-circle-outline').classList.add('gv-discovery-status')}
+   const loc=publicLocation(p.row);if(loc)line('p',loc,'location-outline')
+   if(p.radius!==null)line('p',`Área aproximada · Radio ${(p.radius/1000).toLocaleString('es-AR')} km`,'information-circle-outline')
+   if (p.to) {
+     const a = document.createElement('a')
+     a.href = p.to
+     a.textContent = p.kind === 'org' ? 'Ver página web' : 'Ver oportunidad'
+     a.className = 'gv-discovery-link'
+     a.addEventListener('click', e => {
+       if (e.button === 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+         e.preventDefault()
+         navigate(p.to)
+       }
+     })
+     item.append(a)
+   } else if (p.kind === 'org') {
+     line('p', 'Esta organización todavía no tiene una página personalizada publicada.')
+   }
+   root.append(item)
  }
  return root
 }
 export default function HomeDiscoveryMap({points,visitor}) {
- const canvas=useRef(null), mapRef=useRef(null), frameRef=useRef(null), navigate=useNavigate(), navigateRef=useRef(navigate)
- const [ready,setReady]=useState(false),[error,setError]=useState(''),[attempt,setAttempt]=useState(0)
- useEffect(()=>{navigateRef.current=navigate},[navigate])
- useEffect(()=>{
-  let map,observer,active=true
-  setReady(false);setError('');mapRef.current=null
+ const mapRef = useRef(null)
+ const frameRef = useRef(null)
+ const navigate = useNavigate()
+ const navigateRef = useRef(navigate)
+ const [ready, setReady] = useState(false)
+ const [error, setError] = useState('')
+ const [attempt, setAttempt] = useState(0)
+
+ useEffect(() => {
+  navigateRef.current = navigate
+ }, [navigate])
+
+ // Leaflet pertenece al nodo del mapa. React 19 ejecuta esta limpieza al reemplazarlo.
+ const attachCanvas = useCallback((node) => {
+  if (!node) return
+
+  let map, observer
+  let active = true
+  setReady(false)
+  setError('')
+  mapRef.current = null
+
   try {
-   map=L.map(canvas.current,{scrollWheelZoom:false,keyboard:true,zoomControl:true}).setView([-38,-64],4)
-   mapRef.current=map
-   const tiles=L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,referrerPolicy:'strict-origin-when-cross-origin',attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map)
-   tiles.on('tileerror',()=>{if(active)setError('No se pudieron cargar algunas teselas del mapa.')})
-   tiles.on('tileload',()=>{if(active)setError('')})
-   if(typeof ResizeObserver!=='undefined'){observer=new ResizeObserver(()=>map?.invalidateSize({pan:false}));observer.observe(canvas.current)}
+   map = L.map(node, {
+    scrollWheelZoom: false,
+    keyboard: true,
+    zoomControl: true,
+   })
+   map.setView([-38, -64], 4)
+   mapRef.current = map
+
+   const tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    referrerPolicy: 'strict-origin-when-cross-origin',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+   }).addTo(map)
+   tiles.on('tileerror', () => {
+    if (active) setError('No se pudieron cargar algunas teselas del mapa.')
+   })
+   tiles.on('tileload', () => {
+    if (active) setError('')
+   })
+
+   if (typeof ResizeObserver !== 'undefined') {
+    observer = new ResizeObserver(() => map?.invalidateSize({ pan: false }))
+    observer.observe(node)
+   }
    setReady(true)
-  } catch {map?.remove();map=null;mapRef.current=null;setError('No pudimos inicializar el mapa.')}
-  return()=>{active=false;observer?.disconnect();map?.remove();mapRef.current=null;frameRef.current=null}
- },[attempt])
+  } catch {
+   active = false
+   observer?.disconnect()
+   map?.remove()
+   map = null
+   mapRef.current = null
+   setError('No pudimos inicializar el mapa.')
+  }
+
+  return () => {
+   active = false
+   observer?.disconnect()
+   map?.remove()
+   mapRef.current = null
+   frameRef.current = null
+  }
+ }, [])
  useEffect(()=>{
   const map=mapRef.current;if(!ready||!map)return
   const markers=L.layerGroup().addTo(map),circles=L.layerGroup().addTo(map)
@@ -70,5 +135,5 @@ export default function HomeDiscoveryMap({points,visitor}) {
   const marker=L.circleMarker(visitor,{radius:8,color:'#fff',weight:3,fillColor:'#2563EB',fillOpacity:1}).bindTooltip('Tu ubicación').addTo(map)
   map.setView(visitor,14,{animate:false});return()=>{map.removeLayer(marker)}
  },[visitor,ready,attempt])
- return <div className="gv-public-map"><div className="gv-public-map-shell"><div ref={canvas} className="gv-public-map-canvas gv-discovery-canvas" role="region" aria-label="Mapa de organizaciones y oportunidades"/><PublicMapFrameControl multiple disabled={!ready||!points.length} onFrame={()=>frameRef.current?.()}/></div>{error&&<div role="status" className="gv-public-map-error">{error}<button type="button" className="gv-button gv-button--secondary" onClick={()=>setAttempt(v=>v+1)}>Reintentar mapa</button></div>}</div>
+ return <div className="gv-public-map"><div className="gv-public-map-shell"><div key={attempt} ref={attachCanvas} className="gv-public-map-canvas gv-discovery-canvas" role="region" aria-label="Mapa de organizaciones y oportunidades"/><PublicMapFrameControl multiple disabled={!ready||!points.length} onFrame={()=>frameRef.current?.()}/></div>{error&&<div role="status" className="gv-public-map-error">{error}<button type="button" className="gv-button gv-button--secondary" onClick={() => setAttempt(value => value + 1)}>Reintentar mapa</button></div>}</div>
 }

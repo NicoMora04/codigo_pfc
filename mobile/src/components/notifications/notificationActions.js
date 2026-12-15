@@ -158,8 +158,23 @@ case 'INSCRIPCION_RECHAZADA':
     // ORGANIZACIÓN - INSCRIPCIÓN CANCELADA
     // ==================================================
 
+    case 'OPORTUNIDAD_FINALIZADA_AUTOMATICAMENTE':
+
+      if (
+        !modoOrganizacion ||
+        !notificacion.id_oportunidad ||
+        typeof onGestionarInscripciones !== 'function'
+      ) {
+        return null;
+      }
+
+      return {
+        label: 'Registrar asistencia',
+        onPress: onGestionarInscripciones,
+      };
+
     case 'OPORTUNIDAD_CERRADA_AUTOMATICAMENTE':
-case 'INSCRIPCION_CANCELADA_ORGANIZACION':
+    case 'INSCRIPCION_CANCELADA_ORGANIZACION':
 
       if (
 

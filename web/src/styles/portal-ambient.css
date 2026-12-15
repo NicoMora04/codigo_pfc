@@ -21,3 +21,43 @@
 .gv-directory .org-card:hover{border-color:#369b7c;box-shadow:0 14px 32px #164c4030}
 #gv-home-app,#gv-home-faq{scroll-margin-top:96px}
 @media(prefers-reduced-motion:reduce){.gv-directory .org-card{transition:none}}
+
+
+/* WEB-07F: fondos blancos con luz ambiental localizada, sin capas de interacción. */
+:root {
+  --gv-ambient-lines: url('/images/home-hero-lines.svg');
+  --gv-ambient-lines-size: 100% 650px;
+  --gv-glow-green: #d2e8df;
+  --gv-glow-soft: #e6f2ef;
+
+  --gv-glow-home:
+    radial-gradient(ellipse 56% 46% at 50% 48%, var(--gv-glow-green) 0%, var(--gv-glow-soft) 38%, transparent 100%) center top / 100% 1100px no-repeat,
+    radial-gradient(ellipse 42% 48% at 50% 50%, #e6f2efb3 0%, transparent 100%) center 450px / 100% 650px no-repeat,
+    var(--gv-ambient-lines) center top / var(--gv-ambient-lines-size) repeat-y,
+    #fff;
+
+  --gv-glow-directory:
+    radial-gradient(ellipse 65% 50% at 50% 48%, var(--gv-glow-green) 0%, var(--gv-glow-soft) 42%, transparent 100%) center top / 100% 850px no-repeat,
+    var(--gv-ambient-lines) center top / var(--gv-ambient-lines-size) repeat-y,
+    #fff;
+
+  --gv-glow-auth:
+    radial-gradient(ellipse 70% 65% at 50% 48%, var(--gv-glow-green) 0%, var(--gv-glow-soft) 42%, transparent 100%) center / 100% 100% no-repeat,
+    var(--gv-ambient-lines) center top / var(--gv-ambient-lines-size) repeat-y,
+    #fff;
+}
+
+.vg-auth-page .vg-auth-background {
+  background: var(--gv-glow-auth);
+}
+
+@media (max-width: 650px) {
+  :root {
+    --gv-ambient-lines-size: 900px 650px;
+    --gv-glow-home:
+      radial-gradient(ellipse 90% 46% at 50% 48%, var(--gv-glow-green) 0%, var(--gv-glow-soft) 38%, transparent 100%) center top / 100% 1500px no-repeat,
+      radial-gradient(ellipse 85% 48% at 50% 50%, #e6f2efb3 0%, transparent 100%) center 850px / 100% 750px no-repeat,
+      var(--gv-ambient-lines) center top / var(--gv-ambient-lines-size) repeat-y,
+      #fff;
+  }
+}

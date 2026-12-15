@@ -377,15 +377,14 @@ exports.buscarOportunidadesPorOrganizacion = async (
 
 
 // ======================================================
-// CERRAR OPORTUNIDAD
-// F3.C.17 - CIERRE MANUAL Y AUTOMÁTICO
+// CERRAR INSCRIPCIONES MANUALMENTE
+// F3.C.17
 // ======================================================
 
 exports.cerrarOportunidad = async (
   idOportunidad,
   idOrganizacion,
-  db = pool,
-  { automatico = false } = {}
+  db = pool
 ) => {
 
   const result = await db.query(
@@ -405,17 +404,13 @@ exports.cerrarOportunidad = async (
 
       AND eliminado_en IS NULL
 
-      AND (
-        $3::boolean = FALSE
-        OR fecha_fin <= clock_timestamp()
-      )
+      AND fecha_fin > clock_timestamp()
 
     RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado
     `,
     [
       idOportunidad,
-      idOrganizacion,
-      automatico
+      idOrganizacion
     ]
   );
 
@@ -425,11 +420,11 @@ exports.cerrarOportunidad = async (
 
 
 // ======================================================
-// BUSCAR OPORTUNIDADES PUBLICADAS VENCIDAS
-// F3.C.17
+// BUSCAR OPORTUNIDADES CUYA FECHA DE FIN YA SE ALCANZÓ
+// Incluye oportunidades PUBLICADAS y CERRADAS.
 // ======================================================
 
-exports.buscarPublicadasVencidas = async (
+exports.buscarOportunidadesVencidasParaFinalizar = async (
   limite = 50
 ) => {
 
@@ -439,11 +434,12 @@ exports.buscarPublicadasVencidas = async (
       id_oportunidad,
       id_organizacion,
       titulo,
+      estado,
       fecha_fin
 
     FROM oportunidad
 
-    WHERE estado = 'PUBLICADA'
+    WHERE estado IN ('PUBLICADA', 'CERRADA')
 
       AND eliminado_en IS NULL
 
@@ -459,6 +455,51 @@ exports.buscarPublicadasVencidas = async (
   );
 
   return rows;
+
+};
+
+
+// ======================================================
+// FINALIZAR OPORTUNIDAD AL ALCANZAR FECHA_FIN
+// La actualización condicional hace que el proceso sea
+// seguro ante ejecuciones simultáneas del worker.
+// ======================================================
+
+exports.finalizarOportunidadVencida = async (
+  idOportunidad,
+  idOrganizacion,
+  db = pool
+) => {
+
+  const result = await db.query(
+    `
+    UPDATE oportunidad
+
+    SET
+      estado = 'FINALIZADA',
+      cerrado_en = COALESCE(cerrado_en, clock_timestamp()),
+      finalizado_en = clock_timestamp(),
+      actualizado_en = clock_timestamp()
+
+    WHERE id_oportunidad = $1
+
+      AND id_organizacion = $2
+
+      AND estado IN ('PUBLICADA', 'CERRADA')
+
+      AND eliminado_en IS NULL
+
+      AND fecha_fin <= clock_timestamp()
+
+    RETURNING *, (cupo_total IS NULL) AS cupo_ilimitado
+    `,
+    [
+      idOportunidad,
+      idOrganizacion
+    ]
+  );
+
+  return result.rows[0] || null;
 
 };
 

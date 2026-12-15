@@ -1,0 +1,210 @@
+.gv-sync-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(560px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: clamp(18px, 4vw, 28px);
+  border: 1px solid #dbe7e2;
+  border-radius: 18px;
+  background: #fff;
+  color: #164c40;
+  font-family: 'DM Sans', sans-serif;
+  box-shadow: 0 12px 48px #164c4026;
+  z-index: 1500;
+}
+
+.gv-sync-dialog::backdrop {
+  background: #102e2866;
+}
+
+.gv-sync-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.gv-sync-dialog-icon,
+.gv-sync-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  color: #1f6f5c;
+  background: #e6f2ef;
+}
+
+.gv-sync-close {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.gv-sync-close:hover:not(:disabled) {
+  background: #e6f2ef;
+}
+
+.gv-sync-dialog h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.25rem, 3vw, 1.55rem);
+  line-height: 1.2;
+  color: #164c40;
+}
+
+.gv-sync-dialog h3 {
+  margin: 20px 0 6px;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.gv-sync-dialog p {
+  margin: 0 0 12px;
+  color: #52635d;
+  font-size: .9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.gv-sync-dialog .gv-sync-data-title {
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+
+.gv-sync-data {
+  margin: 0 0 14px;
+  padding: 0;
+}
+
+.gv-sync-data-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid #e4ebe7;
+  font-size: .88rem;
+}
+
+.gv-sync-data-row dd {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: 0;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.gv-sync-available,
+.gv-sync-unavailable {
+  padding: 3px 9px;
+  border-radius: 20px;
+  font-size: .78rem;
+  font-weight: 650;
+  background: #e6f2ef;
+  color: #164c40;
+}
+
+.gv-sync-unavailable {
+  background: #f1f3f2;
+  color: #52635d;
+}
+
+.gv-sync-data-detail {
+  margin-top: 5px;
+  color: #52635d;
+  font-size: .82rem;
+}
+
+.gv-sync-contact {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.gv-sync-contact legend {
+  margin-bottom: 8px;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.gv-sync-contact label {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #254b3c;
+  font-size: .88rem;
+  line-height: 1.5;
+}
+
+.gv-sync-contact input {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 2px 0 0;
+  accent-color: #1f6f5c;
+}
+
+.gv-sync-notice {
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #e6f2ef;
+  margin: 14px 0;
+}
+
+.gv-sync-notice p:last-child {
+  margin-bottom: 0;
+  color: #164c40;
+}
+
+.gv-sync-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gv-sync-dialog-actions button {
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 9px;
+  border: 1px solid #c5dfd4;
+  font: inherit;
+  font-size: .88rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.gv-sync-dialog-actions .secondary-button {
+  color: #164c40;
+  background: #e6f2ef;
+}
+
+.gv-sync-dialog-actions .primary-button {
+  color: #fff;
+  background: #1f6f5c;
+  border-color: #1f6f5c;
+}
+
+.gv-sync-dialog button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.gv-sync-dialog :focus-visible {
+  outline: 2px solid #1f6f5c;
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .gv-sync-dialog-actions button {
+    flex: 1 1 100%;
+  }
+}

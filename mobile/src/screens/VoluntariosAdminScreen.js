@@ -915,7 +915,7 @@ const cerrarDetalleExpandido = () => {
 
       >
 
-        {loading && !conservarResultados ? (
+        {loading && (!conservarResultados || resultados.length === 0) ? (
 
           <VolunteerGridSkeleton />
 

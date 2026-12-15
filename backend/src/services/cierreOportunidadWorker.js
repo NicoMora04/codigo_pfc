@@ -23,14 +23,14 @@ const procesarLote = async (
 
   const oportunidades =
     await oportunidadRepository
-      .buscarPublicadasVencidas(limite);
+      .buscarOportunidadesVencidasParaFinalizar(limite);
 
 
   const resultado = {
 
     total: oportunidades.length,
 
-    cerradas: 0,
+    finalizadas: 0,
 
     omitidas: 0,
 
@@ -47,23 +47,16 @@ const procesarLote = async (
 
     try {
 
-      const cerrada =
-        await cierreOportunidadService.cerrar(
-
+      const finalizada =
+        await cierreOportunidadService.finalizarAutomaticamente(
           oportunidad.id_oportunidad,
-
-          oportunidad.id_organizacion,
-
-          {
-            automatico: true
-          }
-
+          oportunidad.id_organizacion
         );
 
 
-      if (cerrada) {
+      if (finalizada) {
 
-        resultado.cerradas += 1;
+        resultado.finalizadas += 1;
 
       } else {
 
@@ -80,7 +73,7 @@ const procesarLote = async (
 
       console.error(
 
-        '[CIERRE] Error al cerrar oportunidad:',
+        '[FINALIZACION] Error al finalizar oportunidad:',
 
         {
           idOportunidad:
@@ -88,7 +81,7 @@ const procesarLote = async (
 
           codigo:
             error.code ||
-            'ERROR_CIERRE',
+            'ERROR_FINALIZACION',
 
           mensaje:
             error.message,

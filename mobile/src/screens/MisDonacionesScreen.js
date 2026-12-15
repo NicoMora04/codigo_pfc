@@ -19,6 +19,8 @@ import OrganizationSectionHeader from '../components/ui/OrganizationSectionHeade
 import EmptyState
   from '../components/feedback/EmptyState';
 
+import useDeferredSkeleton from '../hooks/useDeferredSkeleton';
+
 import DonationCardSkeleton
   from '../components/donations/DonationCardSkeleton';
 
@@ -45,6 +47,66 @@ import {
 // MIS DONACIONES - VOLUNTARIO
 // ACTIVIDADES 2.6 Y 2.7
 // ======================================================
+
+function DonationGridLoading() {
+  const visible = useDeferredSkeleton();
+  if (!visible) return null;
+  return (
+
+    <View
+
+      style={styles.skeletonGrid}
+
+      accessible
+
+      accessibilityLabel="Cargando donaciones"
+
+      accessibilityState={{
+
+        busy: true,
+
+      }}
+
+    >
+
+      {[0, 1].map(fila => (
+
+        <View
+
+          key={`skeleton-row-${fila}`}
+
+          style={styles.skeletonRow}
+
+        >
+
+          {[0, 1].map(columna => (
+
+            <View
+
+              key={`skeleton-${fila}-${columna}`}
+
+              style={styles.skeletonCell}
+
+            >
+
+              <DonationCardSkeleton
+
+                variant="grid"
+
+              />
+
+            </View>
+
+          ))}
+
+        </View>
+
+      ))}
+
+    </View>
+
+  );
+}
 
 export default function MisDonacionesScreen({
 
@@ -582,61 +644,6 @@ const manejarActualizacionManual = async () => {
   // CUADRÍCULA DE CARGA
   // ====================================================
 
-  const renderSkeletonGrid = () => (
-
-    <View
-
-      style={styles.skeletonGrid}
-
-      accessible
-
-      accessibilityLabel="Cargando donaciones"
-
-      accessibilityState={{
-
-        busy: true,
-
-      }}
-
-    >
-
-      {[0, 1].map(fila => (
-
-        <View
-
-          key={`skeleton-row-${fila}`}
-
-          style={styles.skeletonRow}
-
-        >
-
-          {[0, 1].map(columna => (
-
-            <View
-
-              key={`skeleton-${fila}-${columna}`}
-
-              style={styles.skeletonCell}
-
-            >
-
-              <DonationCardSkeleton
-
-                variant="grid"
-
-              />
-
-            </View>
-
-          ))}
-
-        </View>
-
-      ))}
-
-    </View>
-
-  );
 
 
   // ====================================================
@@ -647,7 +654,7 @@ const manejarActualizacionManual = async () => {
 
     if (loading && listado.length === 0) {
 
-      return renderSkeletonGrid();
+      return <DonationGridLoading />;
 
     }
 

@@ -18,24 +18,43 @@ const paths = {
 }
 function Icon({name}) { return <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]}/></svg> }
 function Phone() {
-  const [real,setReal] = useState(import.meta.env.VITE_APP_REAL_SCREENSHOT === 'true')
+  const [real,setReal] = useState(true)
   return <figure className="gv-app-device-area"><div className="gv-app-halo" aria-hidden="true"/><div className="gv-app-ring" aria-hidden="true"/><div className="gv-app-ring gv-app-ring-outer" aria-hidden="true"/>
-    <div className="gv-app-phone-enter"><div className="gv-app-phone"><img width="260" height="520" src={real?'/images/geovoluntario-app-real.webp':'/images/geovoluntario-app-preview.svg'} alt={real?'Captura de la aplicación GeoVoluntario':'Ilustración de la interfaz móvil de GeoVoluntario'} onError={real?()=>setReal(false):undefined}/></div></div>
+    <div className="gv-app-phone-enter"><div className="gv-app-phone"><img width={real?720:260} height={real?1440:520} src={real?'/images/geovoluntario-app-real.webp':'/images/geovoluntario-app-preview.svg'} alt={real?'Captura de la aplicación GeoVoluntario':'Ilustración de la interfaz móvil de GeoVoluntario'} onError={real?()=>setReal(false):undefined}/></div></div>
     <figcaption>{real?'Vista de la aplicación':'Vista ilustrativa de la aplicación'}</figcaption>
   </figure>
 }
 export default function HomeAppPresentation({ config = appDownloadConfig(import.meta.env), openFromLink = false }) {
-  const [open,setOpen]=useState(false)
-  const [mounted,setMounted]=useState(false)
-  useEffect(()=>{if(openFromLink){setMounted(true);setOpen(true)}},[openFromLink])
-  useEffect(()=>{
-    if(open || !mounted) return
-    const timer=setTimeout(()=>setMounted(false),360)
-    return ()=>clearTimeout(timer)
-  },[open,mounted])
-  function toggle(){
-    if(open){setOpen(false);if(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)setMounted(false)}
-    else {setMounted(true);setOpen(true)}
+  const [open, setOpen] = useState(openFromLink)
+  const [mounted, setMounted] = useState(openFromLink)
+  const [previousOpenFromLink, setPreviousOpenFromLink] = useState(openFromLink)
+
+  // Una entrada nueva por enlace abre el panel sin impedir que el usuario lo cierre.
+  if (previousOpenFromLink !== openFromLink) {
+    setPreviousOpenFromLink(openFromLink)
+    if (openFromLink) {
+      setMounted(true)
+      setOpen(true)
+    }
+  }
+
+  useEffect(() => {
+    if (open || !mounted) return
+
+    const timer = setTimeout(() => setMounted(false), 360)
+    return () => clearTimeout(timer)
+  }, [open, mounted])
+
+  function toggle() {
+    if (open) {
+      setOpen(false)
+      if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        setMounted(false)
+      }
+    } else {
+      setMounted(true)
+      setOpen(true)
+    }
   }
   return <section id="gv-home-app" className="gv-home-app" aria-labelledby="gv-home-app-title"><div className="site-container">
     <p className="gv-home-app-eyebrow">Llevá la solidaridad con vos</p>

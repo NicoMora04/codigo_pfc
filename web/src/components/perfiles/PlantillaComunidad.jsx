@@ -1,3 +1,4 @@
+import { usePublicClock } from '../../hooks/usePublicClock.js'
 import PublicOpportunityCover from '../ui/PublicOpportunityCover.jsx'
 import { organizationDetailLocation } from '../ui/portalPresentation.js'
 import OportunidadPublicaBadges from './OportunidadPublicaBadges.jsx'
@@ -26,8 +27,9 @@ function PlantillaComunidad({
   perfil,
   privada = false,
   oportunidades = [],
-  ahora = Date.now(),
+  ahora: instante,
 }) {
+  const ahora = usePublicClock(instante)
 
   const obtenerUrlImagen = url => privada && typeof url === 'string' && url.startsWith('blob:') ? url : obtenerUrlImagenPublica(url)
 
@@ -142,11 +144,6 @@ function PlantillaComunidad({
             </div>
 
 
-            <span
-              className="template-community__verified"
-            >
-              Organización verificada
-            </span>
 
           </div>
 

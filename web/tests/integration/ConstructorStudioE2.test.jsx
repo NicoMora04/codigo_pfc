@@ -4,7 +4,7 @@ import {MemoryRouter} from 'react-router-dom'
 import ConstructorStudio,{ConstructorStudioDemo} from '../../src/components/perfiles/studio/ConstructorStudio.jsx'
 import {crearDocumento,nuevoBloque} from '../../src/components/perfiles/modular/modelo.js'
 import {trasladarDiseno,asociarFoto} from '../../src/components/perfiles/studio/edicionStudio.js'
-import {paletasGuiadas} from '../../src/components/perfiles/studio/PropiedadesStudio.jsx'
+import {paletasGuiadas} from '../../src/components/perfiles/studio/estilosStudio.js'
 vi.mock('../../src/config/env.js',()=>({API_URL:'/api',BACKEND_URL:''}))
 const root=()=>screen.getByRole('region',{name:'Lienzo del perfil'})
 const modal=()=>screen.getByRole('dialog',{name:'Elegir diseño'})

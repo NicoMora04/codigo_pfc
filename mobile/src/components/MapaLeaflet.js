@@ -1,4 +1,4 @@
-import { useTabActivityRef } from './navigation/TabActivityContext';
+import useTabActive, { useTabActivityRef } from './navigation/TabActivityContext';
 import React, {
   useMemo,
   useCallback,
@@ -69,6 +69,12 @@ import {
   mapPopupStyles,
 } from './map/mapPopupStyles';
 import { SwipeExcludedView } from './navigation/SwipeGestureExclusion';
+import {
+  nextMapActivityState,
+  shouldRenderMapWebView,
+  shouldRenderMapSkeleton,
+  shouldRenderMapError,
+} from '../utils/mapTabActivity';
 
 
 // ======================================================
@@ -109,7 +115,8 @@ memoriaVistaMapa = null,
 }) {
 
 const reduceMotion = useReducedMotion();
-const ahoraPopup = useOpportunityClock(mostrarBotonDetalle && Array.isArray(oportunidades) && oportunidades.length > 0);
+const tabActive = useTabActive();
+const ahoraPopup = useOpportunityClock(tabActive && mostrarBotonDetalle && Array.isArray(oportunidades) && oportunidades.length > 0);
 const tabActivity = useTabActivityRef();
 // ======================================================
 // ESTADO DE INICIALIZACIÓN DEL MAPA
@@ -122,6 +129,24 @@ const [intentoMapa, setIntentoMapa] =
   useState(0);
 
 const temporizadorMapa = useRef(null);
+const previousTabActive = useRef(tabActive);
+const [revisionActividadMapa, setRevisionActividadMapa] = useState(0);
+
+// En pestañas retenidas, liberar el WebView cuando el mapa deja de estar
+// visible. La vista geográfica se conserva en memoriaVistaMapa y se restaura
+// al regresar, evitando mantener varios motores Leaflet activos en segundo plano.
+useEffect(() => {
+  if (previousTabActive.current === tabActive) return;
+  previousTabActive.current = tabActive;
+
+  if (tabActive) {
+    // La referencia de vista se lee de nuevo al reconstruir el HTML del mapa.
+    setRevisionActividadMapa(revision => revision + 1);
+  }
+
+  setEstadoMapa(actual => nextMapActivityState(tabActive, actual));
+}, [tabActive]);
+
   // =====================================================
   // OPORTUNIDADES CON COORDENADAS VÁLIDAS
   // =====================================================
@@ -351,6 +376,8 @@ const vistaInicialGuardada = useMemo(() => {
   firmaPopups,
 
   reduceMotion,
+
+  revisionActividadMapa,
 
 ]);
 
@@ -2581,7 +2608,7 @@ const reintentarMapa = useCallback(() => {
 
 useEffect(() => {
 
-  if (estadoMapa !== 'CARGANDO') {
+  if (!tabActive || estadoMapa !== 'CARGANDO') {
     return;
   }
 
@@ -2618,6 +2645,7 @@ useEffect(() => {
   estadoMapa,
   intentoMapa,
   fuenteMapa,
+  tabActive,
 ]);
 
   // =====================================================
@@ -2631,6 +2659,14 @@ const manejarMensajeMapa = useCallback((event) => {
     const mensaje = JSON.parse(
       event.nativeEvent.data
     );
+
+    // Un WebView que acaba de quedar fuera de foco puede terminar de emitir
+    // mensajes. No permitir que esos eventos cambien el estado de una pestaña
+    // que ya fue pausada. Se conserva la última vista geográfica recibida.
+    if (!tabActivity.current.active &&
+      ['MAPA_LISTO', 'MAPA_ERROR'].includes(mensaje.tipo)) {
+      return;
+    }
 
     // ======================================================
 // ESTADOS DE INICIALIZACIÓN DEL MAPA
@@ -2861,7 +2897,7 @@ const controlarNavegacionMapa = useCallback(
 
   >
 
-    {estadoMapa !== 'ERROR' && (
+    {shouldRenderMapWebView(tabActive, estadoMapa) && (
 
       <WebView
 
@@ -2881,17 +2917,19 @@ const controlarNavegacionMapa = useCallback(
 
         onLoadStart={() => {
 
-          setEstadoMapa('CARGANDO');
+          if (tabActivity.current.active) setEstadoMapa('CARGANDO');
 
         }}
 
         onError={() => {
 
-          setEstadoMapa('ERROR');
+          if (tabActivity.current.active) setEstadoMapa('ERROR');
 
         }}
 
         onHttpError={event => {
+
+          if (!tabActivity.current.active) return;
 
           console.warn(
 
@@ -2905,7 +2943,7 @@ const controlarNavegacionMapa = useCallback(
 
         onRenderProcessGone={() => {
 
-          setEstadoMapa('ERROR');
+          if (tabActivity.current.active) setEstadoMapa('ERROR');
 
         }}
 
@@ -2918,7 +2956,7 @@ const controlarNavegacionMapa = useCallback(
 
     {/* ESTADO DE CARGA */}
 
-    {estadoMapa === 'CARGANDO' && (
+    {shouldRenderMapSkeleton(tabActive, estadoMapa) && (
 
       <View
 
@@ -2947,7 +2985,7 @@ const controlarNavegacionMapa = useCallback(
 
     {/* ESTADO DE ERROR */}
 
-    {estadoMapa === 'ERROR' && (
+    {shouldRenderMapError(tabActive, estadoMapa) && (
 
       <View style={styles.errorContainer}>
 

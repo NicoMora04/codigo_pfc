@@ -143,6 +143,7 @@ export default function useSwipeNavigation({ screen, sessionVersion, enabled, ca
       // caliente el valor ya corresponde al desplazamiento real del dedo.
       // Si no hay ambas vistas preparadas, no atravesamos páginas vacías.
 if (
+  enabled &&
   !resetChanged &&
   !reduceMotion &&
   canSlideDeck(previousDeck, deck)
@@ -155,6 +156,7 @@ if (
   setPosition(deckPosition(deck));
 }
       reportTabPerformance('screen-change', { from: origin, to: screen, retained: !!deck.warm, animated:
+  enabled &&
   !resetChanged &&
   !reduceMotion &&
   canSlideDeck(previousDeck, deck),
@@ -170,7 +172,7 @@ if (
   // Una edición o una pantalla que deshabilita el gesto puede cambiar
   // mientras todavía hay un dedo apoyado.
   useLayoutEffect(() => {
-    if (!enabled && gesture.current) discardGesture(false);
+    if (!enabled) discardGesture(false);
   }, [enabled]);
 
   // Respeta un cambio de preferencia de accesibilidad durante una animación.

@@ -116,3 +116,47 @@ test('retorno del perfil no cruza sesiones',()=>{
 test('retorno a gestión conserva filtro búsqueda y desplazamiento',()=>{
  const calls=[];const env={origenPerfilConsultadoRef:{current:{origen:'GESTION_INSCRIPCIONES',session:4,vista:{filtro:'ACEPTADA',busqueda:'Jose',posicion:180}}},origenInscripcionesOrgRef:{current:{session:4,origen:'ORGANIZACION_HOME'}},versionSesionRef:{current:4},transicionSesionRef:{current:false},setPerfilVoluntarioOrganizacion:()=>{},setLoadingPerfilVoluntarioOrganizacion:()=>{},restauracionScrollVoluntario:{current:null},setCurrentScreen:s=>calls.push(s)};evaluate(slice('const volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION =','const volverNativo_OPORTUNIDAD_FORM ='),env,'volverNativo_PERFIL_VOLUNTARIO_ORGANIZACION')();assert.deepEqual(calls,['GESTION_INSCRIPCIONES']);assert.deepEqual(env.origenInscripcionesOrgRef.current,{session:4,origen:'ORGANIZACION_HOME',filtroInicial:'ACEPTADA',busquedaPerfil:'Jose',posicionPerfil:180});
 });
+
+
+function volunteerTabActionsRuntime({ currentScreen = 'VOLUNTARIO_HOME', allowRead = true } = {}) {
+  const calls = [];
+  const env = {
+    prepararScrollPestana: screen => calls.push(['prepare-scroll', screen]),
+    setCurrentScreen: screen => calls.push(['screen', screen]),
+    esperarLecturaPestana: async (screen, revisions) => {
+      calls.push(['wait-read', screen, revisions.length]);
+      return allowRead;
+    },
+    solicitudOrganizacionesDonacion: { current: 0 },
+    cargarOrganizacionesDonacion: async filters => {
+      calls.push(['load-donations', filters]);
+      return true;
+    },
+    filtrosDonacion: { nombre: 'Asociación' },
+  };
+  const code = slice('  const accionesPestanasSwipe = {', '  // ======================================================\n  // ABRIR SELECCIÓN DE ROL');
+  const actions = evaluate(code, env, 'accionesPestanasSwipe');
+  return { calls, actions };
+}
+
+test('Donar conserva su destino y difiere la lectura hasta activar la pestaña', async () => {
+  const runtime = volunteerTabActionsRuntime();
+  await runtime.actions.VOLUNTARIO_DONAR();
+  assert.deepEqual(runtime.calls, [
+    ['prepare-scroll', 'VOLUNTARIO_DONAR'],
+    ['screen', 'VOLUNTARIO_DONAR'],
+    ['wait-read', 'VOLUNTARIO_DONAR', 1],
+    ['load-donations', { nombre: 'Asociación' }],
+  ]);
+});
+
+test('Donar descarta la lectura diferida si otra pestaña quedó activa', async () => {
+  const runtime = volunteerTabActionsRuntime({ allowRead: false });
+  await runtime.actions.VOLUNTARIO_DONAR();
+  assert.deepEqual(runtime.calls, [
+    ['prepare-scroll', 'VOLUNTARIO_DONAR'],
+    ['screen', 'VOLUNTARIO_DONAR'],
+    ['wait-read', 'VOLUNTARIO_DONAR', 1],
+  ]);
+  assert.equal(runtime.calls.some(call => call[0] === 'load-donations'), false);
+});

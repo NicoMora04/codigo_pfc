@@ -1,6 +1,5 @@
-import React from 'react'
 import { beforeEach, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import OrganizacionesPage from '../../src/pages/OrganizacionesPage.jsx'
 import { listarOrganizaciones, listarTiposActividad } from '../../src/services/publicPortalService.js'
@@ -22,8 +21,8 @@ function mount(path='/organizaciones'){return render(<MemoryRouter initialEntrie
 
 it('categorías reales permiten múltiples etiquetas y mantienen nombre y ubicación',async()=>{
   mount('/organizaciones?nombre=Ayuda&ubicacion=Santa+Fe')
-  await screen.findByRole('button',{name:/Etiquetas/i})
-  fireEvent.click(screen.getByRole('button',{name:/Etiquetas/i}))
+  await screen.findByRole('button',{name:/Categorías de actividad/i})
+  fireEvent.click(screen.getByRole('button',{name:/Categorías de actividad/i}))
   fireEvent.click(screen.getByRole('button',{name:'Educación'}))
   await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'Ayuda',idTipoActividad:['2'],ubicacion:'Santa Fe'}))
   fireEvent.click(await screen.findByRole('button',{name:'Salud'}))
@@ -34,14 +33,14 @@ it('categorías reales permiten múltiples etiquetas y mantienen nombre y ubicac
 
 it('ubicación y nombre visibles desde el inicio; aplica texto solo al enviar',async()=>{
   mount()
-  await screen.findByRole('button',{name:/Etiquetas/i})
-  expect(screen.getByLabelText('Nombre')).toBeVisible()
-  expect(screen.getByLabelText('Ubicación aproximada')).toBeVisible()
+  await screen.findByRole('button',{name:/Categorías de actividad/i})
+  expect(screen.getByLabelText('Nombre de organización')).toBeVisible()
+  expect(screen.getByLabelText('Ubicación')).toBeVisible()
   listarOrganizaciones.mockClear()
-  fireEvent.change(screen.getByLabelText('Ubicación aproximada'),{target:{value:'Santa Fe'}})
-  fireEvent.change(screen.getByLabelText('Nombre'),{target:{value:'Ayuda'}})
+  fireEvent.change(screen.getByLabelText('Ubicación'),{target:{value:'Santa Fe'}})
+  fireEvent.change(screen.getByLabelText('Nombre de organización'),{target:{value:'Ayuda'}})
   expect(listarOrganizaciones).not.toHaveBeenCalled()
-  fireEvent.click(screen.getByRole('button',{name:'Aplicar filtros'}))
+  fireEvent.click(screen.getByRole('button',{name:'Buscar'}))
   await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'Ayuda',idTipoActividad:[],ubicacion:'Santa Fe'}))
 })
 
@@ -52,13 +51,13 @@ it('quitar un chip mantiene los otros filtros y limpiar conserva el orden',async
   await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'',idTipoActividad:['2','3'],ubicacion:'Santa Fe',orden:'nombre_desc'}))
   fireEvent.click(await screen.findByRole('button',{name:'Quitar Etiqueta: Educación'}))
   await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'',idTipoActividad:['3'],ubicacion:'Santa Fe',orden:'nombre_desc'}))
-  fireEvent.click(screen.getByRole('button',{name:'Limpiar'}))
+  fireEvent.click(within(screen.getByRole('region',{name:'Búsqueda de organizaciones'})).getByRole('button',{name:'Limpiar filtros'}))
   await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'',idTipoActividad:[],ubicacion:'',orden:'nombre_desc'}))
 })
 
 it('orden disponible persiste en URL y volver restaura búsqueda',async()=>{
   mount('/organizaciones?nombre=Ayuda')
-  await screen.findByRole('button',{name:/Etiquetas/i})
+  await screen.findByRole('button',{name:/Categorías de actividad/i})
   fireEvent.change(screen.getByLabelText('Ordenar por'),{target:{value:'disponibilidad'}})
   await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'Ayuda',idTipoActividad:[],ubicacion:'',orden:'disponibilidad'}))
   expect(screen.getByTestId('url')).toHaveTextContent('orden=disponibilidad')
@@ -70,7 +69,9 @@ it('contador usa resultados reales y no aplica límite de destacadas',async()=>{
   listarOrganizaciones.mockResolvedValueOnce(Array.from({length:8},(_,i)=>({id_organizacion:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,nombre_visible:`Organización ${i}`,tipos_actividad:[],tiene_perfil_publico:false})))
   mount()
   expect(await screen.findByText('8 organizaciones encontradas')).toBeInTheDocument()
-  expect(screen.getAllByRole('link',{name:/Conocer organización:/})).toHaveLength(8)
+  const results = screen.getByRole('region', { name: 'Resultados de organizaciones' })
+  expect(within(results).getAllByRole('article')).toHaveLength(8)
+  expect(within(results).queryByRole('link', { name: /Conocer organización:/ })).toBeNull()
 })
 
 it('orden A-Z y Z-A reordena visualmente los resultados',async()=>{
@@ -80,9 +81,24 @@ it('orden A-Z y Z-A reordena visualmente los resultados',async()=>{
     {id_organizacion:'00000000-0000-4000-8000-000000000003',nombre_visible:'Gamma',tipos_actividad:[],tiene_perfil_publico:false},
   ])
   mount('/organizaciones?orden=nombre_desc')
-  const enlaces = await screen.findAllByRole('link',{name:/Conocer organización:/})
-  expect(enlaces[0].closest('.gv-organization-link')).toHaveTextContent('Gamma')
-  expect(enlaces[2].closest('.gv-organization-link')).toHaveTextContent('Alfa')
+  const results = screen.getByRole('region', { name: 'Resultados de organizaciones' })
+  await within(results).findByRole('heading', { name: 'Gamma' })
+
+  const names = () => within(results).getAllByRole('article').map(card =>
+    within(card).getByRole('heading', { level: 3 }).textContent
+  )
+
+  expect(names()).toEqual(['Gamma', 'Beta', 'Alfa'])
+
+  listarOrganizaciones.mockResolvedValue([
+    { id_organizacion: '00000000-0000-4000-8000-000000000001', nombre_visible: 'Beta', tipos_actividad: [], tiene_perfil_publico: false },
+    { id_organizacion: '00000000-0000-4000-8000-000000000002', nombre_visible: 'Alfa', tipos_actividad: [], tiene_perfil_publico: false },
+    { id_organizacion: '00000000-0000-4000-8000-000000000003', nombre_visible: 'Gamma', tipos_actividad: [], tiene_perfil_publico: false },
+  ])
+  fireEvent.change(screen.getByLabelText('Ordenar por'), { target: { value: 'nombre_asc' } })
+  const updated = await screen.findByRole('heading', { name: 'Alfa' })
+  const updatedResults = updated.closest('section[aria-label="Resultados de organizaciones"]')
+  expect(within(updatedResults).getAllByRole('article').map(card => within(card).getByRole('heading', { level: 3 }).textContent)).toEqual(['Alfa', 'Beta', 'Gamma'])
 })
 
 const ID = '00000000-0000-4000-8000-000000000010'
@@ -96,16 +112,15 @@ it('tarjeta completa abre perfil publicado y vuelve con filtros',async()=>{
   fireEvent.click(link.querySelector('h3'))
   await waitFor(()=>expect(screen.getByTestId('url')).toHaveTextContent('/organizaciones/manos-abiertas'))
   fireEvent.click(screen.getByRole('button',{name:'Atrás prueba'}))
-  await waitFor(()=>expect(screen.getByLabelText('Nombre')).toHaveValue('Manos'))
+  await waitFor(()=>expect(screen.getByLabelText('Nombre de organización')).toHaveValue('Manos'))
   expect(screen.getByLabelText('Ordenar por')).toHaveValue('nombre_desc')
 })
-it('sin publicación usa ficha por ID incluso con slug anterior',async()=>{
-  listarOrganizaciones.mockResolvedValue([{...baseOrg,tiene_perfil_publico:false}])
+it('sin publicación conserva tarjeta sin enlace incluso con slug anterior', async () => {
+  listarOrganizaciones.mockResolvedValue([{ ...baseOrg, tiene_perfil_publico: false }])
   mount()
-  const link=await screen.findByRole('link',{name:'Conocer organización: Manos abiertas'})
-  expect(link).toHaveAttribute('href',`/organizaciones/id/${ID}`)
-  fireEvent.click(link.querySelector('.gv-card-cover'))
-  await waitFor(()=>expect(screen.getByTestId('url')).toHaveTextContent(`/organizaciones/id/${ID}`))
+  expect(await screen.findByText('Esta organización todavía no tiene una página personalizada publicada.')).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Conocer organización: Manos abiertas' })).not.toBeInTheDocument()
+  expect(screen.getByRole('heading', { name: 'Manos abiertas' })).toBeVisible()
 })
 it('error permite reintentar sin perder filtros y recupera resultados',async()=>{
   listarOrganizaciones.mockRejectedValueOnce(new Error('Fallo de red')).mockResolvedValue([baseOrg])
@@ -116,6 +131,6 @@ it('error permite reintentar sin perder filtros y recupera resultados',async()=>
 })
 it('sin resultados ofrece limpieza y mantiene orden',async()=>{
   mount('/organizaciones?nombre=Otra&orden=nombre_desc')
-  fireEvent.click(await screen.findByRole('button',{name:'Limpiar filtros'}))
+  fireEvent.click(await within(screen.getByRole('region',{name:'Resultados de organizaciones'})).findByRole('button',{name:'Limpiar filtros'}))
   await waitFor(()=>expect(listarOrganizaciones).toHaveBeenLastCalledWith({nombre:'',idTipoActividad:[],ubicacion:'',orden:'nombre_desc'}))
 })

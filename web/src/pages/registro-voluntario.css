@@ -1,17 +1,492 @@
-.gv-register-page{min-height:100vh;background:#f6f8f7;padding:clamp(1rem,4vw,3rem) 0;color:#1f2937}.gv-register-container{max-width:1120px}.gv-register-back{display:inline-flex;align-items:center;min-height:44px;color:#1f6f5c;font-weight:650;margin-bottom:1rem}.gv-register-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);border-radius:20px;overflow:hidden;border:1px solid #dbe7e2;box-shadow:var(--gv-shadow);background:#fff}.gv-register-brand{display:flex;flex-direction:column;justify-content:center;gap:1rem;padding:clamp(1.5rem,4vw,3rem);background:linear-gradient(135deg,#164c40,#1f6f5c);color:white}.gv-register-brand-link{display:flex;align-items:center;gap:.8rem;font-weight:750;color:#fff;text-decoration:none;font-size:1.25rem}.gv-register-brand-link img{background:#fff;padding:6px;border-radius:14px;flex:none}.gv-register-eyebrow{font-size:.78rem;color:#d5ede5;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.gv-register-brand h2{font-size:clamp(1.9rem,3.8vw,3rem);line-height:1.1;color:#fff;margin:0}.gv-register-brand p,.gv-register-brand ul{margin:0;color:#e6f2ef;line-height:1.6}.gv-register-brand ul{padding-left:1.2rem}.gv-register-brand li+li{margin-top:.55rem}.gv-register-card{padding:clamp(1.25rem,4vw,2.6rem);min-width:0}.gv-register-card h1{font-size:clamp(1.5rem,3vw,2rem);color:#164c40;margin:0 0 .6rem;line-height:1.2}.gv-register-card>p{color:#52635d;line-height:1.6;margin:0 0 1.3rem}.gv-register-form{display:grid;gap:1rem}.gv-register-form .field-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}.gv-register-form .field{display:flex;flex-direction:column;gap:.4rem;min-width:0;margin:0}.gv-register-form label{font-weight:650;font-size:.92rem;color:#1f2937}.gv-register-form input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:.7rem .8rem;border:1px solid #bdcdc5;border-radius:9px;background:#fff;font:inherit;color:#1f2937}.gv-register-form .primary-button{width:100%;min-height:46px;margin-top:.25rem}.gv-register-hint{color:#52635d;font-size:.82rem;margin:0}.gv-register-card .gv-register-existing{margin:1.25rem 0 .4rem;padding-top:1rem;border-top:1px solid #dbe7e2;font-size:.92rem}.gv-register-card>a{color:#1f6f5c;font-weight:650;display:inline-block;padding:.45rem 0}.gv-register-page :focus-visible{outline:3px solid #1f6f5c;outline-offset:3px}.gv-register-brand :focus-visible{outline-color:#f4b942}.gv-register-form .error-state,.gv-register-form .success-state{overflow-wrap:anywhere}.gv-register-brand-link:hover{color:white;text-decoration:underline}
-@media(max-width:850px){.gv-register-grid{grid-template-columns:1fr}.gv-register-brand{gap:.65rem}.gv-register-brand ul{display:none}}
-@media(max-width:540px){.gv-register-form .field-row{grid-template-columns:1fr}.gv-register-card{padding:1rem}.gv-register-brand{padding:1.2rem}}
+.gv-register-page {
+  min-height: 100vh;
+  background: #f6f8f7;
+  padding: clamp(1rem,4vw,3rem) 0;
+  color: #1f2937;
+}
+
+.gv-register-container {
+  max-width: 1120px;
+}
+
+.gv-register-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #1f6f5c;
+  font-weight: 650;
+  margin-bottom: 1rem;
+}
+
+.gv-register-grid {
+  display: grid;
+  grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr);
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid #dbe7e2;
+  box-shadow: var(--gv-shadow);
+  background: #fff;
+}
+
+.gv-register-brand {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+  padding: clamp(1.5rem,4vw,3rem);
+  background: linear-gradient(135deg,#164c40,#1f6f5c);
+  color: white;
+}
+
+.gv-register-brand-link {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  font-weight: 750;
+  color: #fff;
+  text-decoration: none;
+  font-size: 1.25rem;
+}
+
+.gv-register-brand-link img {
+  background: #fff;
+  padding: 6px;
+  border-radius: 14px;
+  flex: none;
+}
+
+.gv-register-eyebrow {
+  font-size: .78rem;
+  color: #d5ede5;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.gv-register-brand h2 {
+  font-size: clamp(1.9rem,3.8vw,3rem);
+  line-height: 1.1;
+  color: #fff;
+  margin: 0;
+}
+
+.gv-register-brand p,.gv-register-brand ul {
+  margin: 0;
+  color: #e6f2ef;
+  line-height: 1.6;
+}
+
+.gv-register-brand ul {
+  padding-left: 1.2rem;
+}
+
+.gv-register-brand li+li {
+  margin-top: .55rem;
+}
+
+.gv-register-card {
+  padding: clamp(1.25rem,4vw,2.6rem);
+  min-width: 0;
+}
+
+.gv-register-card h1 {
+  font-size: clamp(1.5rem,3vw,2rem);
+  color: #164c40;
+  margin: 0 0 .6rem;
+  line-height: 1.2;
+}
+
+.gv-register-card>p {
+  color: #52635d;
+  line-height: 1.6;
+  margin: 0 0 1.3rem;
+}
+
+.gv-register-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.gv-register-form .field-row {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: .85rem;
+}
+
+.gv-register-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.gv-register-form label {
+  font-weight: 650;
+  font-size: .92rem;
+  color: #1f2937;
+}
+
+.gv-register-form input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .7rem .8rem;
+  border: 1px solid #bdcdc5;
+  border-radius: 9px;
+  background: #fff;
+  font: inherit;
+  color: #1f2937;
+}
+
+.gv-register-form .primary-button {
+  width: 100%;
+  min-height: 46px;
+  margin-top: .25rem;
+}
+
+.gv-register-hint {
+  color: #52635d;
+  font-size: .82rem;
+  margin: 0;
+}
+
+.gv-register-card .gv-register-existing {
+  margin: 1.25rem 0 .4rem;
+  padding-top: 1rem;
+  border-top: 1px solid #dbe7e2;
+  font-size: .92rem;
+}
+
+.gv-register-card>a {
+  color: #1f6f5c;
+  font-weight: 650;
+  display: inline-block;
+  padding: .45rem 0;
+}
+
+.gv-register-page :focus-visible {
+  outline: 3px solid #1f6f5c;
+  outline-offset: 3px;
+}
+
+.gv-register-brand :focus-visible {
+  outline-color: #f4b942;
+}
+
+.gv-register-form .error-state,.gv-register-form .success-state {
+  overflow-wrap: anywhere;
+}
+
+.gv-register-brand-link:hover {
+  color: white;
+  text-decoration: underline;
+}
+
+@media (max-width:850px) {
+  .gv-register-grid {
+    grid-template-columns: 1fr;
+  }
+  .gv-register-brand {
+    gap: .65rem;
+  }
+  .gv-register-brand ul {
+    display: none;
+  }
+}
+
+@media (max-width:540px) {
+  .gv-register-form .field-row {
+    grid-template-columns: 1fr;
+  }
+  .gv-register-card {
+    padding: 1rem;
+  }
+  .gv-register-brand {
+    padding: 1.2rem;
+  }
+}
 
 /* Confirmación persistente de registro: no depende de estilos de Inicio. */
-.gv-register-confirmation{display:grid;gap:1.25rem;text-align:center;color:#164c40;align-content:center;min-height:300px}
-.gv-register-confirmation [role="status"]{display:block;color:#164c40}
-.gv-register-confirmation-icon{width:96px;height:96px;margin:0 auto 1.15rem;display:grid;place-items:center;border-radius:50%;background:#e6f2ef;box-shadow:inset 0 0 0 9px #d0e9df;animation:gvRegisterConfirm .45s ease-out both}
-.gv-register-confirmation p{margin:.65rem 0 0;color:#52635d;line-height:1.6}
-.gv-register-next-steps{text-align:left;border-top:1px solid #dbe7e2;padding-top:1rem;color:#52635d;line-height:1.6}
-.gv-register-next-steps h2{font-size:1.05rem;color:#164c40;margin:0 0 .65rem}
-.gv-register-next-steps ol{margin:0;padding-left:1.35rem}.gv-register-next-steps li+li{margin-top:.5rem}
-.gv-register-confirmation .gv-register-return{display:flex;justify-content:center;align-items:center;min-height:46px;text-decoration:none;color:white;background:#1f6f5c;border-radius:9px;padding:.7rem 1rem}
-.gv-register-confirmation>a:not(.gv-register-return),.gv-register-again{color:#1f6f5c;font-weight:650;text-decoration:underline}
-.gv-register-again{border:0;background:transparent;font:inherit;font-weight:650;cursor:pointer;min-height:44px}
-@keyframes gvRegisterConfirm{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
-@media(prefers-reduced-motion: reduce){.gv-register-confirmation-icon{animation:none}}
+
+.gv-register-confirmation {
+  display: grid;
+  gap: 1.25rem;
+  text-align: center;
+  color: #164c40;
+  align-content: center;
+  min-height: 300px;
+}
+
+.gv-register-confirmation [role="status"] {
+  display: block;
+  color: #164c40;
+}
+
+.gv-register-confirmation-icon {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 1.15rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #e6f2ef;
+  box-shadow: inset 0 0 0 9px #d0e9df;
+  animation: gvRegisterConfirm .45s ease-out both;
+}
+
+.gv-register-confirmation p {
+  margin: .65rem 0 0;
+  color: #52635d;
+  line-height: 1.6;
+}
+
+.gv-register-next-steps {
+  text-align: left;
+  border-top: 1px solid #dbe7e2;
+  padding-top: 1rem;
+  color: #52635d;
+  line-height: 1.6;
+}
+
+.gv-register-next-steps h2 {
+  font-size: 1.05rem;
+  color: #164c40;
+  margin: 0 0 .65rem;
+}
+
+.gv-register-next-steps ol {
+  margin: 0;
+  padding-left: 0;
+  list-style-position: inside;
+  text-align: left;
+}
+
+.gv-register-next-steps li+li {
+  margin-top: .5rem;
+}
+
+.gv-register-confirmation .gv-register-return {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  text-decoration: none;
+  color: white;
+  background: #1f6f5c;
+  border-radius: 9px;
+  padding: .7rem 1rem;
+}
+
+.gv-register-confirmation>a:not(.gv-register-return),.gv-register-again {
+  color: #1f6f5c;
+  font-weight: 650;
+  text-decoration: underline;
+}
+
+.gv-register-again {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+@keyframes gvRegisterConfirm {
+  from {
+    opacity: 0;
+    transform: scale(.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-register-confirmation-icon {
+    animation: none;
+  }
+}
+
+/* WEB-05: ajustes exclusivos del registro de voluntarios. */
+.gv-volunteer-register.gv-ambient.gv-ambient {
+  background: var(--gv-glow-auth);
+  padding-block: clamp(1rem, 3vw, 2rem);
+}
+
+.gv-volunteer-register .gv-register-back {
+  box-sizing: border-box;
+  padding: .6rem 1rem;
+  border: 1px solid #c5dfd4;
+  border-radius: 10px;
+  background: #e6f2ef;
+  color: #164c40;
+  text-decoration: none;
+}
+
+.gv-volunteer-register .gv-register-back:hover {
+  background: #d2e8df;
+}
+
+.gv-volunteer-register .gv-register-grid {
+  box-shadow: 0 5px 20px #164c400c;
+}
+
+.gv-volunteer-register .gv-register-brand {
+  gap: .8rem;
+  padding: clamp(1.5rem, 3.5vw, 2.6rem);
+  background: linear-gradient(145deg, #164c40, #1f6f5c);
+}
+
+.gv-volunteer-art {
+  width: 100px;
+  max-width: 100%;
+  align-self: center;
+}
+
+.gv-volunteer-register .gv-volunteer-benefits {
+  padding: 0;
+  list-style: none;
+}
+
+.gv-volunteer-benefits li {
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+}
+
+.gv-volunteer-benefits svg {
+  flex: none;
+  color: #a8d5c5;
+}
+
+.gv-volunteer-register .gv-volunteer-mobile-note {
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.gv-volunteer-register .gv-register-card {
+  padding: clamp(1.25rem, 3.5vw, 2.4rem);
+  align-content: center;
+}
+
+.gv-volunteer-register .gv-register-form {
+  gap: .85rem;
+}
+
+.gv-volunteer-register .gv-register-form input {
+  min-height: 52px;
+  border-radius: 10px;
+  font-size: 16px;
+}
+
+.gv-volunteer-register .gv-register-form input:focus {
+  border-color: #1f6f5c;
+  box-shadow: 0 0 0 3px #1f6f5c20;
+}
+
+.gv-volunteer-password {
+  position: relative;
+  min-width: 0;
+}
+
+.gv-volunteer-register .gv-volunteer-password input {
+  padding-right: 50px;
+}
+
+.gv-volunteer-eye {
+  position: absolute;
+  top: 4px;
+  right: 3px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #164c40;
+  cursor: pointer;
+}
+
+.gv-volunteer-eye:hover:not(:disabled) {
+  background: #e6f2ef;
+}
+
+.gv-volunteer-register .gv-register-form input:disabled {
+  background: #f6f8f7;
+}
+
+.gv-volunteer-register button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.gv-volunteer-register .gv-register-form .error-state {
+  border: 1px solid #f0b8b8;
+  background: #fff1f1;
+  color: #991b1b;
+}
+
+.gv-volunteer-register .gv-register-form .primary-button {
+  min-height: 52px;
+  font-size: 1rem;
+  font-weight: 700;
+  background: #1f6f5c;
+  box-shadow: none;
+}
+
+.gv-volunteer-register .gv-register-form .primary-button:hover:not(:disabled) {
+  background: #164c40;
+}
+
+.gv-volunteer-register .gv-register-card .gv-volunteer-app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  min-height: 48px;
+  padding: .65rem .75rem;
+  border: 1px solid #c5dfd4;
+  border-radius: 10px;
+  background: #e6f2ef;
+  color: #164c40;
+  font-size: .9rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.gv-volunteer-app svg {
+  flex: none;
+}
+
+.gv-volunteer-register .gv-register-card .gv-volunteer-app:hover {
+  background: #d2e8df;
+}
+
+@media (max-width:850px) {
+  .gv-volunteer-register .gv-register-brand {
+    gap: .55rem;
+    padding: 1.25rem;
+  }
+
+  .gv-volunteer-register .gv-register-brand > :is(.gv-volunteer-art, .gv-register-eyebrow, .gv-volunteer-benefits, p) {
+    display: none;
+  }
+
+  .gv-volunteer-register .gv-register-brand h2 {
+    font-size: clamp(1.25rem, 4vw, 1.65rem);
+  }
+}
+
+
+
+@media (max-width:540px) {
+  .gv-volunteer-register .gv-register-card {
+    padding: 1rem;
+  }
+}

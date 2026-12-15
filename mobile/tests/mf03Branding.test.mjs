@@ -23,10 +23,20 @@ test('MF03-08 mantiene raíz estable y monta destino detrás de la carga',()=>{
   assert.match(s,/startupOverlay: \{ \.\.\.StyleSheet.absoluteFillObject/);
   assert.match(s,/pointerEvents=\{startupFinished \? 'auto' : 'none'\}/);
 });
-test('MF03-09 espera mínimo, fuentes y layout; cancela frames pendientes',()=>{
+test('MF03-09 espera mínimo, fuentes, layout e identidad; cancela frames pendientes',()=>{
   const s=read('App.js').toString();
-  assert.match(s,/if \(startupFinished \|\| !startupMinimumElapsed \|\| !startupFontsReady \|\| !startupContentLaidOut\) return/);
+  assert.match(s,/if \(startupFinished \|\| !startupMinimumElapsed \|\| !startupFontsReady \|\| !startupContentLaidOut \|\| !startupSessionResolved\) return/);
   assert.match(s,/const firstFrame = requestAnimationFrame\(\(\) => \{\s*secondFrame = requestAnimationFrame\(\(\) => setStartupFinished\(true\)\)/);
   assert.match(s,/cancelAnimationFrame\(firstFrame\)/);
   assert.match(s,/cancelAnimationFrame\(secondFrame\)/);
+});
+
+ test('MF03-10 resuelve arranque al elegir el destino sin esperar precargas',()=>{
+  const s=read('App.js').toString();
+  const restore=s.slice(s.indexOf('const verificarSesionGuardada = async'),s.indexOf('// CONFIRMACIÓN DE REGISTRO EXITOSO'));
+  for(const role of ['VOLUNTARIO_INICIO','ORGANIZACION_INICIO','ADMIN_HOME']) {
+    assert.match(restore,new RegExp("setCurrentScreen\\(\\s*'"+role+"'\\s*\\);\\s*setStartupSessionResolved\\(true\\);"));
+  }
+  assert.match(restore,/\.finally\(\(\) => \{[\s\S]*?restauracionInicialEnCursoRef.current = false;\s*setStartupSessionResolved\(true\);/);
+  assert.match(s,/\[startupFinished, startupMinimumElapsed, startupFontsReady, startupContentLaidOut, startupSessionResolved\]/);
 });

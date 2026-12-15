@@ -160,6 +160,20 @@ export function filtrarInscripciones(
 
 }
 
+// Contar todos los filtros en una sola pasada, con la misma regla visual.
+export function contarInscripcionesPorFiltro(inscripciones = []) {
+  const cantidades = Object.fromEntries(FILTROS_INSCRIPCIONES.map(({ key }) => [key, 0]));
+  if (!Array.isArray(inscripciones)) return cantidades;
+  cantidades.TODAS = inscripciones.length;
+  for (const inscripcion of inscripciones) {
+    const estado = obtenerEstadoVisualInscripcion(inscripcion);
+    if (estado !== 'TODAS' && Object.prototype.hasOwnProperty.call(cantidades, estado)) {
+      cantidades[estado] += 1;
+    }
+  }
+  return cantidades;
+}
+
 // ======================================================
 // RESUMEN DE INSCRIPCIONES
 // ======================================================
@@ -247,77 +261,26 @@ export function puedeCancelarInscripcion(
     return false;
   }
 
-  const estadoInscripcion =
-    inscripcion.estado;
-
-  const estadoOportunidad =
-    inscripcion.oportunidad_estado;
-
-  if (
-    !['PENDIENTE', 'ACEPTADA']
-      .includes(estadoInscripcion)
-  ) {
+  if (!['PENDIENTE', 'ACEPTADA'].includes(inscripcion.estado)) {
     return false;
   }
 
-  if (
-    inscripcion.fecha_fin == null
-  ) {
+  if (inscripcion.oportunidad_estado !== 'PUBLICADA') {
     return false;
   }
 
-  const fechaFin =
-    new Date(inscripcion.fecha_fin).getTime();
-
-  const momentoActual =
-    ahora.getTime();
-
-  if (
-    !Number.isFinite(fechaFin) ||
-    !Number.isFinite(momentoActual) ||
-    fechaFin <= momentoActual
-  ) {
+  if (inscripcion.fecha_fin == null) {
     return false;
   }
 
-  // Oportunidad publicada y vigente.
-  // Permite retirar solicitudes y cancelar aceptaciones.
+  const fechaFin = new Date(inscripcion.fecha_fin).getTime();
+  const momentoActual = ahora.getTime();
 
-  if (estadoOportunidad === 'PUBLICADA') {
-    return true;
-  }
-
-  // Oportunidad cerrada.
-  // Solo aceptadas y hasta 24 horas antes del inicio.
-
-  if (
-    estadoOportunidad === 'CERRADA' &&
-    estadoInscripcion === 'ACEPTADA'
-  ) {
-
-    if (inscripcion.fecha_inicio == null) {
-      return false;
-    }
-
-    const fechaInicio =
-      new Date(inscripcion.fecha_inicio).getTime();
-
-    if (!Number.isFinite(fechaInicio)) {
-      return false;
-    }
-
-    const horasMinimas = 24;
-
-    const plazoMinimo =
-      horasMinimas * 60 * 60 * 1000;
-
-    return (
-      fechaInicio - momentoActual >= plazoMinimo
-    );
-
-  }
-
-  return false;
+  return (
+    Number.isFinite(fechaFin) &&
+    Number.isFinite(momentoActual) &&
+    fechaFin > momentoActual
+  );
 
 }
 
@@ -374,7 +337,7 @@ export function obtenerMotivoCancelacionNoDisponible(
       fechaFin <= ahora.getTime()
     ) {
 
-      return 'La actividad ha terminado.';
+      return 'La actividad ya llegó a su fecha de finalización.';
 
     }
 
@@ -385,7 +348,7 @@ export function obtenerMotivoCancelacionNoDisponible(
     inscripcion.estado === 'ACEPTADA'
   ) {
 
-    return 'Finalizó el plazo para darte de baja.';
+    return 'La organización cerró las inscripciones. Ya no podés cancelar tu participación.';
 
   }
 
@@ -393,7 +356,7 @@ export function obtenerMotivoCancelacionNoDisponible(
     inscripcion.oportunidad_estado === 'CERRADA'
   ) {
 
-    return 	'Inscripciones cerradas.';
+    return 'Las inscripciones están cerradas.';
 
   }
 

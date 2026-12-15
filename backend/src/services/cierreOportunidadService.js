@@ -37,14 +37,46 @@ const registrarEnviosPush = async (
 
 
 // ======================================================
-// CIERRE TRANSACCIONAL DE OPORTUNIDAD
-// F3.C.17
+// RECHAZAR SOLICITUDES PENDIENTES Y NOTIFICAR
+// Se utiliza tanto al cerrar manualmente como al finalizar
+// automáticamente una oportunidad vencida.
+// ======================================================
+
+const rechazarPendientesYNotificar = async (
+  idOportunidad,
+  client
+) => {
+
+  const rechazadas =
+    await inscripcionRepository.rechazarPendientesPorCierre(
+      idOportunidad,
+      client
+    );
+
+  for (const inscripcion of rechazadas) {
+
+    const notificaciones =
+      await notificacionRepository.crearPorRechazoAutomaticoInscripcion(
+        inscripcion.id_inscripcion,
+        client
+      );
+
+    await registrarEnviosPush(notificaciones, client);
+
+  }
+
+  return rechazadas;
+
+};
+
+
+// ======================================================
+// CIERRE MANUAL DE INSCRIPCIONES
 // ======================================================
 
 const cerrar = async (
   idOportunidad,
-  idOrganizacion,
-  { automatico = false } = {}
+  idOrganizacion
 ) => {
 
   const client = await pool.connect();
@@ -53,121 +85,105 @@ const cerrar = async (
 
     await client.query('BEGIN');
 
-
-    // ==================================================
-    // 1. CERRAR OPORTUNIDAD
-    // ==================================================
-
     const oportunidad =
       await oportunidadRepository.cerrarOportunidad(
         idOportunidad,
         idOrganizacion,
-        client,
-        { automatico }
+        client
       );
 
-
     if (!oportunidad) {
-
-      // En un cierre automático puede ocurrir que
-      // otra ejecución ya haya cerrado la oportunidad
-      // o que su fecha haya cambiado.
-
-      if (automatico) {
-
-        await client.query('ROLLBACK');
-
-        return null;
-
-      }
-
 
       const error = new Error(
         'La oportunidad ya no puede cerrarse'
       );
 
       error.status = 409;
-
       throw error;
 
     }
 
-
-    // ==================================================
-    // 2. RECHAZAR SOLICITUDES PENDIENTES
-    // ==================================================
-
-    const rechazadas =
-      await inscripcionRepository
-        .rechazarPendientesPorCierre(
-          idOportunidad,
-          client
-        );
-
-
-    // ==================================================
-    // 3. NOTIFICAR A VOLUNTARIOS RECHAZADOS
-    // ==================================================
-
-    for (const inscripcion of rechazadas) {
-
-      const notificaciones =
-        await notificacionRepository
-          .crearPorRechazoAutomaticoInscripcion(
-            inscripcion.id_inscripcion,
-            client
-          );
-
-
-      await registrarEnviosPush(
-        notificaciones,
-        client
-      );
-
-    }
-
-
-    // ==================================================
-    // 4. NOTIFICAR CIERRE AUTOMÁTICO A LA ORGANIZACIÓN
-    // ==================================================
-
-    if (automatico) {
-
-      const notificaciones =
-        await notificacionRepository
-          .crearPorCierreAutomaticoOportunidad(
-            idOportunidad,
-            client
-          );
-
-
-      await registrarEnviosPush(
-        notificaciones,
-        client
-      );
-
-    }
-
-
-    // ==================================================
-    // 5. CONFIRMAR TRANSACCIÓN
-    // ==================================================
+    await rechazarPendientesYNotificar(
+      idOportunidad,
+      client
+    );
 
     await client.query('COMMIT');
-
 
     return oportunidad;
 
   }
-
   catch (error) {
 
     await client.query('ROLLBACK');
-
     throw error;
 
   }
+  finally {
 
+    client.release();
+
+  }
+
+};
+
+
+// ======================================================
+// FINALIZACIÓN AUTOMÁTICA AL ALCANZAR FECHA_FIN
+// PUBLICADA/CERRADA -> FINALIZADA
+// ======================================================
+
+const finalizarAutomaticamente = async (
+  idOportunidad,
+  idOrganizacion
+) => {
+
+  const client = await pool.connect();
+
+  try {
+
+    await client.query('BEGIN');
+
+    const oportunidad =
+      await oportunidadRepository.finalizarOportunidadVencida(
+        idOportunidad,
+        idOrganizacion,
+        client
+      );
+
+    // Otra instancia del worker pudo procesarla primero,
+    // o la oportunidad pudo cambiar antes de tomar el bloqueo.
+    if (!oportunidad) {
+
+      await client.query('ROLLBACK');
+      return null;
+
+    }
+
+    await rechazarPendientesYNotificar(
+      idOportunidad,
+      client
+    );
+
+    const notificaciones =
+      await notificacionRepository.crearPorFinalizacionAutomaticaOportunidad(
+        idOportunidad,
+        client
+      );
+
+    await registrarEnviosPush(notificaciones, client);
+
+    await client.query('COMMIT');
+
+    return oportunidad;
+
+  }
+  catch (error) {
+
+    await client.query('ROLLBACK');
+    throw error;
+
+  }
   finally {
 
     client.release();
@@ -184,5 +200,7 @@ const cerrar = async (
 module.exports = {
 
   cerrar,
+
+  finalizarAutomaticamente,
 
 };

@@ -9,7 +9,7 @@ const doc=()=>crearDocumento('libre',{nombre_visible:'Organización de prueba',d
 function add(d,t,c={}){const b=nuevoBloque(t,d.bloques.length);Object.assign(b.contenido,c);d.bloques.push(b);return b}
 const wa='https://wa.me/5493420000000', fb='https://www.facebook.com/profile.php?id=123';
 const mount=(d,props={})=>render(<MemoryRouter><RenderizadorModular documento={d} {...props}/></MemoryRouter>)
-const studio=d=>render(<MemoryRouter><ConstructorStudio documento={d} demo/></MemoryRouter>)
+const studio=d=>{const r=render(<MemoryRouter><ConstructorStudio documento={d} demo/></MemoryRouter>);fireEvent.click(screen.getByRole('button',{name:'Avanzada'}));return r}
 const lienzo=()=>screen.getByRole('region',{name:'Lienzo del perfil'}), prop=()=>screen.getByRole('complementary',{name:'Propiedades del bloque'})
 const seleccionar=b=>fireEvent.click(lienzo().querySelector(`#mp-${b.id} .mp-edit-label`))
 describe('MF04.7.E.4 — WhatsApp y navegación segura',()=>{

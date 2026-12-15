@@ -949,11 +949,11 @@ const crearPorRechazoAutomaticoInscripcion = async (
 
       i.id_voluntario,
 
-      'Inscripciones cerradas',
+      'Solicitud no aceptada',
 
       'Tu solicitud para participar en "' ||
       o.titulo ||
-      '" no fue aceptada debido al cierre de las inscripciones.',
+      '" fue rechazada porque las inscripciones ya no estaban disponibles.',
 
       'INSCRIPCION_RECHAZADA',
 
@@ -1001,65 +1001,42 @@ const crearPorRechazoAutomaticoInscripcion = async (
 };
 
 // ======================================================
-// NOTIFICACIÓN DE CIERRE AUTOMÁTICO
-// F3.C.17
+// NOTIFICACIÓN DE FINALIZACIÓN AUTOMÁTICA
 // ======================================================
 
-const crearPorCierreAutomaticoOportunidad = async (
+const crearPorFinalizacionAutomaticaOportunidad = async (
   idOportunidad,
   db = pool
 ) => {
 
   const query = `
-
     INSERT INTO notificacion (
-
       id_usuario,
       titulo,
       mensaje,
       tipo,
       id_oportunidad
-
     )
-
     SELECT
-
       u.id_usuario,
-
-      'Inscripciones cerradas',
-
-      'Las inscripciones de "' ||
-      o.titulo ||
-      '" se cerraron automáticamente al alcanzar la fecha de finalización. Ya podés gestionar la finalización de la actividad.',
-
-      'OPORTUNIDAD_CERRADA_AUTOMATICAMENTE',
-
+      'Actividad finalizada',
+      'La actividad "' || o.titulo ||
+      '" finalizó automáticamente al llegar la fecha indicada. Ya podés registrar la asistencia de los voluntarios.',
+      'OPORTUNIDAD_FINALIZADA_AUTOMATICAMENTE',
       o.id_oportunidad
-
     FROM oportunidad o
-
     INNER JOIN organizacion org
       ON org.id_organizacion = o.id_organizacion
-
     INNER JOIN usuario u
       ON u.id_usuario = org.id_usuario
-
     WHERE o.id_oportunidad = $1
-
-      AND o.estado = 'CERRADA'
-
+      AND o.estado = 'FINALIZADA'
       AND u.rol = 'ORGANIZACION'
-
       AND u.estado_cuenta = 'ACTIVA'
-
     ON CONFLICT
-      ON CONSTRAINT
-        uq_notificacion_usuario_tipo_oportunidad
-
+      ON CONSTRAINT uq_notificacion_usuario_tipo_oportunidad
     DO NOTHING
-
     RETURNING
-
       id_notificacion,
       id_usuario,
       titulo,
@@ -1067,17 +1044,13 @@ const crearPorCierreAutomaticoOportunidad = async (
       tipo,
       id_oportunidad,
       creada_en;
-
   `;
 
-  const { rows } = await db.query(
-    query,
-    [idOportunidad]
-  );
-
+  const { rows } = await db.query(query, [idOportunidad]);
   return rows;
 
 };
+
 
 // ======================================================
 // F3.D - NOTIFICACIONES POR GESTIÓN DE DONACIONES
@@ -1172,7 +1145,7 @@ module.exports = {
   crearPorCancelacionInscripcionAceptada,
 
   crearPorNuevaDonacionOrganizacion,
-  crearPorCierreAutomaticoOportunidad,
+  crearPorFinalizacionAutomaticaOportunidad,
 
   crearPorOportunidadCancelada,
   crearPorRechazoAutomaticoInscripcion,

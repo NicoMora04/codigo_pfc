@@ -15,4 +15,15 @@ test('diseño adaptable, foco visible y movimiento reducido',()=>{
   assert.match(css,/repeat\(3, minmax\(0, 1fr\)\)/); assert.match(css,/max-width: 700px/); assert.match(css,/:focus-visible/); assert.match(css,/prefers-reduced-motion: reduce/)
 })
 
-test('mapa cerrado inicialmente y desmontado al cerrar',()=>{const map=read('../../src/components/home/HomeMap.jsx');const style=read('../../src/components/home/home-map.css');assert.match(map,/useState\(false\)/);assert.match(map,/hidden=\{!open\}/);assert.match(map,/open&&<HomeMapContent\/>/);assert.match(map,/aria-expanded=\{open\}/);assert.doesNotMatch(map,/IntersectionObserver/);assert.match(style,/#gv-home-map-panel\[hidden\]\{display:none!important\}/)})
+test('mapa abierto inicialmente, carga diferida y desmontaje al cerrar', () => {
+  const map = read('../../src/components/home/HomeMap.jsx')
+  const style = read('../../src/components/home/home-map.css')
+
+  assert.match(map, /\[open,setOpen\]=useState\(true\)/)
+  assert.match(map, /hidden=\{!open\}/)
+  assert.match(map, /open&&\(near\?<HomeMapContent\/>/)
+  assert.match(map, /aria-expanded=\{open\}/)
+  assert.match(map, /new IntersectionObserver/)
+  assert.match(map, /observer.disconnect\(\)/)
+  assert.match(style, /#gv-home-map-panel\[hidden\]\{display:none!important\}/)
+})

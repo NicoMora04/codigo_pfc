@@ -165,7 +165,9 @@
       "disenos": {
         "opciones": [
           "cuadricula",
-          "directorio"
+          "directorio",
+          "carrusel",
+          "carrusel_compacto"
         ],
         "predeterminados": {
           "comunidad": "cuadricula",
@@ -198,7 +200,10 @@
           "directorio",
           "vertical",
           "imagen_izquierda",
-          "imagen_derecha"
+          "imagen_derecha",
+          "carrusel",
+          "carrusel_destacado",
+          "carrusel_inmersivo"
         ],
         "predeterminados": {
           "comunidad": "cuadricula",
@@ -231,7 +236,10 @@
           "directorio",
           "vertical",
           "imagen_izquierda",
-          "imagen_derecha"
+          "imagen_derecha",
+          "carrusel",
+          "carrusel_destacado",
+          "carrusel_inmersivo"
         ],
         "predeterminados": {
           "comunidad": "cuadricula",
@@ -264,7 +272,10 @@
           "directorio",
           "vertical",
           "imagen_izquierda",
-          "imagen_derecha"
+          "imagen_derecha",
+          "carrusel",
+          "carrusel_destacado",
+          "carrusel_compacto"
         ],
         "predeterminados": {
           "comunidad": "cuadricula",
@@ -292,7 +303,9 @@
           "directorio",
           "vertical",
           "imagen_izquierda",
-          "imagen_derecha"
+          "imagen_derecha",
+          "carrusel",
+          "carrusel_destacado"
         ],
         "predeterminados": {
           "comunidad": "cuadricula",
@@ -410,7 +423,10 @@
           "mosaico",
           "cuadricula",
           "carrusel",
-          "vertical"
+          "vertical",
+          "carrusel_destacado",
+          "carrusel_inmersivo",
+          "album"
         ],
         "predeterminados": {
           "comunidad": "mosaico",
@@ -425,11 +441,13 @@
       "categoria": "Multimedia",
       "campos": {
         "url": "video",
-        "texto": "texto"
+        "texto": "texto",
+        "archivo": "videoRecursoOpcional"
       },
       "inicial": {
         "url": "",
-        "texto": ""
+        "texto": "",
+        "archivo": null
       },
       "disenos": {
         "opciones": [
@@ -468,7 +486,10 @@
           "directorio",
           "vertical",
           "imagen_izquierda",
-          "imagen_derecha"
+          "imagen_derecha",
+          "carrusel",
+          "carrusel_destacado",
+          "carrusel_inmersivo"
         ],
         "predeterminados": {
           "comunidad": "cuadricula",
@@ -498,7 +519,10 @@
         "opciones": [
           "cuadricula",
           "vertical",
-          "destacado"
+          "destacado",
+          "carrusel",
+          "carrusel_destacado",
+          "carrusel_compacto"
         ],
         "predeterminados": {
           "comunidad": "cuadricula",
@@ -583,7 +607,9 @@
         "opciones": [
           "cuadricula",
           "franja",
-          "directorio"
+          "directorio",
+          "carrusel",
+          "carrusel_compacto"
         ],
         "predeterminados": {
           "comunidad": "cuadricula",

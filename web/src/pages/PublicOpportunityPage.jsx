@@ -7,6 +7,7 @@ import { MediaImage, StatusBadge, Skeleton, ErrorState, EmptyState } from '../co
 import { initials, opportunityBadges, opportunityDetailLocation } from '../components/ui/portalPresentation.js'
 import { opportunityImage } from '../components/home/opportunityImages.js'
 import { oportunidadPublicaVigente, oportunidadPublicaSinCupos } from '../utils/publicOpportunityAvailability.js'
+import { getCategoryVisual } from '../components/ui/categoryVisuals.js'
 import OpportunityCategoryCover from '../components/ui/OpportunityCategoryCover.jsx'
 import { publicMapLocation } from '../components/map/publicMapLocation.js'
 import '../styles/public-opportunity.css'
@@ -25,7 +26,7 @@ class MapLoadBoundary extends Component {
 
 const timezone = 'America/Argentina/Cordoba'
 const dateFormat = new Intl.DateTimeFormat('es-AR', { dateStyle: 'long', timeZone: timezone })
-const timeFormat = new Intl.DateTimeFormat('es-AR', { timeStyle: 'short', timeZone: timezone })
+const timeFormat = new Intl.DateTimeFormat('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: timezone })
 const paths = {
   back: 'M19 12H5m7-7-7 7 7 7',
   share: 'M12 16V3m-5 5 5-5 5 5M5 13v7h14v-7',
@@ -72,10 +73,14 @@ export default function PublicOpportunityPage() {
 function OpportunityDetail({ id }) {
   const [state, setState] = useState({ loading: true })
   const [attempt, setAttempt] = useState(0)
+  function retry() {
+    setState({ loading: true })
+    setAttempt(a => a + 1)
+  }
+
   useEffect(() => {
     let active = true
     const controller = new AbortController()
-    setState({ loading: true })
     obtenerOportunidad(id, { signal: controller.signal })
       .then(item => { if (active) setState({ item }) })
       .catch(e => { if (active) setState({ error: e.status === 404 ? 'missing' : 'error' }) })
@@ -84,6 +89,7 @@ function OpportunityDetail({ id }) {
   const o = state.item
   const visible = o && oportunidadPublicaVigente(o)
   const image = opportunityImage(o)
+  const categoryVisual = getCategoryVisual(o?.tipo_actividad)
   const badges = visible ? opportunityBadges(o) : []
   const full = visible && oportunidadPublicaSinCupos(o)
   const availability = badges.find(b => b.label === 'Cupos ilimitados' || b.label === 'Sin cupos' || /cupos? disponibles?$/.test(b.label))
@@ -92,22 +98,33 @@ function OpportunityDetail({ id }) {
   return <main className="gv-opportunity-page">
     <div className="site-container gv-od-container">
       <nav className="gv-od-topbar" aria-label="Navegación de oportunidad">
-        <Link className="gv-od-back" to="/"><Icon name="back" /> Volver al inicio</Link>
-        {visible && <PublicShare kind="oportunidad" identifier={id} title={o.titulo} label="Compartir oportunidad" className="gv-od-share-top"><Icon name="share" /> </PublicShare>}
+        <Link className="gv-od-back" to="/">Volver al inicio</Link>
+        {visible && <PublicShare kind="oportunidad" identifier={id} title={o.titulo} label="Compartir oportunidad" className="gv-od-share-top" compact />}
       </nav>
-      {state.loading ? <Skeleton label="Cargando oportunidad" count={1} /> : state.error === 'error' ? <ErrorState title="No pudimos cargar la oportunidad" onRetry={() => setAttempt(a => a + 1)} /> : !visible ? <EmptyState title="Oportunidad no disponible" description="Es posible que ya no esté publicada." /> : <>
+      {state.loading ? <Skeleton label="Cargando oportunidad" count={1} /> : state.error === 'error' ? <ErrorState title="No pudimos cargar la oportunidad" onRetry={retry} /> : !visible ? <EmptyState title="Oportunidad no disponible" description="Es posible que ya no esté publicada." /> : <>
         <MediaImage src={image?.url} alt={image?.texto_alternativo || ''} backendUrl={BACKEND_URL} className="gv-od-cover" fallback={<OpportunityCategoryCover category={o.tipo_actividad} />} loading="eager" />
         <header className="gv-od-heading">
           <div className="gv-chips">
-            {text(o.tipo_actividad) && <span className="gv-od-category">{o.tipo_actividad}</span>}
+            {text(o.tipo_actividad) && <span className="gv-od-category" style={{ color: categoryVisual.iconColor, backgroundColor: categoryVisual.backgroundColor }}><span className="gv-od-category-icon"><OpportunityCategoryCover category={o.tipo_actividad} /></span>{o.tipo_actividad}</span>}
             {badges.filter(b => b !== availability).map(b => <StatusBadge key={b.label} tone={b.tone}>{b.label}</StatusBadge>)}
           </div>
           <h1>{o.titulo}</h1>
           {text(o.organizacion) && <div className="gv-od-organization">
             <span className="gv-od-org-avatar" aria-hidden="true">{initials(o.organizacion)}</span>
             <div className="gv-od-org-text"><span className="gv-od-eyebrow">Organización responsable</span>
-              {o.organizacion_slug || /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(o.id_organizacion || "") ? <Link className="gv-od-org-link" to={o.organizacion_slug ? `/organizaciones/${encodeURIComponent(o.organizacion_slug)}` : `/organizaciones/id/${encodeURIComponent(o.id_organizacion)}`}>{o.organizacion}<Icon name="chevron" /></Link> : <strong>{o.organizacion}</strong>}
-              <span className="gv-od-verified"><Icon name="check" /> Organización verificada</span>
+              {typeof o.organizacion_slug === 'string' && /^[a-z0-9][a-z0-9_-]*$/i.test(o.organizacion_slug) ? (
+                <Link className="gv-od-org-link" to={`/organizaciones/${encodeURIComponent(o.organizacion_slug)}`}>
+                  {o.organizacion}
+                  <Icon name="chevron" />
+                </Link>
+              ) : (
+                <>
+                  <strong>{o.organizacion}</strong>
+                  <p className="gv-od-org-no-page">
+                    Esta organización todavía no tiene una página personalizada publicada.
+                  </p>
+                </>
+              )}
             </div>
           </div>}
         </header>
@@ -124,7 +141,7 @@ function OpportunityDetail({ id }) {
             <section className="gv-od-panel" aria-labelledby="gv-od-location">
               <h2 id="gv-od-location">Ubicación</h2>
               <div className="gv-od-location"><span className="gv-od-fact-icon"><Icon name="pin" /></span><div><strong>{location || 'Ubicación no informada'}</strong><p className="gv-od-muted">Consultá los detalles de la actividad desde la aplicación.</p></div></div>
-              {publicMapLocation(o.ubicacion_publica) ? <MapLoadBoundary><Suspense fallback={<p className="gv-od-muted" role="status">Cargando mapa…</p>}><PublicLocationMap location={o.ubicacion_publica} /></Suspense></MapLoadBoundary> : <p className="gv-od-muted">No hay coordenadas públicas disponibles para esta actividad.</p>}
+              {publicMapLocation(o.ubicacion_publica) ? <MapLoadBoundary><Suspense fallback={<p className="gv-od-muted" role="status">Cargando mapa…</p>}><PublicLocationMap location={o.ubicacion_publica} category={o.tipo_actividad} /></Suspense></MapLoadBoundary> : <p className="gv-od-muted">No hay coordenadas públicas disponibles para esta actividad.</p>}
             </section>
           </div>
           <aside className="gv-od-sidebar" aria-labelledby="gv-od-info">
@@ -138,11 +155,11 @@ function OpportunityDetail({ id }) {
                 <Fact icon="users" label="Disponibilidad">{availability ? <StatusBadge tone={availability.tone}>{availability.label}</StatusBadge> : 'No informada'}</Fact>
               </dl>
               <div className="gv-od-participation">
-                <h3><Icon name="phone" /> Cómo participar</h3>
+                <h3>¿Querés participar?</h3>
                 {full ? <p>Esta oportunidad no tiene cupos disponibles.</p> : <>
-                  <p>Consultá la oportunidad e inscribite desde la aplicación móvil GeoVoluntario.</p>
-                  {appUrl ? <a className="gv-button gv-button--primary gv-od-app-action" href={appUrl} target="_blank" rel="noopener noreferrer"><Icon name="phone" /> Descargar GeoVoluntario</a> : <>
-                    <Link className="gv-button gv-button--secondary gv-od-app-action" to="/#gv-home-app"><Icon name="phone" /> Información de la app</Link>
+                  <p>Inscribite en esta oportunidad desde la aplicación móvil GeoVoluntario.</p>
+                  {appUrl ? <a className="gv-button gv-button--primary gv-od-app-action" href={appUrl} target="_blank" rel="noopener noreferrer">Descargar GeoVoluntario</a> : <>
+                    <Link className="gv-button gv-button--secondary gv-od-app-action" to="/#gv-home-app">Información de la app</Link>
                     <small>La descarga estará disponible próximamente. Si ya tenés la app, buscá esta actividad en ella.</small>
                   </>}
                 </>}

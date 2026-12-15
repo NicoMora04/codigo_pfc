@@ -18,6 +18,6 @@ export default function AppFooter() {
         {appDownloadUrl ? <><a href={appDownloadUrl} target="_blank" rel="noopener noreferrer">Descargar la app</a>{pageUrl && <><span>Escaneá el código QR desde tu celular.</span><div className="footer-qr"><QRCodeSVG value={pageUrl} size={110} bgColor="#ffffff" fgColor="#164C40" level="M" marginSize={4}/></div></>}</> : <span>Descarga próximamente disponible</span>}
       </div>
     </div>
-    <div className="site-container footer-bottom"><span>Proyecto Final de Carrera · Ingeniería Informática · FICH — UNL</span><span>Voluntariado Geolocalizado</span></div>
+    <div className="site-container footer-bottom"><span>© {new Date().getFullYear()} GeoVoluntario. Todos los derechos reservados.</span></div>
   </footer>
 }

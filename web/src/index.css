@@ -5378,3 +5378,61 @@ img:nth-child(n + 3) {
   background: #f3f4f6;
   color: #374151;
 }
+
+
+/* WEB-09C.22 — contact links in legacy institutional templates. */
+.template-classic__contact-card > div:has(a[href]),
+.template-community__contact-links > a[href] {
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.template-classic__contact-card > div:has(a[href]:focus-visible),
+.template-community__contact-links > a[href]:focus-visible {
+  background-color: #e6f2ef;
+  outline: 2px solid #1f6f5c;
+  outline-offset: -2px;
+  border-radius: 6px;
+}
+
+.template-classic__contact-card a[href]:focus-visible,
+.template-community__contact-links a[href]:focus-visible {
+  outline: 2px solid #1f6f5c;
+  outline-offset: 2px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .template-classic__contact-card > div:has(a[href]):hover,
+  .template-community__contact-links > a[href]:hover {
+    background-color: #e6f2ef;
+    outline: 2px solid #1f6f5c;
+    outline-offset: -2px;
+    border-radius: 6px;
+  }
+
+  .template-classic__contact-card a[href]:hover,
+  .template-community__contact-links a[href]:hover {
+    color: #164c40;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .template-classic__contact-card > div:has(a[href]),
+  .template-community__contact-links > a[href] {
+    transition: none;
+  }
+}
+
+
+/* WEB-08B — alineación y simplificación institucional */
+.gv-dashboard-v2 .gv-dashboard-action-grid.gv-dashboard-action-grid-two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 780px) {
+  .gv-dashboard-v2 .gv-dashboard-action-grid.gv-dashboard-action-grid-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -20,6 +20,9 @@ const inscripcionService =
 const oportunidadService =
   require('../src/services/oportunidadService');
 
+const cierreOportunidadService =
+  require('../src/services/cierreOportunidadService');
+
 const donacionService =
   require('../src/services/donacionService');
 
@@ -1387,6 +1390,131 @@ describe('F3.C.17 - invariantes y concurrencia', () => {
     const ins = await crearInscripcion(op, voluntarios[0], 'PENDIENTE');
     await inscripcionService.cancelarInscripcionVoluntario(ins, voluntarios[0]);
     await expect(inscripcionService.inscribirse(op, voluntarios[0])).rejects.toMatchObject({ status: 409 });
+  });
+
+  test('permite cancelar una inscripción aceptada durante una campaña PUBLICADA ya iniciada', async () => {
+    const op = await crearOportunidad('PUBLICADA');
+    const ins = await crearInscripcion(op, voluntarios[0], 'PENDIENTE');
+    await inscripcionService.aceptarInscripcion(ins, idOrganizacion);
+
+    await pool.query(
+      `
+      UPDATE oportunidad
+      SET fecha_inicio = clock_timestamp() - INTERVAL '2 days',
+          fecha_fin = clock_timestamp() + INTERVAL '2 days'
+      WHERE id_oportunidad = $1
+      `,
+      [op]
+    );
+
+    const resultado = await inscripcionService.cancelarInscripcionVoluntario(
+      ins,
+      voluntarios[0]
+    );
+    expect(resultado.estado).toBe('CANCELADA');
+  });
+
+  test('no permite cancelar una inscripción aceptada después del cierre manual', async () => {
+    const op = await crearOportunidad('PUBLICADA');
+    const ins = await crearInscripcion(op, voluntarios[0], 'PENDIENTE');
+    await inscripcionService.aceptarInscripcion(ins, idOrganizacion);
+    await oportunidadService.cerrarOportunidad(op, idOrganizacion);
+
+    await expect(
+      inscripcionService.cancelarInscripcionVoluntario(ins, voluntarios[0])
+    ).rejects.toMatchObject({ status: 409 });
+
+    const { rows } = await pool.query(
+      `SELECT estado FROM inscripcion WHERE id_inscripcion = $1`,
+      [ins]
+    );
+    expect(rows[0].estado).toBe('ACEPTADA');
+  });
+
+  test.each(['PUBLICADA', 'CERRADA'])(
+    'finaliza automáticamente una oportunidad vencida en estado %s y conserva aceptadas',
+    async estadoInicial => {
+      const op = await crearOportunidad('PUBLICADA');
+      const pendiente = await crearInscripcion(op, voluntarios[0], 'PENDIENTE');
+      const aceptada = await crearInscripcion(op, voluntarios[1], 'PENDIENTE');
+      const cancelada = await crearInscripcion(op, voluntarios[2], 'CANCELADA');
+
+      await inscripcionService.aceptarInscripcion(aceptada, idOrganizacion);
+
+      await pool.query(
+        `
+        UPDATE oportunidad
+        SET estado = $2,
+            fecha_inicio = clock_timestamp() - INTERVAL '2 days',
+            fecha_fin = clock_timestamp() - INTERVAL '1 day',
+            cerrado_en = CASE
+              WHEN $3::boolean THEN clock_timestamp() - INTERVAL '1 day'
+              ELSE NULL
+            END
+        WHERE id_oportunidad = $1
+        `,
+        [op, estadoInicial, estadoInicial === 'CERRADA']
+      );
+
+      const resultado = await cierreOportunidadService.finalizarAutomaticamente(
+        op,
+        idOrganizacion
+      );
+
+      expect(resultado.estado).toBe('FINALIZADA');
+
+      const oportunidad = await pool.query(
+        `SELECT estado, cerrado_en, finalizado_en FROM oportunidad WHERE id_oportunidad = $1`,
+        [op]
+      );
+      expect(oportunidad.rows[0].estado).toBe('FINALIZADA');
+      expect(oportunidad.rows[0].cerrado_en).not.toBeNull();
+      expect(oportunidad.rows[0].finalizado_en).not.toBeNull();
+
+      const inscripciones = await pool.query(
+        `SELECT id_inscripcion, estado FROM inscripcion WHERE id_oportunidad = $1`,
+        [op]
+      );
+      const estados = new Map(inscripciones.rows.map(row => [row.id_inscripcion, row.estado]));
+      expect(estados.get(pendiente)).toBe('RECHAZADA');
+      expect(estados.get(aceptada)).toBe('ACEPTADA');
+      expect(estados.get(cancelada)).toBe('CANCELADA');
+
+      expect(
+        await leerNotificaciones('id_inscripcion', pendiente, 'INSCRIPCION_RECHAZADA')
+      ).toHaveLength(1);
+      expect(
+        await leerNotificaciones('id_oportunidad', op, 'OPORTUNIDAD_FINALIZADA_AUTOMATICAMENTE')
+      ).toHaveLength(1);
+    }
+  );
+
+  test('dos ejecuciones concurrentes finalizan una oportunidad vencida una sola vez', async () => {
+    const op = await crearOportunidad('PUBLICADA');
+    await pool.query(
+      `
+      UPDATE oportunidad
+      SET fecha_inicio = clock_timestamp() - INTERVAL '2 days',
+          fecha_fin = clock_timestamp() - INTERVAL '1 day'
+      WHERE id_oportunidad = $1
+      `,
+      [op]
+    );
+
+    const resultados = await Promise.all([
+      cierreOportunidadService.finalizarAutomaticamente(op, idOrganizacion),
+      cierreOportunidadService.finalizarAutomaticamente(op, idOrganizacion),
+    ]);
+
+    expect(resultados.filter(Boolean)).toHaveLength(1);
+    const { rows } = await pool.query(
+      `SELECT estado FROM oportunidad WHERE id_oportunidad = $1`,
+      [op]
+    );
+    expect(rows[0].estado).toBe('FINALIZADA');
+    expect(
+      await leerNotificaciones('id_oportunidad', op, 'OPORTUNIDAD_FINALIZADA_AUTOMATICAMENTE')
+    ).toHaveLength(1);
   });
 
   test('asistencia y calificación no se habilitan antes de finalizar y completar', async () => {

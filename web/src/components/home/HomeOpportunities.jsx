@@ -10,10 +10,14 @@ import './home-opportunities.css'
 export default function HomeOpportunities() {
   const [state, setState] = useState({ loading: true, items: [], error: false })
   const [attempt, setAttempt] = useState(0)
+  function retry() {
+    setState({ loading: true, items: [], error: false })
+    setAttempt(a => a + 1)
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     let active = true
-    setState({ loading: true, items: [], error: false })
     listarDestacadas({ signal: controller.signal }).then(items => {
       if (active) setState({ loading: false, items, error: false })
     }).catch(() => {
@@ -25,7 +29,7 @@ export default function HomeOpportunities() {
   return <section className="gv-home-opportunities" aria-labelledby="gv-opportunities-title">
     <div className="site-container">
       <SectionHeader title={<span id="gv-opportunities-title">Oportunidades para hacer la diferencia</span>} description="Descubrí actividades solidarias y encontrá una forma de participar en tu comunidad." />
-      {state.loading ? <Skeleton label="Cargando oportunidades" /> : state.error ? <ErrorState title="No pudimos cargar las oportunidades" onRetry={() => setAttempt(a => a + 1)} /> : items.length === 0 ? <EmptyState title="Por ahora no hay oportunidades disponibles" description="Volvé pronto para descubrir nuevas actividades solidarias." /> : <div className="gv-featured-grid">{items.map(o => <OpportunityCard key={o.id_oportunidad} opportunity={o} to={`/oportunidades/${encodeURIComponent(o.id_oportunidad)}`} organizationName={o.organizacion} category={o.tipo_actividad} location={publicLocation(o)} image={opportunityImage(o)} backendUrl={BACKEND_URL} />)}</div>}
+      {state.loading ? <Skeleton label="Cargando oportunidades" /> : state.error ? <ErrorState title="No pudimos cargar las oportunidades" onRetry={retry} /> : items.length === 0 ? <EmptyState title="Por ahora no hay oportunidades disponibles" description="Volvé pronto para descubrir nuevas actividades solidarias." /> : <div className="gv-featured-grid">{items.map(o => <OpportunityCard key={o.id_oportunidad} opportunity={o} to={`/oportunidades/${encodeURIComponent(o.id_oportunidad)}`} organizationName={o.organizacion} category={o.tipo_actividad} location={publicLocation(o)} image={opportunityImage(o)} backendUrl={BACKEND_URL} />)}</div>}
     </div>
   </section>
 }

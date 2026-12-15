@@ -86,8 +86,29 @@ it('detalle aproximado no muestra dirección aun si llega por error',async()=>{
   expect(screen.queryByText(/Calle privada/)).not.toBeInTheDocument();
   expect(screen.getAllByText('Santa Fe')).toHaveLength(2);
 });
-it('compartir construye un enlace a la oportunidad sin parámetros privados',async()=>{
-  mount('/oportunidades/a?token=no-compartir#privado');await screen.findByRole('heading',{level:1,name:'Plantar árboles'});fireEvent.click(screen.getByRole('button',{name:'Compartir oportunidad'}));const url=`${window.location.origin}/oportunidades/a`;expect(screen.getByRole('link',{name:url})).toHaveAttribute('href',url)
+it('compartir construye un enlace a la oportunidad sin parámetros privados', async () => {
+  const share = vi.fn().mockResolvedValue(undefined)
+  const originalShare = Object.getOwnPropertyDescriptor(navigator, 'share')
+  const originalCanShare = Object.getOwnPropertyDescriptor(navigator, 'canShare')
+  Object.defineProperty(navigator, 'share', { configurable: true, value: share })
+  Object.defineProperty(navigator, 'canShare', { configurable: true, value: () => true })
+
+  try {
+    mount('/oportunidades/a?token=no-compartir#privado')
+    await screen.findByRole('heading', { level: 1, name: 'Plantar árboles' })
+    fireEvent.click(screen.getByRole('button', { name: 'Compartir oportunidad' }))
+    expect(screen.queryByRole('link', { name: 'Abrir enlace' })).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Compartir enlace' }))
+    await waitFor(() => expect(share).toHaveBeenCalledWith({
+      title: 'Plantar árboles',
+      url: `${window.location.origin}/oportunidades/a`,
+    }))
+  } finally {
+    if (originalShare) Object.defineProperty(navigator, 'share', originalShare)
+    else delete navigator.share
+    if (originalCanShare) Object.defineProperty(navigator, 'canShare', originalCanShare)
+    else delete navigator.canShare
+  }
 })
 
 it('imagen almacenada usa endpoint público versionado y recupera categoría al fallar',async()=>{
@@ -99,3 +120,32 @@ it('imagen almacenada usa endpoint público versionado y recupera categoría al 
  expect(img).toHaveAttribute('src',`/api/public/oportunidades/${id}/imagen?v=${version}`);
  fireEvent.error(img);expect(document.querySelector('.gv-od-cover [data-category-icon]')).toHaveAttribute('data-category-icon','leaf-outline');
 });
+
+it('el menú compacto conserva acciones y se cierra con Escape',async()=>{
+ mount('/oportunidades/a'); await screen.findByRole('heading',{level:1});
+ const trigger=screen.getByRole('button',{name:'Compartir oportunidad'});fireEvent.click(trigger);
+ expect(screen.getByRole('button',{name:'Copiar enlace'})).toBeInTheDocument();
+ expect(screen.getByRole('button',{name:'Compartir enlace'})).toBeInTheDocument();
+ expect(screen.queryByText('Organización verificada')).not.toBeInTheDocument();
+ fireEvent.keyDown(document,{key:'Escape'});expect(trigger).toHaveAttribute('aria-expanded','false');
+});
+
+it('organización sin perfil publicado conserva el nombre sin enlace', async () => {
+  obtenerOportunidad.mockResolvedValue(activity({
+    organizacion_slug: null,
+    id_organizacion: '24562fb1-604c-4294-95a4-38211c5007ce',
+  }))
+  mount('/oportunidades/a')
+  expect(await screen.findByText('Organización A')).toBeVisible()
+  expect(screen.queryByRole('link', { name: 'Organización A' })).toBeNull()
+  expect(screen.getByText('Esta organización todavía no tiene una página personalizada publicada.')).toBeVisible()
+})
+
+
+it('organización con perfil publicado conserva el enlace sin aviso', async () => {
+  mount('/oportunidades/a')
+
+  const link = await screen.findByRole('link', { name: 'Organización A' })
+  expect(link).toHaveAttribute('href', '/organizaciones/org-a')
+  expect(screen.queryByText('Esta organización todavía no tiene una página personalizada publicada.')).not.toBeInTheDocument()
+})

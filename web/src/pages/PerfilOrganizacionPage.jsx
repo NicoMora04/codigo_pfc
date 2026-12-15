@@ -1,3 +1,4 @@
+import './perfil-publico-page.css'
 import RenderizadorModular from '../components/perfiles/modular/RenderizadorModular.jsx'
 import PublicShare from '../components/ui/PublicShare.jsx'
 import { oportunidadPublicaVigente } from '../utils/publicOpportunityAvailability.js'
@@ -131,117 +132,81 @@ function PerfilPorSlug({ slug }) {
   )
 
   if (loading) {
-
     return (
-
-      <main className="site-container">
-
-        <div
-          className="loading-state"
-          style={{
-            marginTop: '3rem',
-          }}
-        >
-          Cargando perfil...
+      <main className="gv-public-profile-page">
+        <div className="site-container">
+          <div className="loading-state" style={{ marginTop: '3rem' }}>
+            Cargando perfil...
+          </div>
         </div>
-
       </main>
-
     )
-
   }
 
-
-  if (
-    error ||
-    !perfil
-  ) {
-
+  if (error || !perfil) {
     return (
+      <main className="gv-public-profile-page">
+        <div className="site-container gv-profile-error">
+          <div className="error-state">
+            {error || 'El perfil solicitado no está disponible'}
+          </div>
 
-      <main
-        className="site-container"
-        style={{
-          padding: '3rem 0',
-        }}
-      >
-
-        <div
-          className="error-state"
-        >
-          {
-            error ||
-            'El perfil solicitado no está disponible'
-          }
+          <div style={{ marginTop: '1rem' }}>
+            <Link to="/organizaciones" className="gv-profile-back">
+              Volver al directorio
+            </Link>
+          </div>
         </div>
-
-
-        <div
-          style={{
-            marginTop: '1rem',
-          }}
-        >
-
-          <Link
-            to="/organizaciones"
-            className="secondary-button"
-          >
-            Volver al directorio
-          </Link>
-
-        </div>
-
       </main>
-
     )
-
   }
 
-
-  const codigoPlantilla =
-    perfil.plantilla?.codigo ||
-    'clasica'
-
+  const codigoPlantilla = perfil.plantilla?.codigo || 'clasica'
 
   return (
+    <main className="gv-public-profile-page">
+      <div className="site-container gv-profile-toolbar">
+        <Link to="/organizaciones" className="gv-profile-back">
+          Volver al directorio
+        </Link>
 
-    <main>
-      <div className="site-container gv-profile-share"><PublicShare kind="organizacion" identifier={slug} title={perfil.nombre_visible || "GeoVoluntario"} label="Compartir organización" /></div>
+        <PublicShare
+          kind="organizacion"
+          identifier={slug}
+          title={perfil.nombre_visible || 'GeoVoluntario'}
+          label="Compartir organización"
+          compact
+        />
+      </div>
 
       {perfil.documento_modular ? (
-        <div className="mp-public-shell"><RenderizadorModular documento={perfil.documento_modular} datos={{ verificada: true, oportunidades: oportunidadesVigentes, ubicacionInstitucional: perfil.ubicacion_institucional }} ahora={ahora} /></div>
-      ) : codigoPlantilla ===
-        'comunidad' ? (
-
+        <div className="mp-public-shell">
+          <RenderizadorModular
+            documento={perfil.documento_modular}
+            datos={{
+              verificada: true,
+              oportunidades: oportunidadesVigentes,
+              tiposActividad: perfil.tipos_actividad,
+              ubicacionInstitucional: perfil.ubicacion_institucional,
+            }}
+            ahora={ahora}
+          />
+        </div>
+      ) : codigoPlantilla === 'comunidad' ? (
         <PlantillaComunidad
-          perfil={
-            perfil
-          }
-          oportunidades={
-            oportunidadesVigentes
-          }
+          perfil={perfil}
+          oportunidades={oportunidadesVigentes}
           ahora={ahora}
         />
-
       ) : (
-
         <PlantillaClasica
-          perfil={
-            perfil
-          }
-          oportunidades={
-            oportunidadesVigentes
-          }
+          perfil={perfil}
+          oportunidades={oportunidadesVigentes}
           ahora={ahora}
         />
-
       )}
-
     </main>
-
   )
-
 }
-
 
 export default PerfilOrganizacionPage

@@ -1,4 +1,3 @@
-import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, act, cleanup, within, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route, Link } from 'react-router-dom'
@@ -149,7 +148,31 @@ it.each(['clasica','comunidad'])('perfil %s presenta dirección exacta y oculta 
 });
 
 it('el perfil público ofrece un enlace específico para compartir',async()=>{
-  await mount(); await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Compartir organización'}))});const url=`${window.location.origin}/organizaciones/a`;expect(screen.getByRole('link',{name:url})).toHaveAttribute('href',url)
+  await mount()
+  const trigger = screen.getByRole('button', { name: 'Compartir organización' })
+  expect(screen.getByRole('link', { name: 'Volver al directorio' }))
+    .toHaveAttribute('href', '/organizaciones')
+  fireEvent.click(trigger)
+  expect(screen.getByRole('button', { name: 'Compartir enlace' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Copiar enlace' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Abrir enlace' })).not.toBeInTheDocument()
+  fireEvent.keyDown(document, { key: 'Escape' })
+  expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  const descriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+  const writeText = vi.fn().mockResolvedValue(undefined)
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
+
+  try {
+    fireEvent.click(trigger)
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Copiar enlace' }))
+    })
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/organizaciones/a`)
+    expect(trigger).toHaveAttribute('aria-expanded', 'false')
+  } finally {
+    if (descriptor) Object.defineProperty(navigator, 'clipboard', descriptor)
+    else delete navigator.clipboard
+  }
 })
 
 it('BI-W03 perfil público modular usa el documento publicado y conserva actualización', async () => {
@@ -171,4 +194,27 @@ it('C2-W18 actualiza las tarjetas modulares sin cambiar la publicación', async 
   await mount();expect(screen.getByRole('link',{name:'Ver oportunidad: Primera actividad'})).toHaveAttribute('href',`/oportunidades/${id}`)
   obtenerPerfilOrganizacion.mockResolvedValue({...profile([op('Primera actividad',{id_oportunidad:id,cupos_disponibles:0}),op('Nueva actividad',{id_oportunidad:otro,cupo_ilimitado:true})],'libre'),documento_modular:d})
   await tick(60000);expect(screen.queryByRole('link',{name:'Ver oportunidad: Primera actividad'})).not.toBeInTheDocument();expect(screen.getByRole('link',{name:'Ver oportunidad: Nueva actividad'})).toHaveAttribute('href',`/oportunidades/${otro}`)
+})
+
+
+it.each(['clasica', 'comunidad'])('el perfil %s no muestra la etiqueta de verificación', async codigo => {
+  obtenerPerfilOrganizacion.mockResolvedValue(profile([], codigo))
+  await mount()
+  expect(screen.getByRole('heading', { name: 'Organizacion A' })).toBeInTheDocument()
+  expect(screen.queryByText('Organización verificada')).not.toBeInTheDocument()
+})
+
+it('la portada modular no muestra la etiqueta de verificación', async () => {
+  const { crearDocumento, nuevoBloque } = await import('../../src/components/perfiles/modular/modelo.js')
+  const documento = crearDocumento('libre', { nombre_visible: 'Perfil modular' })
+  const portada = nuevoBloque('PORTADA', 0)
+  portada.contenido.titulo = 'Perfil modular'
+  documento.bloques = [portada]
+  obtenerPerfilOrganizacion.mockResolvedValue({
+    ...profile([], 'libre', 'Perfil modular'),
+    documento_modular: documento,
+  })
+  await mount()
+  expect(screen.getByRole('heading', { name: 'Perfil modular' })).toBeInTheDocument()
+  expect(screen.queryByText('Organización verificada')).not.toBeInTheDocument()
 })

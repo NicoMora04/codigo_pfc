@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { AppState } from 'react-native';
+import useTabActive from '../components/navigation/TabActivityContext';
 
 
 // ======================================================
@@ -16,6 +17,9 @@ export default function useOpportunityClock(
 
 ) {
 
+  const tabActive = useTabActive();
+  const relojActivo = activo && tabActive;
+
   const [ahora, setAhora] = useState(
     () => Date.now()
   );
@@ -23,7 +27,7 @@ export default function useOpportunityClock(
 
   useEffect(() => {
 
-    if (!activo) {
+    if (!relojActivo) {
       return;
     }
 
@@ -74,7 +78,7 @@ export default function useOpportunityClock(
 
     };
 
-  }, [activo, intervalo]);
+  }, [relojActivo, intervalo]);
 
 
   return ahora;

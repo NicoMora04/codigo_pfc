@@ -241,8 +241,14 @@ const distanciaFormateada = tieneDistancia
 
         >
 
-          <OpportunityPhotoLayer oportunidad={oportunidad} />
-          <View style={styles.visualTopRow}>
+          {!!oportunidad.imagen_version && (
+            <View style={styles.photoHeader}>
+              <AppIcon name={visual.icon} size={28} color={visual.iconColor} />
+              <OpportunityPhotoLayer oportunidad={oportunidad} />
+              {recomendada && <View style={styles.photoAffinity}><AffinityBadge puntaje={oportunidad.puntaje} /></View>}
+            </View>
+          )}
+          <View style={[styles.visualTopRow, oportunidad.imagen_version && styles.photoCategoryRow]}>
 
             <View style={styles.categoryIcon}>
 
@@ -258,7 +264,9 @@ const distanciaFormateada = tieneDistancia
 
             </View>
 
-            {recomendada && (
+            {!!oportunidad.imagen_version && <AppText variant="label" color={visual.iconColor} numberOfLines={2} style={styles.photoCategoryLabel}>{categoria}</AppText>}
+
+            {recomendada && !oportunidad.imagen_version && (
 
               <AffinityBadge
 
@@ -272,6 +280,7 @@ const distanciaFormateada = tieneDistancia
 
           </View>
 
+          {!oportunidad.imagen_version && (
           <AppText
 
             variant="label"
@@ -280,13 +289,14 @@ const distanciaFormateada = tieneDistancia
 
             numberOfLines={2}
 
-            style={[styles.categoryLabel, oportunidad.imagen_version ? { backgroundColor: visual.backgroundColor, alignSelf: 'flex-start', borderRadius: 6 } : null]}
+            style={styles.categoryLabel}
 
           >
 
             {categoria}
 
           </AppText>
+          )}
 
         </View>
 
@@ -704,6 +714,11 @@ onPress={() => {
 
 
 const styles = StyleSheet.create({
+  photoHeader: { height: 88, marginTop: -spacing.sm, marginHorizontal: -spacing.sm, marginBottom: spacing.xs, alignSelf: 'stretch', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  photoCategoryRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'nowrap', gap: spacing.xs },
+  photoCategoryLabel: { flex: 1, minWidth: 0, marginTop: 0, minHeight: 0, fontSize: 12 },
+  photoAffinity: { position: 'absolute', top: spacing.xs, right: spacing.xs },
+
 
   card: {
 

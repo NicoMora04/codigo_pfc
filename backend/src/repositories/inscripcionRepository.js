@@ -868,28 +868,11 @@ const resultadoAnterior =
 
       AND o.fecha_fin > clock_timestamp()
 
-      AND (
+      AND o.estado = 'PUBLICADA'
 
-        (
-          o.estado = 'PUBLICADA'
-
-          AND i.estado IN (
-            'PENDIENTE',
-            'ACEPTADA'
-          )
-        )
-
-        OR
-
-        (
-          o.estado = 'CERRADA'
-
-          AND i.estado = 'ACEPTADA'
-
-          AND o.fecha_inicio >=
-            clock_timestamp() + INTERVAL '24 hours'
-        )
-
+      AND i.estado IN (
+        'PENDIENTE',
+        'ACEPTADA'
       )
 
     RETURNING i.*;

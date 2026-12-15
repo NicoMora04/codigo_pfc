@@ -1,3 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Lato:ital,wght@0,400;0,700;1,400;1,700&family=Merriweather:ital,wght@0,400;0,700;1,400;1,700&family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=Poppins:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&family=Roboto:ital,wght@0,400;0,500;0,600;0,700;1,400;1,700&display=swap");
 /* MF-04.3: tokens aditivos; no alterar estados semánticos del portal existente. */
 :root {
   --gv-primary: #1F6F5C;
@@ -8,7 +10,7 @@
   --gv-surface: #FFFFFF;
   --gv-background: #F6F8F7;
   --gv-text: #1F2937;
-  --gv-font: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --gv-font: "DM Sans", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --gv-max-width: 1280px;
   --gv-radius: 12px;
   --gv-shadow: 0 8px 28px rgba(22,76,64,.08);

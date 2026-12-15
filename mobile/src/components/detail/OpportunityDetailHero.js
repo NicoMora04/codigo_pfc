@@ -19,6 +19,7 @@ import OpportunityTemporalBadge
 import {
   colors,
   spacing,
+  dimensions,
   radius,
   getCategoryVisual,
 } from '../../theme';
@@ -121,83 +122,22 @@ export default function OpportunityDetailHero({
 
     >
 
-      {/* ============================================= */}
-      {/* IDENTIDAD DE CATEGORÍA */}
-      {/* ============================================= */}
-
-      <View
-
-        style={[
-
-          styles.categoryBanner,
-
-          {
-            backgroundColor:
-              visual.backgroundColor,
-          },
-
-        ]}
-
-      >
-
-        {/* ELEMENTO DECORATIVO */}
-
-        <View
-
-          pointerEvents="none"
-
-          accessible={false}
-
-          style={[
-
-            styles.decorativeCircle,
-
-            {
-              backgroundColor:
-                visual.iconColor,
-            },
-
-          ]}
-
-        />
-
-
-        {/* ICONO DE CATEGORÍA */}
-
-        <OpportunityPhotoLayer oportunidad={oportunidad} />
-          <View style={styles.iconContainer}>
-
-          <AppIcon
-
-            name={visual.icon}
-
-            size={27}
-
-            color={visual.iconColor}
-
-          />
-
+      {/* La fotografía es independiente de la identidad de categoría. */}
+      {!!oportunidad.imagen_version && (
+        <View style={[styles.photoFrame, { backgroundColor: visual.backgroundColor }]}>
+          <AppIcon name={visual.icon} size={42} color={visual.iconColor} />
+          <OpportunityPhotoLayer oportunidad={oportunidad} resizeMode="cover" backgroundColor={visual.backgroundColor} />
         </View>
+      )}
 
-
-        {/* NOMBRE DE CATEGORÍA */}
-
-        <AppText
-
-          variant="bodyMedium"
-
-          color={visual.iconColor}
-
-          style={[styles.categoryLabel, oportunidad.imagen_version ? { backgroundColor: visual.backgroundColor, borderRadius: 6 } : null]}
-
-        >
-
+      <View style={[styles.categoryBanner, { backgroundColor: visual.backgroundColor }]}>
+        <View style={styles.iconContainer}>
+          <AppIcon name={visual.icon} size={23} color={visual.iconColor} />
+        </View>
+        <AppText variant="bodyMedium" color={visual.iconColor} style={styles.categoryLabel}>
           {categoria}
-
         </AppText>
-
       </View>
-
 
       {/* ============================================= */}
       {/* INFORMACIÓN PRINCIPAL */}
@@ -368,7 +308,7 @@ const styles = StyleSheet.create({
 
     width: '100%',
 
-    minHeight: 144,
+    minHeight: 48,
 
     flexDirection: 'row',
 
@@ -385,30 +325,22 @@ const styles = StyleSheet.create({
   },
 
 
-  decorativeCircle: {
-
-    position: 'absolute',
-
-    width: 130,
-
-    height: 130,
-
-    borderRadius: 65,
-
-    right: -35,
-
-    top: -55,
-
-    opacity: 0.08,
-
+  photoFrame: {
+    position: 'relative',
+    width: '100%',
+    aspectRatio: dimensions.opportunityImageRatio,
+    overflow: 'hidden',
+    borderRadius: radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 
 
   iconContainer: {
 
-    width: 44,
+    width: 36,
 
-    height: 44,
+    height: 36,
 
     borderRadius: radius.md,
 

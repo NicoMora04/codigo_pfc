@@ -5,6 +5,13 @@
 
 const icons = {
 
+    person: (
+        <>
+            <circle cx="12" cy="7" r="4" />
+            <path d="M4 21v-2a8 8 0 0 1 16 0v2Z" />
+        </>
+    ),
+
     lock: (
         <>
             <rect x="5" y="10" width="14" height="11" rx="2" />

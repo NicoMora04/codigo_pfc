@@ -10,7 +10,8 @@ const authHeaders = (token) => ({
 export const obtenerOrganizacionesDonacion =
   async (
     token,
-    filtros = {}
+    filtros = {},
+    opciones = {}
   ) => {
 
     const response = await axios.get(
@@ -24,6 +25,8 @@ export const obtenerOrganizacionesDonacion =
         params: filtros,
 
         timeout: 10000,
+
+        ...(opciones.signal ? { signal: opciones.signal } : {}),
 
       }
 

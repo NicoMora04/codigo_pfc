@@ -377,12 +377,28 @@ for (const screen of ['VOLUNTARIO_HOME', 'ORGANIZACION_HOME', 'ADMIN_ORGANIZACIO
     assert.deepEqual(t.actions, []);
   });
 }
-scenario('MF02: botones conservan posición y transición con gestos deshabilitados', () => {
+scenario('MF02: botones conservan posición sin animar la pista con gestos deshabilitados', () => {
   const t = setup({ persistent: true, prepared: ['VOLUNTARIO_HOME'] });
   t.enable(false); t.render('VOLUNTARIO_HOME');
-  assert.equal(t.value(), -360); assert.equal(t.animations.at(-1).to, -360);
+  assert.equal(t.value(), -360); assert.equal(t.animations.length, 0);
   t.render('MIS_INSCRIPCIONES'); assert.equal(t.value(), -1080);
   t.render('OPORTUNIDAD_DETALLE'); assert.equal(t.value(), 0);
   t.render('VOLUNTARIO_HOME'); assert.equal(t.value(), -360);
+  assert.deepEqual(t.actions, []);
+});
+scenario('MF02: cambios en ambas direcciones y retrocesos largos no animan la pista', () => {
+  const t = setup({ persistent: true });
+  t.enable(false);
+  for (const [screen, position] of [
+    ['VOLUNTARIO_HOME', -360], ['VOLUNTARIO_DONAR', -720],
+    ['MIS_INSCRIPCIONES', -1080], ['VOLUNTARIO_DONAR', -720],
+    ['VOLUNTARIO_HOME', -360], ['VOLUNTARIO_DONAR', -720],
+    ['VOLUNTARIO_INICIO', 0], ['VOLUNTARIO_PERFIL', -1440],
+    ['VOLUNTARIO_INICIO', 0],
+  ]) {
+    t.render(screen);
+    assert.equal(t.value(), position, screen);
+  }
+  assert.equal(t.animations.length, 0);
   assert.deepEqual(t.actions, []);
 });

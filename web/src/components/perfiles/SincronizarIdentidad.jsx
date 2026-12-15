@@ -1,17 +1,126 @@
-import {useRef,useState} from 'react'
-import {versionado} from '../../services/perfilVersionadoWebService.js'
-export const sincronizacionHabilitada=import.meta.env.VITE_MF048_SINCRONIZACION==='true'
-export default function SincronizarIdentidad({revision,codigo='comunidad',disabled=false,onAplicar,onActualizado}){
- const [previa,setPrevia]=useState(null),[correo,setCorreo]=useState(false),[telefono,setTelefono]=useState(false),[ocupado,setOcupado]=useState(false),[error,setError]=useState(''),[mensaje,setMensaje]=useState('');const lock=useRef(false)
- const consultar=async()=>{if(lock.current||disabled)return;lock.current=true;setOcupado(true);setError('');setMensaje('');setCorreo(false);setTelefono(false);try{const r=await versionado('/modular/sincronizar');if(r.revision!==null&&String(r.revision)!==String(revision)||r.revision===null&&revision!=null)throw Error('El perfil cambió. Volvé a Mi perfil y recuperá el borrador antes de sincronizar.');setPrevia(r)}catch(e){setError(e.message)}finally{lock.current=false;setOcupado(false)}}
- const aplicar=async()=>{if(!previa||disabled||lock.current)return;lock.current=true;setOcupado(true);setError('');try{const s={revision:previa.revision,huella:previa.huella,codigo,correo,telefono};const r=onAplicar?await onAplicar(s):await versionado('/modular/sincronizar','POST',s);if(!r||r===false)throw Error('No se confirmó la sincronización. Revisá el estado del borrador.');if(onActualizado)await onActualizado(r);setMensaje('Borrador sincronizado. La publicación vigente no cambió.')}catch(e){setError((e.message||'No se pudo sincronizar')+'. Consultá nuevamente antes de reintentar.')}finally{setPrevia(null);lock.current=false;setOcupado(false)}}
- return <section className="gv-sync-identidad" aria-label="Sincronización institucional">
-  <button className="secondary-button" type="button" disabled={disabled||ocupado} onClick={consultar}>Sincronizar datos desde la aplicación</button>
-  {disabled&&<p>Guardá los cambios y finalizá las operaciones pendientes antes de sincronizar.</p>}
-  {previa&&<div className="gv-sync-confirmacion"><h3>Revisar sincronización</h3><p><strong>{previa.datos.nombre}</strong></p><p>{previa.datos.descripcion||'Sin descripción móvil; se conserva la web.'}</p><p>{previa.datos.logo?'Logo disponible':'Sin logo móvil'} · {previa.datos.portada?'Portada disponible':'Sin portada móvil'}</p><p>{previa.revision===null?'Se creará un borrador privado.':previa.formato==='LEGADO'?'Se convertirá el borrador legado al formato modular.':'Se actualizará el borrador existente.'} Se reemplazarán nombre, descripción e imágenes disponibles. Los campos vacíos no eliminan los existentes; se conserva el diseño y el resto del contenido. Categorías, ubicación autorizada y oportunidades se consultan del sistema.</p>
-  {previa.datos.correo&&<label><input type="checkbox" checked={correo} disabled={ocupado} onChange={e=>setCorreo(e.target.checked)}/> Autorizar correo de acceso como contacto público</label>}
-  {previa.datos.telefono&&<label><input type="checkbox" checked={telefono} disabled={ocupado} onChange={e=>setTelefono(e.target.checked)}/> Autorizar teléfono como contacto público</label>}
-  <p>La publicación vigente permanecerá intacta hasta que decidas publicar.</p><div className="gv-sync-acciones"><button className="primary-button" type="button" disabled={disabled||ocupado} onClick={aplicar}>Confirmar sincronización</button><button className="secondary-button" type="button" disabled={ocupado} onClick={()=>setPrevia(null)}>Cancelar</button></div></div>}
-  {ocupado&&<p role="status">Procesando sincronización…</p>}{error&&<p role="alert">{error}</p>}{mensaje&&<p role="status">{mensaje}</p>}
- </section>
+import { useRef, useState } from 'react'
+import { versionado } from '../../services/perfilVersionadoWebService.js'
+import DialogoSincronizacion from './DialogoSincronizacion.jsx'
+import './sincronizarIdentidad.css'
+
+export const sincronizacionHabilitada = import.meta.env.VITE_MF048_SINCRONIZACION === 'true'
+
+export default function SincronizarIdentidad({
+  revision,
+  codigo = 'comunidad',
+  disabled = false,
+  onAplicar,
+  onActualizado,
+  presentacionDashboard = false,
+}) {
+  const [previa, setPrevia] = useState(null)
+  const [correo, setCorreo] = useState(false)
+  const [telefono, setTelefono] = useState(false)
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState('')
+  const [mensaje, setMensaje] = useState('')
+  const lock = useRef(false)
+  const boton = useRef(null)
+
+  async function consultar() {
+    if (lock.current || disabled) return
+
+    lock.current = true
+    setOcupado(true)
+    setError('')
+    setMensaje('')
+    setCorreo(false)
+    setTelefono(false)
+
+    try {
+      const r = await versionado('/modular/sincronizar')
+      if (
+        (r.revision !== null && String(r.revision) !== String(revision)) ||
+        (r.revision === null && revision != null)
+      ) {
+        throw Error('El perfil cambió. Volvé a Mi perfil y recuperá el borrador antes de sincronizar.')
+      }
+      setPrevia(r)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      lock.current = false
+      setOcupado(false)
+    }
+  }
+
+  async function aplicar() {
+    if (!previa || disabled || lock.current) return
+
+    lock.current = true
+    setOcupado(true)
+    setError('')
+
+    try {
+      const solicitud = {
+        revision: previa.revision,
+        huella: previa.huella,
+        codigo,
+        correo,
+        telefono,
+      }
+      const r = onAplicar
+        ? await onAplicar(solicitud)
+        : await versionado('/modular/sincronizar', 'POST', solicitud)
+
+      if (!r || r === false) {
+        throw Error('No se confirmó la sincronización. Revisá el estado del borrador.')
+      }
+      if (onActualizado) await onActualizado(r)
+      setMensaje('Borrador sincronizado. La publicación vigente no cambió.')
+    } catch (e) {
+      setError((e.message || 'No se pudo sincronizar') + '. Consultá nuevamente antes de reintentar.')
+    } finally {
+      setPrevia(null)
+      lock.current = false
+      setOcupado(false)
+    }
+  }
+
+  function cancelar() {
+    if (!lock.current) setPrevia(null)
+  }
+
+  return (
+    <section className="gv-sync-identidad" aria-label="Sincronización institucional">
+      {presentacionDashboard && (
+        <div className="gv-dashboard-sync-copy">
+          <h2>Sincronización de datos institucionales</h2>
+          <p>Actualizá el borrador con la información registrada en la aplicación móvil.</p>
+        </div>
+      )}
+      <button
+        ref={boton}
+        className="secondary-button"
+        type="button"
+        disabled={disabled || ocupado || Boolean(previa)}
+        onClick={consultar}
+      >
+        {presentacionDashboard ? 'Sincronizar datos' : 'Sincronizar datos desde la aplicación'}
+      </button>
+      {disabled && <p>Guardá los cambios y finalizá las operaciones pendientes antes de sincronizar.</p>}
+      {previa && (
+        <DialogoSincronizacion
+          previa={previa}
+          correo={correo}
+          telefono={telefono}
+          onCorreo={setCorreo}
+          onTelefono={setTelefono}
+          ocupado={ocupado}
+          disabled={disabled}
+          onConfirmar={aplicar}
+          onCancelar={cancelar}
+          botonOrigen={boton}
+        />
+      )}
+      {ocupado && !previa && <p role="status">Consultando datos de la aplicación…</p>}
+      {error && <p role="alert">{error}</p>}
+      {mensaje && <p role="status">{mensaje}</p>}
+    </section>
+  )
 }

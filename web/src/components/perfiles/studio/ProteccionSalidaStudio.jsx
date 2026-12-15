@@ -4,7 +4,7 @@ import { NavegacionProtegidaContext } from '../../../routes/NavegacionProtegidaC
 
 // beforeunload cubre recarga, cierre y navegación fuera del portal. No se
 // fuerza la navegación ni se guardan borradores privados en el navegador.
-export function usarAvisoRecarga(activo) {
+function useAvisoRecarga(activo) {
   useLayoutEffect(() => {
     if (!activo) return
     const avisar = evento => {
@@ -58,7 +58,7 @@ function BloqueoRouter({ activo, ocupado }) {
 }
 
 export default function ProteccionSalidaStudio({ activo, ocupado=false }) {
-  usarAvisoRecarga(activo)
+  useAvisoRecarga(activo)
   const dataRouter = useContext(NavegacionProtegidaContext)
   return dataRouter ? <BloqueoRouter activo={activo} ocupado={ocupado} /> : null
 }

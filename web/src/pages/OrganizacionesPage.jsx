@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import {
   appliedChips,
@@ -10,7 +10,8 @@ import {
   readDirectorySearch,
 } from '../components/directory/directoryFilters.js'
 import { organizationDestination } from '../components/home/organizationFeatured.js'
-import { OrganizationCard, EmptyState, ErrorState } from '../components/ui/PortalUI.jsx'
+import { OrganizationCard, EmptyState, ErrorState, Skeleton } from '../components/ui/PortalUI.jsx'
+import OpportunityCategoryCover from '../components/ui/OpportunityCategoryCover.jsx'
 import './organizaciones-directory.css'
 
 import {
@@ -63,21 +64,13 @@ function Directorio({ search }) {
   const [tiposSeleccionados, setTiposSeleccionados] = useState(tiposIniciales)
   const [categoriasAbiertas, setCategoriasAbiertas] = useState(tiposIniciales.length > 0)
   const [revision, setRevision] = useState(0)
-  const tiposInicialesKey = tiposIniciales.join(',')
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let activo = true
-    setCargando(true)
-    setError('')
     Promise.all([
-      listarOrganizaciones(directoryApiFilters({
-        nombre: nombreInicial,
-        idTipoActividad: tiposIniciales,
-        ubicacion: ubicacionInicial,
-        orden,
-      })),
+      listarOrganizaciones(directoryApiFilters(readDirectorySearch(search))),
       listarTiposActividad(),
     ])
       .then(([organizacionesObtenidas, tiposObtenidos]) => {
@@ -95,12 +88,15 @@ function Directorio({ search }) {
     return () => {
       activo = false
     }
-  }, [nombreInicial, tiposInicialesKey, ubicacionInicial, orden, revision])
+  }, [search, revision])
 
-  const organizacionesOrdenadas = useMemo(
-    () => ordenarOrganizacionesLocalmente(organizaciones, orden),
-    [organizaciones, orden],
-  )
+  const organizacionesOrdenadas = ordenarOrganizacionesLocalmente(organizaciones, orden)
+
+  function reintentar() {
+    setCargando(true)
+    setError('')
+    setRevision(v => v + 1)
+  }
 
   function aplicarFiltros(filtros) {
     const normalizados = {
@@ -117,7 +113,7 @@ function Directorio({ search }) {
       setNombre(normalizados.nombre)
       setUbicacion(normalizados.ubicacion)
       setTiposSeleccionados(normalizados.idTipoActividad)
-      setRevision(v => v + 1)
+      reintentar()
     } else {
       navigate(directoryUrl(normalizados), { replace: false })
     }
@@ -175,40 +171,47 @@ function Directorio({ search }) {
               <p>Encontrá organizaciones verificadas y nuevas formas de colaborar cerca tuyo.</p>
             </div>
             <div className="gv-directory-hero__photo" aria-hidden="true">
-              <img src="/images/hero-voluntariado.webp" alt="" width="1289" height="860" />
+              <img src="/images/hero-voluntariado-costanera.webp" alt="" width="1536" height="1024" />
             </div>
           </div>
         </div>
       </header>
 
       <div className="site-container directory-layout gv-directory-layout">
-        <section className="panel filters gv-directory-filters" aria-label="Búsqueda de organizaciones">
+        <section className="gv-directory-filters" aria-label="Búsqueda de organizaciones">
           <form onSubmit={manejarFiltros}>
             <div className="gv-directory-search">
               <div className="field">
-                <label htmlFor="nombre">Nombre</label>
-                <input
-                  id="nombre"
-                  type="search"
-                  value={nombre}
-                  onChange={e => setNombre(e.target.value)}
-                  placeholder="Buscar organización"
-                />
+                <label htmlFor="nombre">Nombre de organización</label>
+                <div className="gv-directory-input">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+                  <input
+                    id="nombre"
+                    type="search"
+                    value={nombre}
+                    onChange={e => setNombre(e.target.value)}
+                    placeholder="Buscar organización"
+                  />
+                </div>
               </div>
               <div className="field">
-                <label htmlFor="ubicacion">Ubicación aproximada</label>
-                <input
-                  id="ubicacion"
-                  type="search"
-                  value={ubicacion}
-                  onChange={e => setUbicacion(e.target.value)}
-                  placeholder="Localidad o provincia"
-                />
+                <label htmlFor="ubicacion">Ubicación</label>
+                <div className="gv-directory-input">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                  <input
+                    id="ubicacion"
+                    type="search"
+                    value={ubicacion}
+                    onChange={e => setUbicacion(e.target.value)}
+                    placeholder="Localidad o provincia"
+                  />
+                </div>
               </div>
-              <button type="submit" className="gv-directory-search-button">Aplicar filtros</button>
+              <button type="submit" className="gv-directory-search-button">Buscar</button>
             </div>
 
             <div className="gv-directory-tag-filter">
+              <div className="gv-directory-filter-actions">
               <button
                 type="button"
                 className="gv-directory-tag-filter__toggle"
@@ -216,13 +219,17 @@ function Directorio({ search }) {
                 aria-controls="gv-directory-tags-panel"
                 onClick={() => setCategoriasAbiertas(abiertas => !abiertas)}
               >
-                <span>Etiquetas</span>
+                <span>Categorías de actividad</span>
                 <span className="gv-directory-tag-filter__summary">
                   {tiposSeleccionados.length > 0
                     ? `${tiposSeleccionados.length} seleccionada${tiposSeleccionados.length === 1 ? '' : 's'}`
-                    : 'Elegí una o más'}
+                    : ''}
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                 </span>
               </button>
+
+              <button type="button" className="gv-directory-clear" onClick={limpiarFiltros}>Limpiar filtros</button>
+              </div>
 
               {categoriasAbiertas && (
                 <div id="gv-directory-tags-panel" className="gv-directory-categories" role="group" aria-label="Etiquetas de actividad">
@@ -237,7 +244,8 @@ function Directorio({ search }) {
                         className={activa ? 'is-active' : ''}
                         onClick={() => alternarTipo(id)}
                       >
-                        {tipo.nombre}
+                        <span className="gv-directory-category-icon"><OpportunityCategoryCover category={tipo.nombre} /></span>
+                        <span>{tipo.nombre}</span>
                       </button>
                     )
                   })}
@@ -253,15 +261,21 @@ function Directorio({ search }) {
                   aria-label={`Quitar ${chip.label}`}
                   onClick={() => quitarChip(chip)}
                 >
-                  {chip.label} <span aria-hidden="true">×</span>
+                  {chip.key === 'idTipoActividad' && tiposActividad.some(tipo => String(tipo.id_tipo_actividad) === chip.value) && (
+                    <span className="gv-directory-category-icon"><OpportunityCategoryCover category={tiposActividad.find(tipo => String(tipo.id_tipo_actividad) === chip.value).nombre} /></span>
+                  )}
+                  {chip.key === 'idTipoActividad' ? chip.label.replace(/^Etiqueta: /, '') : chip.label} <span aria-hidden="true">×</span>
                 </button>
               ))}
-              <button type="button" className="secondary-button" onClick={limpiarFiltros}>Limpiar</button>
             </div>
           </form>
         </section>
 
         <section className="directory-results" aria-label="Resultados de organizaciones" aria-busy={cargando}>
+          <div className="gv-directory-results-bar">
+            <div className="results-head" role="status">
+              {!cargando && !error && <strong>{organizacionesOrdenadas.length} {organizacionesOrdenadas.length === 1 ? 'organización encontrada' : 'organizaciones encontradas'}</strong>}
+            </div>
           <div className="gv-directory-order">
             <label htmlFor="gv-directory-order">Ordenar por</label>
             <select id="gv-directory-order" value={orden} onChange={e => aplicarFiltros({ ...aplicados, orden: e.target.value })}>
@@ -271,18 +285,14 @@ function Directorio({ search }) {
             </select>
           </div>
 
-          {cargando && <div className="loading-state" role="status">Cargando organizaciones...</div>}
+          </div>
 
-          {error && <ErrorState title="No pudimos cargar las organizaciones" onRetry={() => setRevision(v => v + 1)} />}
+          {cargando && <Skeleton label="Cargando organizaciones" />}
+
+          {error && <ErrorState title="No pudimos cargar las organizaciones" onRetry={reintentar} />}
 
           {!cargando && !error && (
             <>
-              <div className="results-head" role="status">
-                <strong>
-                  {organizacionesOrdenadas.length} {organizacionesOrdenadas.length === 1 ? 'organización encontrada' : 'organizaciones encontradas'}
-                </strong>
-              </div>
-
               {organizacionesOrdenadas.length === 0 ? (
                 <EmptyState title="No encontramos resultados" description="Probá con otros criterios de búsqueda." onAction={limpiarFiltros} />
               ) : (
@@ -293,7 +303,6 @@ function Directorio({ search }) {
                       organization={organizacion}
                       to={organizationDestination(organizacion)}
                       backendUrl={BACKEND_URL}
-                      verified
                       wholeCard
                     />
                   ))}

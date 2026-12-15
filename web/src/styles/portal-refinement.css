@@ -1,5 +1,7 @@
 /* MF-04.4.10: visual refinements are scoped to Home and directory. */
-.gv-shell.gv-ambient.gv-home-ambient > main{background:transparent}
+.gv-shell.gv-ambient.gv-home-ambient > main {
+  background: var(--gv-glow-home);
+}
 .gv-shell.gv-ambient.gv-home-ambient > main > :is(.gv-home-help,.gv-home-causes,.gv-home-opportunities,.gv-home-organizations){padding-block:clamp(1.75rem,3.4vw,3.25rem)}
 .gv-shell.gv-ambient.gv-home-ambient > main > :is(.gv-home-map,.gv-home-how,.gv-home-app,.gv-home-faq,.gv-home-final){padding-block:clamp(1.15rem,2.15vw,1.9rem)}
 .gv-home-ambient :is(.gv-home-map,.gv-home-how,.gv-home-app,.gv-home-faq) .gv-section-header{margin-bottom:.75rem}
@@ -58,3 +60,74 @@
 .gv-shell [data-gv-reveal]:focus-within,.gv-shell [data-gv-reveal]:focus-visible{opacity:1;pointer-events:auto;animation:none;transform:none}
 @media(max-width:700px){.gv-shell [data-gv-reveal="entering"]{--gv-reveal-distance:18px;animation-duration:.85s}.gv-shell :is(.gv-section-header h2,.gv-section-header h3,.gv-section-header p)[data-gv-reveal="entering"]{animation-duration:.75s}.gv-home-ambient .gv-hero-search{gap:.8rem}}
 @media(prefers-reduced-motion:reduce){.gv-shell [data-gv-reveal]{animation:none!important;opacity:1!important;pointer-events:auto;transform:none}}
+
+/* WEB-01: refinamiento visual, sin cambios de rutas ni estados. */
+.gv-shell .site-nav__link{font-weight:600;position:relative}
+.gv-shell .site-nav__link--active::after{content:"";position:absolute;bottom:.35rem;left:.25rem;right:.25rem;height:2px;background:var(--gv-primary);border-radius:2px}
+.gv-shell .footer-column h3{font-weight:700;letter-spacing:.01em}
+.gv-shell .footer-column a{line-height:1.65}
+.gv-shell .footer-bottom{gap:1rem;flex-wrap:wrap}
+.gv-home-ambient .gv-hero-copy h1{font-weight:700;max-width:15ch;letter-spacing:-.035em;line-height:1.1}
+.gv-home-ambient .gv-hero-search{box-shadow:0 8px 22px #164c4020}
+.gv-home-ambient .gv-hero-search .gv-hero-submit{font-weight:700}
+.gv-shell.gv-ambient.gv-home-ambient > main > :is(.gv-home-help,.gv-home-causes,.gv-home-opportunities,.gv-home-organizations,.gv-home-map,.gv-home-how,.gv-home-app,.gv-home-faq,.gv-home-final){background:transparent}
+.gv-shell.gv-ambient.gv-home-ambient > main > .gv-home-hero{background:transparent}
+.gv-home-ambient .gv-section-header :is(h1,h2){font-weight:700;letter-spacing:-.025em}
+.gv-home-ambient :is(.gv-help-card,.gv-cause-card,.gv-featured-grid .gv-card,.gv-organizations-grid .gv-card){box-shadow:0 4px 14px #164c400e;border-radius:16px}
+.gv-home-ambient .gv-help-card{gap:.65rem}
+.gv-home-ambient .gv-cause-card{min-height:132px;justify-content:center;background:#fff;gap:.65rem;border-color:#dce7e1}
+.gv-home-ambient .gv-cause-icon{position:relative;overflow:hidden;background:var(--gv-soft)}
+.gv-home-ambient .gv-cause-icon .gv-category-cover svg{width:29px;max-height:70%}
+.gv-home-ambient .gv-cause-placeholder{height:132px}
+.gv-home-ambient .gv-featured-grid .gv-card{background:#fff;border-color:var(--gv-card-border)}
+.gv-home-ambient .gv-featured-grid .gv-card-body{background:#fff;color:var(--gv-text)}
+.gv-home-ambient .gv-featured-grid .gv-card-body>.gv-chip{background:var(--gv-card-tint);border-color:var(--gv-card-border)}
+.gv-home-ambient .gv-organizations-grid .gv-card{background:#fff;border-color:#dce7e1;box-shadow:0 4px 14px #164c400e}
+.gv-home-ambient .gv-organizations-grid .gv-card-cover{background:linear-gradient(135deg,#e6f2ef,#d6e8df)}
+.gv-org-cover-icon{display:block;width:64px;height:64px;color:var(--gv-primary)}
+.gv-home-ambient :is(.gv-map-trigger,.gv-how-trigger,.gv-app-trigger,.gv-faq-trigger)[aria-expanded="false"]{background:#fff;border-color:#c8dbd4;box-shadow:0 3px 10px #164c400a}
+.gv-home-ambient :is(.gv-map-trigger,.gv-how-trigger,.gv-app-trigger,.gv-faq-trigger)[aria-expanded="false"]:hover{background:#e6f2ef;border-color:var(--gv-primary)}
+.gv-home-ambient .gv-faq-item{background:#fff;border-color:#d5e3de}
+.gv-home-ambient .gv-final-banner{padding:clamp(1.75rem,4vw,3rem)}
+.gv-home-ambient .gv-final-banner h2{font-weight:700}
+.gv-home-ambient .gv-cause-placeholder,.gv-home-ambient .gv-home-map-placeholder{animation:gv-pulse 1.6s ease-in-out infinite alternate}
+.gv-home-ambient .gv-home-opportunities .gv-card-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(hover:hover) and (pointer:fine){.gv-home-ambient :is(.gv-help-card,.gv-opportunity-link,.gv-organization-link):hover{transform:translateY(-2px);box-shadow:0 6px 18px #164c401a}}
+@media(max-width:900px){.gv-home-ambient .gv-home-opportunities .gv-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:767px){.gv-shell .site-nav__link--active::after{left:.8rem;right:auto;width:2rem;bottom:.2rem}}
+@media(max-width:600px){.gv-home-ambient .gv-home-opportunities .gv-card-grid{grid-template-columns:1fr}.gv-home-ambient .gv-hero-copy h1{max-width:15ch}}
+@media(prefers-reduced-motion:reduce){.gv-home-ambient .gv-cause-placeholder,.gv-home-ambient .gv-home-map-placeholder{animation:none}.gv-home-ambient :is(.gv-help-card,.gv-opportunity-link,.gv-organization-link):hover{transform:none}}
+
+/* WEB-01B: alineación del pie compartido y superficie continua de Inicio. */
+.gv-shell .footer-grid{align-items:start;gap:clamp(1.5rem,3vw,3rem)}
+.gv-shell .footer-column{min-width:0;gap:.65rem}
+.gv-shell .footer-column h3{margin:0 0 .5rem;line-height:1.5}
+.gv-shell .footer-column :is(a,span){line-height:1.6;overflow-wrap:anywhere}
+.gv-shell .gv-footer-brand{align-items:center;min-height:50px}
+.gv-shell .gv-footer-brand h2{line-height:1.25}
+.gv-shell .footer-bottom{justify-content:center;align-items:center;text-align:center}
+@media(min-width:900px){.gv-shell .footer-grid{grid-template-columns:minmax(0,1.45fr) repeat(3,minmax(0,1fr))}.gv-shell .footer-column{padding-top:.75rem}}
+.gv-card-heading .gv-card-logo{flex-shrink:0}
+
+/* WEB-01D: decoración continua en Inicio; en móvil se recorta hacia los márgenes. */
+
+
+/* WEB-01F: un único eje horizontal para Inicio. */
+.gv-home-ambient > main > section > :is(.site-container,.gv-help-inner,.gv-hero-inner){width:min(calc(100% - 2rem),var(--gv-max-width));max-width:none;margin-inline:auto;box-sizing:border-box}
+.gv-home-ambient .gv-cause-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));min-width:0}
+.gv-home-ambient .gv-cause-card{min-width:0}
+@media(max-width:800px){.gv-home-ambient .gv-cause-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gv-activity-picker{position:relative;min-width:0}
+.gv-activity-trigger{display:flex;align-items:center;gap:.5rem;width:100%;min-height:48px;padding:.4rem .65rem;border:1px solid #a8cdbd;border-radius:9px;background:#eff7f2;color:#163c32;font:inherit;font-size:.93rem;text-align:left;cursor:pointer}
+.gv-activity-trigger #homeActivityValue{flex:1;min-width:0;overflow-wrap:anywhere}
+.gv-activity-trigger:disabled{opacity:.7;cursor:default}
+.gv-activity-icon{position:relative;display:block;width:30px;height:30px;flex:0 0 30px;border-radius:7px;overflow:hidden}
+.gv-activity-icon .gv-category-cover svg{width:19px;max-height:75%}
+.gv-activity-options{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:1200;background:#fff;border:1px solid #c8dbd4;border-radius:10px;padding:.35rem;box-shadow:0 8px 24px #164c4030;max-height:300px;overflow:auto}
+.gv-activity-options[hidden]{display:none}
+.gv-home-ambient .gv-activity-options .gv-activity-option{display:flex;align-items:center;gap:.5rem;padding:.45rem;color:#164c40;cursor:pointer;border-radius:7px;font-weight:500}
+.gv-activity-option:hover,.gv-activity-option:has(input:checked){background:#e6f2ef}
+.gv-home-ambient .gv-activity-option input{width:16px;min-width:16px;height:16px;min-height:16px;padding:0;margin:0;accent-color:#1f6f5c}
+
+@keyframes gv-map-loading-pulse{from{background-color:#e6f2ef}to{background-color:#f4f8f6}}
+@media(prefers-reduced-motion:no-preference){.gv-home-ambient .gv-home-map-placeholder{animation:gv-map-loading-pulse 1.3s ease-in-out infinite alternate}}

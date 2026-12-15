@@ -189,7 +189,7 @@ if (require.main === module) {
 const INTERVALO_LIMPIEZA_RECUPERACION =
   60 * 60 * 1000;
 
-const INTERVALO_CIERRE_OPORTUNIDADES =
+const INTERVALO_FINALIZACION_OPORTUNIDADES =
   30 * 1000;
   // ====================================================
   // CONTROL DE EJECUCIONES SIMULTÁNEAS
@@ -199,7 +199,7 @@ const INTERVALO_CIERRE_OPORTUNIDADES =
 
   let procesandoRecibos = false;
   let procesandoLimpiezaRecuperacion = false;
-let procesandoCierreOportunidades = false;
+let procesandoFinalizacionOportunidades = false;
 
   // ====================================================
   // PROCESAR ENVÍOS PENDIENTES
@@ -364,20 +364,20 @@ const ejecutarLimpiezaRecuperacion = async () => {
 };
 
 // ====================================================
-// CIERRE AUTOMÁTICO DE OPORTUNIDADES
+// FINALIZACIÓN AUTOMÁTICA DE OPORTUNIDADES
 // F3.C.17
 // ====================================================
 
-const ejecutarCierreOportunidades = async () => {
+const ejecutarFinalizacionOportunidades = async () => {
 
-  if (procesandoCierreOportunidades) {
+  if (procesandoFinalizacionOportunidades) {
 
     return;
 
   }
 
 
-  procesandoCierreOportunidades = true;
+  procesandoFinalizacionOportunidades = true;
 
 
   try {
@@ -391,7 +391,7 @@ const ejecutarCierreOportunidades = async () => {
 
       console.log(
 
-        '[CIERRE] Procesamiento de oportunidades:',
+        '[FINALIZACION] Procesamiento de oportunidades:',
 
         resultado
 
@@ -405,7 +405,7 @@ const ejecutarCierreOportunidades = async () => {
 
     console.error(
 
-      '[CIERRE] Error al procesar oportunidades:',
+      '[FINALIZACION] Error al procesar oportunidades:',
 
       error.message
 
@@ -415,7 +415,7 @@ const ejecutarCierreOportunidades = async () => {
 
   finally {
 
-    procesandoCierreOportunidades = false;
+    procesandoFinalizacionOportunidades = false;
 
   }
 
@@ -448,7 +448,7 @@ const ejecutarCierreOportunidades = async () => {
 
     ejecutarProcesadorRecibos();
     ejecutarLimpiezaRecuperacion();
-    ejecutarCierreOportunidades();
+    ejecutarFinalizacionOportunidades();
 
     // ==================================================
     // PROGRAMAR EJECUCIONES PERIÓDICAS
@@ -468,9 +468,9 @@ const ejecutarCierreOportunidades = async () => {
 
 setInterval(
 
-  ejecutarCierreOportunidades,
+  ejecutarFinalizacionOportunidades,
 
-  INTERVALO_CIERRE_OPORTUNIDADES
+  INTERVALO_FINALIZACION_OPORTUNIDADES
 
 );
     setInterval(
@@ -493,7 +493,7 @@ setInterval(
 );
 console.log(
 
-  '[CIERRE] Procesador de oportunidades vencidas iniciado (30 s)'
+  '[FINALIZACION] Procesador de oportunidades vencidas iniciado (30 s)'
 
 );
 

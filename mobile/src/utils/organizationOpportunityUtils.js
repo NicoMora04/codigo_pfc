@@ -22,6 +22,44 @@ const ACTIONS_BY_STATE = Object.freeze({
   CANCELADA: ['ELIMINAR'],
 });
 export const opportunityActions = state => Object.prototype.hasOwnProperty.call(ACTIONS_BY_STATE, state) ? ACTIONS_BY_STATE[state] : [];
+
+// Acción secundaria del menú contextual de cada tarjeta. El menú solo navega;
+// las operaciones de negocio se ejecutan dentro de la pantalla de gestión.
+const CARD_MANAGEMENT_ACTIONS = Object.freeze({
+  BORRADOR: {
+    action: 'OPORTUNIDAD',
+    label: 'Gestionar oportunidad',
+    icon: 'settings-outline',
+    description: 'Editar, publicar o eliminar el borrador.',
+  },
+  PUBLICADA: {
+    action: 'INSCRIPCIONES',
+    label: 'Gestionar inscripciones',
+    icon: 'people-outline',
+    description: 'Revisar solicitudes y administrar los participantes de la actividad.',
+  },
+  CERRADA: {
+    action: 'INSCRIPCIONES',
+    label: 'Gestionar inscripciones',
+    icon: 'people-outline',
+    description: 'Consultar las inscripciones y los participantes de la actividad.',
+  },
+  FINALIZADA: {
+    action: 'INSCRIPCIONES',
+    label: 'Gestionar participación',
+    icon: 'people-outline',
+    description: 'Consultar participantes, registrar asistencia y calificar voluntarios.',
+  },
+  CANCELADA: {
+    action: 'OPORTUNIDAD',
+    label: 'Gestionar oportunidad',
+    icon: 'settings-outline',
+    description: 'Consultar la oportunidad y acceder a las opciones para eliminarla.',
+  },
+});
+
+export const opportunityCardManagementAction = state =>
+  CARD_MANAGEMENT_ACTIONS[state] || null;
 export function filterOrganizationOpportunities(rows = [], state = 'TODAS', query = '') {
   const search = String(query ?? '').trim().toLowerCase();
   return rows.filter(o => (state === 'TODAS' || (state === 'CON_SOLICITUDES' && pendingCount(o) > 0) || o.estado === state)

@@ -17,7 +17,7 @@ function AppLayout() {
     if (!allowPortalReveal(location, revealVisitRef)) return
     // Preparar elementos fuera de pantalla antes de pintar; los visibles no parpadean.
     return observePortalReveal(shellRef.current, { skipVisible: true })
-  }, [location.pathname, location.hash, location.search, location.key])
+  }, [location])
   const [openFor, setOpenFor] = useState(null)
   const menuOpen = openFor === location.key
   const navId = useId()
@@ -56,7 +56,7 @@ function AppLayout() {
     for (const event of ['wheel','touchstart','pointerdown','keydown']) window.addEventListener(event, stop, { passive:true })
     timer = setTimeout(stop, 4000)
     return stop
-  }, [location.pathname, location.hash, location.key, navigationType])
+  }, [location, navigationType])
   const close = () => setOpenFor(null)
   const linkClass = ({ isActive }) => `site-nav__link${isActive ? ' site-nav__link--active' : ''}`
   return (

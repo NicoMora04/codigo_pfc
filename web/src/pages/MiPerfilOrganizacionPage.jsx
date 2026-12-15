@@ -2036,8 +2036,8 @@ const handleCerrarSesion =
         persistencia={{habilitado:perfil.editor_modular_habilitado===true,revision:perfil.revision_borrador,estado:perfil.estado_publicacion,pendientes:perfil.cambios_pendientes}}
         slugPublico={perfil.slug}
         onVolver={async()=>{const actualizado=await obtenerMiPerfilOrganizacion();setPerfil(actualizado);setStudioAbierto(false)}}
-        datosInstitucionales={{tipos:tiposActividad,seleccionInicial:idsTiposActividad,ubicacion:perfil.ubicacion_institucional,onActualizado:async()=>setPerfil(await obtenerMiPerfilOrganizacion())}}
-        datos={{ oportunidades:perfil.oportunidades||[], verificada:true, ubicacionInstitucional:perfil.ubicacion_institucional }}
+        datosInstitucionales={{tipos:tiposActividad,seleccionInicial:(perfil.tipos_actividad || []).map(t=>Number(t.id_tipo_actividad)),ubicacion:perfil.ubicacion_institucional,onActualizado:async()=>{const actualizado=await obtenerMiPerfilOrganizacion();setPerfil(actualizado);setIdsTiposActividad((actualizado.tipos_actividad || []).map(t=>Number(t.id_tipo_actividad)))}}}
+        datos={{ oportunidades:perfil.oportunidades||[], tiposActividad:perfil.tipos_actividad, verificada:true, ubicacionInstitucional:perfil.ubicacion_institucional }}
         resolverImagen={id=>imagenesPrivadas[`/api/organizaciones/mi-perfil/versionado/recursos/${id}`]}
       />
     </CargaDiferida>
@@ -2048,43 +2048,150 @@ const handleCerrarSesion =
     const oculto = perfil.estado_publicacion === 'OCULTO'
     const nombre = perfil.documento_modular.identidad?.nombre_visible || perfil.nombre_visible || perfil.organizacion?.razon_social || 'Perfil institucional'
     const estado = publicado ? 'Publicado' : oculto ? 'Oculto por administración' : perfil.estado_publicacion === 'RETIRADO' ? 'Retirado' : 'Sin publicar'
-    const icono = (tipo) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={({editar:'M3 4h18v16H3zM3 9h18M9 9v11',ver:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',publico:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M2 12h20M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20',flecha:'M5 12h14m-6-6 6 6-6 6',volver:'M19 12H5m7-7-7 7 7 7',salir:'M10 17l5-5-5-5m5 5H3M14 3h7v18h-7',seguridad:'M12 22s8-4 8-12V5l-8-3-8 3v5c0 8 8 12 8 12zm-3-10 2 2 4-4'})[tipo]}/></svg>
-    return <main className="site-container gv-modular-dashboard gv-dashboard-v2">
-      <nav className="gv-dashboard-nav" aria-label="Gestión institucional">
-        <Link to="/" className="gv-dashboard-brand"><BrandLogo size={42} decorative/><strong>GeoVoluntario</strong></Link>
-        <div className="gv-dashboard-nav-actions"><Link to="/" className="gv-dashboard-back">{icono('volver')} Volver al portal</Link><button className="secondary-button" type="button" onClick={handleCerrarSesion}>{icono('salir')} Cerrar sesión</button></div>
-      </nav>
-      {error&&<p role="alert" className="gv-modular-dashboard-message">{error}</p>}{mensaje&&<p role="status" className="gv-modular-dashboard-message">{mensaje}</p>}
-      <section className="gv-dashboard-hero" aria-labelledby="gv-dashboard-title">
-        <div className="gv-dashboard-hero-copy"><small>GESTIÓN INSTITUCIONAL</small><h1 id="gv-dashboard-title">Mi perfil institucional</h1><p>Construí una presencia pública que represente a tu organización y compartí su trabajo con la comunidad.</p></div>
-        <div className="gv-dashboard-identity"><span className="gv-dashboard-state" data-state={perfil.estado_publicacion}><span/>{estado}</span><h2>{nombre}</h2><p>{perfil.slug?`/organizaciones/${perfil.slug}`:'Sin URL pública'}</p><div className="gv-dashboard-draft" role="status">{perfil.cambios_pendientes?'Hay cambios en el borrador que todavía no son públicos.':publicado?'Tu perfil está visible en el portal.':'Tu borrador permanece privado.'}</div></div>
-      </section>
-      <section className="gv-dashboard-work" aria-labelledby="gv-dashboard-work-title"><div className="gv-dashboard-section-title"><small>TU ESPACIO DE TRABAJO</small><h2 id="gv-dashboard-work-title">Diseñá, revisá y compartí</h2></div>
-        <div className="gv-dashboard-action-grid">
-          <button type="button" className="gv-dashboard-action gv-dashboard-action-main gv-dashboard-action-clickable" aria-label={perfil.editor_modular_habilitado?'Editar perfil visual':'Consultar constructor'} onClick={()=>{setError('');setStudioAbierto(true)}}>
-            <span className="gv-dashboard-action-icon">{icono('editar')}</span>
-            <span className="gv-dashboard-action-copy"><span className="gv-dashboard-action-title">Constructor visual</span><span className="gv-dashboard-action-description">Personalizá las secciones, imágenes y colores de tu página. Trabajá sobre un borrador privado.</span></span>
-            <span className="primary-button gv-dashboard-action-cta">{perfil.editor_modular_habilitado?'Editar perfil visual':'Consultar constructor'} {icono('flecha')}</span>
-          </button>
-          <Link className="gv-dashboard-action gv-dashboard-action-clickable" aria-label="Previsualizar borrador" to="/mi-perfil/previsualizacion">
-            <span className="gv-dashboard-action-icon">{icono('ver')}</span>
-            <span className="gv-dashboard-action-copy"><span className="gv-dashboard-action-title">Vista previa</span><span className="gv-dashboard-action-description">Revisá el resultado antes de hacerlo visible a los visitantes.</span></span>
-            <span className="secondary-button gv-dashboard-action-cta">Previsualizar borrador {icono('flecha')}</span>
+    const iconos = {
+      editar: 'M3 4h18v16H3zM3 9h18M9 9v11',
+      ver: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
+      publico: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M2 12h20M12 2c-5 5-5 15 0 20M12 2c5 5 5 15 0 20',
+      salir: 'M10 17l5-5-5-5m5 5H3M14 3h7v18h-7',
+      seguridad: 'M12 22s8-4 8-12V5l-8-3-8 3v5c0 8 8 12 8 12zm-3-10 2 2 4-4',
+    }
+    const icono = (tipo) => (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={iconos[tipo]} />
+      </svg>
+    )
+
+    return (
+      <main className="site-container gv-modular-dashboard gv-dashboard-v2">
+        <nav className="gv-dashboard-nav" aria-label="Gestión institucional">
+          <Link to="/" className="gv-dashboard-brand">
+            <BrandLogo size={42} decorative />
+            <strong>GeoVoluntario</strong>
           </Link>
-          {publicado&&perfil.slug?<Link className="gv-dashboard-action gv-dashboard-action-clickable" aria-label="Ver perfil público" to={`/organizaciones/${encodeURIComponent(perfil.slug)}`}>
-            <span className="gv-dashboard-action-icon">{icono('publico')}</span>
-            <span className="gv-dashboard-action-copy"><span className="gv-dashboard-action-title">Perfil público</span><span className="gv-dashboard-action-description">Conocé la página que actualmente ve la comunidad.</span></span>
-            <span className="secondary-button gv-dashboard-action-cta">Ver perfil público {icono('flecha')}</span>
-          </Link>:<article className="gv-dashboard-action">
-            <span className="gv-dashboard-action-icon">{icono('publico')}</span>
-            <span className="gv-dashboard-action-copy"><span className="gv-dashboard-action-title">Perfil público</span><span className="gv-dashboard-action-description">{publicado?'La dirección pública todavía no está disponible.':'Publicá tu borrador desde el constructor para habilitar esta página.'}</span></span>
-            <span className="gv-dashboard-unavailable">Perfil no disponible</span>
-          </article>}
-        </div>
-      </section>
-      {sincronizacionHabilitada&&perfil.editor_modular_habilitado&&<SincronizarIdentidad revision={perfil.revision_borrador} codigo={perfil.documento_modular.plantilla.codigo} disabled={cambiandoPublicacion} onActualizado={async()=>{setPerfil(await obtenerMiPerfilOrganizacion());setMensaje('Borrador sincronizado. Revisalo antes de publicar.')}}/>}
-      <section className="gv-dashboard-visibility"><div className="gv-dashboard-action-icon">{icono('seguridad')}</div><div className="gv-dashboard-visibility-copy"><h2>Publicación y visibilidad</h2><p>Los cambios guardados son privados hasta que publiques el perfil. Retirar la publicación no elimina tu borrador.</p>{oculto&&<p>La administración debe rehabilitar el perfil antes de publicarlo.</p>}</div>{perfil.editor_modular_habilitado&&publicado&&<button type="button" className="secondary-button gv-dashboard-danger" disabled={cambiandoPublicacion} onClick={handleRetirarPerfil}>Retirar publicación</button>}</section>
-    </main>
+          <div className="gv-dashboard-nav-actions">
+            <Link to="/" className="gv-dashboard-back">Volver al portal</Link>
+            <button className="secondary-button" type="button" onClick={handleCerrarSesion}>
+              {icono('salir')} Cerrar sesión
+            </button>
+          </div>
+        </nav>
+
+        {error && <p role="alert" className="gv-modular-dashboard-message">{error}</p>}
+        {mensaje && <p role="status" className="gv-modular-dashboard-message">{mensaje}</p>}
+
+        <section className="gv-dashboard-hero" aria-labelledby="gv-dashboard-title">
+          <div className="gv-dashboard-hero-copy">
+            <h1 id="gv-dashboard-title">Mi perfil institucional</h1>
+            <p>Construí una presencia pública que represente a tu organización y compartí su trabajo con la comunidad.</p>
+          </div>
+          <div className="gv-dashboard-identity">
+            <span className="gv-dashboard-state" data-state={perfil.estado_publicacion}>
+              <span />{estado}
+            </span>
+            <h2>{nombre}</h2>
+            {publicado && perfil.slug && <p>{`/organizaciones/${perfil.slug}`}</p>}
+            <div className="gv-dashboard-draft" role="status">
+              {perfil.cambios_pendientes
+                ? 'Hay cambios en el borrador que todavía no son públicos.'
+                : publicado ? 'Tu perfil está visible en el portal.' : 'Tu borrador permanece privado.'}
+            </div>
+          </div>
+        </section>
+
+        <section className="gv-dashboard-work" aria-labelledby="gv-dashboard-work-title">
+          <div className="gv-dashboard-section-title">
+            <h2 id="gv-dashboard-work-title">Diseñá, revisá y compartí</h2>
+          </div>
+          <div className="gv-dashboard-action-grid gv-dashboard-action-grid-two">
+            <button
+              type="button"
+              className="gv-dashboard-action gv-dashboard-action-main gv-dashboard-action-clickable"
+              aria-label={perfil.editor_modular_habilitado ? 'Editar perfil visual' : 'Consultar constructor'}
+              disabled={abriendoStudio}
+              onClick={async () => {
+                setError('')
+                setAbriendoStudio(true)
+                try {
+                  const actualizado = await obtenerMiPerfilOrganizacion()
+                  if (!actualizado?.documento_modular) throw Error('No se encontró el borrador institucional')
+                  setPerfil(actualizado)
+                  setIdsTiposActividad((actualizado.tipos_actividad || []).map(t => Number(t.id_tipo_actividad)))
+                  setStudioAbierto(true)
+                } catch (e) {
+                  setError(e.message || 'No se pudo actualizar el perfil')
+                } finally {
+                  setAbriendoStudio(false)
+                }
+              }}
+            >
+              <span className="gv-dashboard-action-icon">{icono('editar')}</span>
+              <span className="gv-dashboard-action-copy">
+                <span className="gv-dashboard-action-title">Constructor visual</span>
+                <span className="gv-dashboard-action-description">Personalizá las secciones, imágenes y colores de tu página. Trabajá sobre un borrador privado.</span>
+              </span>
+              <span className="primary-button gv-dashboard-action-cta">
+                {perfil.editor_modular_habilitado ? 'Editar perfil visual' : 'Consultar constructor'}
+              </span>
+            </button>
+            
+            {publicado && perfil.slug ? (
+              <Link className="gv-dashboard-action gv-dashboard-action-clickable" aria-label="Ver página web" to={`/organizaciones/${encodeURIComponent(perfil.slug)}`}>
+                <span className="gv-dashboard-action-icon">{icono('publico')}</span>
+                <span className="gv-dashboard-action-copy">
+                  <span className="gv-dashboard-action-title">Perfil público</span>
+                  <span className="gv-dashboard-action-description">Conocé la página que actualmente ve la comunidad.</span>
+                </span>
+                <span className="secondary-button gv-dashboard-action-cta">Ver página web</span>
+              </Link>
+            ) : (
+              <article className="gv-dashboard-action">
+                <span className="gv-dashboard-action-icon">{icono('publico')}</span>
+                <span className="gv-dashboard-action-copy">
+                  <span className="gv-dashboard-action-title">Perfil público</span>
+                  <span className="gv-dashboard-action-description">{publicado ? 'La dirección pública todavía no está disponible.' : 'Publicá tu borrador desde el constructor para habilitar esta página.'}</span>
+                </span>
+                <span className="gv-dashboard-unavailable">Perfil no disponible</span>
+              </article>
+            )}
+          </div>
+        </section>
+
+        {sincronizacionHabilitada && perfil.editor_modular_habilitado && (
+          <SincronizarIdentidad
+            presentacionDashboard
+            revision={perfil.revision_borrador}
+            codigo={perfil.documento_modular.plantilla.codigo}
+            disabled={cambiandoPublicacion}
+            onActualizado={async () => {
+              setPerfil(await obtenerMiPerfilOrganizacion())
+              setMensaje('Borrador sincronizado. Revisalo antes de publicar.')
+            }}
+          />
+        )}
+
+        <section className="gv-dashboard-visibility">
+          <div className="gv-dashboard-action-icon">{icono('seguridad')}</div>
+          <div className="gv-dashboard-visibility-copy">
+            <h2>Publicación y visibilidad</h2>
+            <p>Los cambios guardados son privados hasta que publiques el perfil. Retirar la publicación no elimina tu borrador.</p>
+            {oculto && <p>La administración debe rehabilitar el perfil antes de publicarlo.</p>}
+          </div>
+          {perfil.editor_modular_habilitado && publicado && (
+            <button type="button" className="secondary-button gv-dashboard-danger" disabled={cambiandoPublicacion} onClick={handleRetirarPerfil}>
+              Retirar publicación
+            </button>
+          )}
+        </section>
+      </main>
+    )
   }
 
 

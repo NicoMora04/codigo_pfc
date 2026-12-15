@@ -50,9 +50,14 @@ const shapes = {
     <rect x="14" y="14" width="7"
       height="7" rx="1.5"/></>,
 }
+export function CategoryIcon({ category }) {
+  const visual = getCategoryVisual(category)
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" focusable="false" aria-hidden="true">{shapes[visual.icon] || shapes['grid-outline']}</svg>
+}
+
 export default function OpportunityCategoryCover({ category }) {
   const visual = getCategoryVisual(category)
   return <span className="gv-category-cover" aria-hidden="true" data-category-icon={visual.icon} style={{ backgroundColor: visual.backgroundColor, color: visual.iconColor }}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" focusable="false">{shapes[visual.icon]}</svg>
+    <CategoryIcon category={category} />
   </span>
 }

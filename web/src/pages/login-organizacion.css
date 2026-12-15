@@ -1,20 +1,253 @@
-/* MF-04.4.10 — acceso institucional, comparte la estructura de registro. */
-.gv-institution-login .gv-register-back{gap:.45rem}
-.gv-institution-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.05fr)}
-.gv-institution-brand{background:radial-gradient(ellipse at 100% 0%,#369b7c55,transparent 55%),linear-gradient(145deg,#164c40,#1f6f5c)}
-.gv-institution-art{width:min(100%,220px);align-self:center;height:auto;display:block}
-.gv-institution-brand .gv-institution-benefits{padding:0;list-style:none}.gv-institution-benefits li{display:flex;gap:.65rem;align-items:center}.gv-institution-benefits svg{flex:none;color:#a8d5c5}
-.gv-institution-card{display:flex;flex-direction:column;justify-content:center}.gv-institution-mark{display:grid;place-items:center;width:49px;height:49px;border-radius:13px;color:#164c40;background:#e6f2ef;margin-bottom:1rem}
-.gv-institution-form .gv-institution-control{display:flex;align-items:center;min-width:0;min-height:52px;border:1px solid #bdcdc5;border-radius:10px;background:#fff;color:#52635d;padding-left:12px;gap:4px}
-.gv-institution-form .gv-institution-control:focus-within{border-color:#1f6f5c;box-shadow:0 0 0 3px #1f6f5c20}
-.gv-institution-form .gv-institution-control>svg{flex:none}.gv-institution-form .gv-institution-control input{border:0;outline:0;box-shadow:none;min-width:0;min-height:50px;flex:1;padding:.7rem .55rem;background:transparent;font-size:16px}
-.gv-institution-eye{display:grid;place-items:center;width:44px;height:44px;flex:none;background:transparent;border:0;border-radius:8px;color:#164c40;margin-right:3px}.gv-institution-eye:hover:not(:disabled){background:#e6f2ef}
-.gv-institution-recover{justify-self:end;min-height:44px;display:flex;align-items:center;text-decoration:underline;text-underline-offset:3px;color:#1f6f5c;font-size:.9rem;font-weight:650}
-.gv-institution-form .gv-institution-submit{min-height:52px;display:flex;justify-content:center;align-items:center;gap:.7rem;font-size:1rem;font-weight:700;background:#1f6f5c;box-shadow:0 5px 14px #164c4022;transition:background-color .18s,box-shadow .18s}
-.gv-institution-form .gv-institution-submit:hover:not(:disabled){background:#164c40;box-shadow:0 7px 18px #164c4033}.gv-institution-login button:disabled{opacity:.65;cursor:not-allowed}
-.gv-institution-error{margin:0 0 1rem;border:1px solid #f0b8b8;background:#fff1f1;color:#991b1b;overflow-wrap:anywhere}
-.gv-institution-register{border-top:1px solid #dbe7e2;margin-top:1.6rem;padding-top:1.2rem}.gv-institution-register h2{font-size:1rem;color:#164c40;margin:0 0 .45rem}.gv-institution-register p{color:#52635d;font-size:.9rem;line-height:1.55;margin:0 0 .8rem}
-.gv-institution-app{display:flex;align-items:center;gap:.65rem;min-height:52px;padding:.75rem;border:1px solid #b9d8ca;border-radius:10px;background:#e6f2ef;color:#164c40;font-size:.9rem;font-weight:700}.gv-institution-app svg{flex:none}.gv-institution-app svg:last-child{margin-left:auto}.gv-institution-app:hover{background:#d5eae1}
-@media(max-width:850px){.gv-institution-grid{grid-template-columns:1fr}.gv-institution-art{width:110px;align-self:flex-start}.gv-institution-brand .gv-institution-benefits{display:none}}
-@media(max-width:540px){.gv-institution-art{display:none}.gv-institution-brand h2{font-size:1.7rem}.gv-institution-recover{justify-self:start}}
-@media(prefers-reduced-motion: reduce){.gv-institution-form .gv-institution-submit{transition:none}}
+/* WEB-04: acceso institucional. Conserva la estructura compartida de registro. */
+.gv-institution-login.gv-ambient.gv-ambient {
+  background: var(--gv-glow-auth);
+  padding-block: clamp(1rem, 3vw, 2rem);
+}
+
+.gv-institution-login .gv-register-back {
+  box-sizing: border-box;
+  padding: .6rem 1rem;
+  border: 1px solid #c5dfd4;
+  border-radius: 10px;
+  background: #e6f2ef;
+  color: #164c40;
+  text-decoration: none;
+}
+
+.gv-institution-login .gv-register-back:hover {
+  background: #d2e8df;
+}
+
+.gv-institution-login .gv-institution-grid {
+  grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);
+  box-shadow: 0 5px 20px #164c400c;
+}
+
+.gv-institution-login .gv-institution-brand {
+  gap: .8rem;
+  padding: clamp(1.5rem, 3.5vw, 2.6rem);
+  background: linear-gradient(145deg, #164c40, #1f6f5c);
+}
+
+.gv-institution-art {
+  display: block;
+  width: min(100%, 112px);
+  height: auto;
+  align-self: center;
+  margin-block: .2rem;
+}
+
+.gv-institution-brand .gv-institution-benefits {
+  padding: 0;
+  list-style: none;
+}
+
+.gv-institution-benefits li {
+  display: flex;
+  gap: .65rem;
+  align-items: center;
+}
+
+.gv-institution-benefits svg {
+  flex: none;
+  color: #a8d5c5;
+}
+
+.gv-institution-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: clamp(1.25rem, 3.5vw, 2.4rem);
+}
+
+.gv-institution-card > p {
+  margin-bottom: 1.1rem;
+}
+
+.gv-institution-form {
+  gap: .85rem;
+}
+
+.gv-institution-form .gv-institution-control {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 52px;
+  border: 1px solid #bdcdc5;
+  border-radius: 10px;
+  background: #fff;
+  color: #52635d;
+  padding-left: 12px;
+  gap: 4px;
+}
+
+.gv-institution-form .gv-institution-control:focus-within {
+  border-color: #1f6f5c;
+  box-shadow: 0 0 0 3px #1f6f5c20;
+}
+
+.gv-institution-form .gv-institution-control > svg {
+  flex: none;
+}
+
+.gv-institution-form .gv-institution-control input {
+  border: 0;
+  outline: 0;
+  box-shadow: none;
+  min-width: 0;
+  min-height: 50px;
+  flex: 1;
+  padding: .7rem .55rem;
+  background: transparent;
+  font-size: 16px;
+}
+
+.gv-institution-form .gv-institution-control:has(input:disabled) {
+  background: #f6f8f7;
+}
+
+.gv-institution-eye {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: #164c40;
+  margin-right: 3px;
+}
+
+.gv-institution-eye:hover:not(:disabled) {
+  background: #e6f2ef;
+}
+
+.gv-institution-recover {
+  justify-self: end;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: #1f6f5c;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.gv-institution-register .gv-institution-recover {
+  justify-content: flex-end;
+}
+
+.gv-institution-form .gv-institution-submit {
+  min-height: 52px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  font-size: 1rem;
+  font-weight: 700;
+  background: #1f6f5c;
+  box-shadow: none;
+  transition: background-color .18s;
+}
+
+.gv-institution-form .gv-institution-submit:hover:not(:disabled) {
+  background: #164c40;
+  box-shadow: none;
+}
+
+.gv-institution-login button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+}
+
+.gv-institution-error {
+  margin: 0 0 1rem;
+  border: 1px solid #f0b8b8;
+  background: #fff1f1;
+  color: #991b1b;
+  overflow-wrap: anywhere;
+}
+
+.gv-institution-register {
+  border-top: 1px solid #e3ebe7;
+  margin-top: 1.2rem;
+  padding-top: 1rem;
+}
+
+.gv-institution-register h2 {
+  font-size: 1rem;
+  color: #164c40;
+  margin: 0 0 .45rem;
+}
+
+.gv-institution-register p {
+  color: #52635d;
+  font-size: .9rem;
+  line-height: 1.55;
+  margin: 0 0 .8rem;
+}
+
+.gv-institution-app {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  min-height: 48px;
+  padding: .65rem .75rem;
+  border: 1px solid #c5dfd4;
+  border-radius: 10px;
+  background: #e6f2ef;
+  color: #164c40;
+  font-size: .9rem;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+}
+
+.gv-institution-app svg {
+  flex: none;
+}
+
+.gv-institution-app:hover {
+  background: #d2e8df;
+}
+
+@media (max-width: 850px) {
+  .gv-institution-login .gv-institution-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gv-institution-login .gv-institution-brand {
+    gap: .55rem;
+    padding: 1.25rem;
+  }
+
+  .gv-institution-art,
+  .gv-institution-brand .gv-register-eyebrow,
+  .gv-institution-brand .gv-institution-benefits,
+  .gv-institution-brand > p {
+    display: none;
+  }
+
+  .gv-institution-brand h2 {
+    font-size: clamp(1.25rem, 4vw, 1.65rem);
+  }
+}
+
+
+@media (max-width: 540px) {
+  .gv-institution-card {
+    padding: 1rem;
+  }
+
+  .gv-institution-recover {
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gv-institution-form .gv-institution-submit {
+    transition: none;
+  }
+}

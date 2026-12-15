@@ -56,7 +56,7 @@ test('hero visual, campos blancos y selector compacto de etiquetas',()=>{
 test('portada editorial única, foto local, contraste explícito y sin mensajes técnicos',()=>{
   const page=readFileSync(new URL('../../src/pages/OrganizacionesPage.jsx',import.meta.url),'utf8')
   const css=readFileSync(new URL('../../src/pages/organizaciones-directory.css',import.meta.url),'utf8')
-  assert.match(page,/src="\/images\/hero-voluntariado\.webp" alt=""/)
+  assert.match(page,/src="\/images\/hero-voluntariado-costanera\.webp" alt=""/)
   assert.doesNotMatch(page,/Explorá sin fricción|Encontrá más fácil|gv-directory-hero__panel|gv-directory-hero__badges/)
   assert.match(css,/gv-directory-hero__copy h1\s*\{\s*color: #fff;/)
   assert.match(css,/gv-directory-hero__copy p\s*\{\s*color: #eaf5ef;/)
@@ -73,4 +73,27 @@ test('directorio reutiliza tarjeta completa y hover accesible, sin mapa ni anima
   assert.match(css,/prefers-reduced-motion: reduce/)
   assert.match(css,/gv-organization-link:focus-visible/)
   assert.doesNotMatch(css,/@keyframes|animation:/)
+})
+
+
+test('WEB-02 reutiliza portada, fondo, iconos y skeleton de Inicio',()=>{
+  const page=readFileSync(new URL('../../src/pages/OrganizacionesPage.jsx',import.meta.url),'utf8')
+  const css=readFileSync(new URL('../../src/pages/organizaciones-directory.css',import.meta.url),'utf8')
+  assert.match(page,/<OpportunityCategoryCover category=\{tipo.nombre\}/)
+  assert.match(page,/<Skeleton label="Cargando organizaciones"/ )
+  assert.match(page,/gv-directory-results-bar/)
+  assert.match(css, /background: var\(--gv-glow-directory\)/)
+  assert.match(css,/var\(--gv-max-width\)/)
+})
+
+
+test('WEB-02B filtros abiertos y compactos, con iconos y acciones accesibles',()=>{
+  const page=readFileSync(new URL('../../src/pages/OrganizacionesPage.jsx',import.meta.url),'utf8')
+  const css=readFileSync(new URL('../../src/pages/organizaciones-directory.css',import.meta.url),'utf8')
+  assert.match(page,/className="gv-directory-filters"/)
+  assert.doesNotMatch(page,/className="panel filters/)
+  assert.match(page,/className="gv-directory-search-button">Buscar/)
+  assert.match(page,/Categorías de actividad/)
+  assert.match(page,/className="gv-directory-clear" onClick=\{limpiarFiltros\}>Limpiar filtros/)
+  assert.match(css,/\.gv-directory-applied:empty \{ display: none;/)
 })

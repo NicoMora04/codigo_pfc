@@ -813,7 +813,7 @@ const puedeAbrirEditor = puedeEditarIdentidad && !editandoTelefono && !menuImage
 const encabezadoEditor = (titulo, icono, editando, onPress, cargando = false) => (
   <View style={styles.institutionalHeader}>
     <View style={styles.institutionalIcon}><AppIcon name={icono} size={20} color={colors.primary} /></View>
-    <AppText variant="label" color={colors.primaryDark} style={styles.institutionalTitle}>{titulo}</AppText>
+    <AppText variant="caption" color={colors.textSecondary} style={styles.institutionalTitle}>{titulo}</AppText>
     {!editando && <AnimatedPressable style={styles.editPhoneButton} disabled={!puedeAbrirEditor || cargando}
       accessibilityRole="button" accessibilityLabel={`Editar ${titulo.toLowerCase()}`} onPress={onPress}>
       {cargando ? <ActivityIndicator color={colors.primary} /> : <AppIcon name="create-outline" size={20} color={colors.primary} />}
@@ -916,6 +916,7 @@ const compartirPerfilPublico = async () => {
       />
       <View style={styles.infoCard}>
         <Text style={styles.sectionTitle}>INFORMACIÓN INSTITUCIONAL</Text>
+       
         {loading && !organizacion && <ActivityIndicator color={colors.primary} />}
         <ProfileInfoRow icon="business-outline" label="Razón social" value={organizacion?.razon_social} fallback="No disponible" />
         <ProfileInfoRow icon="card-outline" label="CUIT" value={organizacion?.cuit} fallback="No disponible" />
@@ -1101,7 +1102,7 @@ const compartirPerfilPublico = async () => {
               </>
             )}
             {sincronizacionWebHabilitada && <>
-              <AppText variant="secondary" color={colors.textSecondary}>Editá aquí tus datos móviles de origen. El perfil visible para terceros usa la última publicación web si existe.</AppText>
+              
               <ProfileActionRow icon="sync-outline" title="Sincronizar perfil con la web" description="Importar datos e imágenes guardados al borrador web. No publica cambios." disabled={syncBusy || ocupadoIdentidad || editandoDescripcion || editandoTiposActividad || editandoUbicacion || editandoTelefono} onPress={prepararSync}/>
               {syncBusy&&!syncPreview&&<ActivityIndicator color={colors.primary}/>}
               {!!syncError&&<AppText color={colors.error} accessibilityLiveRegion="polite">{syncError}</AppText>}
@@ -1177,6 +1178,7 @@ const styles =
     institutionalHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
     institutionalIcon: { width: 42, height: 42, borderRadius: radius.md, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primarySoft },
     institutionalTitle: { flex: 1, minWidth: 0 },
+    institutionalWebHint: { marginTop: spacing.xs, marginBottom: spacing.sm },
     institutionalChip: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: colors.primarySoft, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 16 },
     activityOptions: { gap: spacing.xs, marginVertical: spacing.sm },
     activityOption: { minHeight: 62, flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm, paddingVertical: spacing.xs, gap: spacing.sm, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, backgroundColor: colors.white },

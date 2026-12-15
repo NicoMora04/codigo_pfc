@@ -1,9 +1,9 @@
 import { lazy } from 'react'
 import CargaDiferida from '../components/CargaDiferida.jsx'
 import RegistroVoluntarioPage from '../pages/RegistroVoluntarioPage.jsx'
-import FichaOrganizacionPage from '../pages/FichaOrganizacionPage.jsx'
 import PublicOpportunityPage from '../pages/PublicOpportunityPage.jsx'
 import {
+  Navigate,
   Route,
   Routes,
 } from 'react-router-dom'
@@ -121,7 +121,7 @@ function AppRoutes() {
         />
 
 
-        <Route path="/organizaciones/id/:id" element={<FichaOrganizacionPage />} />
+        <Route path="/organizaciones/id/:id" element={<Navigate to="/organizaciones" replace />} />
 
         <Route path="/oportunidades/:id" element={<PublicOpportunityPage />} />
 

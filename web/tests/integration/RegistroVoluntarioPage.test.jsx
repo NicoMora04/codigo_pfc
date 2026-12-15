@@ -1,4 +1,3 @@
-import React from 'react'
 import { beforeEach, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, act , waitFor} from '@testing-library/react'
 import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom'
@@ -25,3 +24,49 @@ it('enlace antiguo redirige a la página independiente',async()=>{mount('/#regis
 it('Inicio no monta formulario y la tarjeta navega al nuevo registro',async()=>{mount('/');expect(screen.queryByLabelText('Confirmar contraseña')).toBeNull();fireEvent.click(screen.getByRole('link',{name:'Registrarme como voluntario'}));expect(await screen.findByRole('heading',{name:'Creá tu cuenta de voluntario'})).toBeVisible();expect(screen.getByTestId('ruta')).toHaveTextContent('/registro-voluntario')})
 
 it('confirmación persistente permite registrar otra cuenta con campos vacíos',async()=>{mount();fill();submit();expect(await screen.findByText(/Cuenta creada correctamente/)).toBeVisible();expect(screen.queryByRole('button',{name:'Crear cuenta de voluntario'})).toBeNull();expect(screen.getAllByRole('link',{name:/Volver al portal público/}).every(link=>link.getAttribute('href')==='/')).toBe(true);fireEvent.click(screen.getByRole('button',{name:'Registrar otra cuenta'}));expect(screen.queryByText(/Cuenta creada correctamente/)).toBeNull();for(const label of ['Nombre','Apellido','Correo electrónico','Teléfono','Contraseña','Confirmar contraseña'])expect(field(label)).toHaveValue('');expect(registrarVoluntario).toHaveBeenCalledTimes(1)})
+
+it('permite mostrar y ocultar cada contraseña sin enviar el formulario', () => {
+  mount()
+  fill()
+
+  const password = field('Contraseña')
+  const confirmacion = field('Confirmar contraseña')
+
+  expect(password).toHaveAttribute('type', 'password')
+  expect(confirmacion).toHaveAttribute('type', 'password')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar contraseña' }))
+  expect(password).toHaveAttribute('type', 'text')
+  expect(confirmacion).toHaveAttribute('type', 'password')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Mostrar confirmación de contraseña' }))
+  expect(confirmacion).toHaveAttribute('type', 'text')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar contraseña' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Ocultar confirmación de contraseña' }))
+
+  expect(password).toHaveAttribute('type', 'password')
+  expect(confirmacion).toHaveAttribute('type', 'password')
+  expect(password).toHaveValue('Clave123')
+  expect(confirmacion).toHaveValue('Clave123')
+  expect(registrarVoluntario).not.toHaveBeenCalled()
+})
+
+
+it('muestra placeholders sin reemplazar las etiquetas del formulario', () => {
+  mount()
+
+  const placeholders = [
+    ['Nombre', 'Ingresá tu nombre'],
+    ['Apellido', 'Ingresá tu apellido'],
+    ['Correo electrónico', 'nombre@ejemplo.com'],
+    ['Teléfono', 'Opcional'],
+    ['Contraseña', 'Ingresá tu contraseña'],
+    ['Confirmar contraseña', 'Repetí tu contraseña'],
+  ]
+
+  for (const [label, placeholder] of placeholders) {
+    expect(field(label)).toHaveAttribute('placeholder', placeholder)
+    expect(field(label)).toHaveValue('')
+  }
+})

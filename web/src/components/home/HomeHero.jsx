@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '../ui/PortalUI.jsx'
 import { organizationSearchUrl } from './homeSearch.js'
 import './home-hero.css'
+import HomeActivityPicker from './HomeActivityPicker.jsx'
 
 export default function HomeHero({ tiposActividad = [], cargandoTipos = false, errorTipos = '' }) {
   const navigate = useNavigate()
@@ -23,26 +24,24 @@ export default function HomeHero({ tiposActividad = [], cargandoTipos = false, e
             <p>Conectá con organizaciones solidarias y descubrí distintas maneras de transformar tu comunidad.</p>
           </div>
           <figure className="gv-hero-photo">
-            <img src="/images/hero-voluntariado.webp" alt="Personas voluntarias clasificando ropa y donaciones en comunidad" fetchPriority="high" width="1289" height="860" />
+            <img src="/images/hero-voluntariado-costanera.webp" alt="Personas voluntarias preparando donaciones de alimentos junto al río" fetchPriority="high" width="1536" height="1024" />
           </figure>
         </div>
         <form className="gv-hero-search" role="search" aria-label="Buscar organizaciones" onSubmit={submit}>
           <div className="gv-hero-field">
-            <label htmlFor="homeSearch">¿Cómo querés ayudar?</label>
-            <input id="homeSearch" type="search" placeholder="Nombre de organización" value={nombre} onChange={e => setNombre(e.target.value)} />
+            <label htmlFor="homeSearch">Organización</label>
+            <input id="homeSearch" type="search" placeholder="Buscar por nombre" value={nombre} onChange={e => setNombre(e.target.value)} />
           </div>
           <div className="gv-hero-field">
-            <label htmlFor="homeActivity">Causa o actividad</label>
-            <select id="homeActivity" value={idTipoActividad} onChange={e => setIdTipoActividad(e.target.value)} disabled={cargandoTipos || !!errorTipos}>
-              <option value="">{cargandoTipos ? 'Cargando categorías…' : errorTipos ? 'Categorías no disponibles' : 'Todas las actividades'}</option>
-              {tiposActividad.map(tipo => <option key={tipo.id_tipo_actividad} value={tipo.id_tipo_actividad}>{tipo.nombre}</option>)}
-            </select>
+            <label id="homeActivityLabel" htmlFor="homeActivity">Causa o actividad</label>
+            <HomeActivityPicker value={idTipoActividad} onChange={setIdTipoActividad} types={tiposActividad} loading={cargandoTipos} error={errorTipos}/>
+          
           </div>
           <div className="gv-hero-field">
-            <label htmlFor="homeLocation">¿Dónde?</label>
+            <label htmlFor="homeLocation">Ubicación</label>
             <input id="homeLocation" type="search" placeholder="Ciudad o localidad" value={ubicacion} onChange={e => setUbicacion(e.target.value)} />
           </div>
-          <Button type="submit" className="gv-hero-submit">Explorar organizaciones <span aria-hidden="true">→</span></Button>
+          <Button type="submit" className="gv-hero-submit">Explorar organizaciones</Button>
         </form>
         <p className="gv-hero-trust">Organizaciones verificadas <span aria-hidden="true">·</span> Consulta pública sin registrarte</p>
       </div>

@@ -1,3 +1,4 @@
+import { oportunidadesPropiasPerfil } from '../utils/oportunidadesPropiasPerfil.js'
 import { normalizarUbicacionInstitucional } from '../components/perfiles/modular/ubicacionInstitucional.js'
 import { perfilesVersionados, versionado, cargarBorrador, subirRecursoVersionado } from './perfilVersionadoWebService.js'
 import {
@@ -92,6 +93,14 @@ async function obtenerPerfilOrganizacion(
   )
 
   return data.perfil
+}
+
+// Consultar la organización autenticada, aunque todavía no haya publicado su página.
+async function listarOportunidadesMiPerfil({ signal } = {}) {
+  const respuesta = await apiFetchAutenticado('/oportunidades/mias', { signal, cache: 'no-store' })
+  const datos = await respuesta.json().catch(() => ({}))
+  if (!respuesta.ok) throw Error(datos.error || 'No se pudieron consultar las oportunidades')
+  return oportunidadesPropiasPerfil(datos.oportunidades)
 }
 
 async function obtenerMiPerfilOrganizacion() {
@@ -933,6 +942,7 @@ export {
   listarTiposActividad,
   obtenerPerfilOrganizacion,
   obtenerMiPerfilOrganizacion,
+  listarOportunidadesMiPerfil,
   actualizarMiPerfilOrganizacion,
   crearMiPerfilOrganizacion,
   listarPlantillasPerfil,
@@ -948,8 +958,4 @@ export {
   actualizarTiposActividadMiPerfil,
   buscarUbicaciones,
   actualizarUbicacionMiPerfil,
-}
-export async function obtenerFichaPublica(id, { signal } = {}) {
-  const data = await obtenerJson(`/public/organizaciones/id/${encodeURIComponent(id)}`, { signal, cache: 'no-store' })
-  return data.organizacion
 }

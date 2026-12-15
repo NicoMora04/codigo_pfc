@@ -792,8 +792,6 @@ const handleRegister = () => {
 
             title="Iniciar sesión"
 
-            iconRight="arrow-forward-outline"
-
             variant="primary"
 
             size="large"

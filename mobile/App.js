@@ -10,6 +10,7 @@ import RetainedTabDeck from './src/components/navigation/RetainedTabDeck';
 import useRetainedTabs from './src/hooks/useRetainedTabs';
 import { makeTabDeck, shareJsonRead, canRunDeferredTabRead, TAB_READ_DELAY_MS } from './src/utils/tabDeckUtils';
 import { readKey, hasReusableRead } from './src/utils/navigationPerformance';
+import { createReadRequestCoordinator, isCancelledRead } from './src/utils/readRequestCoordinator';
 import useSwipeNavigation from './src/hooks/useSwipeNavigation';
 import SwipeScreenContainer from './src/components/navigation/SwipeScreenContainer';
 import { getSwipeNeighbors, SWIPE_GROUPS } from './src/utils/swipeNavigationUtils';
@@ -409,11 +410,13 @@ export default function App() {
   const [startupMinimumElapsed, setStartupMinimumElapsed] = useState(false);
   const [startupContentLaidOut, setStartupContentLaidOut] = useState(false);
   const [startupFinished, setStartupFinished] = useState(false);
+  // Esperar la resolución de identidad, no las precargas de cada rol.
+  const [startupSessionResolved, setStartupSessionResolved] = useState(false);
   const startupFontsReady = Boolean(fontsLoaded || fontError);
 
   // Keep the loading layer visible while the destination mounts and lays out.
   useEffect(() => {
-    if (startupFinished || !startupMinimumElapsed || !startupFontsReady || !startupContentLaidOut) return;
+    if (startupFinished || !startupMinimumElapsed || !startupFontsReady || !startupContentLaidOut || !startupSessionResolved) return;
     let secondFrame;
     const firstFrame = requestAnimationFrame(() => {
       secondFrame = requestAnimationFrame(() => setStartupFinished(true));
@@ -422,7 +425,7 @@ export default function App() {
       cancelAnimationFrame(firstFrame);
       if (secondFrame != null) cancelAnimationFrame(secondFrame);
     };
-  }, [startupFinished, startupMinimumElapsed, startupFontsReady, startupContentLaidOut]);
+  }, [startupFinished, startupMinimumElapsed, startupFontsReady, startupContentLaidOut, startupSessionResolved]);
 
 
   const [
@@ -831,6 +834,10 @@ export default function App() {
 
   const solicitudMisInscripciones =
     React.useRef(0);
+  const coordinadorMisInscripcionesRef = React.useRef(null);
+  if (!coordinadorMisInscripcionesRef.current) {
+    coordinadorMisInscripcionesRef.current = createReadRequestCoordinator();
+  }
 
   // ======================================================
   // PROCESAMIENTO INDIVIDUAL DE INSCRIPCIONES
@@ -1642,6 +1649,10 @@ export default function App() {
 
   const solicitudOrganizacionesDonacion =
     React.useRef(0);
+  const coordinadorOrganizacionesDonacionRef = React.useRef(null);
+  if (!coordinadorOrganizacionesDonacionRef.current) {
+    coordinadorOrganizacionesDonacionRef.current = createReadRequestCoordinator();
+  }
 
   const [
     organizacionDonacionSeleccionada,
@@ -2256,6 +2267,7 @@ export default function App() {
           setCurrentScreen(
             'VOLUNTARIO_INICIO'
           );
+          setStartupSessionResolved(true);
 
           await cargarTiposActividad();
 
@@ -2298,6 +2310,7 @@ export default function App() {
           setCurrentScreen(
             'ORGANIZACION_INICIO'
           );
+          setStartupSessionResolved(true);
 
           await cargarOportunidades();
 
@@ -2318,6 +2331,7 @@ export default function App() {
           setCurrentScreen(
             'ADMIN_HOME'
           );
+          setStartupSessionResolved(true);
 
         }
 
@@ -2421,6 +2435,7 @@ export default function App() {
         if (componenteActivo) {
 
           restauracionInicialEnCursoRef.current = false;
+          setStartupSessionResolved(true);
 
         }
 
@@ -3297,6 +3312,7 @@ export default function App() {
 
   };
 
+
   // ======================================================
   // CONSULTAR RESUMEN DE PARTICIPACIÓN
   // F3.C - UI/UX
@@ -3359,18 +3375,19 @@ export default function App() {
   // ======================================================
 
   const abrirGestionInscripciones =
-    async (oportunidad, filtroInicial = 'TODAS') => {
+    async (oportunidad, filtroInicial = 'TODAS', opciones = {}) => {
 
       const contexto =
         capturarContextoSesion();
 
-      if (!contextoSesionVigente(contexto)) {
+      if (!contextoSesionVigente(contexto) || !oportunidad?.id_oportunidad) {
 
         return false;
 
       }
 
-      const origen = pantallaAdminRef.current;
+      const pantallaOrigen = pantallaAdminRef.current;
+      const origen = opciones.origen || pantallaOrigen;
       const epoch = navegacionEpochRef.current;
       setScrollYOrganizacionGuardado(scrollYOrganizacion);
       setLoading(true);
@@ -3386,7 +3403,7 @@ export default function App() {
 
           );
 
-        if (!contextoSesionVigente(contexto) || pantallaAdminRef.current !== origen || navegacionEpochRef.current !== epoch) {
+        if (!contextoSesionVigente(contexto) || pantallaAdminRef.current !== pantallaOrigen || navegacionEpochRef.current !== epoch) {
 
           return false;
 
@@ -3453,6 +3470,45 @@ export default function App() {
       }
 
     };
+
+  // Acceso directo desde la tarjeta: al regresar de la gestión,
+  // primero se muestra el detalle en Participación y luego el listado.
+  const abrirGestionInscripcionesDesdeListado = async (oportunidad, filtroInicial = 'TODAS') => {
+    const pantallaOrigen = pantallaAdminRef.current;
+    const contexto = capturarContextoSesion();
+
+    if (
+      !contextoSesionVigente(contexto) ||
+      pantallaOrigen !== 'ORGANIZACION_HOME' ||
+      !oportunidad?.id_oportunidad ||
+      !oportunidades.some(item => String(item.id_oportunidad) === String(oportunidad.id_oportunidad))
+    ) {
+      return false;
+    }
+
+    const detalleContexto = {
+      id: oportunidad.id_oportunidad,
+      session: versionSesionRef.current,
+      origen: 'ORGANIZACION_HOME',
+      posicion: scrollYOrganizacion,
+      tab: 'PARTICIPACION',
+    };
+
+    detalleOportunidadOrgRef.current = detalleContexto;
+
+    const resultado = await abrirGestionInscripciones(
+      oportunidad,
+      filtroInicial,
+      { origen: 'ORGANIZACION_OPORTUNIDAD_DETALLE' }
+    );
+
+    if (!resultado && detalleOportunidadOrgRef.current === detalleContexto) {
+      detalleOportunidadOrgRef.current = null;
+    }
+
+    return resultado;
+  };
+
 
   // ======================================================
   // CONSULTAR PERFIL DE VOLUNTARIO DESDE UNA INSCRIPCIÓN
@@ -6307,6 +6363,8 @@ return true;
         setInteresesVoluntarioCargados(false);
         // Invalidar las consultas pendientes de inscripciones.
 
+        coordinadorMisInscripcionesRef.current?.cancel();
+        consultaNormalMisInscripcionesRef.current = null;
         solicitudMisInscripciones.current += 1;
         // Invalidar consultas de oportunidades y recomendaciones.
 
@@ -7946,6 +8004,7 @@ return true;
       // MEJORAS UI/UX - ACTIVIDAD 2.3
       // ======================================================
 
+      coordinadorOrganizacionesDonacionRef.current?.cancel();
       solicitudOrganizacionesDonacion.current += 1;
 
       setOrganizacionesDonacion([]);
@@ -8050,6 +8109,8 @@ return true;
       // LIMPIAR CONTEXTO DE INSCRIPCIONES
       // ==================================================
 
+      coordinadorMisInscripcionesRef.current?.cancel();
+      consultaNormalMisInscripcionesRef.current = null;
       solicitudMisInscripciones.current += 1;
 
       setInscripcionesVoluntario([]);
@@ -9657,10 +9718,6 @@ return true;
     sigueVigente = () => true,
   } = {}) => {
 
-    // ====================================================
-    // 1. IDENTIFICAR SESIÓN Y CONSULTA
-    // ====================================================
-
     const contexto = capturarContextoSesion();
 
     if (!contextoSesionVigente(contexto)) {
@@ -9672,209 +9729,115 @@ return true;
       return false;
     }
 
-    const idSolicitud = ++solicitudMisInscripciones.current;
+    // Si ya existe una lectura idéntica en curso, se comparte su promesa.
+    // Si cambia la sesión, el coordinador cancela la solicitud anterior.
+    const claveLectura = readKey(contexto.version, null);
 
-    if (!silencioso) {
-      consultaNormalMisInscripcionesRef.current = {
-        version: contexto.version,
-        solicitud: idSolicitud,
-      };
-    }
+    return coordinadorMisInscripcionesRef.current.run(
+      claveLectura,
+      async ({ signal, isCurrent }) => {
+        const idSolicitud = ++solicitudMisInscripciones.current;
 
-    const solicitudVigente = () => (
+        if (!silencioso) {
+          consultaNormalMisInscripcionesRef.current = {
+            version: contexto.version,
+            solicitud: idSolicitud,
+          };
+        }
 
-      contextoSesionVigente(contexto) &&
-
-      idSolicitud === solicitudMisInscripciones.current &&
-
-      sigueVigente()
-
-    );
-
-    // ====================================================
-    // 2. PREPARAR ESTADO DE CARGA
-    // ====================================================
-
-    if (!silencioso) {
-
-      setLoadingMisInscripciones(true);
-
-    }
-
-    try {
-
-      // ==================================================
-      // 3. CONSULTAR INSCRIPCIONES
-      // ==================================================
-
-      const data =
-        await obtenerMisInscripciones(
-          contexto.referencia
+        const solicitudVigente = () => (
+          isCurrent() &&
+          contextoSesionVigente(contexto) &&
+          idSolicitud === solicitudMisInscripciones.current &&
+          sigueVigente()
         );
 
-      if (!solicitudVigente()) {
+        if (!silencioso) {
+          setLoadingMisInscripciones(true);
+        }
 
-        return false;
+        try {
+          const data = await obtenerMisInscripciones(
+            contexto.referencia,
+            { signal }
+          );
 
-      }
+          if (!solicitudVigente()) {
+            return false;
+          }
 
-      // ==================================================
-      // 4. VALIDAR RESPUESTA
-      // ==================================================
+          if (!Array.isArray(data)) {
+            throw new Error('La respuesta de inscripciones no es válida.');
+          }
 
-      if (!Array.isArray(data)) {
+          setInscripcionesVoluntario(previous => shareJsonRead(previous, data));
+          setMisInscripcionesCargadas(true);
+          setErrorMisInscripciones(null);
 
-        throw new Error(
-          'La respuesta de inscripciones no es válida.'
-        );
+          const idsSincronizados = new Set(
+            data
+              .filter(inscripcion => inscripcion?.id_inscripcion != null)
+              .map(inscripcion => String(inscripcion.id_inscripcion))
+          );
 
-      }
+          setInscripcionesRecientes(actuales => {
+            const pendientes = actuales.filter(inscripcion =>
+              !idsSincronizados.has(String(inscripcion.id_inscripcion))
+            );
 
-      // ==================================================
-      // 5. GUARDAR INSCRIPCIONES
-      // ==================================================
+            return pendientes.length === actuales.length
+              ? actuales
+              : pendientes;
+          });
 
-      setInscripcionesVoluntario(previous =>
+          return true;
+        } catch (error) {
+          if (
+            !solicitudVigente() ||
+            isCancelledRead(error, signal) ||
+            esErrorSesionGestionado(error)
+          ) {
+            return false;
+          }
 
-        shareJsonRead(
-          previous,
-          data
-        )
+          if (silencioso) {
+            return false;
+          }
 
-      );
+          const status = error.response?.status;
+          let mensaje = 'No pudimos cargar tus inscripciones. Intentá nuevamente.';
 
-      setMisInscripcionesCargadas(true);
+          if (!error.response) {
+            mensaje = 'No pudimos actualizar tus inscripciones. Verificá tu conexión e intentá nuevamente.';
+          } else if (status === 403) {
+            mensaje = 'Tu cuenta no tiene permisos para consultar estas inscripciones.';
+          } else if (status >= 500) {
+            mensaje = 'El servicio no está disponible en este momento. Intentá nuevamente más tarde.';
+          }
 
-      setErrorMisInscripciones(null);
+          console.warn(
+            'ERROR AL CARGAR MIS INSCRIPCIONES:',
+            status || error.message
+          );
 
-      // ==================================================
-      // 6. SINCRONIZAR INSCRIPCIONES RECIENTES
-      // ==================================================
+          setErrorMisInscripciones(mensaje);
+          return false;
+        } finally {
+          if (
+            !silencioso &&
+            isCurrent() &&
+            consultaNormalMisInscripcionesRef.current?.version === contexto.version &&
+            consultaNormalMisInscripcionesRef.current?.solicitud === idSolicitud
+          ) {
+            consultaNormalMisInscripcionesRef.current = null;
 
-      const idsSincronizados = new Set(
-
-        data
-
-          .filter(inscripcion =>
-            inscripcion?.id_inscripcion != null
-          )
-
-          .map(inscripcion =>
-            String(inscripcion.id_inscripcion)
-          )
-
-      );
-
-      setInscripcionesRecientes(actuales => {
-
-        const pendientes = actuales.filter(inscripcion =>
-
-          !idsSincronizados.has(
-            String(inscripcion.id_inscripcion)
-          )
-
-        );
-
-        return pendientes.length === actuales.length
-
-          ? actuales
-
-          : pendientes;
-
-      });
-
-      return true;
-
-    }
-
-    catch (error) {
-
-      // ==================================================
-      // 7. IGNORAR CONSULTAS INVALIDADAS
-      // ==================================================
-
-      if (
-
-        !solicitudVigente() ||
-
-        esErrorSesionGestionado(error)
-
-      ) {
-
-        return false;
-
-      }
-
-      // ==================================================
-      // 8. ERROR DURANTE ACTUALIZACIÓN SILENCIOSA
-      // ==================================================
-
-      if (silencioso) {
-
-        return false;
-
-      }
-
-      // ==================================================
-      // 9. PERSONALIZAR ERROR DE CONSULTA
-      // ==================================================
-
-      const status = error.response?.status;
-
-      let mensaje =
-        'No pudimos cargar tus inscripciones. Intentá nuevamente.';
-
-      if (!error.response) {
-
-        mensaje =
-          'No pudimos actualizar tus inscripciones. Verificá tu conexión e intentá nuevamente.';
-
-      }
-
-      else if (status === 403) {
-
-        mensaje =
-          'Tu cuenta no tiene permisos para consultar estas inscripciones.';
-
-      }
-
-      else if (status >= 500) {
-
-        mensaje =
-          'El servicio no está disponible en este momento. Intentá nuevamente más tarde.';
-
-      }
-
-      console.warn(
-
-        'ERROR AL CARGAR MIS INSCRIPCIONES:',
-
-        status || error.message
-
-      );
-
-      // Conservar los datos previamente obtenidos.
-
-      setErrorMisInscripciones(mensaje);
-
-      return false;
-
-    }
-
-    finally {
-      if (
-        !silencioso &&
-        consultaNormalMisInscripcionesRef.current?.version === contexto.version &&
-        consultaNormalMisInscripcionesRef.current?.solicitud === idSolicitud
-      ) {
-        consultaNormalMisInscripcionesRef.current = null;
-
-        if (contextoSesionVigente(contexto)) {
-          setLoadingMisInscripciones(false);
+            if (contextoSesionVigente(contexto)) {
+              setLoadingMisInscripciones(false);
+            }
+          }
         }
       }
-    }
-
+    );
   };
 
   // ======================================================
@@ -10491,7 +10454,10 @@ return true;
       // MEJORAS UI/UX - ACTIVIDAD 1.13
       // ==================================================
 
+      coordinadorMisInscripcionesRef.current?.cancel();
+      consultaNormalMisInscripcionesRef.current = null;
       solicitudMisInscripciones.current += 1;
+      setLoadingMisInscripciones(false);
 
       solicitudBusquedaVoluntario.current += 1;
 
@@ -10762,7 +10728,10 @@ return true;
       // MEJORAS UI/UX - ACTIVIDAD 1.13
       // ==================================================
 
+      coordinadorMisInscripcionesRef.current?.cancel();
+      consultaNormalMisInscripcionesRef.current = null;
       solicitudMisInscripciones.current += 1;
+      setLoadingMisInscripciones(false);
 
       solicitudBusquedaVoluntario.current += 1;
 
@@ -11852,234 +11821,111 @@ return true;
   // MEJORAS UI/UX - ACTIVIDAD 2.3
   // ======================================================
 
-  const cargarOrganizacionesDonacion =
-    async (filtros = {}) => {
-
-      // ==================================================
-      // 1. IDENTIFICAR LA CONSULTA
-      // ==================================================
-
-      const idSolicitud =
-        ++solicitudOrganizacionesDonacion.current;
-
-      const solicitudVigente = () =>
-
-        idSolicitud ===
-        solicitudOrganizacionesDonacion.current;
-
-      // ==================================================
-      // 2. PREPARAR ESTADO DE CARGA
-      // ==================================================
-
-      const versionLectura = versionSesionRef.current;
-      setConsultaDonacionActiva(readKey(versionLectura, filtros));
-      setLoadingDonacion(true);
-
-      setErrorOrganizacionesDonacion(null);
-
-      let token = null;
-
-      try {
-
-        // ================================================
-        // 3. VALIDAR SESIÓN
-        // ================================================
-
-        token = await obtenerToken();
-
-        if (!solicitudVigente()) {
-
-          return false;
-
-        }
-
-        if (!token) {
-
-          return false;
-
-        }
-
-        // ================================================
-        // 4. CONSULTAR ORGANIZACIONES
-        // ================================================
-
-        const data =
-          await obtenerOrganizacionesDonacion(
-
-            token,
-
-            filtros
-
-          );
-
-        if (!solicitudVigente()) {
-
-          return false;
-
-        }
-
-        // Comprobar que la sesión siga vigente.
-
-        const tokenActual =
-          await obtenerToken();
-
-        if (
-
-          !solicitudVigente() ||
-
-          tokenActual !== token
-
-        ) {
-
-          return false;
-
-        }
-
-        // ================================================
-        // 5. VALIDAR RESPUESTA
-        // ================================================
-
-        if (
-          !Array.isArray(data?.organizaciones)
-        ) {
-
-          throw new Error(
-
-            'La respuesta de organizaciones no es válida.'
-
-          );
-
-        }
-
-        // ================================================
-        // 6. GUARDAR RESULTADOS Y FILTROS
-        // ================================================
-
-        setOrganizacionesDonacion(previous => shareJsonRead(previous, data.organizaciones));
-
-        setFiltrosDonacion(filtros);
-
-        setOrganizacionesDonacionCargadas(true);
-        confirmarLectura('cargarOrganizacionesDonacion', versionLectura, filtros);
-
-        setErrorOrganizacionesDonacion(null);
-
-        return true;
-
-      }
-
-      catch (error) {
-
-        // ================================================
-        // 7. IGNORAR CONSULTAS DESACTUALIZADAS
-        // ================================================
-
-        if (!solicitudVigente()) {
-
-          return false;
-
-        }
-
-        if (token) {
-
-          const tokenActual =
-            await obtenerToken();
-
-          if (
-
-            !solicitudVigente() ||
-
-            tokenActual !== token
-
-          ) {
-
-            return false;
-
-          }
-
-        }
-
-        const status =
-          error.response?.status;
-
-        // ================================================
-        // 8. SESIÓN VENCIDA
-        // ================================================
-
-        if (esErrorSesionGestionado(error)) { return false; }
-
-        // ================================================
-        // 9. DIAGNÓSTICO
-        // ================================================
-
-        console.warn(
-
-          '[Listado organizaciones donación]',
-
-          {
-
-            status: status ?? null,
-
-            code: error.code ?? null,
-
-            mensaje: error.message,
-
-          }
-
+  const cargarOrganizacionesDonacion = async (filtros = {}) => {
+    const versionLectura = versionSesionRef.current;
+    const claveLectura = readKey(versionLectura, filtros);
+
+    // Las búsquedas idénticas simultáneas comparten una única solicitud.
+    // Si cambia el filtro o la sesión, se aborta la lectura anterior.
+    return coordinadorOrganizacionesDonacionRef.current.run(
+      claveLectura,
+      async ({ signal, isCurrent }) => {
+        const idSolicitud = ++solicitudOrganizacionesDonacion.current;
+
+        const solicitudVigente = () => (
+          isCurrent() &&
+          idSolicitud === solicitudOrganizacionesDonacion.current &&
+          versionLectura === versionSesionRef.current
         );
 
-        // ================================================
-        // 10. CONSTRUIR MENSAJE DE ERROR
-        // ================================================
+        setConsultaDonacionActiva(claveLectura);
+        setLoadingDonacion(true);
+        setErrorOrganizacionesDonacion(null);
 
-        let mensaje =
-          'No pudimos consultar las organizaciones. Intentá nuevamente.';
+        let token = null;
 
-        if (!error.response) {
+        try {
+          token = await obtenerToken();
 
-          mensaje =
-            'Verificá tu conexión e intentá nuevamente.';
+          if (!solicitudVigente()) {
+            return false;
+          }
 
+          if (!token) {
+            return false;
+          }
+
+          const data = await obtenerOrganizacionesDonacion(
+            token,
+            filtros,
+            { signal }
+          );
+
+          if (!solicitudVigente()) {
+            return false;
+          }
+
+          const tokenActual = await obtenerToken();
+
+          if (!solicitudVigente() || tokenActual !== token) {
+            return false;
+          }
+
+          if (!Array.isArray(data?.organizaciones)) {
+            throw new Error('La respuesta de organizaciones no es válida.');
+          }
+
+          setOrganizacionesDonacion(previous => shareJsonRead(previous, data.organizaciones));
+          setFiltrosDonacion(filtros);
+          setOrganizacionesDonacionCargadas(true);
+          confirmarLectura('cargarOrganizacionesDonacion', versionLectura, filtros);
+          setErrorOrganizacionesDonacion(null);
+
+          return true;
+        } catch (error) {
+          if (!solicitudVigente() || isCancelledRead(error, signal)) {
+            return false;
+          }
+
+          if (token) {
+            const tokenActual = await obtenerToken();
+            if (!solicitudVigente() || tokenActual !== token) {
+              return false;
+            }
+          }
+
+          const status = error.response?.status;
+
+          if (esErrorSesionGestionado(error)) {
+            return false;
+          }
+
+          console.warn('[Listado organizaciones donación]', {
+            status: status ?? null,
+            code: error.code ?? null,
+            mensaje: error.message,
+          });
+
+          let mensaje = 'No pudimos consultar las organizaciones. Intentá nuevamente.';
+
+          if (!error.response) {
+            mensaje = 'Verificá tu conexión e intentá nuevamente.';
+          } else if (status === 403) {
+            mensaje = 'Tu cuenta no tiene permisos para consultar estas organizaciones.';
+          } else if (status >= 500) {
+            mensaje = 'El servicio no está disponible en este momento. Intentá nuevamente más tarde.';
+          }
+
+          setErrorOrganizacionesDonacion(mensaje);
+          return false;
+        } finally {
+          if (solicitudVigente()) {
+            setLoadingDonacion(false);
+          }
         }
-
-        else if (status === 403) {
-
-          mensaje =
-            'Tu cuenta no tiene permisos para consultar estas organizaciones.';
-
-        }
-
-        else if (status >= 500) {
-
-          mensaje =
-            'El servicio no está disponible en este momento. Intentá nuevamente más tarde.';
-
-        }
-
-        setErrorOrganizacionesDonacion(mensaje);
-
-        // Conservar los resultados y filtros
-        // de la última consulta exitosa.
-
-        return false;
-
       }
-
-      finally {
-
-        // ================================================
-        // 11. FINALIZAR CONSULTA VIGENTE
-        // ================================================
-
-        if (solicitudVigente()) {
-
-          setLoadingDonacion(false);
-
-        }
-
-      }
-
-    };
+    );
+  };
 
   // ======================================================
   // CARGAR DONACIONES RECIBIDAS - ORGANIZACIÓN
@@ -15615,16 +15461,17 @@ return true;
     return cargarDetalleOportunidadVoluntario(idOportunidad);
   };
 
-  const abrirDetalleOportunidadOrg = oportunidad => {
+  const abrirDetalleOportunidadOrg = (oportunidad, tabInicial = 'INFORMACION') => {
     const origen = pantallaAdminRef.current;
     if (transicionSesionRef.current || !['ORGANIZACION_HOME', 'ORGANIZACION_INICIO'].includes(origen) || loading || !oportunidad?.id_oportunidad) return;
     if (!oportunidades.some(o => o.id_oportunidad === oportunidad.id_oportunidad)) return;
+    const tabsPermitidas = ['INFORMACION', 'UBICACION', 'PARTICIPACION', 'GESTION'];
     detalleOportunidadOrgRef.current = {
       id: oportunidad.id_oportunidad,
       session: versionSesionRef.current,
       origen,
       posicion: origen === 'ORGANIZACION_INICIO' ? scrollInicioOrganizacionRef.current : scrollYOrganizacion,
-      tab: 'INFORMACION',
+      tab: tabsPermitidas.includes(tabInicial) ? tabInicial : 'INFORMACION',
     };
     restauracionScrollVoluntario.current = { pantalla: 'ORGANIZACION_OPORTUNIDAD_DETALLE', posicion: 0 };
     setCurrentScreen('ORGANIZACION_OPORTUNIDAD_DETALLE');
@@ -15797,6 +15644,17 @@ return true;
       setCurrentScreen(
         'VOLUNTARIO_DONAR'
       );
+
+      // En Android, esperar a que el panel de Donar termine de activarse
+      // antes de iniciar la consulta. Si el usuario cambia de pestaña
+      // durante ese intervalo, la lectura se descarta y no compite
+      // con la pantalla que acaba de quedar activa.
+      if (!(await esperarLecturaPestana(
+        'VOLUNTARIO_DONAR',
+        [solicitudOrganizacionesDonacion]
+      ))) {
+        return;
+      }
 
       await cargarOrganizacionesDonacion(
         filtrosDonacion
@@ -16038,7 +15896,7 @@ return true;
   const swipe = useSwipeNavigation({
     screen: currentScreen,
     sessionVersion: versionSesionRef,
-    // MF-02: conservar la pista y animaciones por botones, sin capturar gestos globales.
+    // MF-02: pestañas retenidas sin pista animada cuando los gestos globales están deshabilitados.
     enabled: false,
     canNavigate: puedeNavegarSwipe,
     onNavigate: destino => accionesPestanasSwipe[destino]?.(),
@@ -16155,6 +16013,14 @@ return true;
 
         onGestionarInscripciones={
           abrirGestionInscripciones
+        }
+
+        onGestionarInscripcionesDesdeListado={
+          abrirGestionInscripcionesDesdeListado
+        }
+
+        onGestionarOportunidadDesdeListado={oportunidad =>
+          abrirDetalleOportunidadOrg(oportunidad, 'GESTION')
         }
 
         onConsultarParticipacion={
@@ -19385,7 +19251,7 @@ return true;
               trackWidth={deck.trackWidth}
               onViewportLayout={onViewportLayout}
             >
-              <RetainedTabDeck deck={deck} screen={currentScreen} session={versionSesionRef.current}
+              <RetainedTabDeck deck={deck} screen={currentScreen} session={versionSesionRef.current} horizontal={swipe.enabled}
                 revisit={regresoPestanaVisitada} globalScrollRef={scrollRef} renderScreen={renderizarPantalla} />
             </SwipeScreenContainer>
           ) : (
@@ -19570,8 +19436,8 @@ return true;
 
             message={
               'Tu solicitud será enviada a la organización para su evaluación.\n\n' +
-              'Podés darte de baja mientras las inscripciones estén abiertas. ' +
-              'Una vez cerradas, si fuiste aceptado, podrás hacerlo hasta 24 horas antes del inicio de la actividad.'
+              'Podés cancelar tu solicitud o retirarte mientras la oportunidad esté publicada. ' +
+              'Cuando la organización cierre las inscripciones, ya no podrás cancelar tu participación.'
             }
             icon="heart-outline"
 

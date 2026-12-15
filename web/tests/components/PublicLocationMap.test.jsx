@@ -55,3 +55,19 @@ it('el control usa la ubicación nueva después de actualizar los datos',()=>{
   fireEvent.click(screen.getByRole('button',{name:'Centrar ubicación'}));
   expect(mock.map.setView).toHaveBeenCalledWith([-32,-61],15,{animate:false});
 })
+
+
+it('libera el mapa anterior al cambiar coordenadas y al desmontar', () => {
+  const view = render(<PublicLocationMap location={exact} />)
+  expect(mock.api.map).toHaveBeenCalledTimes(1)
+
+  view.rerender(<PublicLocationMap location={{ ...exact }} />)
+  expect(mock.api.map).toHaveBeenCalledTimes(1)
+
+  view.rerender(<PublicLocationMap location={{ ...exact, latitud: -32 }} />)
+  expect(mock.api.map).toHaveBeenCalledTimes(2)
+  expect(mock.map.remove).toHaveBeenCalledTimes(1)
+
+  view.unmount()
+  expect(mock.map.remove).toHaveBeenCalledTimes(2)
+})

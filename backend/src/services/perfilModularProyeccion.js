@@ -7,7 +7,7 @@ const modular=d=>d?.formato==='MODULAR';
 const ordenarImagenes=xs=>[...xs].sort((a,b)=>a.orden-b.orden||a.id_recurso.localeCompare(b.id_recurso));
 // La FK de plantilla antigua sigue apuntando a una plantilla 1.0 de compatibilidad.
 // El documento publicado es la única autoridad sobre la plantilla modular y sus bloques.
-function proyeccion(d,plantillaLegada){M.validarDocumento(d);return {formato:'LEGADO',version_esquema:1,plantilla:plantillaLegada,identidad:d.identidad,contacto:d.contacto,tema:{},bloques:[],imagenes:ordenarImagenes(d.imagenes)};}
+function proyeccion(d,plantillaLegada){M.validarDocumento(d);return {formato:'LEGADO',version_esquema:1,plantilla:plantillaLegada,identidad:d.identidad,contacto:d.contacto,tema:{},bloques:[],imagenes:ordenarImagenes(d.imagenes.filter(i=>i.tipo!=='VIDEO'))};}
 function coincide(d,l){return isDeepStrictEqual(modular(d)?proyeccion(d,l.plantilla):d,l);}
 function validar(d){return modular(d)?M.validarDocumento(d):D.validarLegado(d);}
 function exigirLegado(d){if(modular(d))throw D.error(409,'Usá el contrato modular para editar esta página');return d;}

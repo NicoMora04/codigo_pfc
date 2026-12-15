@@ -9,7 +9,7 @@ test('acceso institucional comparte estructura visual y mantiene autenticación 
 test('acceso permite mostrar contraseña sin enviar formulario, diseño adaptable y foco',()=>{
   const s=read('src/pages/LoginOrganizacionPage.jsx'),css=read('src/pages/login-organizacion.css')
   assert.match(s,/type=\{passwordVisible \? 'text' : 'password'\}/);assert.match(s,/type="button" className="gv-institution-eye"/);assert.match(s,/aria-busy=\{autenticacionEnCurso\}/)
-  assert.match(css,/max-width:850px/);assert.match(css,/prefers-reduced-motion: reduce/);assert.match(css,/:focus-within/);assert.match(css,/min-height:52px/)
+  assert.match(css,/max-width:\s*850px/);assert.match(css,/prefers-reduced-motion: reduce/);assert.match(css,/:focus-within/);assert.match(css,/min-height:\s*52px/)
 })
 test('fondo estático compartido en Inicio y directorio sin alterar plantillas',()=>{
   const s=read('src/styles/portal-ambient.css'),layout=read('src/components/AppLayout.jsx')

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { obtenerSituacionTemporal, esOportunidadPublicadaVigente, admiteInscripciones, filtrarOportunidadesPublicadasVigentes } from '../src/utils/opportunityAvailability.js';
-import { FILTROS_INSCRIPCIONES, obtenerEstadoVisualInscripcion, filtrarInscripciones, puedeCancelarInscripcion, puedeOcultarInscripcion, puedeCalificarInscripcion } from '../src/utils/enrollmentUtils.js';
+import { FILTROS_INSCRIPCIONES, obtenerEstadoVisualInscripcion, filtrarInscripciones, puedeCancelarInscripcion, obtenerMotivoCancelacionNoDisponible, puedeOcultarInscripcion, puedeCalificarInscripcion } from '../src/utils/enrollmentUtils.js';
 import { getNotificationAction } from '../src/components/notifications/notificationActions.js';
 const now=new Date('2026-12-08T12:00:00Z');
 const date=ms=>new Date(+now+ms).toISOString();
@@ -27,9 +27,13 @@ test('F3C17 unavailable states and expiration block enrollment',()=>{
 test('F3C17 published cancellation permits pending and accepted even in progress',()=>{
   for(const estado of ['PENDIENTE','ACEPTADA'])assert.equal(puedeCancelarInscripcion({...ins,estado,fecha_inicio:date(-h)},now),true);
 });
-test('F3C17 closed cancellation exact 24-hour boundary',()=>{
-  for(const [delta,expected] of [[-1000,false],[0,true],[1000,true]])assert.equal(puedeCancelarInscripcion({...ins,oportunidad_estado:'CERRADA',fecha_inicio:date(24*h+delta)},now),expected);
-  assert.equal(puedeCancelarInscripcion({...ins,oportunidad_estado:'CERRADA',estado:'PENDIENTE'},now),false);
+test('F3C17 closed opportunity blocks cancellation for accepted and pending',()=>{
+  for(const estado of ['PENDIENTE','ACEPTADA']){
+    const row={...ins,estado,oportunidad_estado:'CERRADA',fecha_inicio:date(10*24*h)};
+    assert.equal(puedeCancelarInscripcion(row,now),false);
+  }
+  const accepted={...ins,oportunidad_estado:'CERRADA'};
+  assert.equal(obtenerMotivoCancelacionNoDisponible(accepted,now),'La organización cerró las inscripciones. Ya no podés cancelar tu participación.');
 });
 test('F3C17 terminal or expired enrollments cannot cancel',()=>{
   for(const estado of ['RECHAZADA','CANCELADA','COMPLETADA','AUSENTE'])assert.equal(puedeCancelarInscripcion({...ins,estado},now),false);
@@ -56,4 +60,17 @@ test('F3C17 rejected notification links volunteer enrollments only',()=>{
   const onVerInscripciones=()=>{};const n={tipo:'INSCRIPCION_RECHAZADA'};
   assert.equal(getNotificationAction(n,{onVerInscripciones}).onPress,onVerInscripciones);
   assert.equal(getNotificationAction(n,{onVerInscripciones,modoOrganizacion:true}),null);
+});
+test('F3C17 automatic finalization notification opens activity management for organization',()=>{
+  const onGestionarInscripciones=()=>{};
+  const action=getNotificationAction(
+    {tipo:'OPORTUNIDAD_FINALIZADA_AUTOMATICAMENTE',id_oportunidad:'op'},
+    {modoOrganizacion:true,onGestionarInscripciones}
+  );
+  assert.equal(action.label,'Registrar asistencia');
+  assert.equal(action.onPress,onGestionarInscripciones);
+  assert.equal(getNotificationAction(
+    {tipo:'OPORTUNIDAD_FINALIZADA_AUTOMATICAMENTE',id_oportunidad:'op'},
+    {modoOrganizacion:false,onGestionarInscripciones}
+  ),null);
 });
