@@ -13,6 +13,7 @@ import AppIcon from '../../ui/AppIcon';
 import FormSection from '../../forms/FormSection';
 import FormInput from '../../forms/FormInput';
 import FormChoiceChips from '../../forms/FormChoiceChips';
+import DonationImageSection from './DonationImageSection';
 
 import DonationCategorySelector
   from './DonationCategorySelector';
@@ -75,6 +76,8 @@ const esCondicionSugerida = condicion =>
 // ======================================================
 
 export default function DonationContributionStep({
+
+  formulario,
 
   datos = {},
 
@@ -339,7 +342,6 @@ export default function DonationContributionStep({
       <FormSection
   titulo="Condición del bien"
   obligatorio
-  separadorInferior={false}
 >
 
         <FormChoiceChips
@@ -410,8 +412,7 @@ export default function DonationContributionStep({
 
       </FormSection>
 
-
-     
+      <DonationImageSection formulario={formulario} disabled={disabled} />
 
     </View>
 

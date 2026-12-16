@@ -15,6 +15,16 @@ async function actualizarTelefono(idUsuario, telefono) {
   return resultado.rows[0];
 }
 
+async function actualizarSitioWeb(idUsuario, url) {
+  const resultado = await pool.query(`
+    UPDATE organizacion SET sitio_web_externo = $2, actualizado_en = NOW()
+    WHERE id_usuario = $1
+    RETURNING id_organizacion, sitio_web_externo
+  `, [idUsuario, url]);
+  if (!resultado.rows.length) throw errorHttp(404, 'No se encontró tu organización');
+  return resultado.rows[0];
+}
+
 async function actualizarImagen(idUsuario, tipo, url) {
   const columna = columnaImagen(tipo);
   if (!columna) throw Object.assign(errorHttp(400, 'Tipo de imagen institucional inválido'), { imagenNoPersistida: true });
@@ -50,4 +60,4 @@ async function actualizarImagen(idUsuario, tipo, url) {
   }
 }
 
-module.exports = { columnaImagen, actualizarTelefono, actualizarImagen };
+module.exports = { columnaImagen, actualizarTelefono, actualizarSitioWeb, actualizarImagen };

@@ -488,6 +488,17 @@ describe('Directorio institucional - listado', () => {
 
 describe('Directorio institucional - acceso al detalle', () => {
 
+  test('devuelve sitio externo autorizado independientemente de la publicación web', async () => {
+    repository.obtenerFichaInstitucionalPorId.mockResolvedValueOnce({
+      ...organizacionBase, sitio_web_externo: 'https://ejemplo.org/', tiene_perfil_publico: false, slug: null,
+    });
+    const response = await consultarDetalle();
+    expect(response.status).toBe(200);
+    expect(response.body.organizacion).toMatchObject({
+      sitio_web_externo: 'https://ejemplo.org/', tiene_perfil_publico: false, slug: null,
+    });
+  });
+
   test('PI-11: rechaza detalle sin autenticación', async () => {
 
     const response = await request(app)

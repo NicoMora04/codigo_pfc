@@ -9,6 +9,8 @@ import {
   Image,
   StyleSheet,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import TabScopedModal from '../navigation/TabScopedModal';
 
 import AppText from '../ui/AppText';
 import AppIcon from '../ui/AppIcon';
@@ -626,27 +628,11 @@ export default function DonationDetailContent({
 
             accessibilityRole="button"
 
-            accessibilityLabel={
-
-              imagenExpandida
-
-                ? 'Reducir imagen'
-
-                : 'Ampliar imagen'
-
-            }
-
-            accessibilityState={{
-              expanded: imagenExpandida,
+            accessibilityLabel="Ver imagen en pantalla completa"
+            onPress={() => {
+              setErrorImagen(false);
+              setImagenExpandida(true);
             }}
-
-            onPress={() =>
-
-              setImagenExpandida(
-                anterior => !anterior
-              )
-
-            }
 
             style={({ pressed }) => [
 
@@ -698,11 +684,7 @@ export default function DonationDetailContent({
 
               >
 
-                {imagenExpandida
-
-                  ? 'Tocá para reducir'
-
-                  : 'Tocá para ampliar'}
+                Tocá para ver en pantalla completa
 
               </AppText>
 
@@ -710,15 +692,7 @@ export default function DonationDetailContent({
 
             <AppIcon
 
-              name={
-
-                imagenExpandida
-
-                  ? 'chevron-up-outline'
-
-                  : 'expand-outline'
-
-              }
+              name="expand-outline"
 
               size={20}
 
@@ -729,49 +703,27 @@ export default function DonationDetailContent({
           </Pressable>
 
 
-          {imagenExpandida && (
-
-            <View style={styles.imagePreview}>
-
-              {errorImagen ? (
-
-                <AppText
-
-                  variant="secondary"
-
-                  color={colors.textSecondary}
-
-                >
-
-                  No pudimos cargar la imagen.
-
-                </AppText>
-
-              ) : (
-
-                <Image
-
-                  source={{
-                    uri: imagenUrl,
-                  }}
-
-                  resizeMode="contain"
-
-                  style={styles.expandedImage}
-
-                  onError={() =>
-                    setErrorImagen(true)
-                  }
-
-                  accessibilityLabel="Imagen ampliada del aporte"
-
-                />
-
-              )}
-
-            </View>
-
-          )}
+          <TabScopedModal visible={imagenExpandida} animationType="fade"
+            presentationStyle="fullScreen" onRequestClose={() => setImagenExpandida(false)}>
+            <SafeAreaView style={styles.imageViewer}>
+              <View style={styles.imageViewerHeader}>
+                <AppText variant="subtitle" color="#FFFFFF">Imagen del aporte</AppText>
+                <Pressable style={styles.closeImage} onPress={() => setImagenExpandida(false)}
+                  accessibilityRole="button" accessibilityLabel="Cerrar imagen">
+                  <AppIcon name="close-outline" size={30} color="#FFFFFF" />
+                </Pressable>
+              </View>
+              <View style={styles.imageViewerBody}>
+                {errorImagen ? (
+                  <AppText color="#FFFFFF">No pudimos cargar la imagen.</AppText>
+                ) : (
+                  <Image source={{ uri: imagenUrl }} resizeMode="contain"
+                    style={styles.expandedImage} onError={() => setErrorImagen(true)}
+                    accessibilityLabel="Imagen ampliada del aporte" />
+                )}
+              </View>
+            </SafeAreaView>
+          </TabScopedModal>
 
         </DetailSection>
 
@@ -926,18 +878,16 @@ const styles = StyleSheet.create({
     gap: 4,
   },
 
-  imagePreview: {
-    minHeight: 180,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#F5F8F7',
-    borderRadius: radius.md,
-    overflow: 'hidden',
+  imageViewer: { flex: 1, backgroundColor: '#101312' },
+  imageViewerHeader: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingHorizontal: spacing.md, paddingVertical: spacing.sm,
   },
-
+  closeImage: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  imageViewerBody: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   expandedImage: {
     width: '100%',
-    height: 240,
+    height: '100%',
   },
 
 });

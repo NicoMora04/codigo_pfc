@@ -17,9 +17,6 @@ import FormSection
 import FormDateSelector
   from '../../forms/FormDateSelector';
 
-import FormImagePicker
-  from '../../forms/FormImagePicker';
-
 import DonationLocationSelector
   from './DonationLocationSelector';
 
@@ -68,8 +65,6 @@ export default function DonationAvailabilityStep({
 
     errores = {},
 
-    informacionImagen,
-
   } = formulario;
 
 
@@ -80,15 +75,6 @@ export default function DonationAvailabilityStep({
     formulario.bloqueado ||
 
     formulario.registroPendienteConfirmacion;
-
-
-  const errorImagen =
-
-    formulario.errorSeleccionImagen ||
-
-    errores.imagenSeleccionada ||
-
-    null;
 
 
   return (
@@ -118,8 +104,8 @@ export default function DonationAvailabilityStep({
       ================================================ */}
 
    <FormSection
-  titulo="Fecha de disponibilidad"
-  descripcion="Indicá desde qué día estarán disponibles los bienes para su entrega."
+  titulo="Fecha para coordinar la entrega"
+  descripcion="Indicá a partir de qué día podrías entregar tu aporte."
   obligatorio
 >
 
@@ -127,7 +113,7 @@ export default function DonationAvailabilityStep({
     value={datos.disponibleDesde}
     minimumDate={obtenerInicioDia(new Date())}
     showQuickOptions
-    selectedLabel="Disponible desde"
+    selectedLabel="A partir de"
     placeholder="Seleccionar fecha"
     onChange={fecha => {
       formulario.actualizarCampo(
@@ -149,6 +135,7 @@ export default function DonationAvailabilityStep({
   titulo="Ubicación"
   descripcion="Indicá dónde se encuentran los bienes para facilitar la coordinación de la entrega."
   opcional
+  separadorInferior={false}
 >
         <DonationLocationSelector
 
@@ -251,99 +238,6 @@ export default function DonationAvailabilityStep({
           }
 
           disabled={controlesDeshabilitados}
-
-        />
-
-      </FormSection>
-
-
-      {/* ================================================
-          IMAGEN OPCIONAL
-      ================================================ */}
-
-    <FormSection
-  titulo="Imagen de referencia"
-  descripcion="Adjuntá una fotografía para que la organización pueda conocer mejor tu aporte."
-  opcional
-  separadorInferior={false}
->
-
-        <FormImagePicker
-
-          imageUri={
-
-            datos.imagenSeleccionada?.uri ||
-
-            null
-
-          }
-
-          fileName={
-
-            informacionImagen?.nombre
-
-          }
-
-          fileSizeLabel={
-
-            informacionImagen?.tamanioVisible
-
-          }
-
-          fileFormat={
-
-            informacionImagen?.formato
-
-          }
-
-          imageDimensions={
-
-            informacionImagen?.dimensiones
-
-          }
-
-          loading={
-
-            formulario.seleccionandoImagen
-
-          }
-
-          disabled={controlesDeshabilitados}
-
-          error={errorImagen}
-
-          onSelect={
-
-            formulario.seleccionarImagen
-
-          }
-
-          onRemove={
-
-            formulario.quitarImagen
-
-          }
-
-          onDismissError={
-
-            formulario.limpiarErrorSeleccionImagen
-
-          }
-
-          variant="attachment"
-          title="Agregar fotografía"
-
-          description=""
-
-          formatsLabel="JPG, PNG o WEBP"
-
-          maxSizeLabel="Hasta 5 MB"
-
-          selectLabel="Seleccionar imagen"
-
-          helperText="Podés continuar sin adjuntar una fotografía."
-
-          aspectRatio={16 / 10}
 
         />
 

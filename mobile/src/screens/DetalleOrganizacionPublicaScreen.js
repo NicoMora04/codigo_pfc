@@ -617,6 +617,7 @@ return (
            {/* PERFIL PÚBLICO WEB */}
 
 <OrganizationPublicProfileCard
+  sitioWebExterno={organizacion.sitio_web_externo}
 
   tienePerfilPublico={
     organizacion.tiene_perfil_publico

@@ -159,7 +159,7 @@ import {
 
 import MiOrganizacionScreen
   from './src/screens/MiOrganizacionScreen';
-import { actualizarTelefonoInstitucional, subirImagenInstitucional, eliminarImagenInstitucional } from './src/services/organizacionIdentidadService';
+import { actualizarTelefonoInstitucional, actualizarSitioWebInstitucional, subirImagenInstitucional, eliminarImagenInstitucional } from './src/services/organizacionIdentidadService';
 
 
 import MiPerfilVoluntarioScreen
@@ -11625,6 +11625,9 @@ return true;
   const guardarTelefonoOrganizacion = telefono => ejecutarCambioIdentidadOrganizacion(
     'telefono', token => actualizarTelefonoInstitucional(token, telefono)
   );
+  const guardarSitioWebOrganizacion = url => ejecutarCambioIdentidadOrganizacion(
+    'sitio_web_externo', token => actualizarSitioWebInstitucional(token, url)
+  );
   const campoImagenInstitucional = tipo => tipo === 'logo' ? 'foto_perfil_url' : tipo === 'portada' ? 'portada_url' : null;
   const guardarImagenOrganizacion = (tipo, imagen) => campoImagenInstitucional(tipo)
     ? ejecutarCambioIdentidadOrganizacion(campoImagenInstitucional(tipo), token => subirImagenInstitucional(token, tipo, imagen))
@@ -17566,6 +17569,7 @@ return true;
                   <MiOrganizacionScreen
                     onSwipeBlockedChange={actualizarBloqueoPerfilSwipe}
                     onGuardarTelefono={guardarTelefonoOrganizacion}
+                    onGuardarSitioWeb={guardarSitioWebOrganizacion}
                     onGuardarImagen={guardarImagenOrganizacion}
                     onEliminarImagen={quitarImagenOrganizacion}
                     guardandoIdentidad={guardandoIdentidadOrganizacion}

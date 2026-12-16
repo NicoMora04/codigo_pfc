@@ -85,6 +85,7 @@ const validarTipoInstitucional = (req, res, next) => {
 };
 
 router.patch('/mi-organizacion/telefono', verificarToken, verificarRol('ORGANIZACION'), identidadController.actualizarTelefono);
+router.patch('/mi-organizacion/sitio-web', verificarToken, verificarRol('ORGANIZACION'), identidadController.actualizarSitioWeb);
 router.patch('/mi-organizacion/imagenes/:tipo', verificarToken, verificarRol('ORGANIZACION'), validarTipoInstitucional, procesarImagenPerfil, identidadController.guardarImagen);
 router.delete('/mi-organizacion/imagenes/:tipo', verificarToken, verificarRol('ORGANIZACION'), validarTipoInstitucional, identidadController.eliminarImagen);
 

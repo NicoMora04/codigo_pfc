@@ -101,7 +101,7 @@ const ETAPAS_DONACION = [
 
   'Tu aporte',
 
-  'Disponibilidad',
+  'Coordinación',
 
   'Confirmación',
 
@@ -875,6 +875,7 @@ const manejarRetrocesoEncabezado = () => {
               DONATION_STEPS.APORTE && (
 
                 <DonationContributionStep
+                  formulario={formulario}
 
                   datos={datos}
 

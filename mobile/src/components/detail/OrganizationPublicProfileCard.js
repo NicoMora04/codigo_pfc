@@ -31,32 +31,12 @@ import {
 import {
   WEB_URL,
 } from '../../config/api';
+import { resolverDestinoPerfilWeb } from '../../utils/organizationWebsite';
 
 
 // ======================================================
 // VALIDAR IDENTIFICADOR DEL PERFIL PÚBLICO
 // ======================================================
-
-function normalizarSlug(valor) {
-
-  if (typeof valor !== 'string') {
-
-    return '';
-
-  }
-
-  const slug = valor.trim();
-
-  if (!/^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$/.test(slug)) {
-
-    return '';
-
-  }
-
-  return slug;
-
-}
-
 
 // ======================================================
 // COMPONENTE PRINCIPAL
@@ -68,6 +48,7 @@ export default function OrganizationPublicProfileCard({
   tienePerfilPublico,
 
   slug,
+  sitioWebExterno,
 
   onError,
 
@@ -86,7 +67,9 @@ export default function OrganizationPublicProfileCard({
   ] = useState(false);
 
 
-  const slugValido = normalizarSlug(slug);
+  const destino = resolverDestinoPerfilWeb({
+    sitioWebExterno, tienePerfilPublico, slug, webUrl: WEB_URL,
+  });
 
 
   // ====================================================
@@ -102,7 +85,7 @@ export default function OrganizationPublicProfileCard({
     }
 
 
-    if (!slugValido) {
+    if (!destino) {
 
       onError?.(
 
@@ -122,30 +105,7 @@ export default function OrganizationPublicProfileCard({
 
     try {
 
-      const baseUrl = String(WEB_URL || '')
-
-        .trim()
-
-        .replace(/\/+$/, '');
-
-
-      if (!/^https?:\/\//i.test(baseUrl)) {
-
-        throw new Error(
-
-          'La dirección del portal web no es válida.'
-
-        );
-
-      }
-
-
-      const url =
-
-        `${baseUrl}/organizaciones/${encodeURIComponent(slugValido)}`;
-
-
-      await Linking.openURL(url);
+      await Linking.openURL(destino.url);
 
 
     } catch (error) {
@@ -181,7 +141,7 @@ export default function OrganizationPublicProfileCard({
   // VISIBILIDAD
   // ====================================================
 
-  if (tienePerfilPublico !== true) {
+  if (!destino) {
 
     return null;
 
@@ -265,7 +225,7 @@ export default function OrganizationPublicProfileCard({
 
             >
 
-              PERFIL PÚBLICO
+              {destino.externo ? 'SITIO WEB PROPIO' : 'PERFIL PÚBLICO'}
 
             </AppText>
 
@@ -322,8 +282,9 @@ export default function OrganizationPublicProfileCard({
 
           >
 
-            Descubrí su historia, imágenes y contenido
-            institucional en nuestro portal web.
+            {destino.externo
+              ? 'Conocé su trabajo en el sitio web indicado por la organización.'
+              : 'Descubrí su historia, imágenes y contenido institucional en nuestro portal web.'}
 
           </AppText>
 
@@ -342,7 +303,7 @@ export default function OrganizationPublicProfileCard({
 
           accessibilityRole="link"
 
-          accessibilityLabel="Explorar perfil público en la web"
+          accessibilityLabel={destino.externo ? 'Visitar sitio web de la organización' : 'Explorar perfil público en la web'}
 
           accessibilityHint="Abre el perfil de la organización en el navegador"
 
@@ -383,7 +344,7 @@ export default function OrganizationPublicProfileCard({
 
               ? 'Abriendo perfil...'
 
-              : 'Explorar perfil web'
+              : destino.externo ? 'Visitar sitio web' : 'Explorar perfil web'
 
             }
 

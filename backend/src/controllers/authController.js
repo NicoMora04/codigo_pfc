@@ -1480,6 +1480,7 @@ exports.validateResetToken = async (req, res) => {
             o.foto_perfil_url,
             o.portada_url,
             o.telefono,
+            o.sitio_web_externo,
 
             -- ============================================
             -- UBICACIÓN INSTITUCIONAL

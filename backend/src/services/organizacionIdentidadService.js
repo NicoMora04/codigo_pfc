@@ -3,6 +3,7 @@ const path = require('path');
 const repo = require('../repositories/organizacionIdentidadRepository');
 const { normalizarTelefonoInternacional, esCelularArgentino } = require('../utils/telefono');
 const { validarImagen } = require('./imageStorageService');
+const { normalizarSitioWebExterno } = require('../utils/sitioWebExterno');
 
 const prefijo = '/uploads/perfiles/';
 const directorio = path.join(__dirname, '../../uploads/perfiles');
@@ -27,6 +28,10 @@ async function actualizarTelefono(idUsuario, telefono) {
     throw errorHttp(400, 'Ingresá un número de celular argentino válido en formato internacional (+54 9).');
   }
   return repo.actualizarTelefono(idUsuario, normalizado);
+}
+
+async function actualizarSitioWeb(idUsuario, url) {
+  return repo.actualizarSitioWeb(idUsuario, normalizarSitioWebExterno(url));
 }
 
 async function guardarImagen(idUsuario, tipo, archivo) {
@@ -58,4 +63,4 @@ async function eliminarImagen(idUsuario, tipo) {
   return resultado.organizacion;
 }
 
-module.exports = { actualizarTelefono, guardarImagen, eliminarImagen };
+module.exports = { actualizarTelefono, actualizarSitioWeb, guardarImagen, eliminarImagen };

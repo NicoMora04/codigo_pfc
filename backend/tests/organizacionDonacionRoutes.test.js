@@ -761,6 +761,17 @@ describe(
   'GET /api/organizaciones/:id/detalle-donacion',
   () => {
 
+    test('conserva el sitio web externo de la ficha institucional', async () => {
+      organizacionInstitucionalRepository.obtenerFichaInstitucionalPorId.mockResolvedValueOnce({
+        ...detalleOrganizacion, sitio_web_externo: 'https://ejemplo.org/ayuda',
+      });
+      const response = await request(app)
+        .get(`/api/organizaciones/${idOrganizacion}/detalle-donacion`)
+        .set('Authorization', `Bearer ${tokenVoluntario}`);
+      expect(response.status).toBe(200);
+      expect(response.body.organizacion.sitio_web_externo).toBe('https://ejemplo.org/ayuda');
+    });
+
     test(
       'rechaza consultar el detalle sin JWT',
       async () => {

@@ -13,6 +13,11 @@ export async function actualizarTelefonoInstitucional(token, telefono) {
   return respuesta.data;
 }
 
+export async function actualizarSitioWebInstitucional(token, sitio_web_externo) {
+  const respuesta = await axios.patch(`${base}/sitio-web`, { sitio_web_externo }, authHeaders(token));
+  return respuesta.data;
+}
+
 export async function subirImagenInstitucional(token, tipo, imagen) {
   const url = urlImagen(tipo);
   const form = new FormData();

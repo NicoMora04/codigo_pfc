@@ -603,6 +603,7 @@ exports.obtenerFichaInstitucionalPorId =
                 sitio_web_url: ficha.sitio_web_url,
                 redes_sociales: ficha.redes_sociales,
             } : {}),
+            sitio_web_externo: ficha.sitio_web_externo || null,
 
             ubicacion_institucional:
 

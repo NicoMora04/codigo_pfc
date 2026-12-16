@@ -33,6 +33,13 @@ beforeEach(() => {
       org.telefono = params[1];
       return { rows: [{ id_organizacion: idOrganizacion, telefono: org.telefono }] };
     }
+    if (sql.includes('UPDATE organizacion SET sitio_web_externo')) {
+      expect(params[0]).toBe(idUsuario);
+      expect(sql).toContain('WHERE id_usuario = $1');
+      expect(sql).not.toMatch(/estado_verificacion|perfil_publico/);
+      org.sitio_web_externo = params[1];
+      return { rows: [{ id_organizacion: idOrganizacion, sitio_web_externo: params[1] }] };
+    }
     if (sql.includes('LEFT JOIN perfil_publico_organizacion p')) {
       expect(sql).toContain('o.portada_url'); expect(sql).toContain('o.telefono');
       expect(params[0]).toBe(idUsuario);
@@ -52,6 +59,37 @@ beforeEach(() => {
     }
     throw new Error('Consulta inesperada: ' + sql);
   }}));
+});
+
+test('sitio externo: guardar, consultar y retirar sin modificar perfil publicado', async () => {
+  perfilWeb = { slug: 'ejemplo' };
+  const anterior = { ...perfilWeb };
+  const guardar = await autenticar(request(app).patch(`${base}/sitio-web`))
+    .send({ sitio_web_externo: ' https://ejemplo.org/ayuda ', id_usuario: 'otro' });
+  expect(guardar.status).toBe(200);
+  expect(guardar.body.organizacion.sitio_web_externo).toBe('https://ejemplo.org/ayuda');
+  const consulta = await autenticar(request(app).get('/api/auth/mi-organizacion'));
+  expect(consulta.body.organizacion.sitio_web_externo).toBe('https://ejemplo.org/ayuda');
+  const quitar = await autenticar(request(app).patch(`${base}/sitio-web`)).send({ sitio_web_externo: null });
+  expect(quitar.status).toBe(200);
+  expect(quitar.body.organizacion.sitio_web_externo).toBeNull();
+  expect(perfilWeb).toEqual(anterior);
+});
+
+test.each(['javascript:alert(1)', 'file:///tmp/test', 'https://usuario:clave@ejemplo.org', 'www.ejemplo.org', 12, undefined])
+('sitio externo: rechaza enlace inválido %p', async sitio_web_externo => {
+  const r = await autenticar(request(app).patch(`${base}/sitio-web`)).send({ sitio_web_externo });
+  expect(r.status).toBe(400);
+  expect(pool.query).not.toHaveBeenCalled();
+});
+
+test('sitio externo: exige sesión y rol organización', async () => {
+  const payload = { sitio_web_externo: 'https://ejemplo.org' };
+  expect((await request(app).patch(`${base}/sitio-web`).send(payload)).status).toBe(401);
+  for (const tok of [tokenVoluntario, tokenAdmin]) {
+    expect((await request(app).patch(`${base}/sitio-web`).set('Authorization', `Bearer ${tok}`).send(payload)).status).toBe(403);
+  }
+  expect(pool.query).not.toHaveBeenCalled();
 });
 
 afterEach(async () => {

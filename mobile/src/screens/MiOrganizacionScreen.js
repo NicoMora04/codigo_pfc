@@ -3,6 +3,7 @@ import React from 'react';
 import * as ImagePicker from 'expo-image-picker';
 import BottomSheet from '../components/overlays/BottomSheet';
 import ConfirmModal from '../components/ConfirmModal';
+import { normalizarSitioWebExterno } from '../utils/organizationWebsite';
 import AnimatedPressable from '../components/motion/AnimatedPressable';
 import ScreenTransition from '../components/motion/ScreenTransition';
 import AppIcon from '../components/ui/AppIcon';
@@ -83,6 +84,7 @@ export default function MiOrganizacionScreen({
   guardandoUbicacion = false,
   onSwipeBlockedChange,
   onGuardarTelefono,
+  onGuardarSitioWeb,
   onGuardarImagen,
   onEliminarImagen,
   guardandoIdentidad = false,
@@ -692,6 +694,9 @@ const alternarSeccionReputacion = () => {
   setReputacionVisible(!reputacionVisible);
 };
 const [editandoTelefono, setEditandoTelefono] = React.useState(false);
+const [editandoSitioWeb, setEditandoSitioWeb] = React.useState(false);
+const [sitioWebEditable, setSitioWebEditable] = React.useState('');
+const [errorSitioWeb, setErrorSitioWeb] = React.useState(null);
 const [telefonoEditable, setTelefonoEditable] = React.useState('');
 const [errorTelefono, setErrorTelefono] = React.useState(null);
 const [tipoImagen, setTipoImagen] = React.useState('logo');
@@ -708,6 +713,8 @@ React.useEffect(() => {
   setMenuImagen(false);
   setConfirmarImagen(null);
   setEditandoTelefono(false);
+  setEditandoSitioWeb(false);
+  setErrorSitioWeb(null);
   setEditandoDescripcion(false);
   setEditandoTiposActividad(false);
   setEditandoUbicacion(false);
@@ -716,7 +723,33 @@ React.useEffect(() => {
   return () => { ++contextoIdentidad.current; };
 }, [activo, organizacion?.id_organizacion]);
 const ocupadoIdentidad = guardandoIdentidad || procesandoIdentidad || guardandoDescripcion || guardandoTiposActividad || guardandoUbicacion;
-const puedeEditarIdentidad = activo && !!organizacion?.id_organizacion && !ocupadoIdentidad && !cargandoTiposActividad && !editandoDescripcion && !editandoTiposActividad && !editandoUbicacion;
+const puedeEditarIdentidad = activo && !!organizacion?.id_organizacion && !ocupadoIdentidad && !cargandoTiposActividad && !editandoDescripcion && !editandoTiposActividad && !editandoUbicacion && !editandoSitioWeb;
+const iniciarEdicionSitioWeb = () => {
+  setSitioWebEditable(organizacion?.sitio_web_externo || '');
+  setErrorSitioWeb(null);
+  setEditandoSitioWeb(true);
+};
+const guardarSitioWeb = async () => {
+  if (identidadEnCurso.current || ocupadoIdentidad || !activo || !onGuardarSitioWeb) return;
+  const texto = sitioWebEditable.trim();
+  const url = normalizarSitioWebExterno(texto);
+  if (texto && !url) {
+    setErrorSitioWeb('Ingresá una dirección válida que comience con https:// o http://.');
+    return;
+  }
+  identidadEnCurso.current = true;
+  setProcesandoIdentidad(true);
+  const contexto = contextoIdentidad.current;
+  try {
+    const ok = await onGuardarSitioWeb(url);
+    if (contexto === contextoIdentidad.current && ok) setEditandoSitioWeb(false);
+  } catch (error) {
+    if (contexto === contextoIdentidad.current) setErrorSitioWeb(error.message || 'No se pudo guardar el sitio web.');
+  } finally {
+    identidadEnCurso.current = false;
+    setProcesandoIdentidad(false);
+  }
+};
 const telefonoNormalizado = construirTelefonoInternacional('+549', telefonoEditable);
 const telefonoValido = validarTelefonoArgentina(telefonoEditable);
 const iniciarEdicionTelefono = () => {
@@ -835,7 +868,7 @@ const coordenadasVistaPrevia = React.useMemo(() => {
 // MOD-71: bloquear el swipe durante edición en línea o guardado.
 const bloquearSwipePerfil = activo && (editandoDescripcion || editandoTiposActividad ||
   editandoUbicacion || cargandoTiposActividad || guardandoDescripcion ||
-  guardandoTiposActividad || guardandoUbicacion || editandoTelefono || menuImagen ||
+  guardandoTiposActividad || guardandoUbicacion || editandoTelefono || editandoSitioWeb || menuImagen ||
   Boolean(confirmarImagen) || ocupadoIdentidad || syncBusy || Boolean(syncPreview));
 React.useLayoutEffect(() => {
   onSwipeBlockedChange?.(bloquearSwipePerfil);
@@ -1072,6 +1105,29 @@ const compartirPerfilPublico = async () => {
 
       <View style={styles.accessSection}>
         <Text style={styles.sectionTitle}>PERFIL PÚBLICO WEB</Text>
+        {!!organizacion?.id_organizacion && (
+          <View style={styles.institutionalSection}>
+            {encabezadoEditor('Sitio web propio (opcional)', 'globe-outline', editandoSitioWeb, iniciarEdicionSitioWeb)}
+            <AppText variant="caption" color={colors.textSecondary}>
+              Los voluntarios podrán abrir este enlace público. Si lo dejás vacío, se abrirá tu perfil publicado en GeoVoluntario, si existe.
+            </AppText>
+            {editandoSitioWeb ? (
+              <>
+                <SwipeExcludedTextInput style={styles.ubicacionInput}
+                  accessibilityLabel="Dirección del sitio web propio"
+                  placeholder="https://www.tuorganizacion.org"
+                  value={sitioWebEditable}
+                  onChangeText={valor => { setSitioWebEditable(valor); setErrorSitioWeb(null); }}
+                  autoCapitalize="none" autoCorrect={false} keyboardType="url"
+                  maxLength={2048} editable={!ocupadoIdentidad} />
+                {!!errorSitioWeb && <AppText color={colors.error} variant="caption">{errorSitioWeb}</AppText>}
+                {accionesEditor('sitio web', () => setEditandoSitioWeb(false), guardarSitioWeb, ocupadoIdentidad)}
+              </>
+            ) : (
+              <AppText variant="body" color={colors.textStrong}>{organizacion.sitio_web_externo || 'Sin sitio propio · Usar perfil de GeoVoluntario'}</AppText>
+            )}
+          </View>
+        )}
         {!organizacion?.estado_verificacion ? (
           <ActivityIndicator color={colors.primary} style={styles.publicProfileLoader} />
         ) : !accesosPublicos.habilitado ? (
@@ -1093,7 +1149,7 @@ const compartirPerfilPublico = async () => {
             )}
             {sincronizacionWebHabilitada && <>
               
-              <ProfileActionRow icon="sync-outline" title="Sincronizar perfil con la web" description="Importar datos e imágenes guardados al borrador web. No publica cambios." disabled={syncBusy || ocupadoIdentidad || editandoDescripcion || editandoTiposActividad || editandoUbicacion || editandoTelefono} onPress={prepararSync}/>
+              <ProfileActionRow icon="sync-outline" title="Sincronizar perfil con la web" description="Importar datos e imágenes guardados al borrador web. No publica cambios." disabled={syncBusy || ocupadoIdentidad || editandoDescripcion || editandoTiposActividad || editandoUbicacion || editandoTelefono || editandoSitioWeb} onPress={prepararSync}/>
               {syncBusy&&!syncPreview&&<ActivityIndicator color={colors.primary}/>}
               {!!syncError&&<AppText color={colors.error} accessibilityLiveRegion="polite">{syncError}</AppText>}
               {!!syncMensaje&&<AppText color={colors.success} accessibilityLiveRegion="polite">{syncMensaje}</AppText>}

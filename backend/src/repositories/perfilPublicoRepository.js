@@ -262,6 +262,7 @@ exports.obtenerFichaInstitucionalPorId = async (
       o.id_organizacion,
       o.razon_social,
       o.descripcion AS descripcion_institucional,
+      o.sitio_web_externo,
 
       COALESCE(
         NULLIF(p.nombre_visible, ''),

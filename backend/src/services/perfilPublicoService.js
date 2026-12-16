@@ -514,6 +514,8 @@ descripcion_publica:
 
     sitio_web_url:
       perfilPublicado?.sitio_web_url || null,
+    sitio_web_externo:
+      ficha.sitio_web_externo || null,
 
     redes_sociales:
       perfilPublicado?.redes_sociales || null,

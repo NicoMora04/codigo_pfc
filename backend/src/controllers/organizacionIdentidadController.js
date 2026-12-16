@@ -12,5 +12,6 @@ const responder = async (res, operacion) => {
 };
 
 exports.actualizarTelefono = (req, res) => responder(res, () => servicio.actualizarTelefono(req.user.id, req.body?.telefono));
+exports.actualizarSitioWeb = (req, res) => responder(res, () => servicio.actualizarSitioWeb(req.user.id, req.body?.sitio_web_externo));
 exports.guardarImagen = (req, res) => responder(res, () => servicio.guardarImagen(req.user.id, req.params.tipo, req.file));
 exports.eliminarImagen = (req, res) => responder(res, () => servicio.eliminarImagen(req.user.id, req.params.tipo));

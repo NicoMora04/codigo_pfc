@@ -230,7 +230,7 @@ export function validarFechaDisponibilidad(
 
   if (!esFechaValida(fecha)) {
 
-    return 'Seleccioná una fecha de disponibilidad.';
+    return 'Seleccioná una fecha para coordinar la entrega.';
 
   }
 
@@ -741,13 +741,16 @@ export function validarEtapaAporte(
   }
 
 
+  const errorImagen = validarImagen(datos.imagenSeleccionada);
+  if (errorImagen) errores.imagenSeleccionada = errorImagen;
+
   return errores;
 
 }
 
 
 // ======================================================
-// VALIDAR ETAPA 2 - DISPONIBILIDAD
+// VALIDAR ETAPA 2 - COORDINACIÓN
 // ======================================================
 
 export function validarEtapaDisponibilidad(
@@ -791,20 +794,6 @@ export function validarEtapaDisponibilidad(
   if (errorUbicacion) {
 
     errores.ubicacion = errorUbicacion;
-
-  }
-
-
-  // IMAGEN
-
-  const errorImagen =
-
-    validarImagen(datos.imagenSeleccionada);
-
-
-  if (errorImagen) {
-
-    errores.imagenSeleccionada = errorImagen;
 
   }
 

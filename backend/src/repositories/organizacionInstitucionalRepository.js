@@ -238,6 +238,11 @@ exports.obtenerFichaInstitucionalPorId =
                 o.foto_perfil_url,
 
                 o.portada_url,
+                CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM perfil_publico_organizacion moderado
+                    WHERE moderado.id_organizacion = o.id_organizacion
+                      AND moderado.estado_publicacion = 'OCULTO'
+                ) THEN o.sitio_web_externo ELSE NULL END AS sitio_web_externo,
 
 
                 -- ======================================

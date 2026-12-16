@@ -371,9 +371,18 @@ export default function DonationReviewStep({
 
           icon="sparkles-outline"
 
-          divider={false}
-
         />
+
+        <View style={styles.imageSection}>
+          <FormReviewRow label="Imagen" value={imagenUri ? 'Imagen seleccionada' : null}
+            emptyText="Sin imagen" icon="image-outline" divider={false} />
+          {!!imagenUri && (
+            <FormImagePicker variant="attachment" imageUri={imagenUri}
+              fileName={informacionImagen?.nombre}
+              fileSizeLabel={informacionImagen?.tamanioVisible}
+              fileFormat={informacionImagen?.formato} />
+          )}
+        </View>
 
       </FormSection>
 
@@ -384,7 +393,7 @@ export default function DonationReviewStep({
 
       <FormSection
 
-        titulo="Disponibilidad"
+        titulo="Coordinación"
 
         icono="calendar-outline"
 
@@ -406,7 +415,7 @@ export default function DonationReviewStep({
 
         <FormReviewRow
 
-          label="Disponible desde"
+          label="A partir de"
 
           value={formatearFechaVisible(
             datos.disponibleDesde
@@ -428,39 +437,9 @@ export default function DonationReviewStep({
           icon="location-outline"
 
           vertical
+          divider={false}
 
         />
-
-
-       {/* IMAGEN DE REFERENCIA */}
-
-<View style={styles.imageSection}>
-
-  <FormReviewRow
-    label="Imagen"
-    value={
-      imagenUri
-        ? 'Imagen seleccionada'
-        : null
-    }
-    emptyText="Sin imagen"
-    icon="image-outline"
-    divider={false}
-  />
-
-  {Boolean(imagenUri) && (
-
-    <FormImagePicker
-      variant="attachment"
-      imageUri={imagenUri}
-      fileName={informacionImagen?.nombre}
-      fileSizeLabel={informacionImagen?.tamanioVisible}
-      fileFormat={informacionImagen?.formato}
-    />
-
-  )}
-
-</View>
 
       </FormSection>
 

@@ -226,6 +226,11 @@ describe('Repositorio institucional - disponibilidad', () => {
 
 describe('Repositorio institucional - privacidad', () => {
 
+  test('el destino externo no se expone en caso de perfil oculto por moderación', async () => {
+    await repository.obtenerFichaInstitucionalPorId(ID_ORGANIZACION);
+    expect(obtenerSQL()).toMatch(/CASE WHEN NOT EXISTS \( SELECT 1 FROM perfil_publico_organizacion moderado WHERE moderado.id_organizacion = o.id_organizacion AND moderado.estado_publicacion = 'OCULTO' \) THEN o.sitio_web_externo ELSE NULL END AS sitio_web_externo/);
+  });
+
   test('PI-32.A: protege el correo mediante autorización de visibilidad', async () => {
 
     await repository

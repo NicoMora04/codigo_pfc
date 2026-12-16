@@ -803,6 +803,7 @@ export default function DetalleOrganizacionDonacionScreen({
 
 
                 <OrganizationPublicProfileCard
+                  sitioWebExterno={organizacion.sitio_web_externo}
 
                   tienePerfilPublico={
                     organizacion.tiene_perfil_publico
