@@ -2,15 +2,22 @@
 const { resolverImagenesDirectorio } = require('./perfilModularDirectorio');
 const { uuid } = require('./perfilVersionadoDocumento');
 const { urlRecurso } = require('./perfilVersionadoEdicion');
+const { resolverActivacionVersionada, produccionConfirmada } = require('../config/perfilVersionadoActivacion');
 
-// MF-04.8.G.7: habilitación local explícita, sin ampliar a producción.
+// La lectura de identidad publicada exige que el perfil versionado esté
+// autorizado y suma un consentimiento separado por entorno.
 function habilitada(env = process.env) {
   if (env.MF048_IDENTIDAD_PUBLICA !== 'true' || env.MF046A_INTEGRACION !== 'true') return false;
   if (env.DB_NAME === 'codigo_pfc_test' && env.NODE_ENV === 'test') return true;
-  return env.DB_NAME === 'voluntariado_db' && env.NODE_ENV === 'development' &&
+  const local = env.DB_NAME === 'voluntariado_db' && env.NODE_ENV === 'development' &&
     ['localhost', '127.0.0.1', '::1'].includes(typeof env.DB_HOST === 'string' ? env.DB_HOST.toLowerCase() : '') &&
     env.MF046A_ACTIVAR_BASE_LOCAL === 'true' && env.MF047_ACTIVAR_MODULAR_LOCAL === 'true' &&
     env.MF048_ACTIVAR_BASE_LOCAL === 'true';
+  if (local) return true;
+  if (!produccionConfirmada(env) || env.MF047_ACTIVAR_MODULAR_PRODUCCION !== 'true' ||
+      env.MF048_ACTIVAR_PRODUCCION !== 'true') return false;
+  try { return resolverActivacionVersionada(env).habilitarModular === true; }
+  catch { return false; }
 }
 // Fragmentos constantes. p es la unión existente, restringida a PUBLICADO.
 const columnas = `, v_identidad.documento AS identidad_documento_publicado,

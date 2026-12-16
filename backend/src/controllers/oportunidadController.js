@@ -361,7 +361,7 @@ exports.obtenerOportunidadesPublicadas = async (req, res) => {
 
   } catch (error) {
 
-    console.log(
+    console.error(
 
       'Error obteniendo oportunidades publicadas:',
 

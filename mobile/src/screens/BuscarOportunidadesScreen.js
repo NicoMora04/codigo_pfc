@@ -391,19 +391,8 @@ React.useLayoutEffect(() => { if (!tabActive) { setTituloBusqueda(filtrosGuardad
         }
 
 
-        console.log(
-          'Ubicación actual:',
-          coordenadas
-        );
-
       }
-      catch (error) {
-
-        console.log(
-          'Error obteniendo ubicación:',
-          error.message
-        );
-
+      catch {
 
         showAlert(
           'error',

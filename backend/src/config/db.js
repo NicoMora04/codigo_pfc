@@ -9,8 +9,8 @@ const pool = new Pool({
   port: process.env.DB_PORT,
 });
 
-pool.on('connect', () => {
-  console.log('Conexión exitosa con la base de datos PostgreSQL');
+pool.on('error', (error) => {
+  console.error('Error inesperado en el pool PostgreSQL:', error);
 });
 
 module.exports = pool;

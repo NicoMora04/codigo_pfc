@@ -37,6 +37,10 @@ const rutaRoutes = require('./routes/rutaRoutes');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+if (process.env.TRUST_PROXY === 'loopback') {
+  app.set('trust proxy', 'loopback');
+}
 // ======================================================
 // CONFIGURACION CORS
 // AUTH-W03
@@ -434,11 +438,6 @@ const ejecutarFinalizacionOportunidades = async () => {
       console.log('MF046A: integración sobre base de pruebas; workers deshabilitados.');
       return;
     }
-
-    // Facilita identificar el proceso correcto durante las pruebas F3.D.
-    console.log(
-      '[F3.D-03] Perfil del donante: GET /api/donaciones/recibidas/:id/donante'
-    );
 
 
     // Ejecutar una primera revisión

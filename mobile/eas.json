@@ -11,6 +11,13 @@
     "preview": {
       "distribution": "internal"
     },
+    "direct-apk": {
+      "extends": "production",
+      "environment": "production",
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
       "autoIncrement": true
     }

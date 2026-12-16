@@ -741,12 +741,6 @@ if (oportunidad.estado !== 'PUBLICADA') {
 
    
 
-      console.log(
-        'Notificaciones de cancelación generadas:',
-        notificaciones.length
-      );
-
-
       return oportunidadCancelada;
 
     }
@@ -843,10 +837,6 @@ const client = await pool.connect();
 
 let oportunidadPublicada = null;
 
-let cantidadNotificaciones = 0;
-
-let cantidadEnvios = 0;
-
 
 // ======================================================
 // 1. TRANSACCIÓN POSTGRESQL
@@ -886,31 +876,21 @@ try {
   // 3. GENERAR NOTIFICACIONES
   // ==================================================
 
-  const notificaciones =
-    await notificacionService.generarPorNuevaOportunidad(
+  await notificacionService.generarPorNuevaOportunidad(
       oportunidadPublicada.id_oportunidad,
       client
     );
-
-
-  cantidadNotificaciones =
-    notificaciones.length;
 
 
   // ==================================================
   // 4. REGISTRAR ENVÍOS PUSH PENDIENTES
   // ==================================================
 
-  const enviosPendientes =
-    await envioPushRepository
+  await envioPushRepository
       .crearPendientesPorOportunidad(
         oportunidadPublicada.id_oportunidad,
         client
       );
-
-
-  cantidadEnvios =
-    enviosPendientes.length;
 
 
   // ==================================================
@@ -950,21 +930,6 @@ finally {
   client.release();
 
 }
-
-
-// ======================================================
-// 6. REGISTRAR RESULTADO
-// ======================================================
-
-console.log(
-  'Notificaciones generadas:',
-  cantidadNotificaciones
-);
-
-console.log(
-  'Envíos push pendientes creados:',
-  cantidadEnvios
-);
 
 
 // ======================================================

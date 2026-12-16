@@ -194,11 +194,6 @@ const iniciarEdicionTiposActividad = async () => {
   catch (error) {
 
     if (contexto !== contextoIdentidad.current) return;
-    console.log(
-      'ERROR AL CARGAR TIPOS DE ACTIVIDAD:',
-      error
-    );
-
     setErrorTiposActividad(
       error.response?.data?.error ||
       error.message ||
@@ -384,16 +379,11 @@ React.useEffect(() => {
         );
 
       }
-      catch (error) {
+      catch {
 
         if (!solicitudVigente) {
           return;
         }
-
-        console.log(
-          'ERROR AL BUSCAR UBICACIÓN:',
-          error
-        );
 
         setResultadosUbicacion([]);
 

@@ -128,10 +128,6 @@ const obtenerExpoPushToken = async () => {
 
   if (!permisoConcedido) {
 
-    console.log(
-      'El usuario no autorizó las notificaciones'
-    );
-
     return null;
 
   }

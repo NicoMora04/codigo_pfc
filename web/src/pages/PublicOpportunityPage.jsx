@@ -9,6 +9,7 @@ import { opportunityImage } from '../components/home/opportunityImages.js'
 import { oportunidadPublicaVigente, oportunidadPublicaSinCupos } from '../utils/publicOpportunityAvailability.js'
 import { getCategoryVisual } from '../components/ui/categoryVisuals.js'
 import OpportunityCategoryCover from '../components/ui/OpportunityCategoryCover.jsx'
+import { appDownloadConfig } from '../utils/appDownload.js'
 import { publicMapLocation } from '../components/map/publicMapLocation.js'
 import '../styles/public-opportunity.css'
 
@@ -50,17 +51,6 @@ function DateValue({ value, formatter }) {
   const formatted = formatDate(value, formatter)
   return formatted ? <time dateTime={new Date(value).toISOString()}>{formatted}</time> : <span>No informado</span>
 }
-function downloadUrl(value) {
-  // Reutiliza la configuración existente; no inventa un APK o un deep link.
-  if (typeof value !== 'string' || !value.trim()) return null
-  const raw = value.trim()
-  try {
-    const url = new URL(raw, window.location.origin)
-    if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return null
-    if (!/^https?:\/\//i.test(raw) && !(raw.startsWith('/') && !raw.startsWith('//') && !raw.includes('\\'))) return null
-    return url.href
-  } catch { return null }
-}
 function Fact({ icon, label, children }) {
   return <div className="gv-od-fact"><span className="gv-od-fact-icon"><Icon name={icon} /></span><div><dt>{label}</dt><dd>{children}</dd></div></div>
 }
@@ -94,7 +84,7 @@ function OpportunityDetail({ id }) {
   const full = visible && oportunidadPublicaSinCupos(o)
   const availability = badges.find(b => b.label === 'Cupos ilimitados' || b.label === 'Sin cupos' || /cupos? disponibles?$/.test(b.label))
   const location = opportunityDetailLocation(o)
-  const appUrl = downloadUrl(import.meta.env.VITE_APP_DOWNLOAD_URL)
+  const { downloadUrl: appUrl } = appDownloadConfig(import.meta.env)
   return <main className="gv-opportunity-page">
     <div className="site-container gv-od-container">
       <nav className="gv-od-topbar" aria-label="Navegación de oportunidad">

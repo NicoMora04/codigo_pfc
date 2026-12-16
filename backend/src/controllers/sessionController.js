@@ -113,9 +113,6 @@ exports.refresh = async (req, res) => {
 
         const refreshToken =
             req.body?.refreshToken;
-            // DIAGNOSTICO TEMPORAL AUTH-01
-
-
 
         const resultado =
             await sessionService.renovarSesion(

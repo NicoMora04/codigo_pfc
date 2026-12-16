@@ -1,10 +1,12 @@
 # Dependencias
 node_modules/
-backend/uploads/perfiles/
+# Archivos cargados por usuarios. Deben persistirse fuera del repositorio.
+/backend/uploads/
 # Variables de entorno
 .env
 .env.*
 !.env.example
+!/web/.env.test
 
 # Expo
 .expo/

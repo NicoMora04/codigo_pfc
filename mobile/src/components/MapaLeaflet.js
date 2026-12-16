@@ -2191,15 +2191,8 @@ if (persistirVista) {
               }
 
             }
-            catch (
-              error
-            ) {
-
-              console.log(
-                'Error ajustando vista final:',
-                error
-              );
-
+            catch {
+              // La vista ya cuenta con un centro de respaldo.
             }
             finally {
 
