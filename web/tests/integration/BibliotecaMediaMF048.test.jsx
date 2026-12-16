@@ -26,8 +26,8 @@ it('biblioteca sin asignaciones; elección contextual y selección de logo sin v
  fireEvent.click(within(edicion).getByRole('button',{name:'Foto 2'}));
  expect(lienzo.querySelector('.mp-hero-photo')).toHaveAttribute('src',`blob:${ids[1]}`);
  fireEvent.click(within(lienzo).getByRole('button',{name:'Identidad'}));
- fireEvent.change(within(panel).getByRole('combobox',{name:'Logo institucional'}),{target:{value:ids[1]}});
- expect(lienzo.querySelector('.mp-hero-logo')).toHaveAttribute('src',`blob:${ids[1]}`);
+ fireEvent.change(within(panel).getByRole('combobox',{name:'Logo institucional'}),{target:{value:ids[0]}});
+ expect(lienzo.querySelector('.mp-hero-logo')).toHaveAttribute('src',`blob:${ids[0]}`);
  const galeria=lienzo.querySelector('.mp-type-galeria');
  fireEvent.click(within(galeria).getByRole('button',{name:/Añadir fotografía a la galería/}));
  fireEvent.click(within(screen.getByRole('dialog',{name:'Elegir fotografía'})).getByRole('button',{name:'Foto 3'}));

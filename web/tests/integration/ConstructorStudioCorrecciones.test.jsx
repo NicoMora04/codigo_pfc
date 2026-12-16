@@ -28,7 +28,6 @@ describe('MF04.7.E.1 — correcciones de diseño y colores por modo',()=>{
   fireEvent.click(within(contextual()).getByRole('button',{name:'Océano'}));
   expect(lienzo().querySelector(`#mp-${b.id}`).style.getPropertyValue('--mp-primary')).toBe('#214D70');
   fireEvent.click(screen.getByRole('button',{name:'Avanzada'}));
-  fireEvent.click(within(props()).getByRole('button',{name:'Apariencia',exact:true}));
   expect(props().querySelector('input[type=color]')).not.toBeNull();
   expect(lienzo().querySelector(`#mp-${b.id}`).style.getPropertyValue('--mp-primary')).toBe('#214D70');
  })

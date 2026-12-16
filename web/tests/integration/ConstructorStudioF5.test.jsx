@@ -70,7 +70,16 @@ describe('MF04.7.F.5 — gestión institucional y coherencia de publicación',()
   render(<MemoryRouter><MiPerfilOrganizacionPage/></MemoryRouter>);
   const tarjeta=await screen.findByRole('button',{name:'Editar perfil visual'});expect(tarjeta).toHaveClass('gv-dashboard-action-clickable');expect(tarjeta.querySelector('button,a')).toBeNull();fireEvent.click(within(tarjeta).getByText(/Personalizá las secciones/));expect(await screen.findByRole('main',{name:'Constructor de perfiles institucionales'},{timeout:10000})).toBeInTheDocument();
  })
- it.each([['Previsualizar borrador','Vista previa','/mi-perfil/previsualizacion'],['Ver página web','Perfil público','/organizaciones/prueba']])('la tarjeta %s navega al pulsar su título',async(nombre,titulo,ruta)=>{
+ it('la vista previa del borrador se abre desde el constructor visual',{timeout:20000},async()=>{
+  const d=doc();obtenerMiPerfilOrganizacion.mockResolvedValue({documento_modular:d,editor_modular_habilitado:true,estado_publicacion:'PUBLICADO',revision_borrador:'1',slug:'prueba',nombre_visible:d.identidad.nombre_visible,imagenes:[],secciones:[],tipos_actividad:[],organizacion:{razon_social:'Fundación real'}});obtenerPerfilOrganizacion.mockResolvedValue({oportunidades:[]});
+  render(<MemoryRouter><MiPerfilOrganizacionPage/></MemoryRouter>);
+  expect(screen.queryByRole('link',{name:'Previsualizar borrador'})).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button',{name:'Editar perfil visual'}));
+  const constructor=await screen.findByRole('main',{name:'Constructor de perfiles institucionales'},{timeout:10000});
+  fireEvent.click(within(constructor).getByRole('button',{name:'Vista previa'}));
+  expect(within(constructor).getByText('Vista previa del borrador')).toBeInTheDocument();
+ })
+ it.each([['Ver página web','Perfil público','/organizaciones/prueba']])('la tarjeta %s navega al pulsar su título',async(nombre,titulo,ruta)=>{
   const d=doc();obtenerMiPerfilOrganizacion.mockResolvedValue({documento_modular:d,editor_modular_habilitado:true,estado_publicacion:'PUBLICADO',revision_borrador:'1',slug:'prueba',nombre_visible:d.identidad.nombre_visible,imagenes:[],secciones:[],tipos_actividad:[],organizacion:{razon_social:'Fundación real'}});
   render(<MemoryRouter initialEntries={['/mi-perfil']}><Routes><Route path="/mi-perfil" element={<MiPerfilOrganizacionPage/>}/><Route path={ruta} element={<h1>Destino de tarjeta</h1>}/></Routes></MemoryRouter>);
   const tarjeta=await screen.findByRole('link',{name:nombre});expect(tarjeta).toHaveClass('gv-dashboard-action-clickable');expect(tarjeta).not.toHaveAttribute('target');expect(tarjeta.querySelector('a,button')).toBeNull();fireEvent.click(within(tarjeta).getByText(titulo,{exact:true}));expect(await screen.findByRole('heading',{name:'Destino de tarjeta'})).toBeInTheDocument();
