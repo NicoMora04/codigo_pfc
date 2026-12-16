@@ -1,7 +1,7 @@
 'use strict';
 
-const bcrypt = require('bcrypt');
 const { randomUUID } = require('node:crypto');
+const { crearDocumentoSimulado, publicarSinImagenes } = require('./perfiles_simulados_modulares.cjs');
 
 const DAY = 24 * 60 * 60 * 1000;
 const SIM_DOMAIN = 'simulacion.geovoluntario.com';
@@ -138,6 +138,7 @@ const indexar = (rows, campo = 'nombre') => new Map(rows.map(row => [row[campo],
 const fecha = (base, dias, horas = 10) => new Date(base.getTime() + dias * DAY + horas * 60 * 60 * 1000);
 
 async function crearPerfilPublico(client, organizacion, idOrganizacion, idPlantilla) {
+  const documento = crearDocumentoSimulado(organizacion);
   const { rows: [perfil] } = await client.query(`
     INSERT INTO perfil_publico_organizacion (
       id_organizacion, id_plantilla, slug, nombre_visible, descripcion_publica,
@@ -151,26 +152,13 @@ async function crearPerfilPublico(client, organizacion, idOrganizacion, idPlanti
     { texto: 'Lunes a viernes de 9:00 a 17:00' }
   ]);
 
-  const secciones = [
-    ['SOBRE_NOSOTROS', 'Sobre nosotros', { texto: organizacion.descripcion }, 0],
-    ['MISION', 'Nuestra misión', { texto: organizacion.mision }, 1],
-    ['IMPACTO', 'Nuestro impacto', { texto: organizacion.impacto }, 2]
-  ];
-  for (const [tipo, titulo, contenido, orden] of secciones) {
-    await client.query(`INSERT INTO seccion_perfil_organizacion
-      (id_perfil_publico,tipo_seccion,titulo,contenido,orden,visible)
-      VALUES($1,$2,$3,$4,$5,true)`, [perfil.id_perfil_publico, tipo, titulo, contenido, orden]);
-  }
   await client.query(`INSERT INTO perfil_publico_borrador(id_perfil_publico,revision,documento)
-    VALUES($1,1,documento_perfil_legacy($1,false))`, [perfil.id_perfil_publico]);
-  await client.query(`INSERT INTO perfil_publico_version
-    (id_perfil_publico,revision,revision_borrador,documento,publicado_en,origen)
-    VALUES($1,1,1,documento_perfil_legacy($1,true),now(),'LEGADO_RECONSTRUIDO')`, [perfil.id_perfil_publico]);
-  await client.query(`UPDATE perfil_publico_organizacion SET revision_publicada=1
-    WHERE id_perfil_publico=$1`, [perfil.id_perfil_publico]);
+    VALUES($1,1,$2)`, [perfil.id_perfil_publico, documento]);
+  await publicarSinImagenes(client, perfil.id_perfil_publico, '1', documento);
 }
 
 async function sembrar(client, configuracion) {
+  const bcrypt = require('bcrypt');
   const ahora = new Date();
   await client.query('SELECT pg_advisory_xact_lock($1)', [20261216]);
 
@@ -334,6 +322,8 @@ async function main() {
   try {
     await client.query('BEGIN');
     const resumen = await sembrar(client, configuracion);
+    // Validar también restricciones diferidas antes de revertir una prueba.
+    await client.query('SET CONSTRAINTS ALL IMMEDIATE');
     if (configuracion.dryRun) {
       await client.query('ROLLBACK');
       console.log('Simulación validada; se revirtieron todos los cambios (SEED_DRY_RUN=true).');
@@ -356,5 +346,5 @@ if (require.main === module) main();
 
 module.exports = {
   SIM_DOMAIN, ORGANIZACIONES, VOLUNTARIOS, OPORTUNIDADES,
-  INSCRIPCIONES, DONACIONES, validarConfiguracion, sembrar
+  INSCRIPCIONES, DONACIONES, validarConfiguracion, sembrar, crearPerfilPublico
 };
