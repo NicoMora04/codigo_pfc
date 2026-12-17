@@ -92,6 +92,7 @@ import AppText
 import AppIcon
   from '../components/ui/AppIcon';
 
+import {useLegalConsent, LegalFields} from '../components/legal/LegalConsent';
 import AppButton
   from '../components/ui/AppButton';
 
@@ -200,6 +201,7 @@ export default function RegisterOrganizacion({
   showAlert,
 
 }) {
+  const legal = useLegalConsent();
 
   // ====================================================
   // ADAPTACIÓN AL DISPOSITIVO
@@ -1108,6 +1110,7 @@ useEffect(() => {
   // ====================================================
 
   const handleSubmit = async () => {
+    if (!legal.ready) return;
 
     if (loading || submittingRef.current) {
       return;
@@ -1158,7 +1161,8 @@ useEffect(() => {
 
     try {
 
-      await onRegister({
+      const resultado = await onRegister({
+        aceptacion_legal: legal.payload,
 
         razon_social:
           values.razonSocial.trim(),
@@ -1208,6 +1212,7 @@ email:
           'ORGANIZACION',
 
       });
+      if (resultado?.legalChanged) legal.reload();
 
     }
 
@@ -2280,6 +2285,7 @@ accessibilityState={{
 
                     >
 
+                        {step === 1 && <LegalFields legal={legal} soloLectura/>}
                         {step === 1 &&
                             renderInstitutionalData()}
 
@@ -2288,6 +2294,7 @@ accessibilityState={{
 
                         {step === 3 &&
                             renderAccessData()}
+                        {step === 3 && <LegalFields legal={legal}/>}
 
                     </ScreenTransition>
 
@@ -2329,8 +2336,8 @@ accessibilityState={{
             }
 
             primaryDisabled={
-                step === 2 &&
-                (cargandoTipos || Boolean(errorTipos))
+                (step === 3 && !legal.ready) || (step === 2 &&
+                (cargandoTipos || Boolean(errorTipos)))
             }
 
             secondaryLabel="Anterior"

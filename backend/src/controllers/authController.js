@@ -1,4 +1,5 @@
 const pool = require('../config/db');
+const legal = require('../services/legalService');
 const bcrypt = require('bcrypt');
 
 const sessionService =
@@ -97,6 +98,8 @@ const {
   let client;
 
   try {
+    const documentosLegales = legal.obtenerDocumentos();
+    const registrarAceptacion = legal.validarAceptacion(req.body.aceptacion_legal, documentosLegales);
 
     // ==================================================
     // 1. VALIDACIONES GENERALES
@@ -758,6 +761,7 @@ const organizacionResult =
     // 7. CONFIRMAR TRANSACCIÓN
     // ==================================================
 
+    if (registrarAceptacion) await legal.guardarAceptacion(client, userId, documentosLegales);
     await client.query('COMMIT');
 
 

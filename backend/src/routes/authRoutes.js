@@ -23,6 +23,8 @@ const verificarSolicitudSesionWeb =
 } = require('../middleware/sessionRateLimitMiddleware');
 
 // Mapeamos los métodos HTTP POST hacia las funciones del controlador
+const legalController = require('../controllers/legalController');
+router.get('/legal', legalController.documentos);
 router.post('/register', authController.register);
 router.post('/login', authController.login);
 // ======================================================

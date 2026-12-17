@@ -69,6 +69,7 @@ async function registrarVoluntario({
   nombre,
   apellido,
   telefono,
+  aceptacion_legal,
 }) {
 
   const response =
@@ -87,6 +88,7 @@ async function registrarVoluntario({
             email,
             password,
             rol: 'VOLUNTARIO',
+            ...(aceptacion_legal ? {aceptacion_legal} : {}),
             nombre,
             apellido,
             telefono:

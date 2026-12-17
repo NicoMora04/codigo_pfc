@@ -1,13 +1,27 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link, useOutlet } from 'react-router-dom'
 import AuthIcon from '../components/auth/AuthIcon.jsx'
 import BrandLogo from '../components/branding/BrandLogo.jsx'
 import { PASSWORD_MIN_LENGTH, validarPasswordNueva } from '../utils/passwordPolicy.js'
 import { registrarVoluntario } from '../services/authService.js'
+import {useLegalConsent, LegalFields} from '../components/legal/LegalConsent.jsx'
 import './registro-voluntario.css'
 
 export default function RegistroVoluntarioPage() {
+  const legalOutlet = useOutlet()
+  const leyendoDocumento = Boolean(legalOutlet)
+  const posicionRegistro = useRef(null)
   const registroEnCurso = useRef(false)
+
+  // El formulario permanece montado mientras se lee la ruta hija.
+  // No se guardan contraseñas ni datos del formulario en URL, historial o storage.
+  useLayoutEffect(() => {
+    if (!leyendoDocumento && posicionRegistro.current !== null) {
+      window.scrollTo(0, posicionRegistro.current)
+      posicionRegistro.current = null
+    }
+  }, [leyendoDocumento])
+  const legal = useLegalConsent()
   const [
     registroVoluntario,
     setRegistroVoluntario,
@@ -101,12 +115,14 @@ export default function RegistroVoluntarioPage() {
 
     }
 
+    if (!legal.ready) {setErrorRegistroVoluntario("Revisá la información legal antes de continuar.");return}
     try {
 
       registroEnCurso.current = true
       setRegistrandoVoluntario(true)
 
       await registrarVoluntario({
+        ...(legal.payload ? {aceptacion_legal:legal.payload} : {}),
         nombre:
           registroVoluntario.nombre.trim(),
 
@@ -127,6 +143,7 @@ export default function RegistroVoluntarioPage() {
         'Cuenta creada correctamente. Ya podés ingresar desde la aplicación móvil.'
       )
 
+      legal.reset()
       setPasswordVisible(false)
       setConfirmacionVisible(false)
 
@@ -141,6 +158,7 @@ export default function RegistroVoluntarioPage() {
 
     }
     catch (error) {
+      if (error.message?.startsWith('Los documentos legales cambiaron.')) legal.reload()
 
       setErrorRegistroVoluntario(
         error.message ||
@@ -157,7 +175,9 @@ export default function RegistroVoluntarioPage() {
 
   }
 
-  return <main className="gv-register-page gv-ambient gv-volunteer-register">
+  return <>
+  <main className="gv-register-page gv-ambient gv-volunteer-register"
+    hidden={leyendoDocumento} style={leyendoDocumento ? {display:'none'} : undefined}>
     <div className="site-container gv-register-container">
       <Link className="gv-register-back" to="/">Volver al portal público</Link>
       <div className="gv-register-grid">
@@ -378,6 +398,7 @@ export default function RegistroVoluntarioPage() {
 
               <p id="gv-register-password-hint" className="gv-register-hint">La contraseña debe tener al menos {PASSWORD_MIN_LENGTH} caracteres.</p>
 
+              <LegalFields legal={legal} disabled={registrandoVoluntario} onOpenDocument={()=>{posicionRegistro.current=window.scrollY}}/>
               {errorRegistroVoluntario && (
 
                 <div
@@ -392,7 +413,7 @@ export default function RegistroVoluntarioPage() {
               <button
                 type="submit"
                 className="primary-button"
-                disabled={registrandoVoluntario}
+                disabled={registrandoVoluntario || !legal.ready}
               >
                 {registrandoVoluntario
                   ? 'Creando cuenta...'
@@ -410,4 +431,6 @@ export default function RegistroVoluntarioPage() {
       </div>
     </div>
   </main>
+  {legalOutlet}
+  </>
 }

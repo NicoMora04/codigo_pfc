@@ -15,3 +15,17 @@ describe('MF04.7.C.1 — presentación',()=>{
   it('documento anterior sin imagen sigue visible',()=>{const d=crearDocumento('libre',identidad);const b=agregar(d,'MISION',{texto:'Texto anterior'});delete b.contenido.imagen;montar(d);expect(screen.getByText('Texto anterior')).toBeInTheDocument();expect(screen.queryByRole('img')).not.toBeInTheDocument()})
   it('valores conservan contenido real y fotografía',()=>{const d=crearDocumento('libre',identidad);d.imagenes=[imagen];agregar(d,'VALORES',{items:[{titulo:'Solidaridad',texto:'Ayuda mutua',imagen:id,enlace:''}]});montar(d);expect(screen.getByRole('heading',{name:'Solidaridad'})).toBeInTheDocument();expect(screen.getByText('Ayuda mutua')).toBeInTheDocument();expect(screen.getByAltText('Foto institucional')).toHaveAttribute('src',`/api/public/perfiles/recursos/${id}`)})
 })
+
+it.each(['publico','preview','edicion'])('firma de plataforma discreta en %s, separada del contenido institucional',modo=>{
+ const d=crearDocumento('libre',identidad)
+ agregar(d,'MISION',{texto:'Nuestra misión'})
+ const before=JSON.stringify(d)
+ const {container}=montar(d,{modo})
+ const firma=container.querySelector('.mp-footer-signature')
+ expect(firma).toBeVisible()
+ expect(firma).toHaveTextContent('Página creada con GeoVoluntario')
+ expect(firma.querySelector('img')).toHaveAttribute('src','/geovoluntario-logo.svg')
+ expect(firma.querySelector('img')).toHaveAttribute('aria-hidden','true')
+ expect(screen.getByText('Nuestra misión')).toBeVisible()
+ expect(JSON.stringify(d)).toBe(before)
+})

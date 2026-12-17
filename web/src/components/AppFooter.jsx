@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import {LegalLinks} from './legal/LegalConsent.jsx'
 import { QRCodeSVG } from 'qrcode.react'
 import BrandLogo from './branding/BrandLogo.jsx'
 import { appDownloadConfig } from '../utils/appDownload.js'
@@ -18,6 +19,6 @@ export default function AppFooter() {
         {appDownloadUrl ? <><a href={appDownloadUrl} target="_blank" rel="noopener noreferrer">Descargar la app</a>{pageUrl && <><span>Escaneá el código QR desde tu celular.</span><div className="footer-qr"><QRCodeSVG value={pageUrl} size={110} bgColor="#ffffff" fgColor="#164C40" level="M" marginSize={4}/></div></>}</> : <span>Descarga próximamente disponible</span>}
       </div>
     </div>
-    <div className="site-container footer-bottom"><span>© {new Date().getFullYear()} GeoVoluntario. Todos los derechos reservados.</span></div>
+    <div className="site-container footer-bottom"><span>© {new Date().getFullYear()} GeoVoluntario. Todos los derechos reservados.</span><LegalLinks/></div>
   </footer>
 }

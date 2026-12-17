@@ -1,3 +1,4 @@
+import {LegalProfileLinks} from '../components/legal/LegalConsent';
 import * as ImagePicker from 'expo-image-picker';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import BottomSheet from '../components/overlays/BottomSheet';
@@ -1356,6 +1357,7 @@ value={
         </AppText>
 
 
+        <LegalProfileLinks/>
         <ProfileActionRow
 
           icon="log-out-outline"

@@ -90,9 +90,7 @@ function ProtectedOrganizationRoute() {
 
   return (
 
-    <Outlet
-      key={sesion.idSesion}
-    />
+    <Outlet key={sesion.idSesion}/>
 
   )
 

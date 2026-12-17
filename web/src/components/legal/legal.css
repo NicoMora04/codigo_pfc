@@ -1,0 +1,21 @@
+.gv-legal-page{max-width:880px;padding-block:clamp(24px,5vw,56px);line-height:1.65;font-family:var(--gv-font,inherit)}
+.gv-legal-back{display:inline-flex;color:var(--gv-primary,#1f6f5c);font-weight:600;margin-bottom:16px;text-decoration:underline;text-underline-offset:3px}
+.gv-legal-document{background:var(--gv-surface,#fff);border:1px solid var(--border,#dde5e1);border-radius:var(--gv-radius,12px);padding:clamp(20px,5vw,48px);box-shadow:var(--gv-shadow,0 8px 28px #164c4014)}
+.gv-legal-document-header{padding-bottom:24px;border-bottom:1px solid var(--border,#dde5e1);margin-bottom:28px}
+.gv-legal-page h1{color:var(--gv-dark,#164c40);font-size:clamp(1.65rem,4vw,2.35rem);line-height:1.2;margin:0}
+.gv-legal-page section{margin:0 0 28px}
+.gv-legal-page h2{font-size:1.18rem;color:var(--gv-dark,#164c40);margin:0 0 8px}
+.gv-legal-page p{color:var(--gv-text,#1f2937);margin:0;overflow-wrap:anywhere}
+.gv-legal-page .gv-legal-version{color:#64748b;font-size:.85rem;margin-top:10px}
+.gv-legal-document-footer{border-top:1px solid var(--border,#dde5e1);padding-top:20px}
+.gv-legal-document-footer a,.gv-legal-links a{color:var(--gv-primary,#1f6f5c);text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.gv-legal-box{display:grid;gap:12px;border:1px solid var(--border,#dde5e1);border-radius:var(--gv-radius,12px);padding:16px;margin:12px 0;min-width:0}
+.gv-legal-box legend{font-weight:700;color:var(--gv-dark,#164c40);padding-inline:5px}
+.gv-legal-links{display:flex;gap:10px 18px;flex-wrap:wrap}
+.gv-legal-checkbox{display:flex!important;gap:10px;align-items:flex-start;line-height:1.5;cursor:pointer}
+.gv-legal-checkbox input[type=checkbox]{width:20px!important;height:20px!important;min-width:20px;padding:0!important;margin:2px 0 0;accent-color:var(--gv-primary,#1f6f5c)}
+.gv-legal-retry{background:var(--gv-soft,#e6f2ef);color:var(--gv-dark,#164c40);border:1px solid var(--border,#dde5e1);border-radius:var(--gv-radius,12px);padding:8px 16px;font:inherit;cursor:pointer}
+.site-footer .gv-legal-links{justify-content:center;gap:8px 20px}
+.site-footer .gv-legal-links a{color:inherit;font-weight:500}
+.gv-legal-from-register{min-height:100vh}
+.gv-legal-from-register h1:focus{outline:none}

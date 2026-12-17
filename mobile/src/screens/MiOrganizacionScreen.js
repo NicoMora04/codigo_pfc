@@ -1,3 +1,4 @@
+import {LegalProfileLinks} from '../components/legal/LegalConsent';
 import { construirEnlacePerfilPublico } from '../utils/publicShare.js';
 import React from 'react';
 import * as ImagePicker from 'expo-image-picker';
@@ -1179,6 +1180,7 @@ const compartirPerfilPublico = async () => {
       </View>
       <View style={styles.accessSection}>
         <Text style={styles.sectionTitle}>CUENTA</Text>
+        <LegalProfileLinks/>
         <ProfileActionRow icon="log-out-outline" title="Cerrar sesión" onPress={onLogout} destructive showChevron={false} divider={false} />
       </View>
       <BottomSheet visible={Boolean(syncPreview)} title="Sincronizar con la web" closeDisabled={syncBusy} dismissOnBackdrop={!syncBusy} onClose={()=>{if(!syncBusy)setSyncPreview(null)}}>

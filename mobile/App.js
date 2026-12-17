@@ -2926,6 +2926,7 @@ export default function App() {
 
         );
 
+        return {legalChanged: error.response?.status === 409 && error.response?.data?.error?.startsWith('Los documentos legales cambiaron.')};
       }
 
     };
@@ -3069,6 +3070,7 @@ export default function App() {
 
         );
 
+        return {legalChanged: error.response?.status === 409 && error.response?.data?.error?.startsWith('Los documentos legales cambiaron.')};
       }
 
     };

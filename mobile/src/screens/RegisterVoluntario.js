@@ -51,6 +51,7 @@ import FormSection
 import PasswordRequirements
   from '../components/forms/PasswordRequirements';
 
+import {useLegalConsent, LegalFields} from '../components/legal/LegalConsent';
 import AppButton
   from '../components/ui/AppButton';
 
@@ -221,6 +222,7 @@ export default function RegisterVoluntario({
   showAlert,
 
 }) {
+  const legal = useLegalConsent();
 
 
   // ====================================================
@@ -502,6 +504,7 @@ export default function RegisterVoluntario({
   // ====================================================
 
   const handleSubmit = async () => {
+    if (!legal.ready) return;
 
     if (loading || submittingRef.current) {
 
@@ -524,7 +527,8 @@ export default function RegisterVoluntario({
 
     try {
 
-      await onRegister({
+      const resultado = await onRegister({
+        aceptacion_legal: legal.payload,
 
         nombre: values.nombre.trim(),
 
@@ -549,6 +553,7 @@ export default function RegisterVoluntario({
         rol: 'VOLUNTARIO',
 
       });
+      if (resultado?.legalChanged) legal.reload();
 
     } catch (error) {
 
@@ -946,7 +951,9 @@ export default function RegisterVoluntario({
 
         >
 
+          <LegalFields legal={legal}/>
           <AppButton
+            disabled={!legal.ready}
 
             title="Crear mi cuenta"
 

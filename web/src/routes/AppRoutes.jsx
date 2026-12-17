@@ -1,4 +1,5 @@
 import { lazy } from 'react'
+import {LegalPage} from '../components/legal/LegalConsent.jsx'
 import CargaDiferida from '../components/CargaDiferida.jsx'
 import RegistroVoluntarioPage from '../pages/RegistroVoluntarioPage.jsx'
 import PublicOpportunityPage from '../pages/PublicOpportunityPage.jsx'
@@ -56,7 +57,10 @@ function AppRoutes() {
       />
 
 
-      <Route path="/registro-voluntario" element={<RegistroVoluntarioPage />} />
+      <Route path="/registro-voluntario" element={<RegistroVoluntarioPage />}>
+        <Route path="terminos-y-condiciones" element={<LegalPage tipo="terminos" desdeRegistro/>}/>
+        <Route path="politica-de-privacidad" element={<LegalPage tipo="privacidad" desdeRegistro/>}/>
+      </Route>
 
       <Route
         path="/acceso-organizacion"
@@ -121,6 +125,8 @@ function AppRoutes() {
         />
 
 
+        <Route path="/terminos-y-condiciones" element={<LegalPage tipo="terminos"/>} />
+        <Route path="/politica-de-privacidad" element={<LegalPage tipo="privacidad"/>} />
         <Route path="/organizaciones/id/:id" element={<Navigate to="/organizaciones" replace />} />
 
         <Route path="/oportunidades/:id" element={<PublicOpportunityPage />} />
